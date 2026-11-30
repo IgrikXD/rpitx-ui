@@ -49,11 +49,7 @@ namespace piook {
             if (symbol != '0' && symbol != '1') {
                 return std::nullopt;
             }
-            const bool carrierOn{symbol == '1'};
-            if (sequence.empty() || sequence.back().carrierOn != carrierOn) {
-                sequence.push_back({carrierOn, 0.0});
-            }
-            sequence.back().duration += symbolTime;
+            sequence.push_back({symbol == '1', symbolTime});
         }
         return sequence;
     }

@@ -34,7 +34,7 @@ namespace piook {
     };
 
     /**
-     * @brief Interval of a keying sequence: the carrier on (a pulse) or off (a gap) for a duration.
+     * @brief Interval of a keying sequence: the carrier on or off for a duration; equal neighbours join.
      */
     struct KeyingInterval {
         bool carrierOn;
@@ -54,8 +54,7 @@ namespace piook {
      *
      * @param message    Message of the Symbols type.
      * @param symbolTime Duration of a symbol in microseconds.
-     * @return Sequence with every run of equal symbols as one interval, or std::nullopt if message has
-     *         another character.
+     * @return Sequence with one interval per symbol, or std::nullopt if message has another character.
      */
     [[nodiscard]] std::optional<std::vector<KeyingInterval>> parseSymbols(std::string_view message, double symbolTime);
 

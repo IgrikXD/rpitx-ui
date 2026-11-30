@@ -110,9 +110,7 @@ namespace piook {
             RunLengthOokBurst(uint64_t frequency, const std::vector<KeyingRun>& runs)
                 : ookburst{
                       frequency, static_cast<float>(SAMPLE_RATE), DMA_CHANNEL, static_cast<uint32_t>(runs.size() + 1)} {
-                // The chain ookburst has built for one sample per run: a block that fills the pacing FIFO, per
-                // sample a block that writes the function of the carrier GPIO and a block that paces it with one
-                // word, then a block that makes the pin an input.
+                // Chain of ookburst: a block that fills the pacing FIFO, then per sample a keying and a pacing block.
                 const uint32_t otherPins{Originfsel & ~(0b111U << CARRIER_FUNCTION_SHIFT)};
                 const auto setRun{[&](std::size_t index, const KeyingRun& run) {
                     const uint32_t carrierFunction{run.carrierOn ? fsel_alt0 : fsel_input};
@@ -120,8 +118,8 @@ namespace piook {
                     cbarray[2 * index + 2].length = sizeof(uint32_t) * run.samples;
                 }};
                 setRun(0, {false, LEAD_SAMPLES});
-                for (std::size_t run{0}; run < runs.size(); ++run) {
-                    setRun(run + 1, runs[run]);
+                for (std::size_t index{0}; index < runs.size(); ++index) {
+                    setRun(index + 1, runs[index]);
                 }
             }
         };
@@ -145,7 +143,7 @@ namespace piook {
                                          "sequence"};
             }};
 
-            // Refused before the repetitions are laid out: a count far beyond the chain would take long to walk.
+            // Nothing longer than the chain is laid out, so the sample positions below stay in range.
             double transmissionTime{(repeat - 1) * pause};
             for (const KeyingInterval& interval: sequence) {
                 transmissionTime += repeat * interval.duration;
@@ -159,8 +157,8 @@ namespace piook {
             uint64_t position{0};  // Samples sent up to time.
             const auto append{[&](bool carrierOn, double duration) {
                 time += duration;
-                const double end{std::round(time / SAMPLE_TIME_US)};
-                for (uint64_t samples{static_cast<uint64_t>(end) - position}; samples > 0;) {
+                const auto end{static_cast<uint64_t>(std::llround(time / SAMPLE_TIME_US))};
+                for (uint64_t samples{end - position}; samples > 0;) {
                     if (runs.empty() || runs.back().carrierOn != carrierOn || runs.back().samples == MAX_RUN_SAMPLES) {
                         if (runs.size() == MAX_CHAIN_RUNS) {
                             refuse();
@@ -171,7 +169,7 @@ namespace piook {
                     runs.back().samples += static_cast<uint32_t>(added);
                     samples -= added;
                 }
-                position = static_cast<uint64_t>(end);
+                position = end;
             }};
 
             for (uint32_t repetition{0}; repetition < repeat; ++repetition) {
@@ -197,9 +195,8 @@ namespace piook {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::FrequencyHz);
-        std::string message;
         app.add_option("--message",
-                       message,
+                       params.message,
                        "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "
                        "--type says (quote it, e.g. --message \"1010 1100\")")
             ->required();
@@ -275,8 +272,8 @@ namespace piook {
             return rpitx::cli::ParseResult::Error;
         }
 
-        auto sequence{params.type == MessageType::Symbols ? parseSymbols(message, params.symbolTime)
-                                                          : parseTimings(message)};
+        auto sequence{params.type == MessageType::Symbols ? parseSymbols(params.message, params.symbolTime)
+                                                          : parseTimings(params.message)};
         if (sequence == std::nullopt) {
             std::cerr << "[ERROR] --message must contain only "
                       << (params.type == MessageType::Symbols
@@ -312,6 +309,8 @@ namespace piook {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        std::cout << "piook: message=\"" << params.message << "\"" << std::endl;
 
         // Wrap the DMA chain setup and the transmission in a try / catch: keyingRuns
         // refuses a transmission the DMA chain cannot hold and checkCarrierPll the PLL

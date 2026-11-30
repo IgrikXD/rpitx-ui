@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -75,10 +76,11 @@ namespace piook {
     struct OokParameters {
         uint64_t transmissionFrequency{0};
         MessageType type{MessageType::Symbols};  ///< Default to a message of 1 and 0, as the upstream binary.
-        std::vector<KeyingInterval> sequence;    ///< Pulses and gaps of --message.
-        double symbolTime{0.0};                  ///< Microseconds; only with MessageType::Symbols.
-        uint32_t repeat{1};                      ///< Default to a single transmission of the sequence.
-        double pause{0.0};                       ///< Microseconds between the repetitions; none by default.
+        std::string message;
+        std::vector<KeyingInterval> sequence;  ///< Keying sequence of the message.
+        double symbolTime{0.0};                ///< Microseconds; only with MessageType::Symbols.
+        uint32_t repeat{1};                    ///< Default to a single transmission of the sequence.
+        double pause{0.0};                     ///< Microseconds between the repetitions; none by default.
     };
 
     /**
