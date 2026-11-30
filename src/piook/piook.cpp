@@ -139,10 +139,10 @@ namespace piook {
                                                         double pause) {
             const auto refuse{[] {
                 throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
-                                         " runs of the DMA chain (one per pulse or gap, one more for every " +
+                                         " runs of the DMA chain (one per pulse or gap, several for one longer than " +
                                          std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
-                                         " microseconds of it); use fewer repetitions, a shorter pause or a "
-                                         "shorter sequence"};
+                                         " microseconds); use fewer repetitions, a shorter pause or a shorter "
+                                         "sequence"};
             }};
 
             // Refused before the repetitions are laid out: a count far beyond the chain would take long to walk.
@@ -240,7 +240,8 @@ namespace piook {
         const char* const repeatEnd{repeatText.data() + repeatText.size()};
         if (const auto [end, error]{std::from_chars(repeatText.data(), repeatEnd, params.repeat)};
             error != std::errc{} || end != repeatEnd || params.repeat == 0) {
-            std::cerr << "[ERROR] --repeat must be a whole decimal number of at least 1!" << std::endl;
+            std::cerr << "[ERROR] --repeat must be a whole decimal number from 1 to "
+                      << std::numeric_limits<uint32_t>::max() << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         if (pauseOption->count() > 0) {
