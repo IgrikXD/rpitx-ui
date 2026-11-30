@@ -70,7 +70,7 @@ namespace piook {
                       "std::atomic<int> must be lock-free for signal-handler access");
 
         /**
-         * @brief Carrier-off samples ahead of the sequence: the pacing of the DMA engine settles in them, so
+         * @brief Carrier-off samples ahead of the transmission: the pacing of the DMA engine settles in them, so
          *        the first pulse has its whole length.
          */
         constexpr uint32_t LEAD_SAMPLES{rpitx::dma::PCM_FIFO_DEPTH};
@@ -78,7 +78,8 @@ namespace piook {
         /**
          * @brief Longest transmission the DMA chain holds, in microseconds.
          */
-        constexpr double MAX_TRANSMISSION_TIME{static_cast<double>(MAX_CHAIN_RUNS) * MAX_RUN_SAMPLES * SAMPLE_TIME_US};
+        constexpr double MAX_TRANSMISSION_TIME_US{static_cast<double>(MAX_CHAIN_RUNS) * MAX_RUN_SAMPLES *
+                                                  SAMPLE_TIME_US};
 
         /**
          * @brief Position of the function of the carrier GPIO in the GPFSEL0 register: three bits per pin.
@@ -98,7 +99,7 @@ namespace piook {
          *
          * ookburst paces every sample with a control block of its own. Here the pacing block of a run writes
          * as many words as the run has samples, so the chain grows with the number of pulses and gaps, not
-         * with the duration of the transmission.
+         * with the duration of the transmission. The chain starts with a run of its own, the lead.
          */
         class RunLengthOokBurst : public ookburst {
         public:
@@ -108,22 +109,26 @@ namespace piook {
              */
             RunLengthOokBurst(uint64_t frequency, const std::vector<KeyingRun>& runs)
                 : ookburst{
-                      frequency, static_cast<float>(SAMPLE_RATE), DMA_CHANNEL, static_cast<uint32_t>(runs.size())} {
+                      frequency, static_cast<float>(SAMPLE_RATE), DMA_CHANNEL, static_cast<uint32_t>(runs.size() + 1)} {
                 // The chain ookburst has built for one sample per run: a block that fills the pacing FIFO, per
                 // sample a block that writes the function of the carrier GPIO and a block that paces it with one
                 // word, then a block that makes the pin an input.
                 const uint32_t otherPins{Originfsel & ~(0b111U << CARRIER_FUNCTION_SHIFT)};
+                const auto setRun{[&](std::size_t index, const KeyingRun& run) {
+                    const uint32_t carrierFunction{run.carrierOn ? fsel_alt0 : fsel_input};
+                    sampletab[index]              = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
+                    cbarray[2 * index + 2].length = sizeof(uint32_t) * run.samples;
+                }};
+                setRun(0, {false, LEAD_SAMPLES});
                 for (std::size_t run{0}; run < runs.size(); ++run) {
-                    const uint32_t carrierFunction{runs[run].carrierOn ? fsel_alt0 : fsel_input};
-                    sampletab[run]              = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
-                    cbarray[2 * run + 2].length = sizeof(uint32_t) * runs[run].samples;
+                    setRun(run + 1, runs[run]);
                 }
             }
         };
 
         /**
-         * @brief Runs of the DMA chain of a transmission: the lead, then sequence sent repeat times with
-         *        pause between the repetitions.
+         * @brief Runs of the DMA chain of a transmission: sequence sent repeat times with pause between the
+         *        repetitions.
          *
          * Every edge is rounded to the nearest sample of the time line of the whole transmission, so the
          * rounding does not add up; a pulse or a gap longer than MAX_RUN_SAMPLES takes several runs.
@@ -136,7 +141,8 @@ namespace piook {
                 throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
                                          " runs of the DMA chain (one per pulse or gap, one more for every " +
                                          std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
-                                         " us of it); use fewer repetitions, a shorter pause or a shorter sequence"};
+                                         " microseconds of it); use fewer repetitions, a shorter pause or a "
+                                         "shorter sequence"};
             }};
 
             // Refused before the repetitions are laid out: a count far beyond the chain would take long to walk.
@@ -144,18 +150,18 @@ namespace piook {
             for (const KeyingInterval& interval: sequence) {
                 transmissionTime += repeat * interval.duration;
             }
-            if (transmissionTime > MAX_TRANSMISSION_TIME) {
+            if (transmissionTime > MAX_TRANSMISSION_TIME_US) {
                 refuse();
             }
 
-            std::vector<KeyingRun> runs{{false, LEAD_SAMPLES}};
+            std::vector<KeyingRun> runs;
             double time{0.0};      // Microseconds from the start of the first repetition.
             uint64_t position{0};  // Samples sent up to time.
             const auto append{[&](bool carrierOn, double duration) {
                 time += duration;
                 const double end{std::round(time / SAMPLE_TIME_US)};
                 for (uint64_t samples{static_cast<uint64_t>(end) - position}; samples > 0;) {
-                    if (runs.back().carrierOn != carrierOn || runs.back().samples == MAX_RUN_SAMPLES) {
+                    if (runs.empty() || runs.back().carrierOn != carrierOn || runs.back().samples == MAX_RUN_SAMPLES) {
                         if (runs.size() == MAX_CHAIN_RUNS) {
                             refuse();
                         }
@@ -222,10 +228,10 @@ namespace piook {
         std::string repeatText{std::to_string(params.repeat)};
         app.add_option("--repeat", repeatText, "Number of times the sequence is sent, " + repeatText + " by default");
         std::string pauseText;
-        const auto* pauseOption{app.add_option(
-            "--pause",
-            pauseText,
-            "Pause between the repetitions in microseconds, none by default: 0 or at least " + shortest)};
+        const auto* pauseOption{
+            app.add_option("--pause",
+                           pauseText,
+                           "Pause between the repetitions in microseconds: 0 (none, default) or at least " + shortest)};
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -234,7 +240,7 @@ namespace piook {
         const char* const repeatEnd{repeatText.data() + repeatText.size()};
         if (const auto [end, error]{std::from_chars(repeatText.data(), repeatEnd, params.repeat)};
             error != std::errc{} || end != repeatEnd || params.repeat == 0) {
-            std::cerr << "[ERROR] --repeat must be a whole number of at least 1!" << std::endl;
+            std::cerr << "[ERROR] --repeat must be a whole decimal number of at least 1!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         if (pauseOption->count() > 0) {
@@ -242,8 +248,8 @@ namespace piook {
             // A pause is none or lasts at least a sample, as a gap of the message does.
             if (pause == std::nullopt || std::signbit(pause.value()) ||
                 (pause.value() > 0.0 && pause.value() < SAMPLE_TIME_US)) {
-                std::cerr << "[ERROR] --pause must be 0 or a number of at least " << shortest << " microseconds!"
-                          << std::endl;
+                std::cerr << "[ERROR] --pause must be 0 or a decimal number of at least " << shortest
+                          << " microseconds!" << std::endl;
                 return rpitx::cli::ParseResult::Error;
             }
             params.pause = pause.value();
@@ -258,8 +264,8 @@ namespace piook {
             }
             const auto symbolTime{parseDuration(symbolTimeText)};
             if (symbolTime == std::nullopt || symbolTime.value() < SAMPLE_TIME_US) {
-                std::cerr << "[ERROR] --symbol-time must be a number of at least " << shortest << " microseconds!"
-                          << std::endl;
+                std::cerr << "[ERROR] --symbol-time must be a decimal number of at least " << shortest
+                          << " microseconds!" << std::endl;
                 return rpitx::cli::ParseResult::Error;
             }
             params.symbolTime = symbolTime.value();
@@ -274,7 +280,7 @@ namespace piook {
             std::cerr << "[ERROR] --message must contain only "
                       << (params.type == MessageType::Symbols
                               ? "1, 0 and white space"
-                              : "durations in microseconds, separated by white space or commas,")
+                              : "decimal durations in microseconds, separated by white space or commas,")
                       << " with --type " << typeName(params.type) << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
@@ -317,9 +323,8 @@ namespace piook {
             for (const KeyingRun& run: runs) {
                 transmissionSamples += run.samples;
             }
-            transmissionSamples -= LEAD_SAMPLES;
 
-            // The durations are printed with all their digits: 1000000, not 1e+06.
+            // The durations are printed with up to 15 digits: 1000000, not 1e+06.
             std::cout << std::setprecision(std::numeric_limits<double>::digits10)
                       << "piook: carrier=" << params.transmissionFrequency << " Hz, type=" << typeName(params.type);
             if (params.type == MessageType::Symbols) {

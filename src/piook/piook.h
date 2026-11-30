@@ -47,7 +47,8 @@ namespace piook {
     inline constexpr uint32_t MAX_RUN_SAMPLES{0xFFFF / sizeof(uint32_t)};
 
     /**
-     * @brief Largest number of runs of the DMA chain, which takes 68 bytes of GPU memory per run (1.1 MB).
+     * @brief Largest number of runs of a transmission; the DMA chain takes 68 bytes of GPU memory per run
+     *        (1.1 MB).
      */
     inline constexpr std::size_t MAX_CHAIN_RUNS{16'384};
 

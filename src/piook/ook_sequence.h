@@ -44,6 +44,7 @@ namespace piook {
     /**
      * @brief Duration in microseconds written as a decimal number, as every duration of the command line is.
      *
+     * @param text Text of one duration.
      * @return Duration, or std::nullopt if text is not one finite number in decimal or scientific notation.
      */
     [[nodiscard]] std::optional<double> parseDuration(std::string_view text);

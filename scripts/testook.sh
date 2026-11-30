@@ -20,9 +20,10 @@ SYMBOL_TIME="${4:-500}"
 REPEAT="${5:-1}"
 PAUSE="${6:-0}"
 
-# A bash array keeps the optional argument properly quoted and only present for a message of symbols.
+# A bash array keeps the optional argument properly quoted and only present for a message of symbols;
+# piook takes the type in any letter case.
 SYMBOL_TIME_FLAG=()
-if [ "$TYPE" = "symbols" ]; then
+if [ "${TYPE,,}" = "symbols" ]; then
   SYMBOL_TIME_FLAG=(--symbol-time "$SYMBOL_TIME")
 fi
 
