@@ -19,12 +19,14 @@ namespace rpitx::dma {
         } else {
             dma.SetFreqAmplitudeSample(0, idleSample, harmonic);
         }
+        fillRingWithSlotZero(dma);
         std::vector<std::complex<float>> lead(PCM_FIFO_DEPTH, idleSample);
         dma.SetIQSamples(lead.data(), lead.size(), harmonic);
     }
 
     void startTransmission(ngfmdmasync& dma, float idleSample) {
         dma.SetFrequencySample(0, idleSample);
+        fillRingWithSlotZero(dma);
         std::vector<float> lead(PCM_FIFO_DEPTH, idleSample);
         dma.SetFrequencySamples(lead.data(), lead.size());
     }
@@ -32,6 +34,7 @@ namespace rpitx::dma {
     void startTransmission(amdmasync& dma, float idleSample) {
         dma.disableclk(CARRIER_GPIO);
         dma.SetAmSample(0, idleSample);
+        fillRingWithSlotZero(dma);
         std::vector<float> lead(PCM_FIFO_DEPTH, idleSample);
         dma.SetAmSamples(lead.data(), lead.size());
     }

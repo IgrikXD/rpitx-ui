@@ -33,13 +33,36 @@ namespace rpitx::dma {
     inline constexpr int CARRIER_GPIO{4};
 
     /**
+     * @brief Copy the sample of ring slot 0 of a DMA engine into every other slot.
+     *
+     * librpitx allocates the sample table of an engine without initialising it and
+     * fills a slot only when a sample is set into it, so an engine that runs ahead of
+     * its input in the first lap of the ring plays what the memory held - typically
+     * the samples of an earlier transmission, for iqdmasync and amdmasync with the
+     * GPIO functions in them. A slot is registerbysample words of sampletab, as the
+     * Set*Sample() methods of librpitx write it.
+     *
+     * @tparam Engine iqdmasync, ngfmdmasync or amdmasync, or any type with their
+     *                sampletab, registerbysample and buffersize.
+     * @param dma     Engine before its start, slot 0 written.
+     */
+    template <typename Engine>
+    void fillRingWithSlotZero(Engine& dma) {
+        const std::size_t slotWords{dma.registerbysample};
+        const std::size_t tableWords{static_cast<std::size_t>(dma.buffersize) * slotWords};
+        for (std::size_t word{slotWords}; word < tableWords; ++word) {
+            dma.sampletab[word] = dma.sampletab[word % slotWords];
+        }
+    }
+
+    /**
      * @brief Prepare an IQ transmission so that its first sample is the first one on the air.
      *
      * The engine plays the PCM_FIFO_DEPTH samples that fill its empty pacing FIFO
      * back to back, starting with ring slot 0, which librpitx never writes before
      * the start; slot 0 and one FIFO depth of lead get the idle sample, so the
      * first sample of the transmission is the first one held for a whole sample
-     * period.
+     * period. Every other slot of the ring gets it as well (fillRingWithSlotZero()).
      * The engine rewrites the function of the carrier GPIO with every sample, so
      * the carrier that the constructor switched on is switched off here and
      * returns with the first carrier-on sample.
@@ -53,7 +76,7 @@ namespace rpitx::dma {
     /**
      * @brief Prepare an FM transmission so that its first sample is the first one on the air.
      *
-     * Slot 0 and the start-up burst are handled as for iqdmasync. The engine writes
+     * Slot 0, the ring and the start-up burst are handled as for iqdmasync. The engine writes
      * only the PLL fraction, so the carrier stays on from the constructor: a zero
      * deviation keeps it unmodulated, which is silence in FM.
      *
@@ -65,7 +88,7 @@ namespace rpitx::dma {
     /**
      * @brief Prepare an AM transmission so that its first sample is the first one on the air.
      *
-     * Slot 0, the start-up burst and the carrier are handled as for iqdmasync.
+     * Slot 0, the ring, the start-up burst and the carrier are handled as for iqdmasync.
      *
      * @param dma        amdmasync engine before its first sample.
      * @param idleSample Envelope of the lead (the unmodulated carrier level for AM).
