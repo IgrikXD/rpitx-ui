@@ -9,8 +9,9 @@
 # ----------------------------------------------------------
 # Provides the start and the stop of a librpitx DMA transmission: the first
 # sample is the first one on the air instead of being lost in the start-up
-# burst of the engine, and when the input has ended the samples still queued
-# in the ring are played before the engine stops instead of being cut.
+# burst of the engine, every slot of the ring holds the idle sample until the
+# input reaches it, and when the input has ended the samples still queued in
+# the ring are played before the engine stops instead of being cut.
 # ----------------------------------------------------------
 add_library(rpitx_dma_utils STATIC
     dma_transmission.cpp
