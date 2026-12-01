@@ -186,6 +186,18 @@ target_link_libraries(pirtty
         librpitx::librpitx
 )
 
+# --- pisendiq (IQ samples -> librpitx iqdmasync, self-contained) ---
+add_executable(pisendiq pisendiq/pisendiq.cpp)
+target_link_libraries(pisendiq
+    PRIVATE
+        rpitx_audio_utils
+        rpitx_cli_utils
+        rpitx_clock_utils
+        rpitx_dma_utils
+        rpitx_realtime_utils
+        librpitx::librpitx
+)
+
 # --- pispectrumpaint (PGM picture -> librpitx iqdmasync, self-contained) ---
 add_executable(pispectrumpaint pispectrumpaint/pispectrumpaint.cpp)
 target_link_libraries(pispectrumpaint
@@ -233,10 +245,6 @@ target_link_libraries(pisstv
 add_executable(pitune pitune/pitune.cpp)
 target_link_libraries(pitune PRIVATE rpitx_cli_utils rpitx_clock_utils rpitx_realtime_utils librpitx::librpitx)
 
-# --- sendiq ---
-add_executable(sendiq sendiq.cpp)
-target_link_libraries(sendiq PRIVATE librpitx::librpitx)
-
 # ----------------------------------------------------------
 # Optional targets (not used by easytest.sh directly)
 # ----------------------------------------------------------
@@ -258,11 +266,6 @@ if(BUILD_OPTIONAL_TARGETS)
     add_executable(pift8 pift8/pift8.cpp)
     target_compile_options(pift8 PRIVATE -Wno-write-strings)
     target_link_libraries(pift8 PRIVATE ft8::ft8 librpitx::librpitx)
-
-    # --- rpitx (v1 compat) ---
-    add_executable(rpitx rpitxv1/rpitx.cpp)
-    target_compile_options(rpitx PRIVATE -Wno-write-strings)
-    target_link_libraries(rpitx PRIVATE librpitx::librpitx)
 else()
     message(STATUS "Optional targets build disabled - skipping targets not used by easytest.sh")
 endif()
@@ -273,11 +276,11 @@ endif()
 # Install required targets
 set(INSTALL_TARGETS
     piam pichirp pifmrds pifoxhunt pifsq pimorse pinfm piook piopera
-    pipocsag pirfgen pirtty pispectrumpaint pissb pisstv pitune sendiq
+    pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
 )
 
 # Install optional targets if they were built successfully
-foreach(OPTIONAL_TARGET dvbrf pift8 rpitx)
+foreach(OPTIONAL_TARGET dvbrf pift8)
     if(TARGET ${OPTIONAL_TARGET})
         list(APPEND INSTALL_TARGETS ${OPTIONAL_TARGET})
     endif()
