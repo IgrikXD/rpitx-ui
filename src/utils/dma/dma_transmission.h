@@ -48,10 +48,16 @@ namespace rpitx::dma {
      */
     template <typename Engine>
     void fillRingWithSlotZero(Engine& dma) {
+        // The table is uncached device memory: one aligned word per access, and slot 0 is read once.
+        volatile uint32_t* const table{dma.sampletab};
         const std::size_t slotWords{dma.registerbysample};
         const std::size_t tableWords{static_cast<std::size_t>(dma.buffersize) * slotWords};
+        std::vector<uint32_t> slotZero(slotWords);
+        for (std::size_t word{0}; word < slotWords; ++word) {
+            slotZero[word] = table[word];
+        }
         for (std::size_t word{slotWords}; word < tableWords; ++word) {
-            dma.sampletab[word] = dma.sampletab[word % slotWords];
+            table[word] = slotZero[word % slotWords];
         }
     }
 
