@@ -1,6 +1,6 @@
 /**
  * @file test_dma_transmission.cpp
- * @brief Unit tests for the drain tail queued before a librpitx DMA engine stops.
+ * @brief Unit tests for the ring fill at the start and the drain tail at the end of a librpitx DMA transmission.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 10.11.2026
@@ -23,6 +23,7 @@
 #include "dma_transmission.h"
 
 namespace {
+    using rpitx::dma::fillRingWithSlotZero;
     using rpitx::dma::queueDrainTail;
 
     /**
@@ -117,3 +118,80 @@ TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     EXPECT_EQ(pushes, expectedPushes);
     EXPECT_TRUE(allCarrierOff);
 }
+
+namespace {
+    /**
+     * @brief Sample table of a DMA engine with the members fillRingWithSlotZero() uses, named as librpitx names them.
+     */
+    struct FakeRingEngine {
+        uint32_t buffersize;
+        uint32_t registerbysample;
+        uint32_t* sampletab;
+    };
+
+    struct RingFillTestCase {
+        std::string_view name;
+        uint32_t buffersize;
+        uint32_t registerbysample;
+    };
+
+    /**
+     * @brief Render a RingFillTestCase as its name and slot layout for gtest listings and failure messages.
+     */
+    void PrintTo(const RingFillTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {buffersize=" << testCase.buffersize
+            << ", registerbysample=" << testCase.registerbysample << "}";
+    }
+
+    /**
+     * @brief The slot layouts of the three engines - ngfmdmasync writes one word per sample, amdmasync two and
+     *        iqdmasync three - with ring sizes the transmitters are built with.
+     */
+    std::vector<RingFillTestCase> makeRingFillTestCases() {
+        return {
+            RingFillTestCase{"FmEngine", 8192, 1},
+            RingFillTestCase{"AmEngine", 8192, 2},
+            RingFillTestCase{"IqEngine", 1024, 3},
+        };
+    }
+
+    /**
+     * @brief What a slot holds before anything is written into it, and the memory behind the table.
+     */
+    constexpr uint32_t UNWRITTEN_WORD{0xDEADBEEF};
+}  // namespace
+
+class RingFillTest : public ::testing::TestWithParam<RingFillTestCase> {};
+
+/**
+ * @brief Every slot holds the words of slot 0 afterwards, and the memory behind the ring is left alone.
+ *
+ * The words of slot 0 differ from each other, so a fill that copied one word into a whole slot, shifted the
+ * slots or stopped short of the last one fails the comparison.
+ */
+TEST_P(RingFillTest, CopiesSlotZeroIntoEverySlot) {
+    const auto& testCase{GetParam()};
+    const std::size_t slotWords{testCase.registerbysample};
+    const std::size_t tableWords{static_cast<std::size_t>(testCase.buffersize) * slotWords};
+    std::vector<uint32_t> memory(tableWords + slotWords, UNWRITTEN_WORD);
+    for (std::size_t word{0}; word < slotWords; ++word) {
+        memory[word] = 0x5A000000U + static_cast<uint32_t>(word) + 1U;
+    }
+    const std::vector<uint32_t> slotZero(memory.begin(), memory.begin() + static_cast<std::ptrdiff_t>(slotWords));
+    FakeRingEngine engine{
+        .buffersize = testCase.buffersize, .registerbysample = testCase.registerbysample, .sampletab = memory.data()};
+
+    fillRingWithSlotZero(engine);
+
+    for (std::size_t word{0}; word < tableWords; ++word) {
+        ASSERT_EQ(memory[word], slotZero[word % slotWords]) << "word " << word;
+    }
+    for (std::size_t word{tableWords}; word < memory.size(); ++word) {
+        EXPECT_EQ(memory[word], UNWRITTEN_WORD) << "word " << word << " behind the ring";
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(EngineLayouts, RingFillTest, ::testing::ValuesIn(makeRingFillTestCases()),
+                         [](const ::testing::TestParamInfo<RingFillTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
