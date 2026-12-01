@@ -332,3 +332,97 @@ INSTANTIATE_TEST_SUITE_P(CarrierDistances, PllStepFeedbackIntegerStepTest,
                          [](const ::testing::TestParamInfo<IntegerStepTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief A constant tone below the carrier is delivered exactly on average.
+ *
+ * With a lowest deviation of -2300 Hz the feedback follows a -1200 Hz tone as it follows one above the
+ * carrier: the mean of 480 samples is within 0.054 Hz of the tone and no sample is a step or more away.
+ * A feedback without a lowest deviation would request 0 Hz for every sample.
+ */
+TEST(PllStepFeedbackTest, DeliversADeviationBelowTheCarrierOnAverage) {
+    constexpr float tone{-1'200.0F};
+    FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ};
+    const double stepHz{carrierStepHz(fakeClock)};
+    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+    std::vector<float> samples(TONE_SAMPLES, tone);
+
+    pllStepFeedback.apply(samples);
+
+    EXPECT_NEAR(meanDeliveredDeviation(fakeClock, samples),
+                static_cast<double>(tone),
+                stepHz / static_cast<double>(TONE_SAMPLES));
+    for (const float sample: samples) {
+        EXPECT_LT(std::abs(deliveredDeviation(fakeClock, sample) - static_cast<double>(tone)), stepHz);
+    }
+}
+
+namespace {
+    struct LowerIntegerStepTestCase {
+        std::string_view name;
+        double stepBelowCarrier;  ///< Distance from the carrier down to the next integer step, in Hz.
+        bool expectedAccepted;
+    };
+
+    /**
+     * @brief Render a LowerIntegerStepTestCase as its name, the distance to the integer step and the expected
+     *        outcome for gtest listings and failure messages.
+     */
+    void PrintTo(const LowerIntegerStepTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {stepBelowCarrier=" << testCase.stepBelowCarrier
+            << ", expectedAccepted=" << testCase.expectedAccepted << "}";
+    }
+
+    /**
+     * @brief Carriers at different distances above an integer step of the multiplier, for deviations of
+     *        -2300 Hz to 2300 Hz: the reserve below the lowest deviation is that above the highest one,
+     *        2300 Hz + 52 Hz.
+     */
+    std::vector<LowerIntegerStepTestCase> makeLowerIntegerStepTestCases() {
+        return {
+            LowerIntegerStepTestCase{"StepInsideTheDeviations", 1'000.0, false},
+            LowerIntegerStepTestCase{"StepInsideTheReserve", 2'340.0, false},
+            LowerIntegerStepTestCase{"StepBehindTheReserve", 2'360.0, true},
+        };
+    }
+}  // namespace
+
+class PllStepFeedbackLowerIntegerStepTest : public ::testing::TestWithParam<LowerIntegerStepTestCase> {};
+
+/**
+ * @brief Deviations below the carrier are refused exactly when a request could cross the integer step below it.
+ *
+ * The diagnostic names both ends of the range. An accepted carrier delivers the lowest deviation - the
+ * one that comes closest to the step - within one step of it on every sample.
+ */
+TEST_P(PllStepFeedbackLowerIntegerStepTest, RefusesACarrierWhoseDeviationsCrossTheStepBelowIt) {
+    const auto& testCase{GetParam()};
+    FakeClock fakeClock{.carrier = INTEGER_STEP_CARRIER_HZ + testCase.stepBelowCarrier};
+
+    if (testCase.expectedAccepted == false) {
+        try {
+            PllStepFeedback<FakeClock>{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+            FAIL() << "the carrier was accepted";
+        } catch (const std::runtime_error& error) {
+            EXPECT_NE(std::string{error.what()}.find("a frequency deviation of -2300 to 2300 Hz crosses an integer "
+                                                     "step of the PLL multiplier"),
+                      std::string::npos)
+                << error.what();
+        }
+        return;
+    }
+
+    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+    std::vector<float> samples(TONE_SAMPLES, -MAX_DEVIATION_HZ);
+    pllStepFeedback.apply(samples);
+    for (const float sample: samples) {
+        EXPECT_LT(std::abs(deliveredDeviation(fakeClock, sample) + static_cast<double>(MAX_DEVIATION_HZ)),
+                  carrierStepHz(fakeClock));
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(CarrierDistances, PllStepFeedbackLowerIntegerStepTest,
+                         ::testing::ValuesIn(makeLowerIntegerStepTestCases()),
+                         [](const ::testing::TestParamInfo<LowerIntegerStepTestCase>& info) {
+                             return std::string{info.param.name};
+                         });

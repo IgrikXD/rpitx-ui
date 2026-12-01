@@ -12,8 +12,8 @@
 # before the transmitter engine is constructed, a modulated band that
 # crosses an integer step of the PLL multiplier is refused before the first
 # sample, the transmitters that program the PLL themselves get its divider
-# chosen for the whole modulated band, and the frequency samples of an FM
-# engine are delivered finer than the frequency step of the PLL
+# chosen for the whole modulated band, and the frequency samples of an FM or
+# IQ engine are delivered finer than the frequency step of the PLL
 # (PllStepFeedback, header-only).
 # ----------------------------------------------------------
 add_library(rpitx_clock_utils STATIC
