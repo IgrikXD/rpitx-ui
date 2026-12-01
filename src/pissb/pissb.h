@@ -66,31 +66,19 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief PLL proportional-gain exponent for iqdmasync::SetPLLMasterLoop.
-     *
-     * Controls how aggressively the GPCLK PLL servo reacts to the
-     * instantaneous phase error of the DMA-driven IQ stream. Larger
-     * values tighten short-term tracking but raise close-in phase noise.
+     * @brief Integral gain setting of the loop filter of the carrier PLL (KI), that of upstream sendiq.
      */
-    inline constexpr int PLL_PROPORTIONAL_GAIN{3};
+    inline constexpr int PLL_LOOP_KI{3};
 
     /**
-     * @brief PLL integral-gain exponent for iqdmasync::SetPLLMasterLoop.
-     *
-     * Sets the strength of the long-term error accumulator that removes
-     * residual frequency offset between the requested carrier and the
-     * actual GPCLK output.
+     * @brief Proportional gain setting of the loop filter of the carrier PLL (KP), that of upstream sendiq.
      */
-    inline constexpr int PLL_INTEGRAL_GAIN{4};
+    inline constexpr int PLL_LOOP_KP{4};
 
     /**
-     * @brief PLL fractional-divider trim for iqdmasync::SetPLLMasterLoop.
-     *
-     * Optional offset applied to the PLL fractional divider. Zero keeps
-     * the divider at its nominal value computed from the requested
-     * transmission frequency.
+     * @brief Third loop setting clkgpio::SetPLLMasterLoop takes (KA), that of upstream sendiq.
      */
-    inline constexpr int PLL_FRACTIONAL_DIVIDER{0};
+    inline constexpr int PLL_LOOP_KA{0};
 
     /**
      * @brief SSB parameters extracted from argv.
