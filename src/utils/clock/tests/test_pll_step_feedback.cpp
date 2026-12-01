@@ -357,6 +357,85 @@ TEST(PllStepFeedbackTest, DeliversADeviationBelowTheCarrierOnAverage) {
     }
 }
 
+/**
+ * @brief A corrected clock is asked for less than the lowest deviation, inside the validated range.
+ *
+ * The mirror of the test above it: a -600 kHz tone is requested 119 Hz - 4.6 steps - below itself, beyond
+ * the two steps the constructor keeps below the lowest deviation and within them plus the 200 ppm it keeps
+ * as well. A lowest request without the clock correction would hold every request two steps below the tone.
+ */
+TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheValidatedRange) {
+    FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = CLOCK_CORRECTION_PPM};
+    const double stepHz{carrierStepHz(fakeClock)};
+    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ};
+    std::vector<float> samples(TONE_SAMPLES, -WIDE_DEVIATION_HZ);
+
+    pllStepFeedback.apply(samples);
+
+    const double lowestRequest{*std::ranges::min_element(samples)};
+    EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - 4.0 * stepHz);
+    EXPECT_GT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION) - 2.0 * stepHz);
+}
+
+/**
+ * @brief A carrier is refused when only the clock correction carries a request behind the integer step below it.
+ *
+ * The integer step lies four steps below the lowest deviation: outside the two steps the constructor
+ * keeps below it, inside the 119 Hz the corrected clock is asked for below a -600 kHz tone.
+ */
+TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches) {
+    constexpr double stepsBelowDeviation{4.0};
+    FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
+    fakeClock.carrier =
+        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + stepsBelowDeviation * carrierStepHz(fakeClock);
+
+    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}), std::runtime_error);
+}
+
+/**
+ * @brief The narrow side of uneven deviations is requested with the clock correction of the wide side.
+ *
+ * Deviations of -600 kHz to 1 kHz on a clock corrected the other way: a sample of -600 kHz leaves 119 Hz
+ * behind, so the 1 kHz sample that follows it is requested 4.6 steps above itself - beyond the two steps
+ * and the 0.2 Hz of its own correction, within the two steps and the correction of the wide side.
+ */
+TEST(PllStepFeedbackTest, KeepsTheRequestsOfUnevenDeviationsInTheValidatedRange) {
+    constexpr float narrowDeviation{1'000.0F};
+    FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
+    const double stepHz{carrierStepHz(fakeClock)};
+    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, narrowDeviation, -WIDE_DEVIATION_HZ};
+    std::vector<float> samples(TONE_SAMPLES);
+    for (std::size_t i{0}; i < samples.size(); ++i) {
+        samples[i] = i % 2 == 0 ? -WIDE_DEVIATION_HZ : narrowDeviation;
+    }
+
+    pllStepFeedback.apply(samples);
+
+    const double highestRequest{*std::ranges::max_element(samples)};
+    EXPECT_GT(highestRequest, static_cast<double>(narrowDeviation) * (1.0 + MAX_CLOCK_CORRECTION) + 2.0 * stepHz);
+    EXPECT_LT(highestRequest,
+              static_cast<double>(narrowDeviation) + static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION +
+                  2.0 * stepHz);
+}
+
+/**
+ * @brief A carrier is refused when the clock correction of the wide side carries a request behind the step.
+ *
+ * The integer step lies four steps above the 1 kHz of the narrow side: outside the two steps and the
+ * correction of that side, inside the 119 Hz a sample of -600 kHz leaves behind.
+ */
+TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheCorrectionOfTheWideSideReaches) {
+    constexpr float narrowDeviation{1'000.0F};
+    constexpr double stepsAboveDeviation{4.0};
+    FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
+    fakeClock.carrier =
+        integerStep - static_cast<double>(narrowDeviation) - stepsAboveDeviation * carrierStepHz(fakeClock);
+
+    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, narrowDeviation, -WIDE_DEVIATION_HZ}), std::runtime_error);
+}
+
 namespace {
     struct LowerIntegerStepTestCase {
         std::string_view name;

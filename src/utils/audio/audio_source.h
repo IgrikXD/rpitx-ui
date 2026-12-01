@@ -83,7 +83,8 @@ namespace rpitx::audio {
          * less than dst.size() indicates either a clean end-of-stream or a fatal
          * source error; distinguish via error(). A fatal error may be reported
          * after a positive short read if the backend returned partial data before
-         * surfacing the failure. Output samples are finite and clamped to [-1, 1].
+         * surfacing the failure. Output samples are finite, and clamped to
+         * [-1, 1] unless the source was opened without the clamp.
          *
          * Implementations must throw std::invalid_argument when dst is empty or
          * its size is not a whole multiple of channels: a contract violation is

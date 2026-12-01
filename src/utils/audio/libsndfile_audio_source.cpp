@@ -27,11 +27,11 @@
 
 namespace rpitx::audio {
     namespace {
-        [[nodiscard]] float sanitizeDecodedSample(float sample) noexcept {
+        [[nodiscard]] float sanitizeDecodedSample(float sample, bool clamp) noexcept {
             if (std::isfinite(sample) == false) {
                 return 0.0F;
             }
-            return std::clamp(sample, -1.0F, 1.0F);
+            return clamp ? std::clamp(sample, -1.0F, 1.0F) : sample;
         }
 
         /**
@@ -118,12 +118,15 @@ namespace rpitx::audio {
              * @param handle      Open backend handle (must be non-null).
              * @param info        Format metadata populated by the backend.
              * @param seekable    Whether the source can seek back to the start.
+             * @param clamp       Whether read() clamps the samples to [-1, 1].
              * @param description Human-readable format description.
              */
-            LibsndfileAudioSource(SNDFILE* handle, const SF_INFO& info, bool seekable, std::string description)
+            LibsndfileAudioSource(SNDFILE* handle, const SF_INFO& info, bool seekable, bool clamp,
+                                  std::string description)
                 : handle_{handle},
                   format_{.channels = info.channels, .sampleRate = info.samplerate},
                   seekable_{seekable},
+                  clamp_{clamp},
                   description_{std::move(description)} {
                 // makeFileAudioSource is the only construction site and rejects a
                 // null handle before reaching this point, so no defensive runtime
@@ -157,9 +160,9 @@ namespace rpitx::audio {
              * @brief Read interleaved float samples into dst.
              *
              * dst.size() must be a multiple of format().channels. Samples returned
-             * by the backend are clamped to [-1, 1], and non-finite samples are
-             * replaced with silence. A fatal read or decoder error makes error()
-             * sticky.
+             * by the backend are clamped to [-1, 1] unless the source was opened
+             * without the clamp, and non-finite samples are replaced with silence.
+             * A fatal read or decoder error makes error() sticky.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -199,7 +202,7 @@ namespace rpitx::audio {
 
                 const std::size_t samplesRead{static_cast<std::size_t>(framesRead) * channels};
                 for (float& sample: dst.first(samplesRead)) {
-                    sample = sanitizeDecodedSample(sample);
+                    sample = sanitizeDecodedSample(sample, clamp_);
                 }
                 return samplesRead;
             }
@@ -238,28 +241,28 @@ namespace rpitx::audio {
             SNDFILE* handle_;
             AudioFormat format_;
             bool seekable_;
+            bool clamp_;
             bool error_{false};
             std::string description_;
         };
     }  // namespace
 
-    std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path,
-                                                     const std::optional<RawAudioFormat>& rawFormat) {
-        SF_INFO info{openInfo(rawFormat)};
+    std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path, const AudioSourceOptions& options) {
+        SF_INFO info{openInfo(options.rawFormat)};
         std::unique_ptr<SNDFILE, decltype(&sf_close)> handle{sf_open(path.c_str(), SFM_READ, &info), sf_close};
         if (handle == nullptr) {
             std::cerr << "[ERROR] Failed to open audio file '" << path << "': " << sf_strerror(nullptr) << std::endl;
             return nullptr;
         }
 
-        auto source{
-            std::make_unique<LibsndfileAudioSource>(handle.get(), info, info.seekable != 0, formatDescription(info))};
+        auto source{std::make_unique<LibsndfileAudioSource>(
+            handle.get(), info, info.seekable != 0, options.clamp, formatDescription(info))};
         handle.release();
         return source;
     }
 
-    std::unique_ptr<AudioSource> makeStdinAudioSource(const std::optional<RawAudioFormat>& rawFormat) {
-        SF_INFO info{openInfo(rawFormat)};
+    std::unique_ptr<AudioSource> makeStdinAudioSource(const AudioSourceOptions& options) {
+        SF_INFO info{openInfo(options.rawFormat)};
         // close_desc = SF_FALSE: stdin is owned by the runtime, libsndfile must
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
@@ -276,17 +279,17 @@ namespace rpitx::audio {
         // stream lets validateLoopSupport() reject --loop with a single,
         // consistent diagnostic instead of one that depends on how stdin was
         // wired up at the shell.
-        auto source{
-            std::make_unique<LibsndfileAudioSource>(handle.get(), info, false, "stdin / " + formatDescription(info))};
+        auto source{std::make_unique<LibsndfileAudioSource>(
+            handle.get(), info, false, options.clamp, "stdin / " + formatDescription(info))};
         handle.release();
         return source;
     }
 
     std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path,
-                                                 const std::optional<RawAudioFormat>& rawFormat) {
+                                                 const AudioSourceOptions& options) {
         if (useStdin) {
-            return makeStdinAudioSource(rawFormat);
+            return makeStdinAudioSource(options);
         }
-        return makeFileAudioSource(path, rawFormat);
+        return makeFileAudioSource(path, options);
     }
 }  // namespace rpitx::audio

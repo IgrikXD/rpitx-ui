@@ -13,7 +13,7 @@
  * @note Usage: pisendiq --freq <Hz> (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64] [--sample-rate <Hz>]
  *               [--gain <dB>] [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the 0 Hz of the IQ samples
- *   - --iq           Path to the IQ file
+ *   - --iq           Path to the IQ file (a regular file; a pipe or a device goes through --stdin)
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
  *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
@@ -42,9 +42,11 @@
 #include <complex>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
 
 #include "audio_pipeline.h"
@@ -107,7 +109,8 @@ namespace pisendiq {
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "IQ input source (exactly one is required)")};
-        inputGroup->add_option("--iq", params.iqPath, "Input IQ file path");
+        inputGroup->add_option(
+            "--iq", params.iqPath, "Input IQ file path (a regular file; a pipe or a device is read through --stdin)");
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -135,8 +138,8 @@ namespace pisendiq {
                 ->check(CLI::Range(MIN_INPUT_RATE, MAX_INPUT_RATE))};
         app.add_option("--gain",
                        params.gain,
-                       "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale drives the output "
-                       "at full strength, one below 1/16 of it switches the carrier off)");
+                       "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives "
+                       "the output at full strength, one below 1/16 of full scale switches the carrier off)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -145,6 +148,14 @@ namespace pisendiq {
         // --loop rewinds the input at EOF, which stdin cannot do.
         if (params.useStdin && params.loop) {
             std::cerr << "[ERROR] --loop is unsupported with --stdin." << std::endl;
+            return rpitx::cli::ParseResult::Error;
+        }
+
+        // Only a read of stdin is ended by a stop signal while it waits for its producer.
+        std::error_code statusError;
+        if (const auto inputStatus{std::filesystem::status(params.iqPath, statusError)};
+            std::filesystem::exists(inputStatus) && std::filesystem::is_regular_file(inputStatus) == false) {
+            std::cerr << "[ERROR] --iq takes a regular file; read a pipe or a device through --stdin." << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -194,7 +205,9 @@ namespace pisendiq {
                                                      .channels     = IQ_CHANNELS,
                                                      .sampleRate   = params.sampleRate};
         }
-        auto source{rpitx::audio::makeAudioSource(params.useStdin, params.iqPath, rawFormat)};
+        // No clamp of I and Q: the converter limits the magnitude of a sample above full scale and keeps its phase.
+        auto source{
+            rpitx::audio::makeAudioSource(params.useStdin, params.iqPath, {.rawFormat = rawFormat, .clamp = false})};
         if (source == nullptr) {
             return 1;
         }
@@ -260,13 +273,16 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
-            // A block of carrier-off samples: at the higher rates the pacing FIFO of the engine takes more
-            // samples to fill than the lead of startTransmission has.
-            dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
+            // A ring of carrier-off samples: the pacing FIFO of the engine fills behind the lead of
+            // startTransmission, and an engine that outruns a live input plays no slot that was never written.
+            for (int block{0}; block < DMA_FIFO_BLOCKS && running.load(std::memory_order_relaxed) != 0; ++block) {
+                dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
+            }
 
             while (running.load(std::memory_order_relaxed)) {
                 const auto status{iq.read(iqBuf)};
-                if (status == rpitx::audio::AudioPipelineStatus::End) {
+                // A stop request may have ended a read that waited for its producer.
+                if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
@@ -293,11 +309,12 @@ namespace pisendiq {
             const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
             rpitx::dma::stopTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, inputEnded);
 
-            if (inputEnded && converter.peak() < CARRIER_ON_MAGNITUDE) {
-                std::cerr << "[WARNING] pisendiq: the input peaked at " << decibels(converter.peak())
-                          << " dBFS, below the " << decibels(CARRIER_ON_MAGNITUDE)
-                          << " dBFS that key the carrier: nothing was transmitted; raise the level with --gain."
-                          << std::endl;
+            if (inputEnded && converter.peak() == 0.0F) {
+                std::cerr << "[WARNING] pisendiq: nothing was transmitted: the input holds no signal." << std::endl;
+            } else if (inputEnded && converter.peak() < CARRIER_ON_MAGNITUDE) {
+                std::cerr << "[WARNING] pisendiq: nothing was transmitted: the samples peaked at "
+                          << decibels(converter.peak()) << " dBFS, gain included, below the "
+                          << decibels(CARRIER_ON_MAGNITUDE) << " dBFS that key the carrier (see --gain)." << std::endl;
             }
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pisendiq: " << e.what() << std::endl;

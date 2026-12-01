@@ -748,12 +748,12 @@ TEST(AudioPipelineReadTest, LoopModeReplaysContent) {
  * in front of a seam with the first 32 of the source and go on behind them, a loop 32 frames short.
  */
 TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
-    constexpr std::size_t kSourceFrames{100};
-    constexpr std::size_t kBlockFrames{64};
-    constexpr std::size_t kIterations{5};
-    std::vector<float> samples(kSourceFrames);
-    for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
-        samples[frame] = static_cast<float>(frame) / static_cast<float>(kSourceFrames);
+    constexpr std::size_t sourceFrames{100};
+    constexpr std::size_t blockFrames{64};
+    constexpr std::size_t iterations{5};
+    std::vector<float> samples(sourceFrames);
+    for (std::size_t frame{0}; frame < sourceFrames; ++frame) {
+        samples[frame] = static_cast<float>(frame) / static_cast<float>(sourceFrames);
     }
     const std::vector<float> referenceSamples{samples};
     FakeAudioSource source{AudioFormat{
@@ -766,16 +766,16 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
                            AudioPipelineConfig{
                                .loop               = true,
                                .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = kBlockFrames,
+                               .targetOutputFrames = blockFrames,
                                .channelMode        = AudioChannelMode::Mono,
                                .loopCrossfade      = false,
                            });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
-    for (std::size_t blockIdx{0}; blockIdx < kIterations; ++blockIdx) {
+    for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
         ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
-        for (std::size_t i{0}; i < kBlockFrames; ++i) {
-            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * kBlockFrames + i) % kSourceFrames])
+        for (std::size_t i{0}; i < blockFrames; ++i) {
+            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * blockFrames + i) % sourceFrames])
                 << "block " << blockIdx << ", sample " << i;
         }
     }
