@@ -76,7 +76,7 @@ namespace pissb {
     inline constexpr int PLL_LOOP_KP{4};
 
     /**
-     * @brief Third loop setting clkgpio::SetPLLMasterLoop takes (KA), that of upstream sendiq.
+     * @brief Ka argument of clkgpio::SetPLLMasterLoop (bits 7 - 9 of A2W_PLLC_ANA1), that of upstream sendiq.
      */
     inline constexpr int PLL_LOOP_KA{0};
 
