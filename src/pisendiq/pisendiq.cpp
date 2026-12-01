@@ -74,8 +74,10 @@ namespace pisendiq {
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
 
-        static_assert(MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR > rpitx::dma::PCM_FIFO_DEPTH,
-                      "the DMA sample buffer of the lowest rate must hold the lead of the transmission");
+        static_assert(rpitx::dma::PCM_FIFO_DEPTH + MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / DMA_FIFO_BLOCKS <=
+                          MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / 4,
+                      "the lead and the block of carrier-off samples must end within the quarter of the DMA sample "
+                      "buffer that starts the engine");
 
         /**
          * @brief Level of a magnitude in dB relative to full scale, rounded to a tenth.

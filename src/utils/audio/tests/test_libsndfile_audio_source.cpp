@@ -415,14 +415,19 @@ INSTANTIATE_TEST_SUITE_P(SampleFormats, MakeFileAudioSourceRawTest, ::testing::V
 
 namespace {
     /**
-     * @brief Samples of the over-range fixture, two stereo frames: beyond full scale to either side, not a
-     *        number, and inside the range.
+     * @brief Samples of the over-range fixture, three stereo frames: beyond full scale to either side, not a
+     *        number, inside the range, and infinite to either side.
      */
-    constexpr std::array<float, 4> OVER_RANGE_SAMPLES{2.5F, -3.0F, std::numeric_limits<float>::quiet_NaN(), 0.5F};
+    constexpr std::array<float, 6> OVER_RANGE_SAMPLES{2.5F,
+                                                      -3.0F,
+                                                      std::numeric_limits<float>::quiet_NaN(),
+                                                      0.5F,
+                                                      std::numeric_limits<float>::infinity(),
+                                                      -std::numeric_limits<float>::infinity()};
 }  // namespace
 
 /**
- * @brief Float samples beyond full scale are handed on as stored, a sample that is not a number as silence.
+ * @brief Float samples beyond full scale are handed on as stored, a sample that is not finite as silence.
  *
  * AudioPipeline clamps the samples for the consumers that need full scale, while one that limits the
  * magnitude of an IQ pair itself keeps its phase only when the source leaves 2.5 and -3 as they are.
@@ -439,7 +444,7 @@ TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
     const auto samplesRead{audioSource->read(decodedSamples)};
 
     EXPECT_EQ(samplesRead, decodedSamples.size());
-    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F}));
+    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F, 0.0F, 0.0F}));
 }
 
 /**

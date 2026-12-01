@@ -86,7 +86,7 @@ namespace pisendiq {
     inline constexpr int PLL_LOOP_KP{4};
 
     /**
-     * @brief Third loop setting clkgpio::SetPLLMasterLoop takes (KA), that of the upstream binary.
+     * @brief Ka argument of clkgpio::SetPLLMasterLoop (bits 7 - 9 of A2W_PLLC_ANA1), that of the upstream binary.
      */
     inline constexpr int PLL_LOOP_KA{0};
 

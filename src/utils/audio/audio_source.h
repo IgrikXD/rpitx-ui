@@ -36,7 +36,8 @@ namespace rpitx::audio {
      * Concrete implementations wrap a backing decoder (libsndfile for files).
      * Output is always interleaved float normalized to full scale [-1.0, 1.0]
      * regardless of on-disk format, so consumers do not have to branch on
-     * int16 / int24 / float / etc.; a float encoding may hold samples beyond it.
+     * int16 / int24 / float / etc.; a float encoding or a lossy codec (Vorbis,
+     * Opus) may deliver samples beyond it.
      *
      * Loop semantics live in the consumer, not in the source: when read() returns
      * 0 the caller distinguishes EOF from a fatal error via error() and decides
@@ -85,7 +86,7 @@ namespace rpitx::audio {
          * source error; distinguish via error(). A fatal error may be reported
          * after a positive short read if the backend returned partial data before
          * surfacing the failure. Output samples are finite; those of a float
-         * encoding may lie beyond full scale.
+         * encoding or a lossy codec may lie beyond full scale.
          *
          * Implementations must throw std::invalid_argument when dst is empty or
          * its size is not a whole multiple of channels: a contract violation is

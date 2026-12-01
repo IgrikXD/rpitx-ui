@@ -44,9 +44,9 @@ namespace rpitx::audio {
      * Accepts any format libsndfile is built with: WAV / AIFF / FLAC / OGG /
      * Opus / etc. Output samples are finite floats normalized to full scale
      * regardless of on-disk encoding (PCM_16, PCM_24, FLOAT, ...); a float
-     * encoding may hold samples beyond it. Rewind support is taken from
-     * libsndfile metadata, so regular files can loop while FIFO / device paths
-     * fail loop validation.
+     * encoding or a lossy codec (Vorbis, Opus) may deliver samples beyond it.
+     * Rewind support is taken from libsndfile metadata, so regular files can
+     * loop while FIFO / device paths fail loop validation.
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
