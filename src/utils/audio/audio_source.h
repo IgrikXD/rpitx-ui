@@ -23,7 +23,7 @@ namespace rpitx::audio {
      * sizing and mono / stereo branching, sampleRate drives resampler
      * configuration. Bit depth and subtype (PCM_16, PCM_24, FLOAT, ...) are
      * diagnostic-only and appear in AudioSource::description() - read() always
-     * yields normalized float regardless of on-disk encoding.
+     * yields float normalized to full scale regardless of on-disk encoding.
      */
     struct AudioFormat {
         int channels;    ///< Channel count (1 = mono, 2 = stereo, ...).
@@ -34,9 +34,9 @@ namespace rpitx::audio {
      * @brief Streaming pull-mode audio source producing normalized float samples.
      *
      * Concrete implementations wrap a backing decoder (libsndfile for files).
-     * Output is always interleaved float - in [-1.0, 1.0] unless the source was
-     * opened without the clamp - regardless of on-disk format, so consumers do
-     * not have to branch on int16 / int24 / float / etc.
+     * Output is always interleaved float normalized to full scale [-1.0, 1.0]
+     * regardless of on-disk format, so consumers do not have to branch on
+     * int16 / int24 / float / etc.; a float encoding may hold samples beyond it.
      *
      * Loop semantics live in the consumer, not in the source: when read() returns
      * 0 the caller distinguishes EOF from a fatal error via error() and decides
@@ -84,8 +84,8 @@ namespace rpitx::audio {
          * less than dst.size() indicates either a clean end-of-stream or a fatal
          * source error; distinguish via error(). A fatal error may be reported
          * after a positive short read if the backend returned partial data before
-         * surfacing the failure. Output samples are finite, and clamped to
-         * [-1, 1] unless the source was opened without the clamp.
+         * surfacing the failure. Output samples are finite; those of a float
+         * encoding may lie beyond full scale.
          *
          * Implementations must throw std::invalid_argument when dst is empty or
          * its size is not a whole multiple of channels: a contract violation is

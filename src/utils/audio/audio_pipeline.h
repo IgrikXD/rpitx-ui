@@ -68,7 +68,8 @@ namespace rpitx::audio {
         int targetSampleRate;
         std::size_t targetOutputFrames;
         AudioChannelMode channelMode;
-        bool loopCrossfade{true};  ///< Smooth the loop seam; false replays the source sample for sample.
+        bool loopCrossfade{true};     ///< Smooth the loop seam; false replays the source sample for sample.
+        bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
     };
 
     /**
@@ -131,7 +132,7 @@ namespace rpitx::audio {
     private:
         class AudioBlockReader {
         public:
-            AudioBlockReader(AudioSource& source, int channels, bool loop, bool crossfade);
+            AudioBlockReader(AudioSource& source, int channels, bool loop, bool crossfade, bool clamp);
 
             AudioBlockReader(const AudioBlockReader&)            = delete;
             AudioBlockReader& operator=(const AudioBlockReader&) = delete;
@@ -166,10 +167,16 @@ namespace rpitx::audio {
             /// inaudible against the surrounding signal.
             static constexpr std::size_t kCrossfadeFrames{32};
 
+            /**
+             * @brief Read from the source, the samples clamped to [-1, 1] when the pipeline asks for it.
+             */
+            [[nodiscard]] std::size_t readSource(std::span<float> dst);
+
             AudioSource& source_;
             int channels_;
             bool loop_;
             bool crossfade_;
+            bool clamp_;
             std::vector<float> crossfadeBuffer_;  ///< Scratch for post-rewind head samples (loop mode only).
         };
 

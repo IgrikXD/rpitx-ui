@@ -74,9 +74,8 @@ namespace pisendiq {
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
 
-        static_assert(MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / 4 > rpitx::dma::PCM_FIFO_DEPTH,
-                      "the lead of the transmission must end ahead of the quarter of the DMA sample buffer that "
-                      "starts the engine");
+        static_assert(MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR > rpitx::dma::PCM_FIFO_DEPTH,
+                      "the DMA sample buffer of the lowest rate must hold the lead of the transmission");
 
         /**
          * @brief Level of a magnitude in dB relative to full scale, rounded to a tenth.
@@ -206,9 +205,7 @@ namespace pisendiq {
                                                      .channels     = IQ_CHANNELS,
                                                      .sampleRate   = params.sampleRate};
         }
-        // No clamp of I and Q: the converter limits the magnitude of a sample above full scale and keeps its phase.
-        auto source{
-            rpitx::audio::makeAudioSource(params.useStdin, params.iqPath, {.rawFormat = rawFormat, .clamp = false})};
+        auto source{rpitx::audio::makeAudioSource(params.useStdin, params.iqPath, rawFormat)};
         if (source == nullptr) {
             return 1;
         }
@@ -239,6 +236,8 @@ namespace pisendiq {
         // destructor of iqdmasync stopping the DMA engine and the clock
         // generator.
         try {
+            // The file loops sample for sample, and I and Q are not clamped: the converter limits the magnitude of a
+            // sample above full scale and keeps its phase.
             rpitx::audio::AudioPipeline iq{*source,
                                            {
                                                .loop               = params.loop,
@@ -246,6 +245,7 @@ namespace pisendiq {
                                                .targetOutputFrames = fifoSize / DMA_FIFO_BLOCKS,
                                                .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
                                                .loopCrossfade      = false,
+                                               .clampToFullScale   = false,
                                            }};
 
             std::cout << "pisendiq: carrier=" << params.transmissionFrequency << " Hz, iq_rate=" << fmt.sampleRate
@@ -274,13 +274,9 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
-            // The rest of the ring gets carrier-off samples at once: the pacing FIFO of the engine fills behind the
-            // lead of startTransmission, and an engine that outruns its input plays no slot that was never written.
-            for (auto slot{static_cast<uint32_t>(dma.GetUserMemIndex())}; slot < fifoSize; ++slot) {
-                dma.SetFreqAmplitudeSample(slot, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
-            }
-            // The input follows the slot that started the engine, a quarter of the ring ahead of it.
-            dma.SetFreqAmplitudeSample(fifoSize / 4 + 1, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            // A block of carrier-off samples: at the higher rates the pacing FIFO of the engine takes more
+            // samples to fill than the lead of startTransmission has.
+            dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
 
             while (running.load(std::memory_order_relaxed)) {
                 const auto status{iq.read(iqBuf)};

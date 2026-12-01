@@ -39,30 +39,23 @@ namespace rpitx::audio {
     };
 
     /**
-     * @brief How an audio source is opened.
-     */
-    struct AudioSourceOptions {
-        std::optional<RawAudioFormat> rawFormat;  ///< Format of raw samples; none for an input whose header states it.
-        bool clamp{true};                         ///< Clamp the samples to [-1, 1]; false keeps finite ones as decoded.
-    };
-
-    /**
      * @brief Open a file-backed audio source via libsndfile.
      *
      * Accepts any format libsndfile is built with: WAV / AIFF / FLAC / OGG /
-     * Opus / etc. Output samples are finite floats, clamped to [-1, 1] unless
-     * the options switch the clamp off, regardless of on-disk encoding (PCM_16,
-     * PCM_24, FLOAT, ...). Rewind support is taken from libsndfile metadata, so
-     * regular files can loop while FIFO / device paths fail loop validation.
+     * Opus / etc. Output samples are finite floats normalized to full scale
+     * regardless of on-disk encoding (PCM_16, PCM_24, FLOAT, ...); a float
+     * encoding may hold samples beyond it. Rewind support is taken from
+     * libsndfile metadata, so regular files can loop while FIFO / device paths
+     * fail loop validation.
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
-     * @param path    Path to the audio file.
-     * @param options Raw sample format and clamp of the output; by default a file whose header states its format.
+     * @param path      Path to the audio file.
+     * @param rawFormat Format of a file of raw samples; std::nullopt for a file whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path,
-                                                                   const AudioSourceOptions& options = {});
+    [[nodiscard]] std::unique_ptr<AudioSource> makeFileAudioSource(
+        const std::string& path, const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 
     /**
      * @brief Open stdin as an audio source via libsndfile.
@@ -82,10 +75,11 @@ namespace rpitx::audio {
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
-     * @param options Raw sample format and clamp of the output; by default a stream whose header states its format.
+     * @param rawFormat Format of a stream of raw samples; std::nullopt for a stream whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeStdinAudioSource(const AudioSourceOptions& options = {});
+    [[nodiscard]] std::unique_ptr<AudioSource> makeStdinAudioSource(
+        const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 
     /**
      * @brief Open either stdin or a file as an audio source, based on a flag.
@@ -94,11 +88,11 @@ namespace rpitx::audio {
      * each transmitter binary can resolve its `--stdin` / `--audio` choice in a
      * single call instead of repeating the same if/else at every call site.
      *
-     * @param useStdin When true, open stdin and ignore path.
-     * @param path     Audio file path (used only when useStdin is false).
-     * @param options  Raw sample format and clamp of the output; by default an input whose header states its format.
+     * @param useStdin  When true, open stdin and ignore path.
+     * @param path      Audio file path (used only when useStdin is false).
+     * @param rawFormat Format of raw samples; std::nullopt for an input whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path,
-                                                               const AudioSourceOptions& options = {});
+    [[nodiscard]] std::unique_ptr<AudioSource> makeAudioSource(
+        bool useStdin, const std::string& path, const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 }  // namespace rpitx::audio
