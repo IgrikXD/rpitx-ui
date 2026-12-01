@@ -23,7 +23,7 @@ namespace rpitx::audio {
      * sizing and mono / stereo branching, sampleRate drives resampler
      * configuration. Bit depth and subtype (PCM_16, PCM_24, FLOAT, ...) are
      * diagnostic-only and appear in AudioSource::description() - read() always
-     * yields normalized float in [-1.0, 1.0] regardless of on-disk encoding.
+     * yields normalized float regardless of on-disk encoding.
      */
     struct AudioFormat {
         int channels;    ///< Channel count (1 = mono, 2 = stereo, ...).
@@ -34,8 +34,9 @@ namespace rpitx::audio {
      * @brief Streaming pull-mode audio source producing normalized float samples.
      *
      * Concrete implementations wrap a backing decoder (libsndfile for files).
-     * Output is always interleaved float in [-1.0, 1.0] regardless of on-disk
-     * format so consumers do not have to branch on int16 / int24 / float / etc.
+     * Output is always interleaved float - in [-1.0, 1.0] unless the source was
+     * opened without the clamp - regardless of on-disk format, so consumers do
+     * not have to branch on int16 / int24 / float / etc.
      *
      * Loop semantics live in the consumer, not in the source: when read() returns
      * 0 the caller distinguishes EOF from a fatal error via error() and decides

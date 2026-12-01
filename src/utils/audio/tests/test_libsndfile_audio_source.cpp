@@ -504,9 +504,10 @@ namespace {
          * @throws std::runtime_error When the file cannot take the place of stdin.
          */
         explicit StdinRedirect(const std::string& path) : savedStdin_{dup(STDIN_FILENO)} {
+            // A process started without stdin has nothing to save, and the file takes descriptor 0 itself.
             const int file{open(path.c_str(), O_RDONLY)};
-            const bool redirected{savedStdin_ >= 0 && file >= 0 && dup2(file, STDIN_FILENO) >= 0};
-            if (file >= 0) {
+            const bool redirected{file == STDIN_FILENO || (file >= 0 && dup2(file, STDIN_FILENO) >= 0)};
+            if (file > STDIN_FILENO) {
                 close(file);
             }
             if (redirected == false) {
@@ -515,6 +516,10 @@ namespace {
         }
 
         ~StdinRedirect() {
+            if (savedStdin_ < 0) {
+                close(STDIN_FILENO);
+                return;
+            }
             dup2(savedStdin_, STDIN_FILENO);
             close(savedStdin_);
         }
@@ -530,24 +535,25 @@ namespace {
 /**
  * @brief makeAudioSource hands the options on to the stdin factory as well.
  *
- * The raw fixture takes the place of stdin. Without the format the headerless stream cannot be opened, and
- * the decoded samples must be those of the fixture; a source on stdin is never seekable, although this one
- * is a regular file.
+ * The over-range fixture takes the place of stdin. Without the format the headerless stream cannot be opened,
+ * and without the clamp switch the samples beyond full scale would be cut down; a source on stdin is never
+ * seekable, although this one is a regular file.
  */
 TEST(MakeAudioSourceTest, PassesTheOptionsToTheStdinFactory) {
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
+    TempFileGuard guard{writeTempRaw(RawSampleFormat::Float32, OVER_RANGE_SAMPLES)};
     const StdinRedirect stdinRedirect{guard.path};
 
     const auto audioSource{makeAudioSource(true,
                                            "",
-                                           {.rawFormat = RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
+                                           {.rawFormat = RawAudioFormat{.sampleFormat = RawSampleFormat::Float32,
                                                                         .channels     = RAW_FIXTURE_CHANNELS,
-                                                                        .sampleRate   = kCdAudioRateHz}})};
+                                                                        .sampleRate   = kCdAudioRateHz},
+                                            .clamp     = false})};
 
     ASSERT_NE(audioSource, nullptr);
-    std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
+    std::vector<float> decodedSamples(OVER_RANGE_SAMPLES.size(), 7.0F);
     EXPECT_EQ(audioSource->read(decodedSamples), decodedSamples.size());
-    EXPECT_EQ(decodedSamples, std::vector<float>(RAW_FIXTURE_SAMPLES.begin(), RAW_FIXTURE_SAMPLES.end()));
+    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F}));
     EXPECT_EQ(audioSource->format().sampleRate, kCdAudioRateHz);
     EXPECT_FALSE(audioSource->seekable());
 }

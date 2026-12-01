@@ -154,7 +154,7 @@ namespace pisendiq {
         // Only a read of stdin is ended by a stop signal while it waits for its producer.
         std::error_code statusError;
         if (const auto inputStatus{std::filesystem::status(params.iqPath, statusError)};
-            std::filesystem::exists(inputStatus) && std::filesystem::is_regular_file(inputStatus) == false) {
+            statusError == std::error_code{} && std::filesystem::is_regular_file(inputStatus) == false) {
             std::cerr << "[ERROR] --iq takes a regular file; read a pipe or a device through --stdin." << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
@@ -273,10 +273,10 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
-            // A ring of carrier-off samples: the pacing FIFO of the engine fills behind the lead of
-            // startTransmission, and an engine that outruns a live input plays no slot that was never written.
-            for (int block{0}; block < DMA_FIFO_BLOCKS && running.load(std::memory_order_relaxed) != 0; ++block) {
-                dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
+            // The rest of the ring gets carrier-off samples at once: the pacing FIFO of the engine fills behind the
+            // lead of startTransmission, and an engine that outruns its input plays no slot that was never written.
+            for (auto slot{static_cast<uint32_t>(dma.GetUserMemIndex())}; slot < fifoSize; ++slot) {
+                dma.SetFreqAmplitudeSample(slot, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
             }
 
             while (running.load(std::memory_order_relaxed)) {

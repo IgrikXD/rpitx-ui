@@ -43,7 +43,7 @@ namespace rpitx::audio {
      */
     struct AudioSourceOptions {
         std::optional<RawAudioFormat> rawFormat;  ///< Format of raw samples; none for an input whose header states it.
-        bool clamp{true};                         ///< Clamp the samples to [-1, 1]; false keeps them as decoded.
+        bool clamp{true};                         ///< Clamp the samples to [-1, 1]; false keeps finite ones as decoded.
     };
 
     /**

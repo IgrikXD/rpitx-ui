@@ -380,11 +380,12 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheV
 /**
  * @brief A carrier is refused when only the clock correction carries a request behind the integer step below it.
  *
- * The integer step lies four steps below the lowest deviation: outside the two steps the constructor
- * keeps below it, inside the 119 Hz the corrected clock is asked for below a -600 kHz tone.
+ * The integer step lies six steps (154 Hz) below the lowest deviation: outside the two steps the constructor
+ * keeps below it, also with half of the correction or a single step on top of it, inside the two steps and
+ * the 120 Hz of the whole correction of a -600 kHz tone.
  */
 TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches) {
-    constexpr double stepsBelowDeviation{4.0};
+    constexpr double stepsBelowDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
     fakeClock.carrier =
@@ -393,48 +394,91 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}), std::runtime_error);
 }
 
+namespace {
+    struct UnevenDeviationsTestCase {
+        std::string_view name;
+        float narrowDeviation;  ///< Deviation of the narrow side in Hz; the wide side is 600 kHz the other way.
+    };
+
+    /**
+     * @brief Render an UnevenDeviationsTestCase as its name and the deviation of its narrow side for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const UnevenDeviationsTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {narrowDeviation=" << testCase.narrowDeviation << "}";
+    }
+
+    /**
+     * @brief Deviations of 1 kHz to one side of the carrier and of 600 kHz to the other, either way round.
+     */
+    std::vector<UnevenDeviationsTestCase> makeUnevenDeviationsTestCases() {
+        return {
+            UnevenDeviationsTestCase{"NarrowSideAboveTheCarrier", 1'000.0F},
+            UnevenDeviationsTestCase{"NarrowSideBelowTheCarrier", -1'000.0F},
+        };
+    }
+}  // namespace
+
+class PllStepFeedbackUnevenDeviationsTest : public ::testing::TestWithParam<UnevenDeviationsTestCase> {};
+
 /**
  * @brief The narrow side of uneven deviations is requested with the clock correction of the wide side.
  *
- * Deviations of -600 kHz to 1 kHz on a clock corrected the other way: a sample of -600 kHz leaves 119 Hz
- * behind, so the 1 kHz sample that follows it is requested 4.6 steps above itself - beyond the two steps
- * and the 0.2 Hz of its own correction, within the two steps and the correction of the wide side.
+ * A sample of the wide side leaves 119 Hz behind, so the sample of the narrow side that follows it is
+ * requested 4.6 steps beyond itself - further than the two steps and the 0.2 Hz of its own correction, within
+ * the two steps and the correction of the wide side.
  */
-TEST(PllStepFeedbackTest, KeepsTheRequestsOfUnevenDeviationsInTheValidatedRange) {
-    constexpr float narrowDeviation{1'000.0F};
+TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInTheValidatedRange) {
+    const auto& testCase{GetParam()};
+    const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
     const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, narrowDeviation, -WIDE_DEVIATION_HZ};
+    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
+                                               std::max(testCase.narrowDeviation, wideDeviation),
+                                               std::min(testCase.narrowDeviation, wideDeviation)};
     std::vector<float> samples(TONE_SAMPLES);
     for (std::size_t i{0}; i < samples.size(); ++i) {
-        samples[i] = i % 2 == 0 ? -WIDE_DEVIATION_HZ : narrowDeviation;
+        samples[i] = i % 2 == 0 ? wideDeviation : testCase.narrowDeviation;
     }
 
     pllStepFeedback.apply(samples);
 
-    const double highestRequest{*std::ranges::max_element(samples)};
-    EXPECT_GT(highestRequest, static_cast<double>(narrowDeviation) * (1.0 + MAX_CLOCK_CORRECTION) + 2.0 * stepHz);
-    EXPECT_LT(highestRequest,
-              static_cast<double>(narrowDeviation) + static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION +
-                  2.0 * stepHz);
+    // How far the outermost request of the narrow side lies beyond its deviation.
+    const double outermostRequest{testCase.narrowDeviation > 0.0F ? *std::ranges::max_element(samples)
+                                                                  : *std::ranges::min_element(samples)};
+    const double excess{std::abs(outermostRequest) - std::abs(static_cast<double>(testCase.narrowDeviation))};
+    EXPECT_GT(excess, std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
+    EXPECT_LT(excess, static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
 }
 
 /**
  * @brief A carrier is refused when the clock correction of the wide side carries a request behind the step.
  *
- * The integer step lies four steps above the 1 kHz of the narrow side: outside the two steps and the
- * correction of that side, inside the 119 Hz a sample of -600 kHz leaves behind.
+ * The integer step lies six steps (154 Hz) beyond the 1 kHz of the narrow side: outside the two steps and
+ * the correction of that side, also with half of the correction of the wide side or a single step on top of
+ * it, inside the two steps and the 120 Hz of the whole correction of the wide side.
  */
-TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheCorrectionOfTheWideSideReaches) {
-    constexpr float narrowDeviation{1'000.0F};
-    constexpr double stepsAboveDeviation{4.0};
+TEST_P(PllStepFeedbackUnevenDeviationsTest, RefusesACarrierWhoseStepTheCorrectionOfTheWideSideReaches) {
+    constexpr double stepsBeyondDeviation{6.0};
+    const auto& testCase{GetParam()};
+    const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
+    const double direction{testCase.narrowDeviation > 0.0F ? 1.0 : -1.0};
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
-    fakeClock.carrier =
-        integerStep - static_cast<double>(narrowDeviation) - stepsAboveDeviation * carrierStepHz(fakeClock);
+    fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
+                        direction * stepsBeyondDeviation * carrierStepHz(fakeClock);
 
-    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, narrowDeviation, -WIDE_DEVIATION_HZ}), std::runtime_error);
+    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock,
+                                             std::max(testCase.narrowDeviation, wideDeviation),
+                                             std::min(testCase.narrowDeviation, wideDeviation)}),
+                 std::runtime_error);
 }
+
+INSTANTIATE_TEST_SUITE_P(Orientations, PllStepFeedbackUnevenDeviationsTest,
+                         ::testing::ValuesIn(makeUnevenDeviationsTestCases()),
+                         [](const ::testing::TestParamInfo<UnevenDeviationsTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
 
 namespace {
     struct LowerIntegerStepTestCase {
