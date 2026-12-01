@@ -66,19 +66,19 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief Integral gain setting of the loop filter of the carrier PLL (KI), that of upstream sendiq.
+     * @brief Integral gain of the loop filter of the carrier PLL.
      */
-    inline constexpr int PLL_LOOP_KI{3};
+    inline constexpr int PLL_INTEGRAL_GAIN{3};
 
     /**
-     * @brief Proportional gain setting of the loop filter of the carrier PLL (KP), that of upstream sendiq.
+     * @brief Proportional gain of the loop filter of the carrier PLL.
      */
-    inline constexpr int PLL_LOOP_KP{4};
+    inline constexpr int PLL_PROPORTIONAL_GAIN{4};
 
     /**
-     * @brief Ka argument of clkgpio::SetPLLMasterLoop (bits 7 - 9 of A2W_PLLC_ANA1), that of upstream sendiq.
+     * @brief Bits 7 - 9 of the analog control register A2W_PLLC_ANA1 of the carrier PLL, written with the gains.
      */
-    inline constexpr int PLL_LOOP_KA{0};
+    inline constexpr int PLL_ANA1_BITS_7_TO_9{0};
 
     /**
      * @brief SSB parameters extracted from argv.

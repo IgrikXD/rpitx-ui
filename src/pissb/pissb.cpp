@@ -180,7 +180,7 @@ namespace pissb {
                           MODE_IQ};
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
-            dma.SetPLLMasterLoop(PLL_LOOP_KI, PLL_LOOP_KP, PLL_LOOP_KA);
+            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_ANA1_BITS_7_TO_9);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
