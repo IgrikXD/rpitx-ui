@@ -74,8 +74,9 @@ namespace pisendiq {
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
 
-        static_assert(MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR > rpitx::dma::PCM_FIFO_DEPTH,
-                      "the DMA sample buffer of the lowest rate must hold the lead of the transmission");
+        static_assert(MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / 4 > rpitx::dma::PCM_FIFO_DEPTH,
+                      "the lead of the transmission must end ahead of the quarter of the DMA sample buffer that "
+                      "starts the engine");
 
         /**
          * @brief Level of a magnitude in dB relative to full scale, rounded to a tenth.
@@ -278,6 +279,8 @@ namespace pisendiq {
             for (auto slot{static_cast<uint32_t>(dma.GetUserMemIndex())}; slot < fifoSize; ++slot) {
                 dma.SetFreqAmplitudeSample(slot, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
             }
+            // The input follows the slot that started the engine, a quarter of the ring ahead of it.
+            dma.SetFreqAmplitudeSample(fifoSize / 4 + 1, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             while (running.load(std::memory_order_relaxed)) {
                 const auto status{iq.read(iqBuf)};

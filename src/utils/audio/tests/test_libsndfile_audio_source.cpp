@@ -478,19 +478,23 @@ INSTANTIATE_TEST_SUITE_P(ClampSettings, MakeFileAudioSourceClampTest, ::testing:
 /**
  * @brief makeAudioSource hands the options on to the file factory.
  *
- * Without the format the headerless fixture cannot be opened at all, so a source that reports the stated
- * sample rate proves the options arrived.
+ * Without the format the headerless over-range fixture cannot be opened at all, and without the clamp
+ * switch its samples beyond full scale would be cut down.
  */
 TEST(MakeAudioSourceTest, PassesTheOptionsToTheFileFactory) {
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
+    TempFileGuard guard{writeTempRaw(RawSampleFormat::Float32, OVER_RANGE_SAMPLES)};
 
     const auto audioSource{makeAudioSource(false,
                                            guard.path,
-                                           {.rawFormat = RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
+                                           {.rawFormat = RawAudioFormat{.sampleFormat = RawSampleFormat::Float32,
                                                                         .channels     = RAW_FIXTURE_CHANNELS,
-                                                                        .sampleRate   = kCdAudioRateHz}})};
+                                                                        .sampleRate   = kCdAudioRateHz},
+                                            .clamp     = false})};
 
     ASSERT_NE(audioSource, nullptr);
+    std::vector<float> decodedSamples(OVER_RANGE_SAMPLES.size(), 7.0F);
+    EXPECT_EQ(audioSource->read(decodedSamples), decodedSamples.size());
+    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F}));
     EXPECT_EQ(audioSource->format().sampleRate, kCdAudioRateHz);
 }
 
