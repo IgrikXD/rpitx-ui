@@ -18,6 +18,7 @@
 #include <cstdio>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -31,6 +32,37 @@ namespace rpitx::audio {
                 return 0.0F;
             }
             return std::clamp(sample, -1.0F, 1.0F);
+        }
+
+        /**
+         * @brief libsndfile subtype of a raw sample encoding.
+         */
+        [[nodiscard]] constexpr int rawSubtype(RawSampleFormat sampleFormat) noexcept {
+            switch (sampleFormat) {
+                case RawSampleFormat::Unsigned8:
+                    return SF_FORMAT_PCM_U8;
+                case RawSampleFormat::Signed16:
+                    return SF_FORMAT_PCM_16;
+                case RawSampleFormat::Float32:
+                    return SF_FORMAT_FLOAT;
+                case RawSampleFormat::Float64:
+                    return SF_FORMAT_DOUBLE;
+            }
+            return 0;
+        }
+
+        /**
+         * @brief SF_INFO to open an input with: empty for libsndfile to fill from the header, the stated
+         *        format for raw samples.
+         */
+        [[nodiscard]] SF_INFO openInfo(const std::optional<RawAudioFormat>& rawFormat) noexcept {
+            SF_INFO info{};
+            if (rawFormat != std::nullopt) {
+                info.samplerate = rawFormat.value().sampleRate;
+                info.channels   = rawFormat.value().channels;
+                info.format     = SF_FORMAT_RAW | SF_ENDIAN_LITTLE | rawSubtype(rawFormat.value().sampleFormat);
+            }
+            return info;
         }
 
         /**
@@ -211,8 +243,9 @@ namespace rpitx::audio {
         };
     }  // namespace
 
-    std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path) {
-        SF_INFO info{};
+    std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path,
+                                                     const std::optional<RawAudioFormat>& rawFormat) {
+        SF_INFO info{openInfo(rawFormat)};
         std::unique_ptr<SNDFILE, decltype(&sf_close)> handle{sf_open(path.c_str(), SFM_READ, &info), sf_close};
         if (handle == nullptr) {
             std::cerr << "[ERROR] Failed to open audio file '" << path << "': " << sf_strerror(nullptr) << std::endl;
@@ -225,8 +258,8 @@ namespace rpitx::audio {
         return source;
     }
 
-    std::unique_ptr<AudioSource> makeStdinAudioSource() {
-        SF_INFO info{};
+    std::unique_ptr<AudioSource> makeStdinAudioSource(const std::optional<RawAudioFormat>& rawFormat) {
+        SF_INFO info{openInfo(rawFormat)};
         // close_desc = SF_FALSE: stdin is owned by the runtime, libsndfile must
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
@@ -249,10 +282,11 @@ namespace rpitx::audio {
         return source;
     }
 
-    std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path) {
+    std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path,
+                                                 const std::optional<RawAudioFormat>& rawFormat) {
         if (useStdin) {
-            return makeStdinAudioSource();
+            return makeStdinAudioSource(rawFormat);
         }
-        return makeFileAudioSource(path);
+        return makeFileAudioSource(path, rawFormat);
     }
 }  // namespace rpitx::audio

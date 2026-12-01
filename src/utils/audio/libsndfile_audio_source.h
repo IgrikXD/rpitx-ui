@@ -11,12 +11,33 @@
 
 #pragma once
 
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "audio_source.h"
 
 namespace rpitx::audio {
+    /**
+     * @brief Sample encoding of raw audio, little-endian.
+     */
+    enum class RawSampleFormat : uint8_t {
+        Unsigned8,  ///< Unsigned 8-bit integers.
+        Signed16,   ///< Signed 16-bit integers.
+        Float32,    ///< 32-bit floats.
+        Float64,    ///< 64-bit floats.
+    };
+
+    /**
+     * @brief Format of raw audio: interleaved samples without a header that would state it.
+     */
+    struct RawAudioFormat {
+        RawSampleFormat sampleFormat;
+        int channels;    ///< Channel count (1 = mono, 2 = stereo, ...).
+        int sampleRate;  ///< Sample rate in Hz.
+    };
+
     /**
      * @brief Open a file-backed audio source via libsndfile.
      *
@@ -28,10 +49,12 @@ namespace rpitx::audio {
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
-     * @param path Path to the audio file.
+     * @param path      Path to the audio file.
+     * @param rawFormat Format of a file of raw samples; std::nullopt for a file whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path);
+    [[nodiscard]] std::unique_ptr<AudioSource> makeFileAudioSource(
+        const std::string& path, const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 
     /**
      * @brief Open stdin as an audio source via libsndfile.
@@ -51,9 +74,11 @@ namespace rpitx::audio {
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
+     * @param rawFormat Format of a stream of raw samples; std::nullopt for a stream whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeStdinAudioSource();
+    [[nodiscard]] std::unique_ptr<AudioSource> makeStdinAudioSource(
+        const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 
     /**
      * @brief Open either stdin or a file as an audio source, based on a flag.
@@ -62,9 +87,11 @@ namespace rpitx::audio {
      * each transmitter binary can resolve its `--stdin` / `--audio` choice in a
      * single call instead of repeating the same if/else at every call site.
      *
-     * @param useStdin When true, open stdin and ignore path.
-     * @param path     Audio file path (used only when useStdin is false).
+     * @param useStdin  When true, open stdin and ignore path.
+     * @param path      Audio file path (used only when useStdin is false).
+     * @param rawFormat Format of raw samples; std::nullopt for an input whose header states its format.
      * @return Owning pointer to the source on success, nullptr on failure.
      */
-    [[nodiscard]] std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path);
+    [[nodiscard]] std::unique_ptr<AudioSource> makeAudioSource(
+        bool useStdin, const std::string& path, const std::optional<RawAudioFormat>& rawFormat = std::nullopt);
 }  // namespace rpitx::audio

@@ -741,6 +741,47 @@ TEST(AudioPipelineReadTest, LoopModeReplaysContent) {
 }
 
 /**
+ * @brief Loop mode without the crossfade replays the source sample for sample.
+ *
+ * A ramp of 100 frames is read in blocks of 64, so the seams fall inside the blocks. Every output
+ * sample must be the source sample at its position modulo 100: the crossfade would blend the 32 frames
+ * in front of a seam with the first 32 of the source and go on behind them, a loop 32 frames short.
+ */
+TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
+    constexpr std::size_t kSourceFrames{100};
+    constexpr std::size_t kBlockFrames{64};
+    constexpr std::size_t kIterations{5};
+    std::vector<float> samples(kSourceFrames);
+    for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
+        samples[frame] = static_cast<float>(frame) / static_cast<float>(kSourceFrames);
+    }
+    const std::vector<float> referenceSamples{samples};
+    FakeAudioSource source{AudioFormat{
+                               .channels   = 1,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::move(samples),
+                           true};
+    AudioPipeline pipeline(source,
+                           AudioPipelineConfig{
+                               .loop               = true,
+                               .targetSampleRate   = kBroadcastRateHz,
+                               .targetOutputFrames = kBlockFrames,
+                               .channelMode        = AudioChannelMode::Mono,
+                               .loopCrossfade      = false,
+                           });
+
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
+    for (std::size_t blockIdx{0}; blockIdx < kIterations; ++blockIdx) {
+        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        for (std::size_t i{0}; i < kBlockFrames; ++i) {
+            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * kBlockFrames + i) % kSourceFrames])
+                << "block " << blockIdx << ", sample " << i;
+        }
+    }
+}
+
+/**
  * @brief Loop mode invokes source.rewind() at least once when the source drains mid-block.
  *
  * LoopModeReplaysContent already pins the state-side outcome (Ok across iterations); this test
