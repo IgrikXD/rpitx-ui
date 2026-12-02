@@ -53,17 +53,6 @@ print_banner() {
 # Exit immediately if a command exits with a non-zero status
 set -e
 
-# Parse command-line flags
-for arg in "$@"; do
-  case "$arg" in
-    -h|--help)
-      echo "Usage: $0"
-      exit 0
-      ;;
-    *) echo "${ERROR} Unknown option: $arg" >&2; exit 1 ;;
-  esac
-done
-
 print_banner "$COLOR_GREEN" "Uninstalling rpitx-ui-${PACKAGE_VERSION}!"
 
 # Remove rpitx-ui binaries from /usr/bin
