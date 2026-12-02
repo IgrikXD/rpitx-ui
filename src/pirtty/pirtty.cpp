@@ -178,7 +178,7 @@ namespace pirtty {
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, MARK_TONE_HZ};
             // Slot 0 and the start-up burst of the engine get the idle mark, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, MARK_TONE_HZ);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, MARK_TONE_HZ);
 
             // Queue the characters in the DMA engine block by block, until a stop is requested.
             std::vector<float> samples;

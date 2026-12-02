@@ -142,7 +142,7 @@ namespace pichirp {
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, params.bandwidth / 2.0);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 
             // Peak frequency deviation in Hz (half the requested bandwidth, symmetric around carrier).
             const float deviation{params.bandwidth * 0.5F};

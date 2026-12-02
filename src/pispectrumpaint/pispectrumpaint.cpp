@@ -205,7 +205,8 @@ namespace pispectrumpaint {
             rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
 
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first pixel reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(params.sampleRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             std::vector<std::uint8_t> row;
             std::vector<std::complex<float>> rowSamples;

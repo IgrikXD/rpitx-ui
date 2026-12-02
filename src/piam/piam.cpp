@@ -157,7 +157,8 @@ namespace piam {
             amdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, AmProcessor::CARRIER_ENVELOPE);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), AmProcessor::CARRIER_ENVELOPE);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused

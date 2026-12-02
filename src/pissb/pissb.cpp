@@ -184,7 +184,8 @@ namespace pissb {
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
             dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. Each mono sample

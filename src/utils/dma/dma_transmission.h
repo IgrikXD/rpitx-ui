@@ -13,6 +13,7 @@
 
 #include <librpitx/librpitx.h>
 
+#include <algorithm>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -26,6 +27,29 @@ namespace rpitx::dma {
      * samples that fill it after the start are played back to back.
      */
     inline constexpr std::size_t PCM_FIFO_DEPTH{64};
+
+    /**
+     * @brief Time by which the start-up burst of an engine may outlast PCM_FIFO_DEPTH samples, in milliseconds.
+     *
+     * The PCM drains the pacing FIFO while the engine fills it, so the burst covers more than PCM_FIFO_DEPTH
+     * samples, the more the closer the sample rate comes to the speed of the engine: on BCM2711 about 2 ms of
+     * samples more at the highest rates the engines keep.
+     */
+    inline constexpr std::size_t START_BURST_RESERVE_MS{4};
+
+    /**
+     * @brief Number of idle samples queued behind ring slot 0 ahead of the first sample of a transmission.
+     *
+     * PCM_FIFO_DEPTH samples and START_BURST_RESERVE_MS of samples on top, at most a quarter of the ring, so that
+     * the first sample of the transmission still starts the engine.
+     *
+     * @param sampleRate Sample rate of the engine in Hz.
+     * @param fifoSize   Number of samples in the DMA ring.
+     */
+    [[nodiscard]] constexpr std::size_t leadSamples(uint32_t sampleRate, uint32_t fifoSize) noexcept {
+        const std::size_t lead{PCM_FIFO_DEPTH + std::size_t{sampleRate} * START_BURST_RESERVE_MS / 1000};
+        return std::min(lead, std::size_t{fifoSize} / 4);
+    }
 
     /**
      * @brief GPIO that carries the carrier (GPCLK0), the one librpitx enables.
@@ -64,20 +88,21 @@ namespace rpitx::dma {
     /**
      * @brief Prepare an IQ transmission so that its first sample is the first one on the air.
      *
-     * The engine plays the PCM_FIFO_DEPTH samples that fill its empty pacing FIFO
-     * back to back, starting with ring slot 0, which librpitx never writes before
-     * the start; slot 0 and one FIFO depth of lead get the idle sample, so the
-     * first sample of the transmission is the first one held for a whole sample
-     * period. Every other slot of the ring gets it as well (fillRingWithSlotZero()).
-     * The engine rewrites the function of the carrier GPIO with every sample, so
-     * the carrier that the constructor switched on is switched off here and
-     * returns with the first carrier-on sample.
+     * The engine plays the samples that fill its empty pacing FIFO back to back,
+     * starting with ring slot 0, which librpitx never writes before the start;
+     * slot 0 and a lead of leadSamples() get the idle sample, so the first sample
+     * of the transmission is the first one held for a whole sample period. Every
+     * other slot of the ring gets it as well (fillRingWithSlotZero()). The engine
+     * rewrites the function of the carrier GPIO with every sample, so the carrier
+     * that the constructor switched on is switched off here and returns with the
+     * first carrier-on sample.
      *
      * @param dma        iqdmasync engine before its first sample.
+     * @param sampleRate Sample rate the engine was constructed with, in Hz.
      * @param idleSample Sample of the lead ({0, 0} keeps the carrier off in both modes).
      * @param harmonic   Harmonic passed to SetIQSamples().
      */
-    void startTransmission(iqdmasync& dma, std::complex<float> idleSample, int harmonic);
+    void startTransmission(iqdmasync& dma, uint32_t sampleRate, std::complex<float> idleSample, int harmonic);
 
     /**
      * @brief Prepare an FM transmission so that its first sample is the first one on the air.
@@ -87,9 +112,10 @@ namespace rpitx::dma {
      * deviation keeps it unmodulated, which is silence in FM.
      *
      * @param dma        ngfmdmasync engine before its first sample.
+     * @param sampleRate Sample rate the engine was constructed with, in Hz.
      * @param idleSample Frequency deviation of the lead in Hz.
      */
-    void startTransmission(ngfmdmasync& dma, float idleSample);
+    void startTransmission(ngfmdmasync& dma, uint32_t sampleRate, float idleSample);
 
     /**
      * @brief Prepare an AM transmission so that its first sample is the first one on the air.
@@ -97,9 +123,10 @@ namespace rpitx::dma {
      * Slot 0, the ring, the start-up burst and the carrier are handled as for iqdmasync.
      *
      * @param dma        amdmasync engine before its first sample.
+     * @param sampleRate Sample rate the engine was constructed with, in Hz.
      * @param idleSample Envelope of the lead (the unmodulated carrier level for AM).
      */
-    void startTransmission(amdmasync& dma, float idleSample);
+    void startTransmission(amdmasync& dma, uint32_t sampleRate, float idleSample);
 
     /**
      * @brief Queue one DMA ring of idle samples, in two halves, through push.
