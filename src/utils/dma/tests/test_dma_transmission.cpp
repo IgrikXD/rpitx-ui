@@ -215,16 +215,16 @@ namespace {
     }
 
     /**
-     * @brief Rates and ring sizes of the transmitters: the slowest one, an audio one, the highest IQ rate and two whose
-     *        lead the quarter of their ring limits.
+     * @brief Rates and ring sizes of the transmitters: the slowest one, an audio one, the highest one whose lead stays
+     *        below the quarter of its ring, and two whose lead that quarter limits.
      */
     std::vector<LeadTestCase> makeLeadTestCases() {
         return {
-            LeadTestCase{"Opera", 1'000, 1'024, 68},
-            LeadTestCase{"Audio", 48'000, 8'192, 256},
-            LeadTestCase{"IqMaximum", 160'000, 20'000, 704},
-            LeadTestCase{"SpectrumPaintMaximum", 250'000, 4'096, 1'024},
-            LeadTestCase{"RfGenerator", 500'000, 4'096, 1'024},
+            LeadTestCase{"Opera", 1'000, 1024, 68},
+            LeadTestCase{"Audio", 48'000, 8192, 256},
+            LeadTestCase{"Chirp", 200'000, 4096, 864},
+            LeadTestCase{"SpectrumPaintMaximum", 250'000, 4096, 1024},
+            LeadTestCase{"RfGenerator", 500'000, 4096, 1024},
         };
     }
 }  // namespace
@@ -234,8 +234,9 @@ class LeadSamplesTest : public ::testing::TestWithParam<LeadTestCase> {};
 /**
  * @brief The lead is the depth of the pacing FIFO and 4 ms of samples, at most a quarter of the ring.
  *
- * 1 kHz keeps 64 + 4 samples and 48 kHz 64 + 192; at 250 kHz and 500 kHz the 1064 and 2064 samples exceed the quarter
- * of a ring of 4096, whose 1024 samples are the most that still lets the first sample of the input start the engine.
+ * 1 kHz keeps 64 + 4 samples, 48 kHz 64 + 192 and 200 kHz 64 + 800, just below the quarter of a ring of 4096; at
+ * 250 kHz and 500 kHz the 1064 and 2064 samples exceed that quarter, whose 1024 samples are the most that keeps the
+ * lead alone from starting the engine.
  */
 TEST_P(LeadSamplesTest, CoversTheStartBurstWithinAQuarterOfTheRing) {
     const auto& testCase{GetParam()};
