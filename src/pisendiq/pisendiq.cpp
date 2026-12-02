@@ -13,7 +13,7 @@
  * @note Usage: pisendiq --freq <Hz> (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64] [--sample-rate <Hz>]
  *               [--gain <dB>] [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the 0 Hz of the IQ samples
- *   - --iq           Path to the IQ file (a regular file; a pipe or a device goes through --stdin)
+ *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
  *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
@@ -30,23 +30,18 @@
 
 #include "pisendiq.h"
 
-#include <fcntl.h>
 #include <librpitx/librpitx.h>
-#include <unistd.h>
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
-#include <cerrno>
 #include <cmath>
 #include <complex>
 #include <cstddef>
 #include <exception>
-#include <filesystem>
 #include <iostream>
 #include <optional>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include "audio_pipeline.h"
@@ -74,11 +69,6 @@ namespace pisendiq {
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
 
-        static_assert(rpitx::dma::PCM_FIFO_DEPTH + MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / DMA_FIFO_BLOCKS <=
-                          MIN_INPUT_RATE / DMA_FIFO_RATE_DIVISOR / 4,
-                      "the lead and the block of carrier-off samples must end within the quarter of the DMA sample "
-                      "buffer that starts the engine");
-
         /**
          * @brief Level of a magnitude in dB relative to full scale, rounded to a tenth.
          */
@@ -89,13 +79,7 @@ namespace pisendiq {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
-        // A read of stdin that waits for its producer resumes behind the handler: /dev/null ends it.
-        const int savedErrno{errno};
-        if (const int nullInput{open("/dev/null", O_RDONLY)}; nullInput >= 0) {
-            dup2(nullInput, STDIN_FILENO);
-            close(nullInput);
-        }
-        errno = savedErrno;
+        rpitx::realtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SendIqParameters& params) {
@@ -111,8 +95,7 @@ namespace pisendiq {
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "IQ input source (exactly one is required)")};
-        inputGroup->add_option(
-            "--iq", params.iqPath, "Input IQ file path (a regular file; a pipe or a device is read through --stdin)");
+        inputGroup->add_option("--iq", params.iqPath, "Input IQ file path")->check(rpitx::cli::validators::RegularFile);
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -150,14 +133,6 @@ namespace pisendiq {
         // --loop rewinds the input at EOF, which stdin cannot do.
         if (params.useStdin && params.loop) {
             std::cerr << "[ERROR] --loop is unsupported with --stdin." << std::endl;
-            return rpitx::cli::ParseResult::Error;
-        }
-
-        // Only a read of stdin is ended by a stop signal while it waits for its producer.
-        std::error_code statusError;
-        if (const auto inputStatus{std::filesystem::status(params.iqPath, statusError)};
-            statusError == std::error_code{} && std::filesystem::is_regular_file(inputStatus) == false) {
-            std::cerr << "[ERROR] --iq takes a regular file; read a pipe or a device through --stdin." << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -263,11 +238,11 @@ namespace pisendiq {
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
             // The constructor switched the carrier on; keep it off while the PLL is set up and checked.
             dma.disableclk(rpitx::dma::CARRIER_GPIO);
-            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
+            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(dma, static_cast<uint32_t>(dmaRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // AudioPipeline owns the input buffers, loop-aware EOF handling and
             // the rate conversion of both channels. Each I / Q pair becomes one
@@ -275,10 +250,6 @@ namespace pisendiq {
             std::vector<float> iqBuf(iq.outputSamplesPerBlock());
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
-
-            // A block of carrier-off samples: at the higher rates the pacing FIFO of the engine takes more
-            // samples to fill than the lead of startTransmission has.
-            dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
 
             while (running.load(std::memory_order_relaxed)) {
                 const auto status{iq.read(iqBuf)};
