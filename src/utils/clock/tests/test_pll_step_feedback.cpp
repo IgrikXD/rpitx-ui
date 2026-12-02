@@ -361,9 +361,10 @@ TEST(PllStepFeedbackTest, DeliversADeviationBelowTheCarrierOnAverage) {
 /**
  * @brief A corrected clock is asked for less than the lowest deviation, inside the validated range.
  *
- * The mirror of the test above it: a -600 kHz tone is requested 119 Hz - 4.6 steps - below itself, beyond
- * the two steps the constructor keeps below the lowest deviation and within them plus the 200 ppm it keeps
- * as well. A lowest request without the clock correction would hold every request two steps below the tone.
+ * The mirror of KeepsTheRequestsOfACorrectedClockInTheValidatedRange: a -600 kHz tone is requested 119 Hz - 4.6
+ * steps - below itself, beyond the two steps the constructor keeps below the lowest deviation and within them
+ * plus the 200 ppm it keeps as well. A lowest request without the clock correction would hold every request two
+ * steps below the tone.
  */
 TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheValidatedRange) {
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = CLOCK_CORRECTION_PPM};
@@ -444,7 +445,6 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInThe
 
     pllStepFeedback.apply(samples);
 
-    // How far the outermost request of the narrow side lies beyond its deviation.
     const double outermostRequest{testCase.narrowDeviation > 0.0F ? *std::ranges::max_element(samples)
                                                                   : *std::ranges::min_element(samples)};
     const double excess{std::abs(outermostRequest) - std::abs(static_cast<double>(testCase.narrowDeviation))};
@@ -480,7 +480,8 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, RefusesACarrierWhoseStepTheCorrectio
  *
  * The integer step lies seven steps (180 Hz) beyond the 1 kHz of the narrow side: behind the two steps and
  * the 120 Hz of the correction of the wide side, inside a reserve of three steps or of twice the correction.
- * Every request of the narrow side is then delivered within one step of itself: none crosses the integer step.
+ * Every request of the narrow side is then delivered within one step of itself; one that crossed the integer
+ * step would come out 27 MHz away.
  */
 TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTheReserve) {
     constexpr double stepsBeyondDeviation{7.0};
@@ -501,7 +502,6 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTh
 
     pllStepFeedback.apply(samples);
 
-    // The deviation that crossed the integer step would come out 27 MHz away.
     for (std::size_t i{1}; i < samples.size(); i += 2) {
         EXPECT_LT(std::abs(deliveredDeviation(fakeClock, samples[i]) - static_cast<double>(samples[i])),
                   carrierStepHz(fakeClock))

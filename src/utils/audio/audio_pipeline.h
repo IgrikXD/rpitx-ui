@@ -132,7 +132,7 @@ namespace rpitx::audio {
     private:
         class AudioBlockReader {
         public:
-            AudioBlockReader(AudioSource& source, int channels, bool loop, bool crossfade, bool clamp);
+            AudioBlockReader(AudioSource& source, int channels, const AudioPipelineConfig& config);
 
             AudioBlockReader(const AudioBlockReader&)            = delete;
             AudioBlockReader& operator=(const AudioBlockReader&) = delete;

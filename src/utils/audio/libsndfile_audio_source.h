@@ -34,8 +34,7 @@ namespace rpitx::audio {
      */
     struct RawAudioFormat {
         RawSampleFormat sampleFormat;
-        int channels;    ///< Channel count (1 = mono, 2 = stereo, ...).
-        int sampleRate;  ///< Sample rate in Hz.
+        AudioFormat format;  ///< Channel count and sample rate, as a header would state them.
     };
 
     /**

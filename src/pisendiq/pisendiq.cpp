@@ -178,9 +178,10 @@ namespace pisendiq {
 
         std::optional<rpitx::audio::RawAudioFormat> rawFormat;
         if (params.format->rawSampleFormat != std::nullopt) {
-            rawFormat = rpitx::audio::RawAudioFormat{.sampleFormat = params.format->rawSampleFormat.value(),
-                                                     .channels     = IQ_CHANNELS,
-                                                     .sampleRate   = params.sampleRate};
+            rawFormat = rpitx::audio::RawAudioFormat{
+                .sampleFormat = params.format->rawSampleFormat.value(),
+                .format       = {.channels = IQ_CHANNELS, .sampleRate = params.sampleRate},
+            };
         }
         auto source{rpitx::audio::makeAudioSource(params.useStdin, params.iqPath, rawFormat)};
         if (source == nullptr) {

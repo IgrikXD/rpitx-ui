@@ -52,9 +52,13 @@ namespace rpitx::audio {
         return true;
     }
 
-    AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels, bool loop, bool crossfade,
-                                                      bool clamp)
-        : source_{source}, channels_{channels}, loop_{loop}, crossfade_{crossfade}, clamp_{clamp} {
+    AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels,
+                                                      const AudioPipelineConfig& config)
+        : source_{source},
+          channels_{channels},
+          loop_{config.loop},
+          crossfade_{config.loopCrossfade},
+          clamp_{config.clampToFullScale} {
         if (channels <= 0) {
             throw std::invalid_argument{"AudioBlockReader: channels must be positive, got " + std::to_string(channels)};
         }
@@ -254,7 +258,7 @@ namespace rpitx::audio {
         // representative of the whole channel array.
         maxInputFrames_ = rateConverters_.front().maxInputFrames();
         outputFrames_   = rateConverters_.front().outputFrames();
-        reader_.emplace(source, sourceFormat_.channels, config_.loop, config_.loopCrossfade, config_.clampToFullScale);
+        reader_.emplace(source, sourceFormat_.channels, config_);
 
         // Buffers are sized for the worst-case input block. The actual per-call
         // read uses the converter's peekNextInputFrames(), which never exceeds

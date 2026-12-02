@@ -41,9 +41,9 @@ namespace pisendiq {
      * The carrier of the Raspberry Pi is a clock output: its phase follows the frequency of the samples
      * and its amplitude the drive strength of the GPIO pads. An IQ sample therefore becomes the frequency
      * deviation that turns the carrier from the phase of the previous sample to its own within one sample
-     * period, and the amplitude level nearest to its magnitude: 1 is full scale, and so is every magnitude
-     * above it. A sample too weak for the lowest level switches the carrier off and leaves the phase
-     * where it was.
+     * period, and the amplitude level nearest to its magnitude: the strongest one for full scale, a
+     * magnitude of 1, and for every magnitude above it. A sample too weak for the lowest level switches
+     * the carrier off and leaves the phase where it was.
      *
      * @code
      * PolarConverter converter{48'000, 1.0F};

@@ -115,6 +115,52 @@ namespace {
         }
     };
 
+    /**
+     * @brief Channel count of the raw fixture.
+     */
+    constexpr int RAW_FIXTURE_CHANNELS{2};
+
+    /**
+     * @brief Samples of the raw fixture, four stereo frames: values every raw encoding stores exactly.
+     */
+    constexpr std::array<float, 8> RAW_FIXTURE_SAMPLES{0.0F, 0.0F, 0.5F, 0.25F, -0.5F, -0.25F, -1.0F, 0.5F};
+
+    /**
+     * @brief Write samples to a unique temp path in the given encoding, without a header.
+     *
+     * @throws std::runtime_error When the file cannot be written.
+     */
+    [[nodiscard]] std::string writeTempRaw(RawSampleFormat sampleFormat,
+                                           std::span<const float> samples = RAW_FIXTURE_SAMPLES) {
+        std::random_device randomDevice;
+        const auto path{
+            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
+                .string()};
+        std::ofstream file{path, std::ios::binary};
+        const auto write{
+            [&file](const auto value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); }};
+        for (const float sample: samples) {
+            switch (sampleFormat) {
+                case RawSampleFormat::Unsigned8:
+                    write(static_cast<uint8_t>(128.0F + 128.0F * sample));
+                    break;
+                case RawSampleFormat::Signed16:
+                    write(static_cast<int16_t>(32768.0F * sample));
+                    break;
+                case RawSampleFormat::Float32:
+                    write(sample);
+                    break;
+                case RawSampleFormat::Float64:
+                    write(static_cast<double>(sample));
+                    break;
+            }
+        }
+        file.close();
+        if (file.good() == false) {
+            throw std::runtime_error{"writeTempRaw: failed to write " + path};
+        }
+        return path;
+    }
 }  // namespace
 
 class MakeFileAudioSourceFailureTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -291,6 +337,35 @@ TEST(MakeFileAudioSourceTest, RewindRestartsReadFromTheBeginning) {
 }
 
 /**
+ * @brief Float samples beyond full scale are handed on as stored, a sample that is not finite as silence.
+ *
+ * Three stereo frames of raw floats: beyond full scale to either side, not a number, inside the range, and
+ * infinite to either side. AudioPipeline clamps the samples for the consumers that need full scale, while one
+ * that limits the magnitude of an IQ pair itself keeps its phase only when the source leaves 2.5 and -3 as they
+ * are.
+ */
+TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
+    constexpr std::array<float, 6> overRangeSamples{2.5F,
+                                                    -3.0F,
+                                                    std::numeric_limits<float>::quiet_NaN(),
+                                                    0.5F,
+                                                    std::numeric_limits<float>::infinity(),
+                                                    -std::numeric_limits<float>::infinity()};
+    TempFileGuard guard{writeTempRaw(RawSampleFormat::Float32, overRangeSamples)};
+    const auto audioSource{makeFileAudioSource(
+        guard.path,
+        RawAudioFormat{.sampleFormat = RawSampleFormat::Float32,
+                       .format       = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
+    ASSERT_NE(audioSource, nullptr);
+    std::vector<float> decodedSamples(overRangeSamples.size(), 7.0F);
+
+    const auto samplesRead{audioSource->read(decodedSamples)};
+
+    EXPECT_EQ(samplesRead, decodedSamples.size());
+    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F, 0.0F, 0.0F}));
+}
+
+/**
  * @brief makeAudioSource with useStdin=false routes to makeFileAudioSource and produces a usable source.
  *
  * The dispatcher's false-branch is a thin tail call into the file factory, so the smallest
@@ -321,52 +396,6 @@ namespace {
     }
 
     /**
-     * @brief Channel count of the raw fixture.
-     */
-    constexpr int RAW_FIXTURE_CHANNELS{2};
-
-    /**
-     * @brief Samples of the raw fixture, four stereo frames: values every raw encoding stores exactly.
-     */
-    constexpr std::array<float, 8> RAW_FIXTURE_SAMPLES{0.0F, 0.0F, 0.5F, 0.25F, -0.5F, -0.25F, -1.0F, 0.5F};
-
-    /**
-     * @brief Write samples to a unique temp path in the given encoding, without a header.
-     *
-     * @throws std::runtime_error When the file cannot be written.
-     */
-    [[nodiscard]] std::string writeTempRaw(RawSampleFormat sampleFormat,
-                                           std::span<const float> samples = RAW_FIXTURE_SAMPLES) {
-        std::random_device randomDevice;
-        const auto path{
-            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
-                .string()};
-        std::ofstream file{path, std::ios::binary};
-        const auto write{
-            [&file](const auto value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); }};
-        for (const float sample: samples) {
-            switch (sampleFormat) {
-                case RawSampleFormat::Unsigned8:
-                    write(static_cast<uint8_t>(128.0F + 128.0F * sample));
-                    break;
-                case RawSampleFormat::Signed16:
-                    write(static_cast<int16_t>(32768.0F * sample));
-                    break;
-                case RawSampleFormat::Float32:
-                    write(sample);
-                    break;
-                case RawSampleFormat::Float64:
-                    write(static_cast<double>(sample));
-                    break;
-            }
-        }
-        if (file.good() == false) {
-            throw std::runtime_error{"writeTempRaw: failed to write " + path};
-        }
-        return path;
-    }
-
-    /**
      * @brief The four encodings of raw samples.
      */
     std::vector<RawFormatTestCase> makeRawFormatTestCases() {
@@ -389,13 +418,13 @@ class MakeFileAudioSourceRawTest : public ::testing::TestWithParam<RawFormatTest
  * signedness or scale changes at least one. The stated channel count and sample rate are reported back, and
  * a regular file stays seekable.
  */
-TEST_P(MakeFileAudioSourceRawTest, DecodesRawSamplesOfTheStatedFormat) {
+TEST_P(MakeFileAudioSourceRawTest, DecodesTheStatedEncoding) {
     const auto& testCase{GetParam()};
     TempFileGuard guard{writeTempRaw(testCase.sampleFormat)};
     const auto audioSource{makeFileAudioSource(
         guard.path,
-        RawAudioFormat{
-            .sampleFormat = testCase.sampleFormat, .channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz})};
+        RawAudioFormat{.sampleFormat = testCase.sampleFormat,
+                       .format       = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
 
@@ -413,40 +442,6 @@ INSTANTIATE_TEST_SUITE_P(SampleFormats, MakeFileAudioSourceRawTest, ::testing::V
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Samples of the over-range fixture, three stereo frames: beyond full scale to either side, not a
-     *        number, inside the range, and infinite to either side.
-     */
-    constexpr std::array<float, 6> OVER_RANGE_SAMPLES{2.5F,
-                                                      -3.0F,
-                                                      std::numeric_limits<float>::quiet_NaN(),
-                                                      0.5F,
-                                                      std::numeric_limits<float>::infinity(),
-                                                      -std::numeric_limits<float>::infinity()};
-}  // namespace
-
-/**
- * @brief Float samples beyond full scale are handed on as stored, a sample that is not finite as silence.
- *
- * AudioPipeline clamps the samples for the consumers that need full scale, while one that limits the
- * magnitude of an IQ pair itself keeps its phase only when the source leaves 2.5 and -3 as they are.
- */
-TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Float32, OVER_RANGE_SAMPLES)};
-    const auto audioSource{makeFileAudioSource(guard.path,
-                                               RawAudioFormat{.sampleFormat = RawSampleFormat::Float32,
-                                                              .channels     = RAW_FIXTURE_CHANNELS,
-                                                              .sampleRate   = kBroadcastRateHz})};
-    ASSERT_NE(audioSource, nullptr);
-    std::vector<float> decodedSamples(OVER_RANGE_SAMPLES.size(), 7.0F);
-
-    const auto samplesRead{audioSource->read(decodedSamples)};
-
-    EXPECT_EQ(samplesRead, decodedSamples.size());
-    EXPECT_EQ(decodedSamples, (std::vector<float>{2.5F, -3.0F, 0.0F, 0.5F, 0.0F, 0.0F}));
-}
-
 /**
  * @brief makeAudioSource hands the format of raw samples on to the file factory.
  *
@@ -456,11 +451,11 @@ TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
 TEST(MakeAudioSourceTest, PassesTheRawFormatToTheFileFactory) {
     TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
 
-    const auto audioSource{makeAudioSource(false,
-                                           guard.path,
-                                           RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
-                                                          .channels     = RAW_FIXTURE_CHANNELS,
-                                                          .sampleRate   = kCdAudioRateHz})};
+    const auto audioSource{
+        makeAudioSource(false,
+                        guard.path,
+                        RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
+                                       .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
 
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
@@ -486,6 +481,9 @@ namespace {
                 close(file);
             }
             if (redirected == false) {
+                if (savedStdin_ >= 0) {
+                    close(savedStdin_);
+                }
                 throw std::runtime_error{"StdinRedirect: failed to redirect stdin to " + path};
             }
         }
@@ -517,11 +515,11 @@ TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
     TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
     const StdinRedirect stdinRedirect{guard.path};
 
-    const auto audioSource{makeAudioSource(true,
-                                           "",
-                                           RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
-                                                          .channels     = RAW_FIXTURE_CHANNELS,
-                                                          .sampleRate   = kCdAudioRateHz})};
+    const auto audioSource{
+        makeAudioSource(true,
+                        "",
+                        RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
+                                       .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
 
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);

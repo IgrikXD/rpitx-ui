@@ -55,10 +55,10 @@ namespace rpitx::clock {
          *
          * A request exceeds maxDeviation by less than one step and by the clock correction, which
          * carrierStepHz() leaves out; a second step is the reserve. A negative minDeviation is exceeded
-         * the same way - each bound then by the clock correction of the wider side, which a sample
-         * carries over from the one before it - while deviations that start at the carrier are never
-         * requested below it. The carrier is refused when the range of the requests crosses an integer
-         * step of the PLL multiplier (crossesIntegerStep()).
+         * below in the same way, and as a sample carries the clock correction of the sample before it,
+         * both bounds take the correction of the wider side. Without a negative minDeviation no request
+         * falls below the carrier. The carrier is refused when the range of the requests crosses an
+         * integer step of the PLL multiplier (crossesIntegerStep()).
          *
          * @param clock        Carrier clock, set up for its carrier.
          * @param maxDeviation Highest frequency deviation of the samples in Hz.
@@ -69,19 +69,16 @@ namespace rpitx::clock {
          */
         PllStepFeedback(Clock& clock, float maxDeviation, float minDeviation = 0.0F)
             : clock_{clock}, stepHz_{carrierStepHz(clock)}, idleFraction_{clock.GetMasterFrac(0.0)} {
-            // Highest request: maxDeviation, the clock correction and two steps on top of it.
-            double maxRequest{static_cast<double>(maxDeviation) * (1.0 + MAX_CLOCK_CORRECTION) + 2.0 * stepHz_};
-            std::string range{"up to " + std::to_string(std::llround(maxDeviation))};
+            // A sample carries the clock correction of the sample before it: the wider side sets it for both bounds.
+            const double correction{static_cast<double>(std::max(maxDeviation, -minDeviation)) * MAX_CLOCK_CORRECTION};
+            const double maxRequest{static_cast<double>(maxDeviation) + correction + 2.0 * stepHz_};
             if (minDeviation < 0.0F) {
-                // A sample carries the clock correction of the sample before it: the wider side sets it for both.
-                const double correction{static_cast<double>(std::max(maxDeviation, -minDeviation)) *
-                                        MAX_CLOCK_CORRECTION};
-                maxRequest  = static_cast<double>(maxDeviation) + correction + 2.0 * stepHz_;
                 minRequest_ = static_cast<double>(minDeviation) - correction - 2.0 * stepHz_;
-                range =
-                    std::to_string(std::llround(minDeviation)) + " to " + std::to_string(std::llround(maxDeviation));
             }
             if (crossesIntegerStep(clock, minRequest_, maxRequest)) {
+                const std::string range{minDeviation < 0.0F ? std::to_string(std::llround(minDeviation)) + " to " +
+                                                                  std::to_string(std::llround(maxDeviation))
+                                                            : "up to " + std::to_string(std::llround(maxDeviation))};
                 throw std::runtime_error{"a frequency deviation of " + range +
                                          " Hz crosses an integer step of the PLL multiplier at this carrier and would "
                                          "wrap by a whole step; use another carrier frequency"};
