@@ -29,9 +29,6 @@ namespace pisendiq {
 
     /**
      * @brief Highest DMA sample rate in Hz; an input with a higher rate is resampled to it.
-     *
-     * At this rate every sample goes out on time on BCM2711, also under memory and SD card load; at 250 kHz, under the
-     * same load, single samples went out up to 0.2 ms late.
      */
     inline constexpr int MAX_DMA_RATE{160'000};
 
@@ -41,7 +38,7 @@ namespace pisendiq {
     inline constexpr int MIN_INPUT_RATE{8'000};
 
     /**
-     * @brief Maximum accepted input sample rate in Hz; its conversion takes about a third of a BCM2711 core.
+     * @brief Maximum accepted input sample rate in Hz.
      */
     inline constexpr int MAX_INPUT_RATE{3'200'000};
 
