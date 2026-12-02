@@ -32,8 +32,8 @@ namespace rpitx::dma {
      * @brief Time by which the start-up burst of an engine may outlast PCM_FIFO_DEPTH samples, in milliseconds.
      *
      * The PCM drains the pacing FIFO while the engine fills it, so the burst covers more than PCM_FIFO_DEPTH
-     * samples, the more the closer the sample rate comes to the speed of the engine: on BCM2711 about 2 ms of
-     * samples more at the highest rates the engines keep.
+     * samples, the more the closer the sample rate comes to the speed of the engine: on an idle BCM2711 about
+     * 2 ms of samples more at the highest rates of the transmitters.
      */
     inline constexpr std::size_t START_BURST_RESERVE_MS{4};
 
@@ -41,7 +41,7 @@ namespace rpitx::dma {
      * @brief Number of idle samples queued behind ring slot 0 ahead of the first sample of a transmission.
      *
      * PCM_FIFO_DEPTH samples and START_BURST_RESERVE_MS of samples on top, at most a quarter of the ring, so that
-     * the first sample of the transmission still starts the engine.
+     * the lead alone never starts the engine.
      *
      * @param sampleRate Sample rate of the engine in Hz.
      * @param fifoSize   Number of samples in the DMA ring.
@@ -95,7 +95,9 @@ namespace rpitx::dma {
      * other slot of the ring gets it as well (fillRingWithSlotZero()). The engine
      * rewrites the function of the carrier GPIO with every sample, so the carrier
      * that the constructor switched on is switched off here and returns with the
-     * first carrier-on sample.
+     * first carrier-on sample. Before the start librpitx counts the whole ring as
+     * free, so the input goes in blocks shorter than the ring without the lead: a
+     * longer first block wraps onto lead slots the engine has not played yet.
      *
      * @param dma        iqdmasync engine before its first sample.
      * @param sampleRate Sample rate the engine was constructed with, in Hz.
