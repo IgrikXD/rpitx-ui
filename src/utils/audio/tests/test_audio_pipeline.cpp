@@ -12,6 +12,8 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <optional>
 #include <ostream>
@@ -737,6 +739,151 @@ TEST(AudioPipelineReadTest, LoopModeReplaysContent) {
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     for (std::size_t blockIdx{0}; blockIdx < kIterations; ++blockIdx) {
         EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+    }
+}
+
+/**
+ * @brief Loop mode without the crossfade replays the source sample for sample.
+ *
+ * A ramp of 100 frames is read in blocks of 64, so the seams fall inside the blocks. Every output
+ * sample must be the source sample at its position modulo 100: the crossfade would blend the 32 frames
+ * in front of a seam with the first 32 of the source and go on behind them, a loop 32 frames short.
+ */
+TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
+    constexpr std::size_t sourceFrames{100};
+    constexpr std::size_t blockFrames{64};
+    constexpr std::size_t iterations{5};
+    std::vector<float> samples(sourceFrames);
+    for (std::size_t frame{0}; frame < sourceFrames; ++frame) {
+        samples[frame] = static_cast<float>(frame) / static_cast<float>(sourceFrames);
+    }
+    const std::vector<float> referenceSamples{samples};
+    FakeAudioSource source{AudioFormat{
+                               .channels   = 1,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::move(samples),
+                           true};
+    AudioPipeline pipeline(source,
+                           AudioPipelineConfig{
+                               .loop               = true,
+                               .targetSampleRate   = kBroadcastRateHz,
+                               .targetOutputFrames = blockFrames,
+                               .channelMode        = AudioChannelMode::Mono,
+                               .loopCrossfade      = false,
+                           });
+
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
+    for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
+        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        for (std::size_t i{0}; i < blockFrames; ++i) {
+            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * blockFrames + i) % sourceFrames])
+                << "block " << blockIdx << ", sample " << i;
+        }
+    }
+}
+
+namespace {
+    struct ClampTestCase {
+        std::string_view name;
+        bool clampToFullScale;
+        std::vector<float> expectedSamples;
+    };
+
+    /**
+     * @brief Render a ClampTestCase as its name and the clamp setting for gtest listings and failure messages.
+     */
+    void PrintTo(const ClampTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {clampToFullScale=" << testCase.clampToFullScale << "}";
+    }
+
+    /**
+     * @brief Samples of the over-range source: beyond full scale to either side, and inside it.
+     */
+    constexpr std::array<float, 4> OVER_RANGE_SOURCE_SAMPLES{2.5F, -3.0F, 0.5F, -0.25F};
+
+    /**
+     * @brief The over-range source as a clamping and as a non-clamping pipeline delivers it.
+     */
+    std::vector<ClampTestCase> makeClampTestCases() {
+        return {
+            ClampTestCase{"Clamped", true, {1.0F, -1.0F, 0.5F, -0.25F}},
+            ClampTestCase{"Unclamped", false, {2.5F, -3.0F, 0.5F, -0.25F}},
+        };
+    }
+}  // namespace
+
+class AudioPipelineClampTest : public ::testing::TestWithParam<ClampTestCase> {};
+
+/**
+ * @brief Samples beyond full scale are clamped to it unless the pipeline is configured to keep them.
+ *
+ * Source and target share their rate, so the samples pass the converter unchanged: clamped, 2.5 and -3
+ * arrive as 1 and -1, unclamped as read; the samples inside the range are left alone in both.
+ */
+TEST_P(AudioPipelineClampTest, ClampsTheSourceToFullScaleOnlyWhenAsked) {
+    const auto& testCase{GetParam()};
+    FakeAudioSource source{AudioFormat{
+                               .channels   = 1,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::vector<float>(OVER_RANGE_SOURCE_SAMPLES.begin(), OVER_RANGE_SOURCE_SAMPLES.end()),
+                           false};
+    AudioPipeline pipeline(source,
+                           AudioPipelineConfig{
+                               .loop               = false,
+                               .targetSampleRate   = kBroadcastRateHz,
+                               .targetOutputFrames = OVER_RANGE_SOURCE_SAMPLES.size(),
+                               .channelMode        = AudioChannelMode::Mono,
+                               .clampToFullScale   = testCase.clampToFullScale,
+                           });
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 7.0F);
+
+    ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+
+    EXPECT_EQ(outputBlock, testCase.expectedSamples);
+}
+
+INSTANTIATE_TEST_SUITE_P(ClampSettings, AudioPipelineClampTest, ::testing::ValuesIn(makeClampTestCases()),
+                         [](const ::testing::TestParamInfo<ClampTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief The crossfade at a loop seam blends clamped samples as well.
+ *
+ * Every sample of the source lies beyond full scale. The seam falls inside a block, so the crossfade reads the
+ * head of the source a second time; a clamp of the first read alone would blend 2.5 and -3 into the seam and
+ * take the block beyond full scale.
+ */
+TEST(AudioPipelineReadTest, LoopSeamOfAClampedSourceStaysWithinFullScale) {
+    constexpr std::size_t sourceFrames{100};
+    constexpr std::size_t blockFrames{64};
+    constexpr std::size_t iterations{5};
+    std::vector<float> samples(sourceFrames);
+    for (std::size_t frame{0}; frame < sourceFrames; ++frame) {
+        samples[frame] = frame % 2 == 0 ? 2.5F : -3.0F;
+    }
+    FakeAudioSource source{AudioFormat{
+                               .channels   = 1,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::move(samples),
+                           true};
+    AudioPipeline pipeline(source,
+                           AudioPipelineConfig{
+                               .loop               = true,
+                               .targetSampleRate   = kBroadcastRateHz,
+                               .targetOutputFrames = blockFrames,
+                               .channelMode        = AudioChannelMode::Mono,
+                           });
+
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
+    for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
+        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        for (std::size_t i{0}; i < blockFrames; ++i) {
+            EXPECT_LE(std::abs(outputBlock[i]), 1.0F) << "block " << blockIdx << ", sample " << i;
+        }
     }
 }
 

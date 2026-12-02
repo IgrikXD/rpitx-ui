@@ -685,8 +685,6 @@ do_stop_transmit()
 	sudo killall pissb 2>/dev/null
 	sudo killall pisstv 2>/dev/null
 	sudo killall pitune 2>/dev/null
-	sudo killall rpitx 2>/dev/null
-	sudo killall sendiq 2>/dev/null
 
 	case "$menuchoice" in
 			

@@ -151,9 +151,9 @@ jobs:
             REQUIRED_BINARIES=(
               piam pichirp pifmrds pifoxhunt pifsq pift8
               pimorse pinfm piook piopera pipocsag pirfgen
-              pirtty pispectrumpaint pissb pisstv pitune sendiq
+              pirtty pisendiq pispectrumpaint pissb pisstv pitune
             )
-            OPTIONAL_BINARIES=(dvbrf rpitx)
+            OPTIONAL_BINARIES=(dvbrf)
 
             for bin in "${REQUIRED_BINARIES[@]}"; do
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
@@ -235,8 +235,8 @@ jobs:
             echo "::group::Verify binaries removed"
             ALL_BINARIES=(
               dvbrf piam pichirp pifmrds pifoxhunt pifsq pift8
-              pimorse pinfm piook piopera pipocsag pirfgen pirtty
-              pispectrumpaint pissb pisstv pitune rpitx sendiq
+              pimorse pinfm piook piopera pipocsag pirfgen
+              pirtty pisendiq pispectrumpaint pissb pisstv pitune
             )
 
             for bin in "${ALL_BINARIES[@]}"; do

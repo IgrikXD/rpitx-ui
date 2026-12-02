@@ -12,7 +12,7 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = uninstall.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.42'
+PACKAGE_VERSION='1.43'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
@@ -76,10 +76,10 @@ print_banner "$COLOR_GREEN" "Uninstalling rpitx-ui-${PACKAGE_VERSION}!"
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui binaries...'
 REQUIRED_BINARIES=(
   piam pichirp pifmrds pifoxhunt pifsq pimorse pinfm piook piopera
-  pipocsag pirfgen pirtty pispectrumpaint pissb pisstv pitune sendiq
+  pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
 )
 OPTIONAL_BINARIES=(
-  dvbrf pift8 rpitx
+  dvbrf pift8
 )
 
 for BIN in "${REQUIRED_BINARIES[@]}" "${OPTIONAL_BINARIES[@]}"; do

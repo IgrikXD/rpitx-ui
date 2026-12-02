@@ -52,14 +52,29 @@ namespace rpitx::audio {
         return true;
     }
 
-    AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels, bool loop)
-        : source_{source}, channels_{channels}, loop_{loop} {
+    AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels,
+                                                      const AudioPipelineConfig& config)
+        : source_{source},
+          channels_{channels},
+          loop_{config.loop},
+          crossfade_{config.loopCrossfade},
+          clamp_{config.clampToFullScale} {
         if (channels <= 0) {
             throw std::invalid_argument{"AudioBlockReader: channels must be positive, got " + std::to_string(channels)};
         }
-        if (loop_) {
+        if (loop_ && crossfade_) {
             crossfadeBuffer_.assign(kCrossfadeFrames * static_cast<std::size_t>(channels_), 0.0F);
         }
+    }
+
+    std::size_t AudioPipeline::AudioBlockReader::readSource(std::span<float> dst) {
+        const std::size_t samplesRead{source_.read(dst)};
+        if (clamp_) {
+            for (float& sample: dst.first(samplesRead)) {
+                sample = std::clamp(sample, -1.0F, 1.0F);
+            }
+        }
+        return samplesRead;
     }
 
     AudioPipelineStatus AudioPipeline::AudioBlockReader::read(std::span<float> dst) {
@@ -77,7 +92,7 @@ namespace rpitx::audio {
         bool rewoundSinceProgress{false};
 
         while (filledSamples < dst.size()) {
-            const std::size_t samplesRead{source_.read(dst.subspan(filledSamples))};
+            const std::size_t samplesRead{readSource(dst.subspan(filledSamples))};
 
             if (samplesRead > 0) {
                 if (samplesRead % static_cast<std::size_t>(channels_) != 0) {
@@ -121,7 +136,7 @@ namespace rpitx::audio {
             }
 
             const std::size_t chCount{static_cast<std::size_t>(channels_)};
-            const std::size_t blendFrames{std::min(kCrossfadeFrames, filledSamples / chCount)};
+            const std::size_t blendFrames{crossfade_ ? std::min(kCrossfadeFrames, filledSamples / chCount) : 0};
 
             if (source_.rewind() == false) {
                 return AudioPipelineStatus::Error;
@@ -138,7 +153,7 @@ namespace rpitx::audio {
             std::size_t headFilled{0};
             while (headFilled < blendSamples) {
                 const std::size_t got{
-                    source_.read(std::span<float>{crossfadeBuffer_.data() + headFilled, blendSamples - headFilled})};
+                    readSource(std::span<float>{crossfadeBuffer_.data() + headFilled, blendSamples - headFilled})};
                 if (source_.error()) {
                     return AudioPipelineStatus::Error;
                 }
@@ -243,7 +258,7 @@ namespace rpitx::audio {
         // representative of the whole channel array.
         maxInputFrames_ = rateConverters_.front().maxInputFrames();
         outputFrames_   = rateConverters_.front().outputFrames();
-        reader_.emplace(source, sourceFormat_.channels, config_.loop);
+        reader_.emplace(source, sourceFormat_.channels, config_);
 
         // Buffers are sized for the worst-case input block. The actual per-call
         // read uses the converter's peekNextInputFrames(), which never exceeds
