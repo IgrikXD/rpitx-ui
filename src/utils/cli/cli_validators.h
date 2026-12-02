@@ -40,4 +40,13 @@ namespace rpitx::cli::validators {
      * with the post-parse conversion.
      */
     extern const CLI::Validator FrequencyHz;
+
+    /**
+     * @brief Validator that refuses a path naming anything but a regular file: a pipe, a device or a directory.
+     *
+     * A read from a pipe or a device can wait for a producer that delivers nothing, and only a read of stdin
+     * ends on a stop signal, so such an input is read through --stdin. A path that does not exist is left to the
+     * code that opens it. Backs --audio and --image.
+     */
+    extern const CLI::Validator RegularFile;
 }  // namespace rpitx::cli::validators
