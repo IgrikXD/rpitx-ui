@@ -176,7 +176,7 @@ jobs:
             echo "::group::Verify installed scripts"
             INSTALLED_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
-              fm2ssb.sh snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
+              snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
               testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
               testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
@@ -222,11 +222,10 @@ jobs:
             echo "::endgroup::"
 
             # ==============================================================
-            # 9. Uninstall rpitx-ui (with --purge-deps to also remove
-            #    runtime third-party dependencies and verify full cleanup)
+            # 9. Uninstall rpitx-ui
             # ==============================================================
             echo "::group::Uninstall rpitx-ui"
-            echo "n" | bash ./uninstall.sh --purge-deps
+            echo "n" | bash ./uninstall.sh
             echo "::endgroup::"
 
             # ==============================================================
@@ -254,7 +253,7 @@ jobs:
             echo "::group::Verify scripts removed"
             ALL_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
-              fm2ssb.sh snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
+              snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
               testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
               testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
@@ -281,21 +280,7 @@ jobs:
             echo "::endgroup::"
 
             # ==============================================================
-            # 13. Verify runtime dependencies removed
-            # ==============================================================
-            echo "::group::Verify runtime dependencies removed"
-            for bin in csdr csdr-fm nmux; do
-              test ! -f "/usr/bin/${bin}" || { echo "FAIL: /usr/bin/${bin} still exists"; exit 1; }
-            done
-
-            for lib in /usr/lib/libcsdr.so*; do
-              test ! -f "${lib}" || { echo "FAIL: ${lib} still exists"; exit 1; }
-            done
-            echo "PASS: runtime dependencies removed"
-            echo "::endgroup::"
-
-            # ==============================================================
-            # 14. Verify boot configuration reverted
+            # 13. Verify boot configuration reverted
             # ==============================================================
             echo "::group::Verify boot configuration reverted"
             if [ -f /boot/firmware/config.txt ]; then

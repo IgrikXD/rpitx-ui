@@ -27,7 +27,6 @@ do_stop()
 {
 	sudo killall rtl_sdr 2>/dev/null
 	sudo killall pisendiq 2>/dev/null
-	sudo killall rtl_fm 2>/dev/null
 }
 do_status()
 {
@@ -45,8 +44,7 @@ do_freq_setup
 	"0 Record" "Record spectrum on $INPUT_RTLSDR" \
 	"1 Play" "Replay spectrum" \
 	"2 Transponder" "Transmit $INPUT_RTLSDR to ""$OUTPUT_FREQ"MHZ \
-	"3 Fm->SSB" "Transcode FM $INPUT_RTLSDR to ""$OUTPUT_FREQ"MHZ \
-	"4 Set frequency" "Modify frequency (actual $INPUT_RTLSDR Mhz)" \
+	"3 Set frequency" "Modify frequency (actual $INPUT_RTLSDR Mhz)" \
 	3>&2 2>&1 1>&3)
 
         case "$menuchoice" in
@@ -56,9 +54,7 @@ do_freq_setup
 		do_status;;
 		2\ *) FREQ_IN="$INPUT_RTLSDR"M GAIN="$INPUT_GAIN" FREQ_OUT="$OUTPUT_FREQ"e6 . transponder.sh >/dev/null 2>/dev/null &
 		do_status;;
-		3\ *) FREQ_IN="$INPUT_RTLSDR"M GAIN="$INPUT_GAIN" FREQ_OUT="$OUTPUT_FREQ"e6 . fm2ssb.sh >/dev/null 2>/dev/null &
-		do_status;;
-		4\ *)
+		3\ *)
 		do_freq_setup;;
 		*)	 status=1
 		whiptail --title "Bye bye" --msgbox "Thanks for using rpitx!" 8 78

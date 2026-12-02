@@ -310,8 +310,8 @@ endif()
 
 # Helper scripts in the scripts/ subdirectory
 set(SCRIPTS_DIR_SCRIPTS
-    fm2ssb.sh snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh testfoxhunt.sh
-    testfsq.sh testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
+    snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh testfoxhunt.sh testfsq.sh
+    testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
     testrtty.sh testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
 )
 

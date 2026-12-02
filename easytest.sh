@@ -668,7 +668,6 @@ abort_action=0
 
 do_stop_transmit()
 {
-	sudo killall csdr 2>/dev/null
 	sudo killall piam 2>/dev/null
 	sudo killall pichirp 2>/dev/null
 	sudo killall pifmrds 2>/dev/null
