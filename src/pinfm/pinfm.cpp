@@ -197,7 +197,7 @@ namespace pinfm {
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, peakDeviation);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), IDLE_DEVIATION_HZ);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused

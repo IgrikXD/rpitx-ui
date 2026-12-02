@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -21,6 +22,14 @@ namespace pispectrumpaint {
      * @brief DMA sample buffer depth.
      */
     inline constexpr uint32_t DMA_FIFO_SIZE{4096};
+
+    /**
+     * @brief Number of samples of a row handed to librpitx::SetIQSamples at once: half the FIFO.
+     *
+     * A first block as long as the FIFO without the lead of startTransmission() would wrap onto lead slots the
+     * engine has not played yet.
+     */
+    inline constexpr std::size_t DMA_BLOCK_SAMPLES{DMA_FIFO_SIZE / 2};
 
     /**
      * @brief Requested DMA channel; librpitx overrides it (channel 7 on BCM2711, 14 on the earlier SoCs).

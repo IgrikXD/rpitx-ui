@@ -1,6 +1,6 @@
 /**
  * @file test_dma_transmission.cpp
- * @brief Unit tests for the ring fill at the start and the drain tail at the end of a librpitx DMA transmission.
+ * @brief Unit tests for the start (ring fill, lead) and the end (drain tail) of a librpitx DMA transmission.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 10.11.2026
@@ -24,6 +24,7 @@
 
 namespace {
     using rpitx::dma::fillRingWithSlotZero;
+    using rpitx::dma::leadSamples;
     using rpitx::dma::queueDrainTail;
 
     /**
@@ -193,5 +194,56 @@ TEST_P(RingFillTest, CopiesSlotZeroIntoEverySlot) {
 
 INSTANTIATE_TEST_SUITE_P(EngineLayouts, RingFillTest, ::testing::ValuesIn(makeRingFillTestCases()),
                          [](const ::testing::TestParamInfo<RingFillTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct LeadTestCase {
+        std::string_view name;
+        uint32_t sampleRate;
+        uint32_t fifoSize;
+        std::size_t expectedLead;
+    };
+
+    /**
+     * @brief Render a LeadTestCase as its name, rate, ring size and expected lead for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const LeadTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {sampleRate=" << testCase.sampleRate << ", fifoSize=" << testCase.fifoSize
+            << ", expectedLead=" << testCase.expectedLead << "}";
+    }
+
+    /**
+     * @brief Rates and ring sizes of the transmitters: the slowest one, an audio one, the highest one whose lead stays
+     *        below the quarter of its ring, and two whose lead that quarter limits.
+     */
+    std::vector<LeadTestCase> makeLeadTestCases() {
+        return {
+            LeadTestCase{"Opera", 1'000, 1024, 68},
+            LeadTestCase{"Audio", 48'000, 8192, 256},
+            LeadTestCase{"Chirp", 200'000, 4096, 864},
+            LeadTestCase{"SpectrumPaintMaximum", 250'000, 4096, 1024},
+            LeadTestCase{"RfGenerator", 500'000, 4096, 1024},
+        };
+    }
+}  // namespace
+
+class LeadSamplesTest : public ::testing::TestWithParam<LeadTestCase> {};
+
+/**
+ * @brief The lead is the depth of the pacing FIFO and 4 ms of samples, at most a quarter of the ring.
+ *
+ * 1 kHz keeps 64 + 4 samples, 48 kHz 64 + 192 and 200 kHz 64 + 800, just below the quarter of a ring of 4096; at
+ * 250 kHz and 500 kHz the 1064 and 2064 samples exceed that quarter, whose 1024 samples are the most that keeps the
+ * lead alone from starting the engine.
+ */
+TEST_P(LeadSamplesTest, CoversTheStartBurstWithinAQuarterOfTheRing) {
+    const auto& testCase{GetParam()};
+    EXPECT_EQ(leadSamples(testCase.sampleRate, testCase.fifoSize), testCase.expectedLead);
+}
+
+INSTANTIATE_TEST_SUITE_P(TransmitterRates, LeadSamplesTest, ::testing::ValuesIn(makeLeadTestCases()),
+                         [](const ::testing::TestParamInfo<LeadTestCase>& info) {
                              return std::string{info.param.name};
                          });

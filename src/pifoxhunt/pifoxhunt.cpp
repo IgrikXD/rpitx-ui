@@ -299,7 +299,7 @@ namespace pifoxhunt {
                     dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
                     // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol
                     // reaches the air.
-                    rpitx::dma::startTransmission(*dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+                    rpitx::dma::startTransmission(*dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
                 }
                 send(codeSamples);
                 if (lastCode) {

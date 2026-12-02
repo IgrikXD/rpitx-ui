@@ -32,6 +32,7 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <atomic>
 #include <complex>
 #include <cstddef>
@@ -205,7 +206,8 @@ namespace pispectrumpaint {
             rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
 
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first pixel reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(params.sampleRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             std::vector<std::uint8_t> row;
             std::vector<std::complex<float>> rowSamples;
@@ -245,7 +247,7 @@ namespace pispectrumpaint {
                 row.resize(static_cast<std::size_t>(header.width));
                 rowSamples.resize(static_cast<std::size_t>(header.width));
 
-                // SetIQSamples blocks until the row is in the DMA FIFO (see
+                // SetIQSamples blocks until the block is in the DMA FIFO (see
                 // iqdmasync.cpp upstream), so no manual pacing is needed here.
                 while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
                     if (reader->readRow(row) != rpitx::image::PnmReadStatus::Ok) {
@@ -258,7 +260,12 @@ namespace pispectrumpaint {
                         return 1;
                     }
                     paintRow(row, params.bandwidth, rowSamples);
-                    dma.SetIQSamples(rowSamples.data(), rowSamples.size(), DEFAULT_HARMONIC);
+                    for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed);
+                         offset += DMA_BLOCK_SAMPLES) {
+                        dma.SetIQSamples(rowSamples.data() + offset,
+                                         std::min(DMA_BLOCK_SAMPLES, rowSamples.size() - offset),
+                                         DEFAULT_HARMONIC);
+                    }
                 }
                 // Stop before the next header: skipping the rest of a picture could block on stdin.
                 if (running.load(std::memory_order_relaxed) == false) {

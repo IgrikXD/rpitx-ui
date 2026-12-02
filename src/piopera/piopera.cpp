@@ -146,7 +146,7 @@ namespace piopera {
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
             iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // Queue the symbols in the DMA engine block by block, until a stop is requested.
             const std::size_t symbolSamples{samplesPerSymbol(mode)};

@@ -246,7 +246,7 @@ namespace pipocsag {
             // codeword, a word of zeros an address codeword.
             const float oneDeviation{params.invert ? DEVIATION_HZ : -DEVIATION_HZ};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, oneDeviation);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, oneDeviation);
 
             // Queue the transmission in the DMA engine word by word, until a stop is requested.
             std::vector<float> samples(static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / params.bitRate));

@@ -298,7 +298,7 @@ namespace pifmrds {
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, PEAK_DEVIATION);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, static_cast<uint32_t>(MPX_SAMPLE_RATE), IDLE_DEVIATION_HZ);
 
             // AudioPipeline owns source-rate input buffers, loop-aware EOF handling,
             // channel preservation, and source -> 228 kHz rate conversion. The FM-RDS
