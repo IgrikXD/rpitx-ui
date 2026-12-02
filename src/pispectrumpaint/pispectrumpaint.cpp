@@ -75,6 +75,7 @@ namespace pispectrumpaint {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+        rpitx::realtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SpectrumPaintParameters& params) {
@@ -99,7 +100,8 @@ namespace pispectrumpaint {
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Picture input source (exactly one is required)")};
-        inputGroup->add_option("--image", params.imagePath, "Input picture path (binary PGM, P5)");
+        inputGroup->add_option("--image", params.imagePath, "Input picture path (binary PGM, P5)")
+            ->check(rpitx::cli::validators::RegularFile);
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -203,7 +205,8 @@ namespace pispectrumpaint {
             rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
 
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first pixel reaches the air.
-            rpitx::dma::startTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(params.sampleRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             std::vector<std::uint8_t> row;
             std::vector<std::complex<float>> rowSamples;
@@ -247,6 +250,10 @@ namespace pispectrumpaint {
                 // iqdmasync.cpp upstream), so no manual pacing is needed here.
                 while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
                     if (reader->readRow(row) != rpitx::image::PnmReadStatus::Ok) {
+                        // A stop request may have ended a read that waited for its producer.
+                        if (running.load(std::memory_order_relaxed) == 0) {
+                            break;
+                        }
                         std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
                         dma.stop();
                         return 1;

@@ -63,6 +63,7 @@ namespace piam {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+        rpitx::realtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], AmParameters& params) {
@@ -78,7 +79,8 @@ namespace piam {
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
-        inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)");
+        inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
+            ->check(rpitx::cli::validators::RegularFile);
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
@@ -155,7 +157,8 @@ namespace piam {
             amdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, AmProcessor::CARRIER_ENVELOPE);
+            rpitx::dma::startTransmission(
+                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), AmProcessor::CARRIER_ENVELOPE);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
@@ -164,7 +167,8 @@ namespace piam {
 
             while (running.load(std::memory_order_relaxed)) {
                 const auto status{audio.read(outputBuf)};
-                if (status == rpitx::audio::AudioPipelineStatus::End) {
+                // A stop request may have ended a read that waited for its producer.
+                if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {

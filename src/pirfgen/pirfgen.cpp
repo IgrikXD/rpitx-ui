@@ -201,7 +201,7 @@ namespace pirfgen {
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, params.bandwidth / 2.0);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, static_cast<uint32_t>(params.sampleRate), IDLE_DEVIATION_HZ);
 
             // SetFrequencySamples blocks until the whole block is in the DMA FIFO
             // (see ngfmdmasync.cpp upstream), so no manual usleep / GetBufferAvailable

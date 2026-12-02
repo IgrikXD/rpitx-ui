@@ -10,10 +10,15 @@
  */
 
 #include <gtest/gtest.h>
+#include <sys/stat.h>
 
+#include <filesystem>
+#include <fstream>
 #include <ostream>
+#include <random>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "cli_validators.h"
@@ -21,6 +26,7 @@
 namespace {
     using rpitx::cli::validators::FrequencyHz;
     using rpitx::cli::validators::PositiveFiniteFloat;
+    using rpitx::cli::validators::RegularFile;
 
     /**
      * @brief Invoke a CLI11 Validator on a candidate string.
@@ -265,5 +271,111 @@ TEST_P(FrequencyHzValidatorRejectionTest, ReturnsDiagnostic) {
 INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, FrequencyHzValidatorRejectionTest,
                          ::testing::ValuesIn(makeInvalidFrequencyHzValidatorTestCases()),
                          [](const ::testing::TestParamInfo<InvalidFrequencyHzValidatorTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    /**
+     * @brief Kind of directory entry a path of a RegularFile case names.
+     */
+    enum class EntryKind {
+        RegularFile,
+        Missing,
+        Fifo,
+        Device,
+        Directory,
+    };
+
+    struct RegularFileTestCase {
+        std::string_view name;
+        EntryKind entryKind;
+        bool expectedAccepted;
+    };
+
+    /**
+     * @brief Render a RegularFileTestCase as its name and the expected outcome for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const RegularFileTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {expectedAccepted=" << testCase.expectedAccepted << "}";
+    }
+
+    /**
+     * @brief A regular file and a missing path, which the validator leaves to the code that opens them, and the
+     *        entries a read can wait on or cannot read at all: a FIFO, a device and a directory.
+     */
+    std::vector<RegularFileTestCase> makeRegularFileTestCases() {
+        return {
+            RegularFileTestCase{"RegularFile", EntryKind::RegularFile, true},
+            RegularFileTestCase{"MissingPath", EntryKind::Missing, true},
+            RegularFileTestCase{"Fifo", EntryKind::Fifo, false},
+            RegularFileTestCase{"Device", EntryKind::Device, false},
+            RegularFileTestCase{"Directory", EntryKind::Directory, false},
+        };
+    }
+}  // namespace
+
+/**
+ * @brief Creates a fresh directory for the entry of every case and removes it afterwards.
+ */
+class RegularFileValidatorTest : public ::testing::TestWithParam<RegularFileTestCase> {
+protected:
+    void SetUp() override {
+        std::random_device randomDevice;
+        directory_ = std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()));
+        ASSERT_TRUE(std::filesystem::create_directory(directory_));
+    }
+
+    void TearDown() override {
+        std::error_code removeError;
+        std::filesystem::remove_all(directory_, removeError);
+    }
+
+    /**
+     * @brief Path of an entry of the given kind, created in the directory of the test where it has to exist.
+     */
+    [[nodiscard]] std::string entryPath(EntryKind entryKind) const {
+        switch (entryKind) {
+            case EntryKind::RegularFile: {
+                const auto path{directory_ / "input.wav"};
+                std::ofstream{path} << "RIFF";
+                return path.string();
+            }
+            case EntryKind::Missing:
+                return (directory_ / "missing.wav").string();
+            case EntryKind::Fifo: {
+                const auto path{directory_ / "input.fifo"};
+                return mkfifo(path.c_str(), 0600) == 0 ? path.string() : std::string{};
+            }
+            case EntryKind::Device:
+                return "/dev/null";
+            case EntryKind::Directory:
+                return directory_.string();
+        }
+        return {};
+    }
+
+private:
+    std::filesystem::path directory_;
+};
+
+/**
+ * @brief Only a regular file or a path that does not exist passes the validator.
+ *
+ * A read from a FIFO or a device can wait for a producer that no stop signal ends, and a directory cannot be read
+ * at all, so these three get a diagnostic; a missing path is left to the code that opens it, which names the error.
+ */
+TEST_P(RegularFileValidatorTest, AcceptsOnlyARegularFileOrAMissingPath) {
+    const auto& testCase{GetParam()};
+    const std::string path{entryPath(testCase.entryKind)};
+    ASSERT_FALSE(path.empty());
+
+    const std::string diagnostic{runValidator(RegularFile, path)};
+
+    EXPECT_EQ(diagnostic.empty(), testCase.expectedAccepted) << diagnostic;
+}
+
+INSTANTIATE_TEST_SUITE_P(EntryKinds, RegularFileValidatorTest, ::testing::ValuesIn(makeRegularFileTestCases()),
+                         [](const ::testing::TestParamInfo<RegularFileTestCase>& info) {
                              return std::string{info.param.name};
                          });

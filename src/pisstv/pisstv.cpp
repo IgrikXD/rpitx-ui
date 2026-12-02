@@ -96,6 +96,7 @@ namespace pisstv {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+        rpitx::realtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SstvParameters& params) {
@@ -113,8 +114,10 @@ namespace pisstv {
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Picture input source (exactly one is required)")};
-        inputGroup->add_option(
-            "--image", params.imagePath, "Input picture path (binary PPM, P6, of the picture size of the mode)");
+        inputGroup
+            ->add_option(
+                "--image", params.imagePath, "Input picture path (binary PPM, P6, of the picture size of the mode)")
+            ->check(rpitx::cli::validators::RegularFile);
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -204,7 +207,7 @@ namespace pisstv {
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, WHITE_HZ};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 
             ToneSampler sampler{SAMPLE_RATE};
             std::vector<Tone> tones;
@@ -236,6 +239,10 @@ namespace pisstv {
                     for (std::size_t offset{0}; offset < rows.size(); offset += rowSize) {
                         if (reader->readRow(std::span{rows}.subspan(offset, rowSize)) !=
                             rpitx::image::PnmReadStatus::Ok) {
+                            // A stop request may have ended a read that waited for its producer.
+                            if (running.load(std::memory_order_relaxed) == 0) {
+                                break;
+                            }
                             std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
                             dma.stop();
                             return 1;

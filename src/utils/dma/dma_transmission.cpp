@@ -12,7 +12,7 @@
 #include "dma_transmission.h"
 
 namespace rpitx::dma {
-    void startTransmission(iqdmasync& dma, std::complex<float> idleSample, int harmonic) {
+    void startTransmission(iqdmasync& dma, uint32_t sampleRate, std::complex<float> idleSample, int harmonic) {
         dma.disableclk(CARRIER_GPIO);
         if (dma.ModeIQ == MODE_IQ) {
             dma.SetIQSample(0, idleSample, harmonic);
@@ -20,22 +20,22 @@ namespace rpitx::dma {
             dma.SetFreqAmplitudeSample(0, idleSample, harmonic);
         }
         fillRingWithSlotZero(dma);
-        std::vector<std::complex<float>> lead(PCM_FIFO_DEPTH, idleSample);
+        std::vector<std::complex<float>> lead(leadSamples(sampleRate, dma.buffersize), idleSample);
         dma.SetIQSamples(lead.data(), lead.size(), harmonic);
     }
 
-    void startTransmission(ngfmdmasync& dma, float idleSample) {
+    void startTransmission(ngfmdmasync& dma, uint32_t sampleRate, float idleSample) {
         dma.SetFrequencySample(0, idleSample);
         fillRingWithSlotZero(dma);
-        std::vector<float> lead(PCM_FIFO_DEPTH, idleSample);
+        std::vector<float> lead(leadSamples(sampleRate, dma.buffersize), idleSample);
         dma.SetFrequencySamples(lead.data(), lead.size());
     }
 
-    void startTransmission(amdmasync& dma, float idleSample) {
+    void startTransmission(amdmasync& dma, uint32_t sampleRate, float idleSample) {
         dma.disableclk(CARRIER_GPIO);
         dma.SetAmSample(0, idleSample);
         fillRingWithSlotZero(dma);
-        std::vector<float> lead(PCM_FIFO_DEPTH, idleSample);
+        std::vector<float> lead(leadSamples(sampleRate, dma.buffersize), idleSample);
         dma.SetAmSamples(lead.data(), lead.size());
     }
 

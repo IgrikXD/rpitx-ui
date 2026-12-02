@@ -203,7 +203,7 @@ namespace pifsq {
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, HIGHEST_TONE_HZ};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, IDLE_DEVIATION_HZ);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 
             // Queue the tones in the DMA engine block by block, until a stop is requested.
             std::vector<float> block(DMA_BLOCK_SAMPLES);
