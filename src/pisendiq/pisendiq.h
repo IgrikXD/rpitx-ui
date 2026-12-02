@@ -30,8 +30,8 @@ namespace pisendiq {
     /**
      * @brief Highest DMA sample rate in Hz; an input with a higher rate is resampled to it.
      *
-     * At this rate every sample goes out on time on BCM2711; at 250 kHz single samples went out up to 76 us late,
-     * each time at the same point of the block cycle.
+     * At this rate every sample goes out on time on BCM2711, also under memory and SD card load; at 250 kHz, under the
+     * same load, single samples went out up to 0.2 ms late.
      */
     inline constexpr int MAX_DMA_RATE{160'000};
 
