@@ -12,7 +12,7 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = install.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.43'
+PACKAGE_VERSION='1.44'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
@@ -33,12 +33,6 @@ MEMINFO_FILE='/proc/meminfo'
 
 # Memory budget of a single parallel build job, in MiB
 BUILD_JOB_MEMORY_MIB=512
-
-# Pinned csdr commit (to ensure reproducible builds)
-CSDR_COMMIT='69bfc62'
-
-# File recording the commit of the installed csdr
-CSDR_COMMIT_FILE='/var/lib/rpitx-ui/csdr.commit'
 
 # Boot configuration block required for stable rpitx-ui operation
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
@@ -195,7 +189,6 @@ sudo apt-get install -y \
   cmake \
   imagemagick \
   libcli11-dev \
-  libfftw3-dev \
   libsndfile1-dev \
   libsoxr-dev \
   pkg-config \
@@ -204,26 +197,6 @@ print_banner "$COLOR_CYAN" 'System dependencies installed successfully!'
 
 # Parallel build jobs - limited by the available memory, so boards with little RAM do not run out of it while compiling
 set_build_jobs
-
-# csdr runtime dependency - rebuilt only when it is missing or the pinned commit differs from the installed one
-if [ -x /usr/bin/csdr ] && [ "$(cat "${CSDR_COMMIT_FILE}" 2> /dev/null)" = "${CSDR_COMMIT}" ]; then
-  echo "${INFO} csdr of commit ${CSDR_COMMIT} is already installed, skipping."
-else
-  print_banner "$COLOR_CYAN" "csdr installation, based on commit ${CSDR_COMMIT}..."
-  # Build in a temporary directory to keep the source tree clean
-  BUILD_TMPDIR=$(mktemp -d)
-  trap 'rm -rf "${BUILD_TMPDIR}"' EXIT
-  (
-    cd "${BUILD_TMPDIR}"
-    git clone https://github.com/F5OEO/csdr
-    cd csdr
-    git checkout --quiet "${CSDR_COMMIT}"
-    make -j"${BUILD_JOBS}" && sudo make install PREFIX=/usr
-  )
-  sudo mkdir -p "$(dirname "${CSDR_COMMIT_FILE}")"
-  echo "${CSDR_COMMIT}" | sudo tee "${CSDR_COMMIT_FILE}" > /dev/null
-  print_banner "$COLOR_CYAN" 'csdr installed successfully!'
-fi
 
 # rpitx-ui build and installation with CMake
 print_banner "$COLOR_GREEN" "rpitx-ui-${PACKAGE_VERSION} build with CMake..."

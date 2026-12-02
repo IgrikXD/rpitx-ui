@@ -12,13 +12,10 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = uninstall.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.43'
+PACKAGE_VERSION='1.44'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
-
-# File recording the commit of the installed csdr
-CSDR_COMMIT_FILE='/var/lib/rpitx-ui/csdr.commit'
 
 # Markers of the boot configuration block written by install.sh
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
@@ -57,13 +54,10 @@ print_banner() {
 set -e
 
 # Parse command-line flags
-PURGE_DEPS=false
 for arg in "$@"; do
   case "$arg" in
-    --purge-deps) PURGE_DEPS=true ;;
     -h|--help)
-      echo "Usage: $0 [--purge-deps]"
-      echo "  --purge-deps  Remove installed runtime third-party dependencies (csdr)"
+      echo "Usage: $0"
       exit 0
       ;;
     *) echo "${ERROR} Unknown option: $arg" >&2; exit 1 ;;
@@ -94,7 +88,7 @@ echo "${INFO} Binaries removed!"
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui shell scripts...'
 SCRIPTS=(
   rpitx-ui
-  fm2ssb.sh ft8menu.sh rtlmenu.sh snap2spectrum.sh testam.sh testchirp.sh
+  ft8menu.sh rtlmenu.sh snap2spectrum.sh testam.sh testchirp.sh
   testfmrds.sh testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh
   testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
   testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
@@ -113,39 +107,6 @@ print_banner "$COLOR_CYAN" 'Removing rpitx-ui resources...'
 if [ -d "${RESOURCE_INSTALL_DIR}" ]; then
   sudo rm -rf "${RESOURCE_INSTALL_DIR}"
   echo "${INFO} Resources removed from ${RESOURCE_INSTALL_DIR}"
-fi
-
-# Remove runtime dependencies only when --purge-deps is specified
-if [ "$PURGE_DEPS" = true ]; then
-  print_banner "$COLOR_CYAN" 'Removing runtime third-party dependencies (--purge-deps)...'
-
-  # Remove csdr
-  echo "${INFO} Removing csdr..."
-  for BIN in csdr csdr-fm nmux; do
-    if [ -f "/usr/bin/${BIN}" ]; then
-      sudo rm -f "/usr/bin/${BIN}"
-      echo "${INFO} Removed /usr/bin/${BIN}"
-    fi
-  done
-
-  for LIB in /usr/lib/libcsdr.so*; do
-    if [ -f "${LIB}" ]; then
-      sudo rm -f "${LIB}"
-      echo "${INFO} Removed ${LIB}"
-    fi
-  done
-
-  if [ -f "${CSDR_COMMIT_FILE}" ]; then
-    sudo rm -f "${CSDR_COMMIT_FILE}"
-    sudo rmdir --ignore-fail-on-non-empty "$(dirname "${CSDR_COMMIT_FILE}")"
-    echo "${INFO} Removed ${CSDR_COMMIT_FILE}"
-  fi
-
-  sudo ldconfig
-  echo "${INFO} Runtime third-party dependencies removed!"
-else
-  echo "${INFO} Skipping runtime third-party dependencies removal (csdr)."
-  echo "${INFO} Use --purge-deps to remove them."
 fi
 
 # Revert boot configuration changes
