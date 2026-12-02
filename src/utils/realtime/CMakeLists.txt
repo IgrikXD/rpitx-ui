@@ -13,7 +13,8 @@
 # runs the thread ahead of every normally scheduled process. It also installs
 # the stop signal handler of a transmitter, so that the transmitter stops the
 # DMA engine and the clock generator before it exits on SIGTERM, SIGINT,
-# SIGQUIT, SIGPIPE or SIGHUP.
+# SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin input from that handler, so
+# that a stop is not held up by a producer that delivers nothing.
 # ----------------------------------------------------------
 add_library(rpitx_realtime_utils STATIC
     realtime_scheduling.cpp

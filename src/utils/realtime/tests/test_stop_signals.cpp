@@ -10,7 +10,9 @@
  */
 
 #include <gtest/gtest.h>
+#include <poll.h>
 #include <signal.h>
+#include <unistd.h>
 
 #include <array>
 #include <csignal>
@@ -23,6 +25,7 @@
 #include "stop_signals.h"
 
 namespace {
+    using rpitx::realtime::endStdinInput;
     using rpitx::realtime::installStopSignalHandlers;
 
     /**
@@ -148,3 +151,84 @@ INSTANTIATE_TEST_SUITE_P(DispositionsAtStart, InstallStopSignalHandlersTest,
                          [](const ::testing::TestParamInfo<StopSignalTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief Starts every test with stdin as the test process got it and restores it afterwards.
+ */
+class EndStdinInputTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        savedStdin_ = dup(STDIN_FILENO);
+    }
+
+    void TearDown() override {
+        if (silentProducer_ >= 0) {
+            close(silentProducer_);
+        }
+        if (savedStdin_ < 0) {
+            close(STDIN_FILENO);
+            return;
+        }
+        EXPECT_GE(dup2(savedStdin_, STDIN_FILENO), 0);
+        close(savedStdin_);
+    }
+
+    /**
+     * @brief Put a pipe in the place of stdin whose producer stays silent, so that a read of stdin would wait.
+     */
+    void replaceStdinBySilentPipe() {
+        std::array<int, 2> pipeEnds{};
+        ASSERT_EQ(pipe(pipeEnds.data()), 0);
+        silentProducer_ = pipeEnds[1];
+        // Without stdin the read end is descriptor 0 already.
+        if (pipeEnds[0] != STDIN_FILENO) {
+            ASSERT_GE(dup2(pipeEnds[0], STDIN_FILENO), 0);
+            close(pipeEnds[0]);
+        }
+    }
+
+    /**
+     * @brief Whether a read of stdin would return at once, asked without waiting.
+     */
+    [[nodiscard]] static bool stdinReadable() {
+        pollfd stdinPoll{.fd = STDIN_FILENO, .events = POLLIN, .revents = 0};
+        return poll(&stdinPoll, 1, 0) == 1 && (stdinPoll.revents & POLLIN) != 0;
+    }
+
+private:
+    int savedStdin_{-1};
+    int silentProducer_{-1};
+};
+
+/**
+ * @brief A read of stdin whose producer stays silent ends at once with end of file.
+ *
+ * Stdin is a pipe whose write end stays open with nothing written, so it is not readable before the call; after it
+ * stdin must be readable at once and the read must return 0. Asking poll() without waiting keeps a broken
+ * implementation from blocking the test.
+ */
+TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
+    ASSERT_NO_FATAL_FAILURE(replaceStdinBySilentPipe());
+    ASSERT_FALSE(stdinReadable());
+
+    endStdinInput();
+
+    ASSERT_TRUE(stdinReadable());
+    char byte{};
+    EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);
+}
+
+/**
+ * @brief A process started without stdin gets /dev/null as stdin, and it stays open.
+ *
+ * With descriptor 0 closed, /dev/null opens as descriptor 0 itself: closing the opened descriptor, as after copying
+ * it, would close stdin again, and the read would fail instead of returning end of file.
+ */
+TEST_F(EndStdinInputTest, LeavesDevNullAsTheStdinOfAProcessStartedWithoutOne) {
+    close(STDIN_FILENO);
+
+    endStdinInput();
+
+    char byte{};
+    EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);
+}

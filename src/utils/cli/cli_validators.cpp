@@ -13,6 +13,7 @@
 
 #include <charconv>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <system_error>
 
@@ -44,6 +45,17 @@ namespace rpitx::cli::validators {
         [](const std::string& text) -> std::string {
             if (parseFrequencyHz(text) == std::nullopt) {
                 return "must be a positive integer Hz value (decimal or scientific notation, e.g. 100000000 or 100e6)";
+            }
+            return {};
+        },
+        ""};
+
+    const CLI::Validator RegularFile{
+        [](const std::string& path) -> std::string {
+            std::error_code statusError;
+            const auto pathStatus{std::filesystem::status(path, statusError)};
+            if (statusError == std::error_code{} && std::filesystem::is_regular_file(pathStatus) == false) {
+                return "must be a regular file; a pipe or a device is read through --stdin";
             }
             return {};
         },
