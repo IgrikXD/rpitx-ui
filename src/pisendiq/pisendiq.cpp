@@ -5,10 +5,10 @@
  * Transmits a stream of IQ samples around the requested carrier frequency. The
  * samples are read from a stereo sound file (I in the left, Q in the right
  * channel; any format libsndfile supports) or as raw interleaved I / Q samples,
- * from a file or from stdin, resampled when their rate exceeds the highest one
- * of the DMA engine, converted into the frequency deviation and the amplitude
- * level of every sample and handed to librpitx::iqdmasync. Transmission runs
- * until the input ends (or forever when --loop is set), or until a stop signal.
+ * from a file or from stdin, resampled when their rate exceeds MAX_DMA_RATE,
+ * converted into the frequency deviation and the amplitude level of every
+ * sample and handed to librpitx::iqdmasync. Transmission runs until the input
+ * ends (or forever when --loop is set), or until a stop signal.
  *
  * @note Usage: pisendiq --freq <Hz> (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64] [--sample-rate <Hz>]
  *               [--gain <dB>] [--loop] [-h | --help]
@@ -224,7 +224,7 @@ namespace pisendiq {
             return 1;
         }
 
-        // The engine runs at the rate of the input, up to the highest rate it keeps.
+        // The engine runs at the rate of the input, up to MAX_DMA_RATE.
         const int dmaRate{std::min(fmt.sampleRate, MAX_DMA_RATE)};
         const auto fifoSize{static_cast<uint32_t>(dmaRate / DMA_FIFO_RATE_DIVISOR)};
         // Highest frequency deviation two IQ samples stand for, to either side of the carrier.
@@ -263,7 +263,7 @@ namespace pisendiq {
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
             // The constructor switched the carrier on; keep it off while the PLL is set up and checked.
             dma.disableclk(rpitx::dma::CARRIER_GPIO);
-            dma.SetPLLMasterLoop(PLL_LOOP_KI, PLL_LOOP_KP, PLL_LOOP_KA);
+            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.

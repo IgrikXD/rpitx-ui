@@ -30,8 +30,8 @@ namespace pisendiq {
     /**
      * @brief Highest DMA sample rate in Hz; an input with a higher rate is resampled to it.
      *
-     * The IQ engine of librpitx takes four DMA control blocks per sample (4.7 us on BCM2711) and keeps
-     * its sample timing up to this rate while other processes load the memory bus.
+     * At this rate every sample goes out on time on BCM2711; at 250 kHz single samples went out up to 76 us late,
+     * each time at the same point of the block cycle.
      */
     inline constexpr int MAX_DMA_RATE{160'000};
 
@@ -76,19 +76,30 @@ namespace pisendiq {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief Integral gain setting of the loop filter of the carrier PLL (KI), that of the upstream binary.
+     * @brief Integral gain of the loop filter of the carrier PLL.
+     *
+     * The carrier comes from PLLC, and iqdmasync writes the fraction of its multiplier at every sample; the loop
+     * filter sets how the PLL settles on each new frequency. Its integral path accumulates the phase error between the
+     * divided VCO output and the crystal reference, so that no lasting error remains. Lands in the 3-bit field at bits
+     * 19 - 21 of the register A2W_PLLC_ANA1.
      */
-    inline constexpr int PLL_LOOP_KI{3};
+    inline constexpr int PLL_INTEGRAL_GAIN{3};
 
     /**
-     * @brief Proportional gain setting of the loop filter of the carrier PLL (KP), that of the upstream binary.
+     * @brief Proportional gain of the loop filter of the carrier PLL.
+     *
+     * The proportional path corrects the VCO in proportion to the momentary phase error and, with the integral gain,
+     * sets how fast the PLL settles. Lands in the 4-bit field at bits 15 - 18 of A2W_PLLC_ANA1.
      */
-    inline constexpr int PLL_LOOP_KP{4};
+    inline constexpr int PLL_PROPORTIONAL_GAIN{4};
 
     /**
-     * @brief Ka argument of clkgpio::SetPLLMasterLoop (bits 7 - 9 of A2W_PLLC_ANA1), that of the upstream binary.
+     * @brief Value passed as the third loop gain, next to the integral and the proportional gains of the carrier PLL.
+     *
+     * Lands in bits 7 - 9 of A2W_PLLC_ANA1, a field whose function is not documented (the Linux clock driver sets the
+     * third loop gain in A2W_PLLC_ANA3); 0 clears the field.
      */
-    inline constexpr int PLL_LOOP_KA{0};
+    inline constexpr int PLL_THIRD_LOOP_GAIN{0};
 
     /**
      * @brief Format of the IQ input.
