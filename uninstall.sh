@@ -53,6 +53,12 @@ print_banner() {
 # Exit immediately if a command exits with a non-zero status
 set -e
 
+# The script takes no options - any argument ends it before a change is made
+if [ "$#" -gt 0 ]; then
+  echo "${ERROR} Unknown option: $1 (uninstall.sh takes no options)" >&2
+  exit 1
+fi
+
 print_banner "$COLOR_GREEN" "Uninstalling rpitx-ui-${PACKAGE_VERSION}!"
 
 # Remove rpitx-ui binaries from /usr/bin
