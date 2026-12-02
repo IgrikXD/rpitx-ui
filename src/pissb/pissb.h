@@ -66,31 +66,30 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief PLL proportional-gain exponent for iqdmasync::SetPLLMasterLoop.
+     * @brief Integral gain of the loop filter of the carrier PLL.
      *
-     * Controls how aggressively the GPCLK PLL servo reacts to the
-     * instantaneous phase error of the DMA-driven IQ stream. Larger
-     * values tighten short-term tracking but raise close-in phase noise.
+     * The carrier comes from PLLC, and iqdmasync writes the fraction of its multiplier at every sample; the loop
+     * filter sets how the PLL settles on each new frequency. Its integral path accumulates the phase error between the
+     * divided VCO output and the crystal reference, so that no lasting error remains. Lands in the 3-bit field at bits
+     * 19 - 21 of the register A2W_PLLC_ANA1.
      */
-    inline constexpr int PLL_PROPORTIONAL_GAIN{3};
+    inline constexpr int PLL_INTEGRAL_GAIN{3};
 
     /**
-     * @brief PLL integral-gain exponent for iqdmasync::SetPLLMasterLoop.
+     * @brief Proportional gain of the loop filter of the carrier PLL.
      *
-     * Sets the strength of the long-term error accumulator that removes
-     * residual frequency offset between the requested carrier and the
-     * actual GPCLK output.
+     * The proportional path corrects the VCO in proportion to the momentary phase error and, with the integral gain,
+     * sets how fast the PLL settles. Lands in the 4-bit field at bits 15 - 18 of A2W_PLLC_ANA1.
      */
-    inline constexpr int PLL_INTEGRAL_GAIN{4};
+    inline constexpr int PLL_PROPORTIONAL_GAIN{4};
 
     /**
-     * @brief PLL fractional-divider trim for iqdmasync::SetPLLMasterLoop.
+     * @brief Value passed as the third loop gain, next to the integral and the proportional gains of the carrier PLL.
      *
-     * Optional offset applied to the PLL fractional divider. Zero keeps
-     * the divider at its nominal value computed from the requested
-     * transmission frequency.
+     * Lands in bits 7 - 9 of A2W_PLLC_ANA1, a field whose function is not documented (the Linux clock driver sets the
+     * third loop gain in A2W_PLLC_ANA3); 0 clears the field.
      */
-    inline constexpr int PLL_FRACTIONAL_DIVIDER{0};
+    inline constexpr int PLL_THIRD_LOOP_GAIN{0};
 
     /**
      * @brief SSB parameters extracted from argv.
