@@ -100,17 +100,15 @@ namespace pidvb {
                     static_cast<uint8_t>((generator[power] ? 1U : 0U) << (power % 8));
             }
 
+            // The remainder of a byte follows from that of its upper seven bits, shifted, and from its lowest bit.
             std::array<std::array<uint8_t, BCH_CHECK_BYTES>, 256> remainders{};
-            for (std::size_t byte{0}; byte < remainders.size(); ++byte) {
-                auto& remainder{remainders[byte]};
-                remainder.front() = static_cast<uint8_t>(byte);
-                for (int bit{0}; bit < 8; ++bit) {
-                    const bool subtract{(remainder.front() & 0x80U) != 0};
-                    for (std::size_t index{0}; index < remainder.size(); ++index) {
-                        const uint32_t next{index + 1 < remainder.size() ? remainder[index + 1] : 0U};
-                        remainder[index] = static_cast<uint8_t>((remainder[index] << 1) | (next >> 7));
-                        remainder[index] ^= subtract ? divisor[index] : uint8_t{0};
-                    }
+            for (std::size_t byte{1}; byte < remainders.size(); ++byte) {
+                const auto& upper{remainders[byte / 2]};
+                const bool subtract{((upper.front() & 0x80U) != 0) != (byte % 2 != 0)};
+                for (std::size_t index{0}; index < upper.size(); ++index) {
+                    const uint32_t next{index + 1 < upper.size() ? upper[index + 1] : 0U};
+                    remainders[byte][index] = static_cast<uint8_t>((upper[index] << 1) | (next >> 7));
+                    remainders[byte][index] ^= subtract ? divisor[index] : uint8_t{0};
                 }
             }
             return remainders;
@@ -186,19 +184,17 @@ namespace pidvb {
     }
 
     void Dvbs2Encoder::encode(const TsPacket& packet, std::vector<uint8_t>& symbols) {
-        if (firstPacketOffset_ == std::nullopt) {
-            firstPacketOffset_ = frame_.size() - BBHEADER_SIZE;
-        }
         // The checksum of the packet in front takes the place of the sync byte.
         TsPacket userPacket{packet};
         userPacket.front() = packetChecksum_;
         packetChecksum_    = checksum(packet | std::views::drop(1));
-        for (const uint8_t byte: userPacket) {
-            frame_.push_back(byte);
+        for (std::size_t index{0}; index < userPacket.size(); ++index) {
+            frame_.push_back(userPacket[index]);
             if (frame_.size() == codeRate_.bbframeSize) {
                 appendFrame(symbols);
                 frame_.resize(BBHEADER_SIZE);
-                firstPacketOffset_.reset();
+                // The rest of this packet comes first in the next frame.
+                firstPacketOffset_ = userPacket.size() - 1 - index;
             }
         }
     }
@@ -207,7 +203,7 @@ namespace pidvb {
         // Baseband frame: the header in front of the packets, then the whole frame randomized.
         constexpr std::size_t PACKET_BITS{TS_PACKET_SIZE * 8};
         const std::size_t dataFieldBits{(codeRate_.bbframeSize - BBHEADER_SIZE) * 8};
-        const std::size_t firstPacketBit{firstPacketOffset_.value() * 8};
+        const std::size_t firstPacketBit{firstPacketOffset_ * 8};
         const std::array<uint8_t, BBHEADER_SIZE - 1> bbheader{
             MATYPE_1,
             0,

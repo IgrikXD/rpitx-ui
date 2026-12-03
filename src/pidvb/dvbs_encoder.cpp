@@ -88,9 +88,13 @@ namespace pidvb {
         }()};
 
         /**
-         * @brief Generators of the convolutional code with the constraint length 7.
+         * @brief Generator of the coded bits X of the convolutional code with the constraint length 7.
          */
         constexpr uint32_t GENERATOR_X{0171};
+
+        /**
+         * @brief Generator of the coded bits Y of the convolutional code.
+         */
         constexpr uint32_t GENERATOR_Y{0133};
 
         /**

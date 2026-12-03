@@ -17,7 +17,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
 #include <vector>
 
 #include "dvb_encoder.h"
@@ -63,8 +62,8 @@ namespace pidvb {
         Dvbs2CodeRate codeRate_;
         std::array<uint8_t, PLHEADER_SYMBOLS> header_;   ///< Symbols of the header of every frame.
         std::array<uint8_t, FRAME_SYMBOLS> scrambling_;  ///< Quadrants by which the symbols behind it are turned.
-        std::vector<uint8_t> frame_;                     ///< Frame under construction, its header still empty.
-        std::optional<std::size_t> firstPacketOffset_;   ///< Byte of the data field its first packet starts at.
+        std::vector<uint8_t> frame_;                     ///< Frame under construction, its header not written yet.
+        std::size_t firstPacketOffset_{0};               ///< Byte of its data field the first packet starts at.
         uint8_t packetChecksum_{0};                      ///< Checksum of the packet encoded last.
     };
 }  // namespace pidvb

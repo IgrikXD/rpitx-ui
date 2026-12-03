@@ -44,9 +44,13 @@ namespace pidvb {
     inline constexpr float IDLE_DEVIATION_HZ{0.0F};
 
     /**
-     * @brief Range of the accepted symbol rates in symbols per second.
+     * @brief Minimum accepted symbol rate in symbols per second.
      */
     inline constexpr int MIN_SYMBOL_RATE{10'000};
+
+    /**
+     * @brief Maximum accepted symbol rate in symbols per second.
+     */
     inline constexpr int MAX_SYMBOL_RATE{250'000};
 
     /**
@@ -71,7 +75,7 @@ namespace pidvb {
      * They push its last packets out of the interleaver of DVB-S, and out of a receiver of DVB-S2 that gives out a
      * frame only when several more have confirmed its position.
      */
-    inline constexpr double TAIL_SYMBOLS{100'000.0};
+    inline constexpr double TAIL_SYMBOLS{50'000.0};
 
     /**
      * @brief DVB standard of the transmission.

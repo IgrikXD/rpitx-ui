@@ -282,12 +282,10 @@ set(INSTALL_TARGETS
     pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
 )
 
-# Install optional targets if they were built successfully
-foreach(OPTIONAL_TARGET pift8)
-    if(TARGET ${OPTIONAL_TARGET})
-        list(APPEND INSTALL_TARGETS ${OPTIONAL_TARGET})
-    endif()
-endforeach()
+# Install the optional target if it was built successfully
+if(TARGET pift8)
+    list(APPEND INSTALL_TARGETS pift8)
+endif()
 
 install(TARGETS ${INSTALL_TARGETS}
     RUNTIME DESTINATION bin

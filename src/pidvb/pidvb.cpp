@@ -91,7 +91,7 @@ namespace pidvb {
          */
         template <typename Encoder, typename CodeRates>
         [[nodiscard]] std::unique_ptr<DvbEncoder> makeEncoderFor(const CodeRates& codeRates, std::string_view fec) {
-            const auto* const codeRate{std::ranges::find(codeRates, fec, [](const auto& rate) { return rate.name; })};
+            const auto* const codeRate{std::ranges::find(codeRates, fec, &CodeRates::value_type::name)};
             return codeRate == codeRates.end() ? nullptr : std::make_unique<Encoder>(*codeRate);
         }
 
@@ -154,7 +154,8 @@ namespace pidvb {
         inputGroup->require_option(1);
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --ts)");
 
-        // IsMember replaces the value with the spelling of the table.
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
@@ -227,13 +228,12 @@ namespace pidvb {
         try {
             const auto encoder{makeEncoder(params.mode, params.fec)};
             QpskModulator modulator{symbolRate};
-            const double bitRate{encoder->bitsPerSymbol() * symbolRate};
 
             std::cout << "pidvb: carrier=" << params.transmissionFrequency << " Hz, mode=" << modeName(params.mode)
                       << ", fec=" << params.fec << ", symbol_rate=" << symbolRate
-                      << " symbols/s, bit_rate=" << std::lround(bitRate)
-                      << " bit/s, input=" << (params.useStdin ? "stdin" : "file")
-                      << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
+                      << " symbols/s, bit_rate=" << std::lround(encoder->bitsPerSymbol() * symbolRate)
+                      << " bit/s, format=" << (params.useStdin ? "stdin / " : "")
+                      << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::realtime::installStopSignalHandlers(handleSignal);
@@ -274,23 +274,20 @@ namespace pidvb {
             }};
 
             transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
-            bool packetSent{false};
             while (running.load(std::memory_order_relaxed)) {
+                if (status == TsReadStatus::End && params.loop && source->rewind()) {
+                    status = source->read(packet);
+                }
+                // Also the end of a looped file that was emptied meanwhile.
+                if (status == TsReadStatus::End) {
+                    break;
+                }
                 if (status == TsReadStatus::Error) {
                     std::cerr << "[ERROR] pidvb: " << source->lastError() << std::endl;
                     dma.stop();
                     return 1;
                 }
-                if (status == TsReadStatus::End) {
-                    // A file that was emptied meanwhile ends the loop instead of being read forever.
-                    if (params.loop == false || packetSent == false || source->rewind() == false) {
-                        break;
-                    }
-                    packetSent = false;
-                } else {
-                    transmit(status == TsReadStatus::Packet ? packet : NULL_PACKET);
-                    packetSent = packetSent || status == TsReadStatus::Packet;
-                }
+                transmit(status == TsReadStatus::Packet ? packet : NULL_PACKET);
                 status = source->read(packet);
             }
             transmitNullPackets(TAIL_SYMBOLS);

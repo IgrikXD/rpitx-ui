@@ -714,7 +714,7 @@ else
 		"5/6" "High bit rate"
 		"8/9" "Highest bit rate, least robust"
 	)
-	# At the lower symbol rates these leave too little bit rate for a video with sound
+	# At the lower symbol rates these leave less than 28 kbit/s, too little for a video
 	if [ "$DVB_SYMBOL_RATE" != "33000" ]; then
 		code_rates+=(
 			"2/5" "For weak signals, small picture"

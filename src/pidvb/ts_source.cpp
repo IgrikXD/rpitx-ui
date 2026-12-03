@@ -66,7 +66,7 @@ namespace pidvb {
         }
         const int descriptor{open(path.c_str(), O_RDONLY | O_CLOEXEC)};
         if (descriptor < 0) {
-            std::cerr << "[ERROR] Cannot open the transport stream '" << path
+            std::cerr << "[ERROR] Failed to open transport stream file '" << path
                       << "': " << std::system_category().message(errno) << std::endl;
             return nullptr;
         }

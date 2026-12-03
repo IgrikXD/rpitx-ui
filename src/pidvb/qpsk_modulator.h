@@ -90,7 +90,7 @@ namespace pidvb {
 
         float quarterTurnHz_;   ///< Deviation that turns the carrier by a quarter turn per symbol.
         int lastSymbol_{0};     ///< Quadrant of the symbol modulated last.
-        int direction_{0};      ///< Sign of the last step that was not zero.
+        int direction_{0};      ///< Last step that was not zero: its sign is the direction.
         float previous_{0.0F};  ///< Step in front of current_, in quarter turns.
         float current_{0.0F};   ///< Step whose deviation is appended next, in quarter turns.
     };
