@@ -673,7 +673,7 @@ abort_action=0
 do_enter_dvb_params()
 {
 
-local code_rates=()
+local code_rates=() rate_count
 LAST_ITEM="$menuchoice"
 
 # Standard of the transmission
@@ -688,7 +688,7 @@ fi
 # Symbol rate: the bit rate of the video follows from it and from the error correction
 if ! DVB_SYMBOL_RATE=$(whiptail --default-item "$DEFAULT_DVB_SYMBOL_RATE" --title "DVB symbol rate" --menu "Select symbol rate (symbols per second):" 15 78 3 \
 	"125000" "Best picture, with sound" \
-	"66000" "Smaller picture, tolerates a busier system" \
+	"66000" "Smaller picture, sound from 5/6 up, tolerates a busier system" \
 	"33000" "Small picture without sound, tolerates a busy GPU" \
 	3>&1 1>&2 2>&3); then
 	abort_action=1
@@ -713,17 +713,18 @@ else
 		"4/5" "High bit rate"
 		"5/6" "High bit rate"
 		"8/9" "Highest bit rate, least robust"
+		"2/5" "For weak signals, small picture without sound"
 	)
 	# At the lowest symbol rate these leave too little bit rate for a video
 	if [ "$DVB_SYMBOL_RATE" != "33000" ]; then
 		code_rates+=(
-			"2/5" "For weak signals, small picture without sound"
 			"1/3" "For weak signals, small picture without sound"
 			"1/4" "For the weakest signals, smallest picture without sound"
 		)
 	fi
 fi
-if DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "$DVB_MODE error correction" --menu "Select error correction (code rate):" 20 78 10 \
+rate_count=$((${#code_rates[@]} / 2))
+if DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "$DVB_MODE error correction" --menu "Select error correction (code rate):" $((rate_count + 10)) 78 $rate_count \
 	"${code_rates[@]}" 3>&1 1>&2 2>&3); then
 	abort_action=0
 else
