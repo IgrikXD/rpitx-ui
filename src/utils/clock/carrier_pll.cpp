@@ -54,6 +54,8 @@ namespace rpitx::clock {
                                       ? "sweeps a " + bandwidth + " Hz band at " + std::to_string(frequency) + " Hz"
                                       : "generates a " + std::to_string(frequency) + " Hz carrier"};
         choosePllDivider(clock, frequency, guardBand, subject, halfBandwidth > 0.0 ? " or a smaller bandwidth" : "");
+        // Stops the clock generator: a running one ignores a new divider. SetCenterFrequency starts it again.
+        clock.SetPllNumber(clk_pllc, 0);
         clock.SetCenterFrequency(frequency, guardBand);
         // The band crosses an integer step when no divider keeps it between two of them.
         refuseCrossedBand(clock, frequency, halfBandwidth, "a smaller bandwidth or another carrier frequency");
