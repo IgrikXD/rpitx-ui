@@ -187,8 +187,10 @@ namespace rpitx::clock {
      * @brief Program the carrier PLL of clock for frequency and the band of +-halfBandwidth around it.
      *
      * The PLL divider is chosen for the whole band and the PLL is programmed through
-     * clkgpio::SetCenterFrequency, which also starts the clock generator; the carrier
-     * GPIO is left as it is. A warning is printed when the PLL reports no lock.
+     * clkgpio::SetCenterFrequency with the clock generator stopped, because a running one,
+     * as the constructor of a DMA engine leaves it, ignores a new divider. The generator
+     * runs afterwards; the carrier GPIO is left as it is. A warning is printed when the
+     * PLL reports no lock.
      *
      * @param clock         Carrier clock in advanced PLL mode: a clkgpio or a librpitx DMA engine.
      * @param frequency     Carrier frequency in Hz.
