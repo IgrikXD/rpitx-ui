@@ -22,9 +22,9 @@ SYMBOL_RATE="${5:-125000}"
 FEC="${6:-1/2}"
 
 # Check if loop playback mode is requested
-LOOP_FLAG=()
+LOOP_FLAG=""
 if [ "$PLAYBACK" = "loop" ]; then
-  LOOP_FLAG=(-stream_loop -1)
+  LOOP_FLAG="-stream_loop -1"
 fi
 
 # Bit rate of the transport stream, rounded: QPSK carries two bits per symbol, the error correction takes its part
@@ -74,7 +74,7 @@ FRAME_FILTER+=",scale=${SIZE/x/:}:force_original_aspect_ratio=decrease:force_div
 FRAME_FILTER+=",pad=${SIZE/x/:}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
 
 # A short lookahead starts the stream sooner, at the same quality
-ffmpeg -hide_banner -loglevel error -nostdin "${LOOP_FLAG[@]}" -i "$VIDEO" \
+ffmpeg -hide_banner -loglevel error -nostdin $LOOP_FLAG -i "$VIDEO" \
   -map 0:v:0 -vf "$FRAME_FILTER" -c:v libx264 -preset "$PRESET" -rc-lookahead 10 -profile:v main \
   -b:v "$VIDEO_RATE" -maxrate "$VIDEO_RATE" -bufsize "$VIDEO_RATE" -g "$GOP_SIZE" -sc_threshold 0 \
   "${AUDIO_FLAGS[@]}" -metadata service_name=rpitx-ui \
