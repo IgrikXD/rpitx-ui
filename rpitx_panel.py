@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""rpitx-panel: painel de instrumento de bancada para o rpitx-ui (Tkinter).
+"""rpitx-panel: bench instrument panel for rpitx-ui (Tkinter).
 
-Não altera o projeto: chama os mesmos scripts test*.sh do easytest.sh, com os
-mesmos argumentos. Requer sudo sem senha (padrão do Raspberry Pi OS).
-Opcional (audio meter): sudo apt install python3-numpy python3-soundfile
+Does not modify the project: calls the same test*.sh scripts from easytest.sh
+with the same arguments. Some test scripts require passwordless sudo for specific commands.
+Optional (audio meter): sudo apt install python3-numpy python3-soundfile
 """
 import glob, os, queue, shutil, subprocess, threading, time
 import tkinter as tk
@@ -19,12 +19,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RES = os.environ.get("RPITX_RESOURCES_LOCATION", "/usr/share/rpitx-ui")
 BINS = ("piam pichirp pifmrds pifoxhunt pifsq pimorse pinfm piook piopera pipocsag "
         "pirfgen pirtty pispectrumpaint pissb pisstv pitune").split()
-FMIN, FMAX = 50_000, 1_000_000_000  # faixa do menu original: 50 kHz - 1 GHz
+FMIN, FMAX = 50_000, 1_000_000_000  # original menu range: 50 kHz - 1 GHz
 BG, PANEL, FG = "#14171a", "#1f2428", "#c8d0d8"
 AMBER, DIM, GREEN, RED = "#ffb000", "#2b2308", "#39ff6a", "#ff3b30"
 SEG = {0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc",
        5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
-DW, DH = 44, 86  # tamanho de cada dígito
+DW, DH = 44, 86  # size of each digit
 
 AUDEXT, IMGEXT = ("wav", "mp3", "flac", "aif", "aiff", "caf"), ("jpg", "jpeg")
 
@@ -64,14 +64,14 @@ MODES = {
              lambda v: [v["file"], v["play"], v["m"]]),
     "POCSAG": ("testpocsag.sh", [
         ("addr", "Address (RIC)", "text", "1234567", None),
-        ("t", "Tipo", "combo", "alphanumeric", ["alphanumeric", "numeric", "tone-only"]),
+        ("t", "Type", "combo", "alphanumeric", ["alphanumeric", "numeric", "tone-only"]),
         ("msg", "Message", "text", "Hello world from rpitx-ui", None),
-        ("mode", "Taxa (bit/s)", "combo", "512", ["512", "1200", "2400"]),
-        ("fn", "Função", "combo", "d", ["a", "b", "c", "d"])],
+        ("mode", "Rate (bit/s)", "combo", "512", ["512", "1200", "2400"]),
+        ("fn", "Function", "combo", "d", ["a", "b", "c", "d"])],
         lambda v: [v["addr"], "" if v["t"] == "tone-only" else v["msg"], v["t"], v["mode"], v["fn"]]),
     "Opera": ("testopera.sh", [
         ("call", "Callsign", "text", "Q0CAL", None),
-        ("m", "Modo", "combo", "op05", ["op05", "op1", "op2", "op4", "op8", "op16", "op32"])],
+        ("m", "Mode", "combo", "op05", ["op05", "op1", "op2", "op4", "op8", "op16", "op32"])],
         lambda v: [v["call"], v["m"]]),
     "RTTY": ("testrtty.sh", [
         ("msg", "Message", "text", "HELLO WORLD FROM RPITX", None),
@@ -82,28 +82,28 @@ MODES = {
         ("wpm", "WPM (1-200)", "text", "5", None)],
         lambda v: [v["wpm"], v["msg"]]),
     "RFgen": ("testrfgen.sh", [
-        ("m", "Gerador", "combo", "noise", ["noise", "sweep", "multitone"]),
-        ("bw", "Largura (Hz)", "text", "200000", None),
-        ("tones", "Tons (multitone)", "text", "8", None)],
+        ("m", "Generator", "combo", "noise", ["noise", "sweep", "multitone"]),
+        ("bw", "Bandwidth (Hz)", "text", "200000", None),
+        ("tones", "Tones (multitone)", "text", "8", None)],
         lambda v: [v["bw"], "500000", v["m"], v["tones"]]),
     "Foxhunt": ("testfoxhunt.sh", [
         ("code", "Fox transmitter", "combo", "MO", ["MO", "MOE", "MOI", "MOS", "MOH", "MO5"]),
         ("m", "Emission", "combo", "A1A", ["A1A", "A2A"]),
         ("wpm", "WPM (8-15)", "text", "8", None),
-        ("opt", "Callsign (opcional)", "text", "", None)],
+        ("opt", "Callsign (optional)", "text", "", None)],
         lambda v: [v["code"], v["m"], v["wpm"], v["opt"]]),
     "FSQ": ("testfsq.sh", [
-        ("call", "Seu indicativo", "text", "q0cal", None),
-        ("t", "Tipo", "combo", "directed", ["directed", "undirected"]),
+        ("call", "Your callsign", "text", "q0cal", None),
+        ("t", "Type", "combo", "directed", ["directed", "undirected"]),
         ("dest", "Destination", "text", "allcall", None),
         ("msg", "Message", "text", "hello world from rpitx-ui", None),
-        ("m", "Modo", "combo", "2", ["2", "3", "4.5", "6"])],
+        ("m", "Mode", "combo", "2", ["2", "3", "4.5", "6"])],
         lambda v: [v["call"], v["msg"], v["m"], v["t"], v["dest"] if v["t"] == "directed" else ""]),
     "OOK": ("testook.sh", [
-        ("t", "Tipo", "combo", "symbols", ["symbols", "timings"]),
+        ("t", "Type", "combo", "symbols", ["symbols", "timings"]),
         ("msg", "Sequence", "text", "1010101001010101", None),
-        ("sym", "Tempo do símbolo (us)", "text", "500", None),
-        ("rep", "Repetições (1-100)", "text", "1", None),
+        ("sym", "Symbol time (us)", "text", "500", None),
+        ("rep", "Repetitions (1-100)", "text", "1", None),
         ("pause", "Pause (us)", "text", "0", None)],
         lambda v: [v["msg"], v["t"], v["sym"] if v["t"] == "symbols" else "", v["rep"], v["pause"]]),
 }
@@ -161,7 +161,7 @@ class Panel(tk.Tk):
         self.fc.bind("<MouseWheel>", lambda e: self.fclick(e, 1 if e.delta > 0 else -1))
         row = tk.Frame(left, bg=BG)
         row.pack(fill="x", pady=4)
-        tk.Label(row, text="Clique acima/abaixo do dígito ou use a roda  |  Digitar (MHz):",
+        tk.Label(row, text="Click above/below the digit or use the wheel  |  Type (MHz):",
                  bg=BG, fg="#7d8790").pack(side="left")
         self.fe = tk.Entry(row, width=12, bg="#0a0c0d", fg=AMBER, insertbackground=AMBER)
         self.fe.pack(side="left", padx=6)
@@ -184,7 +184,7 @@ class Panel(tk.Tk):
         tk.Button(bf, text="STOP (Esc)", bg="#8a1f17", fg="white", font=("TkDefaultFont", 18, "bold"),
                   width=10, height=2, command=self.stop).pack(side="left")
 
-        mf = tk.LabelFrame(self, text=" MODO ", bg=BG, fg="#7d8790")
+        mf = tk.LabelFrame(self, text=" MODE ", bg=BG, fg="#7d8790")
         mf.pack(fill="x", padx=12, pady=6)
         self.mb = {}
         for i, name in enumerate(MODES):
@@ -192,7 +192,7 @@ class Panel(tk.Tk):
             b.grid(row=i // 9, column=i % 9, padx=3, pady=3)
             self.mb[name] = b
 
-        self.pf = tk.LabelFrame(self, text=" PARÂMETROS ", bg=BG, fg="#7d8790")
+        self.pf = tk.LabelFrame(self, text=" PARAMETERS ", bg=BG, fg="#7d8790")
         self.pf.pack(fill="x", padx=12, pady=6)
 
         bot = tk.Frame(self, bg=BG)
@@ -207,24 +207,39 @@ class Panel(tk.Tk):
         self.log.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.log.pack(fill="both", expand=True)
-        tk.Label(self, bg=BG, fg="#6a737b", text="Medidor = nível do arquivo de áudio em reprodução "
-                 "(the rpitx does not measure RF output).").pack(pady=(0, 6))
+        tk.Label(self, bg=BG, fg="#6a737b", text="Meter = level of the audio file being played "
+                 "(rpitx does not measure RF output).").pack(pady=(0, 6))
 
-    # ---------- frequência ----------
+    # ---------- frequency ----------
     def draw_freq(self):
         c = self.fc
         c.delete("all")
         s = f"{self.freq:010d}"
         first = next(i for i, ch in enumerate(s) if ch != "0")
         x = 24
+        # group start/end x positions for unit labels (GHz / MHz / kHz / Hz)
+        groups = {0: None, 1: None, 4: None, 7: None}  # start x of each group
         for i, ch in enumerate(s):
             if i in (1, 4, 7):
                 c.create_oval(x + 3, 24 + DH - 2, x + 9, 24 + DH + 4, fill=AMBER, outline="")
                 x += 18
+            if i in groups:
+                groups[i] = x
             self.dpos[i] = x
             self.draw_digit(x, 24, int(ch), i >= first)
             x += DW + 10
-        c.create_text(650, 118, text="GHz . MHz . kHz . Hz", fill="#7d8790", anchor="e")
+
+        # place unit labels centered under each digit group
+        label_y = 118
+        # GHz (single digit 0)
+        gx = groups[0] + DW / 2
+        c.create_text(gx, label_y, text="GHz", fill="#7d8790", anchor="n", font=("TkDefaultFont", 9))
+        # MHz / kHz / Hz (groups of 3 digits) – geometric center of the group
+        def group_center(start):
+            return start + (2 * (DW + 10) + DW) / 2
+        c.create_text(group_center(groups[1]), label_y, text="MHz", fill="#7d8790", anchor="n", font=("TkDefaultFont", 9))
+        c.create_text(group_center(groups[4]), label_y, text="kHz", fill="#7d8790", anchor="n", font=("TkDefaultFont", 9))
+        c.create_text(group_center(groups[7]), label_y, text="Hz",  fill="#7d8790", anchor="n", font=("TkDefaultFont", 9))
 
     def draw_digit(self, x, y, d, lit):
         m = DH // 2
@@ -256,7 +271,7 @@ class Panel(tk.Tk):
         self.freq = hz
         self.draw_freq()
 
-    # ---------- modos e parâmetros ----------
+    # ---------- modes and parameters ----------
     def select_mode(self, name):
         if self.proc:
             return
@@ -278,7 +293,7 @@ class Panel(tk.Tk):
                 tk.Entry(self.pf, textvariable=v, width=60, bg="#0a0c0d", fg=AMBER,
                          insertbackground=AMBER).grid(row=r, column=1, sticky="w")
                 if kind in ("audio", "image"):
-                    tk.Button(self.pf, text="Procurar…", command=lambda v=v, kd=kind: self.browse(v, kd)).grid(row=r, column=2, padx=6)
+                    tk.Button(self.pf, text="Browse…", command=lambda v=v, kd=kind: self.browse(v, kd)).grid(row=r, column=2, padx=6)
 
     def browse(self, var, kind):
         ex = AUDEXT if kind == "audio" else IMGEXT
@@ -343,7 +358,7 @@ class Panel(tk.Tk):
         self.stop()
         self.destroy()
 
-    # ---------- laço de atualização ----------
+    # ---------- update loop ----------
     def tick(self):
         try:
             while True:

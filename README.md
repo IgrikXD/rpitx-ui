@@ -201,4 +201,37 @@ Most transmit modes have been rewritten from scratch as standalone C++20 binarie
 
 ## Optional Tkinter GUI
 
-Run the graphical panel with: python3 rpitx_panel.py. Requires Python 3 and Tkinter (python3-tk).
+An optional graphical panel is available in `rpitx_panel.py`. It provides a graphical interface for running the existing test scripts.
+
+Run it with:
+
+```bash
+python3 rpitx_panel.py
+```
+
+Requirements:
+- Python 3
+- Tkinter (`python3-tk`)
+
+Some test scripts require elevated privileges. Configure passwordless access only for the specific commands they need.
+
+For example, `testtune.sh` requires permission to run `/usr/bin/pitune`:
+
+```bash
+sudo visudo -f /etc/sudoers.d/rpitx-panel
+```
+
+Add this line, replacing `pi` if your Linux username is different:
+
+```text
+pi ALL=(root) NOPASSWD: /usr/bin/pitune
+```
+
+Then set the correct permissions and validate the configuration:
+
+```bash
+sudo chmod 0440 /etc/sudoers.d/rpitx-panel
+sudo visudo -c
+```
+
+Optional audio meter support requires NumPy and SoundFile.
