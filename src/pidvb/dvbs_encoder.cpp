@@ -29,7 +29,7 @@ namespace pidvb {
          *        between the sync bytes; the sync byte of the first packet is inverted, the others stay as they are.
          */
         constexpr std::array<uint8_t, DISPERSAL_PACKETS * TS_PACKET_SIZE> ENERGY_DISPERSAL{[]() {
-            constexpr auto sequence{randomizerSequence<DISPERSAL_PACKETS * TS_PACKET_SIZE - 1>()};
+            const auto sequence{randomizerSequence<DISPERSAL_PACKETS * TS_PACKET_SIZE - 1>()};
             std::array<uint8_t, DISPERSAL_PACKETS * TS_PACKET_SIZE> dispersal{0xFF};
             for (std::size_t index{1}; index < dispersal.size(); ++index) {
                 dispersal[index] = index % TS_PACKET_SIZE == 0 ? uint8_t{0} : sequence[index - 1];

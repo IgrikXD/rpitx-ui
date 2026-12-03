@@ -44,8 +44,8 @@ DEFAULT_RDS_PS="rpitx-ui"
 DEFAULT_RDS_RT="rpitx-ui Broadcast WFM with RDS"
 DEFAULT_RDS_PE="50"
 LAST_ITEM="0 Tune"
-VIDEO_FILE_PATTERN='\.(avi|mkv|mov|mp4|mpeg|mpg|ts|webm)$'
 AUDIO_FILE_PATTERN='\.(aif|aiff|caf|flac|mp3|wav)$'
+VIDEO_FILE_PATTERN='\.(avi|mkv|mov|mp4|mpeg|mpg|ts|webm)$'
 
 do_check_file_existance() 
 {
@@ -673,6 +673,7 @@ abort_action=0
 do_enter_dvb_params()
 {
 
+local code_rates=()
 LAST_ITEM="$menuchoice"
 
 # Standard of the transmission
@@ -686,9 +687,9 @@ fi
 
 # Symbol rate: the bit rate of the video follows from it and from the error correction
 if ! DVB_SYMBOL_RATE=$(whiptail --default-item "$DEFAULT_DVB_SYMBOL_RATE" --title "DVB symbol rate" --menu "Select symbol rate (symbols per second):" 15 78 3 \
-	"125000" "Highest bit rate, best picture" \
-	"66000" "Medium bit rate, tolerates a busier system" \
-	"33000" "Lowest bit rate, tolerates a busy GPU" \
+	"125000" "Best picture, with sound" \
+	"66000" "Smaller picture, tolerates a busier system" \
+	"33000" "Small picture without sound, tolerates a busy GPU" \
 	3>&1 1>&2 2>&3); then
 	abort_action=1
 	return
@@ -696,28 +697,34 @@ fi
 
 # Code rate of the error correction
 if [ "$DVB_MODE" = "DVB-S" ]; then
-	DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "DVB-S error correction" --menu "Select error correction (code rate):" 15 78 5 \
-		"1/2" "Most robust, lowest bit rate" \
-		"2/3" "Robust" \
-		"3/4" "Balanced" \
-		"5/6" "High bit rate" \
-		"7/8" "Highest bit rate, least robust" \
-		3>&1 1>&2 2>&3)
+	code_rates=(
+		"1/2" "Most robust, lowest bit rate"
+		"2/3" "Robust"
+		"3/4" "Balanced"
+		"5/6" "High bit rate"
+		"7/8" "Highest bit rate, least robust"
+	)
 else
-	DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "DVB-S2 error correction" --menu "Select error correction (code rate):" 20 78 10 \
-		"1/2" "Robust, lowest bit rate of those for video" \
-		"3/5" "Robust" \
-		"2/3" "Balanced" \
-		"3/4" "Balanced" \
-		"4/5" "High bit rate" \
-		"5/6" "High bit rate" \
-		"8/9" "Highest bit rate, least robust" \
-		"1/4" "For weak signals, lowest bit rate" \
-		"1/3" "For weak signals" \
-		"2/5" "For weak signals" \
-		3>&1 1>&2 2>&3)
+	code_rates=(
+		"1/2" "Robust"
+		"3/5" "Robust"
+		"2/3" "Balanced"
+		"3/4" "Balanced"
+		"4/5" "High bit rate"
+		"5/6" "High bit rate"
+		"8/9" "Highest bit rate, least robust"
+	)
+	# At the lowest symbol rate these leave too little bit rate for a video
+	if [ "$DVB_SYMBOL_RATE" != "33000" ]; then
+		code_rates+=(
+			"2/5" "For weak signals, small picture without sound"
+			"1/3" "For weak signals, small picture without sound"
+			"1/4" "For the weakest signals, smallest picture without sound"
+		)
+	fi
 fi
-if [ $? -eq 0 ]; then
+if DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "$DVB_MODE error correction" --menu "Select error correction (code rate):" 20 78 10 \
+	"${code_rates[@]}" 3>&1 1>&2 2>&3); then
 	abort_action=0
 else
 	abort_action=1

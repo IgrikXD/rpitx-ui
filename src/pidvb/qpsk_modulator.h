@@ -22,9 +22,9 @@ namespace pidvb {
      * The carrier of the Raspberry Pi is a clock output: the phase follows the frequency, and a deviation held for a
      * symbol turns it by the step between two symbols. A step that spreads over the whole symbol leaves the phase at
      * the symbol itself for a moment only, so the filter of a receiver takes up parts of the neighbouring symbols.
-     * Every step is therefore raised by a part of itself and lowered by the same part of the steps beside it, which
-     * cancels most of that interference and leaves the sum of the steps, and with it the phase of every symbol, as
-     * it is. Steps of half a turn alternate in direction with the step before them.
+     * Every step is therefore raised by twice a part of itself and lowered by that part of either step beside it,
+     * which cancels most of that interference; the sum of the steps stays, so no phase error adds up. Steps of half
+     * a turn alternate in direction with the step before them.
      *
      * @code
      * QpskModulator modulator{125'000};

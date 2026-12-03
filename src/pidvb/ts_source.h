@@ -32,17 +32,17 @@ namespace pidvb {
     /**
      * @brief Packets of an MPEG transport stream.
      *
-     * A read never waits for the producer of stdin: the DVB standards keep the modulator sending, so a transmitter
-     * sends null packets for the time in which the producer is late.
+     * A modulator goes on sending while the producer of stdin is late, so a read need not wait for it: a transmitter
+     * sends null packets until the next one arrives.
      */
     class TsSource {
     public:
         /**
          * @brief Construct a source over an open descriptor.
-         * @param descriptor  Descriptor; closed on destruction unless it is stdin.
-         * @param description One-line description of the input for startup logging.
+         * @param descriptor Descriptor; closed on destruction unless it is stdin.
          */
-        TsSource(int descriptor, std::string description) noexcept;
+        explicit TsSource(int descriptor) noexcept : descriptor_{descriptor} {
+        }
 
         TsSource(const TsSource&)            = delete;
         TsSource& operator=(const TsSource&) = delete;
@@ -53,9 +53,10 @@ namespace pidvb {
 
         /**
          * @brief Read the next packet.
-         * @param packet Destination; holds a whole packet when Packet is returned.
+         * @param packet Destination, the same one until Packet is returned: it keeps the part of a packet read so far.
+         * @param wait   Wait for the producer of stdin instead of returning Pending.
          */
-        [[nodiscard]] TsReadStatus read(TsPacket& packet);
+        [[nodiscard]] TsReadStatus read(TsPacket& packet, bool wait = false);
 
         /**
          * @brief Go back to the first packet of the file.
@@ -70,16 +71,8 @@ namespace pidvb {
             return lastError_;
         }
 
-        /**
-         * @brief One-line description of the input for startup logging.
-         */
-        [[nodiscard]] const std::string& description() const noexcept {
-            return description_;
-        }
-
     private:
         int descriptor_;
-        std::string description_;
         std::size_t filled_{0};  ///< Bytes of the current packet read so far.
         std::string lastError_;
     };

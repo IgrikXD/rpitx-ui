@@ -18,24 +18,19 @@
 #include <cerrno>
 #include <iostream>
 #include <system_error>
-#include <utility>
 
 namespace pidvb {
-    TsSource::TsSource(int descriptor, std::string description) noexcept
-        : descriptor_{descriptor}, description_{std::move(description)} {
-    }
-
     TsSource::~TsSource() {
         if (descriptor_ != STDIN_FILENO) {
             close(descriptor_);
         }
     }
 
-    TsReadStatus TsSource::read(TsPacket& packet) {
+    TsReadStatus TsSource::read(TsPacket& packet, bool wait) {
         while (filled_ < packet.size()) {
             // A file is always readable; stdin may have nothing for a while, and a signal ends the call as well.
             pollfd input{.fd = descriptor_, .events = POLLIN, .revents = 0};
-            if (poll(&input, 1, 0) <= 0) {
+            if (poll(&input, 1, wait ? -1 : 0) <= 0) {
                 return TsReadStatus::Pending;
             }
             const ssize_t count{::read(descriptor_, packet.data() + filled_, packet.size() - filled_)};
@@ -67,7 +62,7 @@ namespace pidvb {
 
     std::unique_ptr<TsSource> makeTsSource(bool useStdin, const std::string& path) {
         if (useStdin) {
-            return std::make_unique<TsSource>(STDIN_FILENO, "stdin");
+            return std::make_unique<TsSource>(STDIN_FILENO);
         }
         const int descriptor{open(path.c_str(), O_RDONLY | O_CLOEXEC)};
         if (descriptor < 0) {
@@ -75,6 +70,6 @@ namespace pidvb {
                       << "': " << std::system_category().message(errno) << std::endl;
             return nullptr;
         }
-        return std::make_unique<TsSource>(descriptor, "file");
+        return std::make_unique<TsSource>(descriptor);
     }
 }  // namespace pidvb

@@ -46,7 +46,7 @@ namespace rpitx::cli::validators {
      *
      * A read from a pipe or a device can wait for a producer that delivers nothing, and only a read of stdin
      * ends on a stop signal, so such an input is read through --stdin. A path that does not exist is left to the
-     * code that opens it. Backs --audio, --image and --iq.
+     * code that opens it. Backs --audio, --image, --iq and --ts.
      */
     extern const CLI::Validator RegularFile;
 }  // namespace rpitx::cli::validators

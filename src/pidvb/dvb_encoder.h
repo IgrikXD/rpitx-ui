@@ -92,5 +92,5 @@ namespace pidvb {
     }
 
     static_assert(randomizerSequence<4>() == std::array<uint8_t, 4>{0x03, 0xF6, 0x08, 0x34},
-                  "randomizerSequence must start with the bits the standards print");
+                  "randomizerSequence must be the sequence of the standards");
 }  // namespace pidvb

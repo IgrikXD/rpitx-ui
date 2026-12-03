@@ -201,9 +201,9 @@ namespace pidvb {
         if (source == nullptr) {
             return 1;
         }
-        // The first packet is read before the DMA is set up, so a bad input never reaches the hardware.
+        // The first packet is awaited before the DMA is set up, so an input without one never reaches the hardware.
         TsPacket packet{};
-        auto status{source->read(packet)};
+        auto status{source->read(packet, true)};
         if (status == TsReadStatus::Error) {
             std::cerr << "[ERROR] pidvb: " << source->lastError() << std::endl;
             return 1;
@@ -214,7 +214,7 @@ namespace pidvb {
         }
 
         // Wrap encoder and DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll and checkCarrierBand refuse a carrier with an exception. A
+        // checkCarrierPll and programCarrierPll refuse a carrier with an exception. A
         // stray throw escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock generator.
         try {
@@ -224,7 +224,8 @@ namespace pidvb {
 
             std::cout << "pidvb: carrier=" << params.transmissionFrequency << " Hz, mode=" << modeName(params.mode)
                       << ", fec=" << params.fec << ", symbol_rate=" << symbolRate
-                      << " S/s, bit_rate=" << std::lround(bitRate) << " bit/s, input=" << source->description()
+                      << " symbols/s, bit_rate=" << std::lround(bitRate)
+                      << " bit/s, input=" << (params.useStdin ? "stdin" : "file")
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
@@ -232,8 +233,11 @@ namespace pidvb {
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, symbolRate);
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};
-            // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
-            rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, modulator.maxDeviation());
+            // The constructor chose the PLL divider for the sample rate, the modulated band is wider: choose it again
+            // with the carrier off.
+            dma.disableclk(rpitx::dma::CARRIER_GPIO);
+            rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, modulator.maxDeviation());
+            dma.enableclk(rpitx::dma::CARRIER_GPIO);
             paceFrequencySamples(dma);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, symbolRate, IDLE_DEVIATION_HZ);

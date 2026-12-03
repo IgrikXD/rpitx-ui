@@ -158,7 +158,6 @@ jobs:
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
               echo "  OK: /usr/bin/${bin}"
             done
-
             echo "PASS: all required binaries installed"
             echo "::endgroup::"
 
