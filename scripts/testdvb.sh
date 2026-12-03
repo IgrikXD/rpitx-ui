@@ -1,0 +1,68 @@
+#!/bin/bash
+
+# Author: Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+# Date: 03.12.2026
+# License: GPL-3.0
+# Fork: https://github.com/IgrikXD/rpitx-ui
+# RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+
+# Usage: testdvb.sh <freq_Hz> <video> [playback] [mode] [symbol_rate] [fec]
+# Invokes: pidvb --freq <Hz> --stdin --mode <mode> --fec <code rate> --symbol-rate <symbols/s>
+#   video         : any format ffmpeg decodes, converted to an H.264 / AAC transport stream of the bit rate that the
+#                   mode, the symbol rate and the code rate leave for it.
+#   playback      : loop (default) | once
+#   --mode        : dvb-s (default) | dvb-s2
+#   --symbol-rate : 125000 by default.
+#   --fec         : 1/2 by default.
+FREQ="$1"
+VIDEO="$2"
+PLAYBACK="${3:-loop}"
+MODE="${4:-dvb-s}"
+SYMBOL_RATE="${5:-125000}"
+FEC="${6:-1/2}"
+
+# Check if loop playback mode is requested
+LOOP_FLAG=()
+if [ "$PLAYBACK" = "loop" ]; then
+  LOOP_FLAG=(-stream_loop -1)
+fi
+
+# Bit rate of the transport stream: QPSK carries two bits per symbol, the error correction takes its part of them
+if [ "${MODE,,}" = "dvb-s2" ]; then
+  # Data field of a short frame in bits, sent in 8190 symbols
+  declare -A FRAME_BITS=(
+    [1/4]=2992 [1/3]=5152 [2/5]=6232 [1/2]=6952 [3/5]=9472 [2/3]=10552 [3/4]=11632 [4/5]=12352 [5/6]=13072 [8/9]=14152
+  )
+  BIT_RATE=$((SYMBOL_RATE * ${FRAME_BITS[$FEC]} / 8190))
+else
+  BIT_RATE=$((SYMBOL_RATE * 2 * ${FEC%/*} * 188 / (${FEC#*/} * 204)))
+fi
+
+# Picture size, frame rate and sound that the bit rate allows; the rest of it is overhead of the transport stream
+AUDIO_RATE=0
+if [ "$BIT_RATE" -lt 60000 ]; then
+  SIZE=160x120 FRAME_RATE=8 VIDEO_SHARE=50
+elif [ "$BIT_RATE" -lt 100000 ]; then
+  SIZE=224x168 FRAME_RATE=10 VIDEO_SHARE=62
+elif [ "$BIT_RATE" -lt 150000 ]; then
+  SIZE=320x240 FRAME_RATE=12 VIDEO_SHARE=58 AUDIO_RATE=16000
+elif [ "$BIT_RATE" -lt 250000 ]; then
+  SIZE=320x240 FRAME_RATE=15 VIDEO_SHARE=62 AUDIO_RATE=24000
+else
+  SIZE=480x360 FRAME_RATE=20 VIDEO_SHARE=68 AUDIO_RATE=32000
+fi
+VIDEO_RATE=$(((BIT_RATE - AUDIO_RATE) * VIDEO_SHARE / 100))
+AUDIO_FLAGS=(-an)
+if [ "$AUDIO_RATE" -gt 0 ]; then
+  AUDIO_FLAGS=(-map 0:a:0? -c:a aac -b:a "$AUDIO_RATE" -ar 16000 -ac 1)
+fi
+
+# The picture keeps its aspect ratio on a black background
+FRAME_FILTER="scale=${SIZE/x/:}:force_original_aspect_ratio=decrease:force_divisible_by=2"
+FRAME_FILTER+=",pad=${SIZE/x/:}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${FRAME_RATE},format=yuv420p"
+
+ffmpeg -hide_banner -loglevel error -nostdin "${LOOP_FLAG[@]}" -i "$VIDEO" \
+  -map 0:v:0 -vf "$FRAME_FILTER" -c:v libx264 -preset veryfast -profile:v main \
+  -b:v "$VIDEO_RATE" -maxrate "$VIDEO_RATE" -bufsize "$VIDEO_RATE" -g $((FRAME_RATE * 2)) -sc_threshold 0 \
+  "${AUDIO_FLAGS[@]}" -f mpegts -muxrate "$BIT_RATE" -pcr_period 80 -pat_period 0.5 -sdt_period 2 - \
+  | sudo pidvb --freq "$FREQ" --stdin --mode "$MODE" --fec "$FEC" --symbol-rate "$SYMBOL_RATE"

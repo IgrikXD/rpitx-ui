@@ -149,24 +149,16 @@ jobs:
             # ==============================================================
             echo "::group::Verify installed binaries"
             REQUIRED_BINARIES=(
-              piam pichirp pifmrds pifoxhunt pifsq pift8
+              piam pichirp pidvb pifmrds pifoxhunt pifsq pift8
               pimorse pinfm piook piopera pipocsag pirfgen
               pirtty pisendiq pispectrumpaint pissb pisstv pitune
             )
-            OPTIONAL_BINARIES=(dvbrf)
 
             for bin in "${REQUIRED_BINARIES[@]}"; do
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
               echo "  OK: /usr/bin/${bin}"
             done
 
-            for bin in "${OPTIONAL_BINARIES[@]}"; do
-              if test -x "/usr/bin/${bin}"; then
-                echo "  OK: /usr/bin/${bin} (optional)"
-              else
-                echo "  SKIP: /usr/bin/${bin} not built (optional)"
-              fi
-            done
             echo "PASS: all required binaries installed"
             echo "::endgroup::"
 
@@ -176,7 +168,7 @@ jobs:
             echo "::group::Verify installed scripts"
             INSTALLED_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
-              snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
+              snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
               testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
               testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
@@ -233,7 +225,7 @@ jobs:
             # ==============================================================
             echo "::group::Verify binaries removed"
             ALL_BINARIES=(
-              dvbrf piam pichirp pifmrds pifoxhunt pifsq pift8
+              piam pichirp pidvb pifmrds pifoxhunt pifsq pift8
               pimorse pinfm piook piopera pipocsag pirfgen
               pirtty pisendiq pispectrumpaint pissb pisstv pitune
             )
@@ -253,7 +245,7 @@ jobs:
             echo "::group::Verify scripts removed"
             ALL_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
-              snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh
+              snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
               testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
               testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
