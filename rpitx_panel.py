@@ -2,10 +2,10 @@
 """rpitx-panel: bench instrument panel for rpitx-ui (Tkinter).
 
 Does not modify the project: calls the same test*.sh scripts from easytest.sh
-with the same arguments. Some test scripts require passwordless sudo for specific commands.
+with the same arguments. Requires passwordless sudo (default on Raspberry Pi OS).
 Optional (audio meter): sudo apt install python3-numpy python3-soundfile
 """
-import glob, os, queue, shutil, subprocess, threading, time
+import glob, os, signal, queue, shutil, subprocess, threading, time
 import tkinter as tk
 from tkinter import filedialog, ttk
 
@@ -115,7 +115,7 @@ class Panel(tk.Tk):
         super().__init__()
         self.title("rpitx-panel")
         self.configure(bg=BG)
-        self.geometry("1100x720")
+        self.geometry("1230x720")
         self.freq, self.mode = 434_000_000, "Tune"
         self.proc, self.t0, self.env, self.loop = None, 0.0, None, True
         self.q, self.vars, self.dpos = queue.Queue(), {}, {}
@@ -330,12 +330,33 @@ class Panel(tk.Tk):
         self.btx.configure(state="disabled")
 
     def stop(self):
-        subprocess.run(["sudo", "-n", "killall", "-q"] + BINS, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        if self.proc:
+        if self.proc is None:
+            return
+
+        process = self.proc
+        process_group = process.pid
+
+        try:
             try:
-                self.proc.terminate()
-            except OSError:
+                os.killpg(process_group, signal.SIGTERM)
+            except ProcessLookupError:
                 pass
+
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+
+            try:
+                os.killpg(process_group, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+            process.wait()
+
+        finally:
+            self.proc = None
+            self.btx.configure(state="normal")
 
     def reader(self, p):
         for line in p.stdout:
