@@ -43,7 +43,7 @@ AUDIO_RATE=0
 if [ "$BIT_RATE" -lt 35000 ]; then
   SIZE=160x120 FRAME_RATE=5 VIDEO_SHARE=45
 elif [ "$BIT_RATE" -lt 45000 ]; then
-  SIZE=160x120 FRAME_RATE=6 VIDEO_SHARE=35 AUDIO_RATE=8000
+  SIZE=160x120 FRAME_RATE=6 VIDEO_SHARE=30 AUDIO_RATE=8000
 elif [ "$BIT_RATE" -lt 60000 ]; then
   SIZE=160x120 FRAME_RATE=6 VIDEO_SHARE=42 AUDIO_RATE=8000
 elif [ "$BIT_RATE" -lt 100000 ]; then
@@ -56,6 +56,7 @@ else
   SIZE=480x360 FRAME_RATE=20 VIDEO_SHARE=68 AUDIO_RATE=32000
 fi
 VIDEO_RATE=$(((BIT_RATE - AUDIO_RATE) * VIDEO_SHARE / 100))
+# AAC at one sample per bit, at most 16 kHz
 AUDIO_FLAGS=(-an)
 if [ "$AUDIO_RATE" -gt 0 ]; then
   AUDIO_FLAGS=(-map '0:a:0?' -c:a aac -b:a "$AUDIO_RATE" -ar $((AUDIO_RATE < 16000 ? AUDIO_RATE : 16000)) -ac 1)
@@ -63,10 +64,10 @@ fi
 
 # A low bit rate: a slower preset, rarer key frames and tables save bits, and small sound packets keep the sound in time
 PRESET=veryfast GOP_SIZE=$((FRAME_RATE * 2))
-MUX_FLAGS=(-muxdelay 1 -pat_period 0.5)
+MUX_FLAGS=(-muxdelay 1 -pat_period 0.5 -pcr_period 80)
 if [ "$BIT_RATE" -lt 100000 ]; then
   PRESET=medium GOP_SIZE=$((FRAME_RATE * 4))
-  MUX_FLAGS=(-muxdelay 1.5 -pat_period 1 -pes_payload_size 460)
+  MUX_FLAGS=(-muxdelay 1.5 -pat_period 1 -pcr_period 100 -pes_payload_size 538)
 fi
 
 # The picture gets square pixels and keeps its aspect ratio on a black background
@@ -78,5 +79,5 @@ ffmpeg -hide_banner -loglevel error -nostdin "${LOOP_FLAG[@]}" -i "$VIDEO" \
   -map 0:v:0 -vf "$FRAME_FILTER" -c:v libx264 -preset "$PRESET" -profile:v main \
   -b:v "$VIDEO_RATE" -maxrate "$VIDEO_RATE" -bufsize "$VIDEO_RATE" -g "$GOP_SIZE" -sc_threshold 0 \
   "${AUDIO_FLAGS[@]}" -metadata service_name=rpitx-ui \
-  -f mpegts -muxrate "$BIT_RATE" "${MUX_FLAGS[@]}" -pcr_period 80 -sdt_period 2 - \
+  -f mpegts -muxrate "$BIT_RATE" "${MUX_FLAGS[@]}" -sdt_period 2 - \
   | sudo pidvb --freq "$FREQ" --stdin --mode "$MODE" --fec "$FEC" --symbol-rate "$SYMBOL_RATE"
