@@ -130,7 +130,7 @@ Added "_**FSQ**_" mode for Fast Simple QSO text messages. You can enter your cal
 Added "_**OOK**_" mode for on-off keying of the carrier with the pulses and gaps of any protocol. You can choose the message type - "_**Symbols**_" (_a string of 1 and 0: the carrier on or off for a symbol time each_) or "_**Timings**_" (_the durations of the pulses and gaps in microseconds_) - then enter the sequence, the symbol time of a message of symbols, the repeat count and the pause between the repetitions.  
 ![rpitx-ui-ook-mode](./doc/rpitx-ui-ook-mode.gif)
 
-Added "_**DVB**_" mode for digital television. You can choose a video file, the standard - "_**DVB-S**_" or "_**DVB-S2**_" - the symbol rate ("_**125000**_", "_**66000**_" or "_**33000**_" symbols per second) and the error correction (_code rate_). The selection sets the bit rate, and with it the size of the picture; a bit rate below 100 kbit/s leaves no room for sound.  
+Added "_**DVB**_" mode for digital television. You can choose a video file, the standard - "_**DVB-S**_" or "_**DVB-S2**_" - the symbol rate ("_**125000**_", "_**66000**_" or "_**33000**_" symbols per second) and the error correction (_code rate_). The selection sets the bit rate, and with it the size of the picture; at the lowest bit rates (_33 000 symbols per second at code rate 1/2_) there is no room for sound.  
 ![rpitx-ui-dvb-mode](./doc/rpitx-ui-dvb-mode.gif)
 
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.

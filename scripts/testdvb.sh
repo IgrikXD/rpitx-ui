@@ -42,10 +42,12 @@ fi
 AUDIO_RATE=0
 if [ "$BIT_RATE" -lt 35000 ]; then
   SIZE=160x120 FRAME_RATE=5 VIDEO_SHARE=45
+elif [ "$BIT_RATE" -lt 45000 ]; then
+  SIZE=160x120 FRAME_RATE=6 VIDEO_SHARE=35 AUDIO_RATE=8000
 elif [ "$BIT_RATE" -lt 60000 ]; then
-  SIZE=160x120 FRAME_RATE=8 VIDEO_SHARE=50
+  SIZE=160x120 FRAME_RATE=6 VIDEO_SHARE=42 AUDIO_RATE=8000
 elif [ "$BIT_RATE" -lt 100000 ]; then
-  SIZE=224x168 FRAME_RATE=10 VIDEO_SHARE=62
+  SIZE=224x168 FRAME_RATE=8 VIDEO_SHARE=55 AUDIO_RATE=12000
 elif [ "$BIT_RATE" -lt 150000 ]; then
   SIZE=320x240 FRAME_RATE=12 VIDEO_SHARE=58 AUDIO_RATE=16000
 elif [ "$BIT_RATE" -lt 250000 ]; then
@@ -56,7 +58,15 @@ fi
 VIDEO_RATE=$(((BIT_RATE - AUDIO_RATE) * VIDEO_SHARE / 100))
 AUDIO_FLAGS=(-an)
 if [ "$AUDIO_RATE" -gt 0 ]; then
-  AUDIO_FLAGS=(-map '0:a:0?' -c:a aac -b:a "$AUDIO_RATE" -ar 16000 -ac 1)
+  AUDIO_FLAGS=(-map '0:a:0?' -c:a aac -b:a "$AUDIO_RATE" -ar $((AUDIO_RATE < 16000 ? AUDIO_RATE : 16000)) -ac 1)
+fi
+
+# A low bit rate: a slower preset, rarer key frames and tables save bits, and small sound packets keep the sound in time
+PRESET=veryfast GOP_SIZE=$((FRAME_RATE * 2))
+MUX_FLAGS=(-muxdelay 1 -pat_period 0.5)
+if [ "$BIT_RATE" -lt 100000 ]; then
+  PRESET=medium GOP_SIZE=$((FRAME_RATE * 4))
+  MUX_FLAGS=(-muxdelay 1.5 -pat_period 1 -pes_payload_size 460)
 fi
 
 # The picture gets square pixels and keeps its aspect ratio on a black background
@@ -65,8 +75,8 @@ FRAME_FILTER+=",scale=${SIZE/x/:}:force_original_aspect_ratio=decrease:force_div
 FRAME_FILTER+=",pad=${SIZE/x/:}:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p"
 
 ffmpeg -hide_banner -loglevel error -nostdin "${LOOP_FLAG[@]}" -i "$VIDEO" \
-  -map 0:v:0 -vf "$FRAME_FILTER" -c:v libx264 -preset veryfast -profile:v main \
-  -b:v "$VIDEO_RATE" -maxrate "$VIDEO_RATE" -bufsize "$VIDEO_RATE" -g $((FRAME_RATE * 2)) -sc_threshold 0 \
+  -map 0:v:0 -vf "$FRAME_FILTER" -c:v libx264 -preset "$PRESET" -profile:v main \
+  -b:v "$VIDEO_RATE" -maxrate "$VIDEO_RATE" -bufsize "$VIDEO_RATE" -g "$GOP_SIZE" -sc_threshold 0 \
   "${AUDIO_FLAGS[@]}" -metadata service_name=rpitx-ui \
-  -f mpegts -muxrate "$BIT_RATE" -muxdelay 1 -pcr_period 80 -pat_period 0.5 -sdt_period 2 - \
+  -f mpegts -muxrate "$BIT_RATE" "${MUX_FLAGS[@]}" -pcr_period 80 -sdt_period 2 - \
   | sudo pidvb --freq "$FREQ" --stdin --mode "$MODE" --fec "$FEC" --symbol-rate "$SYMBOL_RATE"

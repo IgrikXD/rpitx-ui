@@ -687,9 +687,9 @@ fi
 
 # Symbol rate: the bit rate of the video follows from it and from the error correction
 if ! DVB_SYMBOL_RATE=$(whiptail --default-item "$DEFAULT_DVB_SYMBOL_RATE" --title "DVB symbol rate" --menu "Select symbol rate (symbols per second):" 15 78 3 \
-	"125000" "Best picture, with sound" \
-	"66000" "Smaller picture, sound from 5/6 up, tolerates a busier system" \
-	"33000" "Small picture without sound, tolerates a busy GPU" \
+	"125000" "Best picture" \
+	"66000" "Smaller picture, tolerates a busier system" \
+	"33000" "Small picture, no sound at 1/2, tolerates a busy GPU" \
 	3>&1 1>&2 2>&3); then
 	abort_action=1
 	return
@@ -713,14 +713,16 @@ else
 		"4/5" "High bit rate"
 		"5/6" "High bit rate"
 		"8/9" "Highest bit rate, least robust"
-		"2/5" "For weak signals, small picture without sound"
 	)
-	# At the lowest symbol rate these leave too little bit rate for a video
+	# At the lower symbol rates these leave too little bit rate for a video with sound
 	if [ "$DVB_SYMBOL_RATE" != "33000" ]; then
 		code_rates+=(
-			"1/3" "For weak signals, small picture without sound"
-			"1/4" "For the weakest signals, smallest picture without sound"
+			"2/5" "For weak signals, small picture"
+			"1/3" "For weak signals, small picture"
 		)
+	fi
+	if [ "$DVB_SYMBOL_RATE" = "125000" ]; then
+		code_rates+=("1/4" "For the weakest signals, smallest picture")
 	fi
 fi
 rate_count=$((${#code_rates[@]} / 2))

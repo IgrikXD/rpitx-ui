@@ -57,8 +57,11 @@ namespace pidvb {
 
     /**
      * @brief Number of symbols that null packets fill ahead of the input: receivers lock onto them.
+     *
+     * A DVB-S2 receiver searches for the start of a frame, which can take the time of many of them.
      */
-    inline constexpr double LEAD_SYMBOLS{250'000.0};
+    inline constexpr double DVBS_LEAD_SYMBOLS{250'000.0};
+    inline constexpr double DVBS2_LEAD_SYMBOLS{400'000.0};
 
     /**
      * @brief Number of symbols that null packets fill behind the input.
