@@ -29,6 +29,9 @@ DEFAULT_OOK_SYMBOL_TIME=500
 DEFAULT_OOK_TIMINGS="500 -500 500 -500 500 -500 500 -1000 500 -500 500 -500 500 -500 500"
 DEFAULT_OOK_REPEAT=1
 DEFAULT_OOK_PAUSE=0
+DEFAULT_DVB_MODE="DVB-S"
+DEFAULT_DVB_SYMBOL_RATE="125000"
+DEFAULT_DVB_FEC="1/2"
 DEFAULT_RFGEN_SAMPLE_RATE=500000
 DEFAULT_RFGEN_BANDWIDTH=200000
 DEFAULT_MULTITONE_TONES=8
@@ -42,6 +45,7 @@ DEFAULT_RDS_RT="rpitx-ui Broadcast WFM with RDS"
 DEFAULT_RDS_PE="50"
 LAST_ITEM="0 Tune"
 AUDIO_FILE_PATTERN='\.(aif|aiff|caf|flac|mp3|wav)$'
+VIDEO_FILE_PATTERN='\.(avi|mkv|mov|mp4|mpeg|mpg|ts|webm)$'
 
 do_check_file_existance() 
 {
@@ -666,10 +670,76 @@ abort_action=0
 
 }
 
+do_enter_dvb_params()
+{
+
+local code_rates=() rate_count
+LAST_ITEM="$menuchoice"
+
+# Standard of the transmission
+if ! DVB_MODE=$(whiptail --default-item "$DEFAULT_DVB_MODE" --title "DVB standard" --menu "Select DVB standard:" 15 78 2 \
+	"DVB-S" "Digital satellite television, first generation" \
+	"DVB-S2" "Digital satellite television, second generation" \
+	3>&1 1>&2 2>&3); then
+	abort_action=1
+	return
+fi
+
+# Symbol rate: the bit rate of the video follows from it and from the error correction
+if ! DVB_SYMBOL_RATE=$(whiptail --default-item "$DEFAULT_DVB_SYMBOL_RATE" --title "DVB symbol rate" --menu "Select symbol rate (symbols per second):" 15 78 3 \
+	"125000" "Highest bit rate, best picture" \
+	"66000" "Lower bit rate, tolerates a busier system" \
+	"33000" "Lowest bit rate, no sound at 1/2, tolerates a busy GPU" \
+	3>&1 1>&2 2>&3); then
+	abort_action=1
+	return
+fi
+
+# Code rate of the error correction
+if [ "$DVB_MODE" = "DVB-S" ]; then
+	code_rates=(
+		"1/2" "Most robust, lowest bit rate"
+		"2/3" "Robust"
+		"3/4" "Balanced"
+		"5/6" "High bit rate"
+		"7/8" "Highest bit rate, least robust"
+	)
+else
+	code_rates=(
+		"1/2" "Robust"
+		"3/5" "Robust"
+		"2/3" "Balanced"
+		"3/4" "Balanced"
+		"4/5" "High bit rate"
+		"5/6" "High bit rate"
+		"8/9" "Highest bit rate, least robust"
+	)
+	# At the lower symbol rates these leave less than 28 kbit/s, too little for a video
+	if [ "$DVB_SYMBOL_RATE" != "33000" ]; then
+		code_rates+=(
+			"2/5" "For weak signals, small picture"
+			"1/3" "For weak signals, small picture"
+		)
+	fi
+	if [ "$DVB_SYMBOL_RATE" = "125000" ]; then
+		code_rates+=("1/4" "For the weakest signals, smallest picture")
+	fi
+fi
+rate_count=$((${#code_rates[@]} / 2))
+if DVB_FEC=$(whiptail --default-item "$DEFAULT_DVB_FEC" --title "$DVB_MODE error correction" --menu "Select error correction (code rate):" $((rate_count + 10)) 78 $rate_count \
+	"${code_rates[@]}" 3>&1 1>&2 2>&3); then
+	abort_action=0
+else
+	abort_action=1
+fi
+
+}
+
 do_stop_transmit()
 {
 	sudo killall piam 2>/dev/null
 	sudo killall pichirp 2>/dev/null
+	sudo killall pidvb 2>/dev/null
 	sudo killall pifmrds 2>/dev/null
 	sudo killall pifoxhunt 2>/dev/null
 	sudo killall pifsq 2>/dev/null
@@ -704,6 +774,7 @@ do_stop_transmit()
 			14\ *) sudo killall testfoxhunt.sh >/dev/null 2>/dev/null ;;
 			15\ *) sudo killall testfsq.sh >/dev/null 2>/dev/null ;;
 			16\ *) sudo killall testook.sh >/dev/null 2>/dev/null ;;
+			17\ *) sudo killall testdvb.sh >/dev/null 2>/dev/null ;;
 
 	esac
 }
@@ -743,6 +814,7 @@ do_freq_setup
     "14 Foxhunt" "Fox hunting transmitter (ARDF)" \
     "15 FSQ" "Fast Simple QSO" \
     "16 OOK" "On-Off Keying" \
+    "17 DVB" "Digital television (DVB-S / DVB-S2)" \
  	3>&2 2>&1 1>&3)
 		RET=$?
 		if [ $RET -eq 1 ]; then
@@ -900,6 +972,19 @@ do_freq_setup
 			if [ $abort_action -eq 0 ]; then
 				testook.sh "$OUTPUT_FREQ""e6" "$MESSAGE" "${OOK_TYPE,,}" "$OOK_SYMBOL_TIME" "$OOK_REPEAT" "$OOK_PAUSE" >/dev/null 2>/dev/null &
 				do_status
+			fi
+			;;
+
+			17\ *) do_file_choose "video (.avi, .mkv, .mov, .mp4, .mpeg, .mpg, .ts, .webm)" "$RESOURCES_LOCATION" "$VIDEO_FILE_PATTERN"
+			if [ $abort_action -eq 0 ]; then
+				do_enter_dvb_params
+				if [ $abort_action -eq 0 ]; then
+					do_enter_playback_mode
+					if [ $abort_action -eq 0 ]; then
+						testdvb.sh "$OUTPUT_FREQ""e6" "$FILE_LOC" "$PLAYBACK_MODE" "${DVB_MODE,,}" "$DVB_SYMBOL_RATE" "$DVB_FEC" >/dev/null 2>/dev/null &
+						do_status
+					fi
+				fi
 			fi
 			;;
 

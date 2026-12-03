@@ -12,7 +12,7 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = install.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.45'
+PACKAGE_VERSION='1.46'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
@@ -187,6 +187,7 @@ sudo apt-get update
 sudo apt-get install -y \
   buffer \
   cmake \
+  ffmpeg \
   imagemagick \
   libcli11-dev \
   libsndfile1-dev \

@@ -39,6 +39,22 @@ target_link_libraries(pichirp
         librpitx::librpitx
 )
 
+# --- pidvb (MPEG transport stream -> librpitx ngfmdmasync, self-contained) ---
+add_executable(pidvb
+    pidvb/dvbs2_encoder.cpp
+    pidvb/dvbs_encoder.cpp
+    pidvb/pidvb.cpp
+    pidvb/ts_source.cpp
+)
+target_link_libraries(pidvb
+    PRIVATE
+        rpitx_cli_utils
+        rpitx_clock_utils
+        rpitx_dma_utils
+        rpitx_realtime_utils
+        librpitx::librpitx
+)
+
 # --- pifmrds (audio file -> librpitx ngfmdmasync, self-contained) ---
 add_executable(pifmrds
     pifmrds/pifmrds.cpp
@@ -249,19 +265,6 @@ target_link_libraries(pitune PRIVATE rpitx_cli_utils rpitx_clock_utils rpitx_rea
 # Optional targets (not used by easytest.sh directly)
 # ----------------------------------------------------------
 if(BUILD_OPTIONAL_TARGETS)
-    # --- dvbrf (ARM32 assembly - only works on 32-bit ARM) ---
-    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^arm" AND NOT CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
-        add_executable(dvbrf
-            dvb/dvbrf.cpp
-            dvb/dvbs2arm_1v30.s
-            dvb/dvbsenco8.s
-            dvb/fec100.c
-        )
-        target_link_libraries(dvbrf PRIVATE librpitx::librpitx)
-    else()
-        message(STATUS "Skipping dvbrf target (requires aarch32 platform, current platform: ${CMAKE_SYSTEM_PROCESSOR})")
-    endif()
-
     # --- pift8 ---
     add_executable(pift8 pift8/pift8.cpp)
     target_compile_options(pift8 PRIVATE -Wno-write-strings)
@@ -275,16 +278,14 @@ endif()
 # ----------------------------------------------------------
 # Install required targets
 set(INSTALL_TARGETS
-    piam pichirp pifmrds pifoxhunt pifsq pimorse pinfm piook piopera
+    piam pichirp pidvb pifmrds pifoxhunt pifsq pimorse pinfm piook piopera
     pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
 )
 
-# Install optional targets if they were built successfully
-foreach(OPTIONAL_TARGET dvbrf pift8)
-    if(TARGET ${OPTIONAL_TARGET})
-        list(APPEND INSTALL_TARGETS ${OPTIONAL_TARGET})
-    endif()
-endforeach()
+# Install the optional target if it was built successfully
+if(TARGET pift8)
+    list(APPEND INSTALL_TARGETS pift8)
+endif()
 
 install(TARGETS ${INSTALL_TARGETS}
     RUNTIME DESTINATION bin
@@ -310,8 +311,8 @@ endif()
 
 # Helper scripts in the scripts/ subdirectory
 set(SCRIPTS_DIR_SCRIPTS
-    snap2spectrum.sh testam.sh testchirp.sh testfmrds.sh testfoxhunt.sh testfsq.sh
-    testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
+    snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh testfoxhunt.sh
+    testfsq.sh testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
     testrtty.sh testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
 )
 

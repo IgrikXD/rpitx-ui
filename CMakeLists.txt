@@ -6,12 +6,11 @@
 
 cmake_minimum_required(VERSION 3.26)
 project(rpitx-ui
-    VERSION 1.45
+    VERSION 1.46
     DESCRIPTION "RF transmitter for Raspberry Pi with improved UI functionality, built with CMake."
-    LANGUAGES C CXX ASM
+    LANGUAGES CXX
 )
 
-set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
