@@ -65,7 +65,7 @@ namespace pidvb {
 
     /**
      * @brief Duration of the null packets ahead of a DVB-S2 input in seconds: a receiver searches for the start of a
-     *        frame, which takes it a few seconds at any symbol rate.
+     *        frame, which can take it a few seconds at any symbol rate.
      */
     inline constexpr double DVBS2_LEAD_SECONDS{5.0};
 
