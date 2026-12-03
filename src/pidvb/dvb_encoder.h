@@ -1,7 +1,7 @@
 /**
  * @file dvb_encoder.h
- * @brief What the DVB-S and DVB-S2 channel encoders share: the transport stream packet, the QPSK symbols and the
- *        sequence the stream is randomized with.
+ * @brief What the DVB-S and DVB-S2 channel encoders share: the transport stream packet, the QPSK symbols, the
+ *        sequence the stream is randomized with and the check bytes of a cyclic code.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 03.12.2026
@@ -12,9 +12,12 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
+#include <span>
 #include <vector>
 
 namespace pidvb {
@@ -93,4 +96,22 @@ namespace pidvb {
 
     static_assert(randomizerSequence<4>() == std::array<uint8_t, 4>{0x03, 0xF6, 0x08, 0x34},
                   "randomizerSequence must be the sequence of the standards");
+
+    /**
+     * @brief Check bytes of a cyclic code for a block: the remainder of its division by the generator polynomial.
+     * @param block      Bytes in front of the check bytes.
+     * @param remainders Check bytes of a block of a single byte, for each of its values.
+     */
+    template <std::size_t Size>
+    [[nodiscard]] std::array<uint8_t, Size> checkBytes(
+        std::span<const uint8_t> block, const std::array<std::array<uint8_t, Size>, 256>& remainders) noexcept {
+        std::array<uint8_t, Size> check{};
+        for (const uint8_t byte: block) {
+            const auto& remainder{remainders[byte ^ check.front()]};
+            std::shift_left(check.begin(), check.end(), 1);
+            check.back() = 0;
+            std::ranges::transform(check, remainder, check.begin(), std::bit_xor<uint8_t>{});
+        }
+        return check;
+    }
 }  // namespace pidvb

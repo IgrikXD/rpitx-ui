@@ -14,7 +14,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <string>
 #include <string_view>
 
@@ -75,7 +74,7 @@ namespace pidvb {
     inline constexpr double TAIL_SYMBOLS{100'000.0};
 
     /**
-     * @brief DVB standard the stream is sent after.
+     * @brief DVB standard of the transmission.
      */
     enum class DvbMode : uint8_t {
         DvbS,   ///< DVB-S, EN 300 421.
@@ -118,13 +117,6 @@ namespace pidvb {
         std::string fec{"1/2"};
         int symbolRate{DEFAULT_SYMBOL_RATE};
     };
-
-    /**
-     * @brief Construct the channel encoder of a mode for a code rate.
-     * @param fec --fec value.
-     * @return Encoder, or nullptr when the mode does not have the code rate.
-     */
-    [[nodiscard]] std::unique_ptr<DvbEncoder> makeEncoder(DvbMode mode, std::string_view fec);
 
     /**
      * @brief Stop signal handler, installed by installStopSignalHandlers.

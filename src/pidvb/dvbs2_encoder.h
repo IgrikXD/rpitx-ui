@@ -56,14 +56,14 @@ namespace pidvb {
 
     private:
         /**
-         * @brief Append the symbols of the frame that the data field fills.
+         * @brief Append the symbols of the frame that the packets have filled.
          */
         void appendFrame(std::vector<uint8_t>& symbols);
 
         Dvbs2CodeRate codeRate_;
         std::array<uint8_t, PLHEADER_SYMBOLS> header_;   ///< Symbols of the header of every frame.
         std::array<uint8_t, FRAME_SYMBOLS> scrambling_;  ///< Quadrants by which the symbols behind it are turned.
-        std::vector<uint8_t> dataField_;                 ///< Data field of the frame under construction.
+        std::vector<uint8_t> frame_;                     ///< Frame under construction, its header still empty.
         std::optional<std::size_t> firstPacketOffset_;   ///< Byte of the data field its first packet starts at.
         uint8_t packetChecksum_{0};                      ///< Checksum of the packet encoded last.
     };

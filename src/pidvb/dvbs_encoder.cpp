@@ -75,7 +75,7 @@ namespace pidvb {
         static_assert(GENERATOR.front() == 59 && GENERATOR.back() == 59, "GENERATOR must be that of RS(255, 239)");
 
         /**
-         * @brief Products of every field element with the coefficients of GENERATOR.
+         * @brief Products of every field element with the coefficients of GENERATOR: the check bytes of that element.
          */
         constexpr std::array<std::array<uint8_t, CHECK_BYTES>, 256> GENERATOR_MULTIPLES{[]() {
             std::array<std::array<uint8_t, CHECK_BYTES>, 256> multiples{};
@@ -117,18 +117,12 @@ namespace pidvb {
     }
 
     void DvbsEncoder::encode(const TsPacket& packet, std::vector<uint8_t>& symbols) {
-        // Energy dispersal, then the check bytes: the remainder of the division by GENERATOR.
+        // Energy dispersal, then the check bytes of the Reed-Solomon code.
         const auto dispersal{
             std::span{ENERGY_DISPERSAL}.subspan(packetNumber_ % DISPERSAL_PACKETS * TS_PACKET_SIZE, TS_PACKET_SIZE)};
         auto& codedPacket{codedPackets_[packetNumber_ % INTERLEAVER_BRANCHES]};
-        std::array<uint8_t, CHECK_BYTES> check{};
-        for (std::size_t index{0}; index < TS_PACKET_SIZE; ++index) {
-            codedPacket[index] = packet[index] ^ dispersal[index];
-            const auto& multiple{GENERATOR_MULTIPLES[codedPacket[index] ^ check.front()]};
-            std::shift_left(check.begin(), check.end(), 1);
-            check.back() = 0;
-            std::ranges::transform(check, multiple, check.begin(), std::bit_xor<uint8_t>{});
-        }
+        std::ranges::transform(packet, dispersal, codedPacket.begin(), std::bit_xor<uint8_t>{});
+        const auto check{checkBytes(std::span{codedPacket}.first(TS_PACKET_SIZE), GENERATOR_MULTIPLES)};
         std::ranges::copy(check, codedPacket.begin() + TS_PACKET_SIZE);
 
         for (std::size_t index{0}; index < CODED_PACKET_SIZE; ++index) {

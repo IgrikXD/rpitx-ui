@@ -117,20 +117,6 @@ namespace pidvb {
         }()};
 
         /**
-         * @brief Check bytes of the BCH code for a baseband frame.
-         */
-        [[nodiscard]] std::array<uint8_t, BCH_CHECK_BYTES> bchCheckBytes(std::span<const uint8_t> bbframe) noexcept {
-            std::array<uint8_t, BCH_CHECK_BYTES> check{};
-            for (const uint8_t byte: bbframe) {
-                const auto& remainder{BCH_REMAINDERS[byte ^ check.front()]};
-                std::shift_left(check.begin(), check.end(), 1);
-                check.back() = 0;
-                std::ranges::transform(check, remainder, check.begin(), std::bit_xor<uint8_t>{});
-            }
-            return check;
-        }
-
-        /**
          * @brief Symbols of the header of a physical layer frame for short frames without pilots: the start of frame
          *        and the MODCOD, two-phase modulated in turn on the diagonals of 45 and 135 degrees.
          */
@@ -188,8 +174,11 @@ namespace pidvb {
     }  // namespace
 
     Dvbs2Encoder::Dvbs2Encoder(const Dvbs2CodeRate& codeRate)
-        : codeRate_{codeRate}, header_{makeHeader(codeRate.modcod)}, scrambling_{makeScrambling()} {
-        dataField_.reserve(codeRate.bbframeSize - BBHEADER_SIZE);
+        : codeRate_{codeRate},
+          header_{makeHeader(codeRate.modcod)},
+          scrambling_{makeScrambling()},
+          frame_(BBHEADER_SIZE) {
+        frame_.reserve(codeRate.bbframeSize + BCH_CHECK_BYTES);
     }
 
     double Dvbs2Encoder::bitsPerSymbol() const noexcept {
@@ -198,28 +187,28 @@ namespace pidvb {
 
     void Dvbs2Encoder::encode(const TsPacket& packet, std::vector<uint8_t>& symbols) {
         if (firstPacketOffset_ == std::nullopt) {
-            firstPacketOffset_ = dataField_.size();
+            firstPacketOffset_ = frame_.size() - BBHEADER_SIZE;
         }
         // The checksum of the packet in front takes the place of the sync byte.
         TsPacket userPacket{packet};
         userPacket.front() = packetChecksum_;
         packetChecksum_    = checksum(packet | std::views::drop(1));
         for (const uint8_t byte: userPacket) {
-            dataField_.push_back(byte);
-            if (dataField_.size() == codeRate_.bbframeSize - BBHEADER_SIZE) {
+            frame_.push_back(byte);
+            if (frame_.size() == codeRate_.bbframeSize) {
                 appendFrame(symbols);
-                dataField_.clear();
+                frame_.resize(BBHEADER_SIZE);
                 firstPacketOffset_.reset();
             }
         }
     }
 
     void Dvbs2Encoder::appendFrame(std::vector<uint8_t>& symbols) {
-        // Baseband frame: the header and the data field, randomized.
+        // Baseband frame: the header in front of the packets, then the whole frame randomized.
         constexpr std::size_t PACKET_BITS{TS_PACKET_SIZE * 8};
-        const std::size_t dataFieldBits{dataField_.size() * 8};
+        const std::size_t dataFieldBits{(codeRate_.bbframeSize - BBHEADER_SIZE) * 8};
         const std::size_t firstPacketBit{firstPacketOffset_.value() * 8};
-        std::vector<uint8_t> frame{
+        const std::array<uint8_t, BBHEADER_SIZE - 1> bbheader{
             MATYPE_1,
             0,
             static_cast<uint8_t>(PACKET_BITS >> 8),
@@ -230,11 +219,11 @@ namespace pidvb {
             static_cast<uint8_t>(firstPacketBit >> 8),
             static_cast<uint8_t>(firstPacketBit),
         };
-        frame.push_back(checksum(frame));
-        frame.insert(frame.end(), dataField_.begin(), dataField_.end());
-        std::ranges::transform(frame, BB_SCRAMBLING, frame.begin(), std::bit_xor<uint8_t>{});
-        const auto check{bchCheckBytes(frame)};
-        frame.insert(frame.end(), check.begin(), check.end());
+        std::ranges::copy(bbheader, frame_.begin());
+        frame_[bbheader.size()] = checksum(bbheader);
+        std::ranges::transform(frame_, BB_SCRAMBLING, frame_.begin(), std::bit_xor<uint8_t>{});
+        const auto check{checkBytes(frame_, BCH_REMAINDERS)};
+        frame_.insert(frame_.end(), check.begin(), check.end());
 
         // Bits of the frame: the information bits and, added up from them, the parity bits of the LDPC code.
         std::array<uint8_t, FECFRAME_BITS> bits{};
@@ -246,7 +235,7 @@ namespace pidvb {
             const std::size_t rowSize{group < codeRate_.longRows ? codeRate_.longRowSize : SHORT_ROW_SIZE};
             for (std::size_t index{0}; index < LDPC_GROUP_BITS; ++index) {
                 const std::size_t position{group * LDPC_GROUP_BITS + index};
-                bits[position] = (frame[position / 8] >> (7 - position % 8)) & 1U;
+                bits[position] = (frame_[position / 8] >> (7 - position % 8)) & 1U;
                 for (const uint16_t address: addresses.first(rowSize)) {
                     parity[(address + index * addressStep) % parity.size()] ^= bits[position];
                 }

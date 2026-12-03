@@ -5,8 +5,8 @@
  * Transmits an MPEG transport stream in the QPSK modulation of DVB-S (EN 300 421)
  * or DVB-S2 (EN 302 307-1, short frames). The stream is read as 188-byte packets
  * from a file or from stdin; where stdin is late, null packets take the place of
- * its packets. The bit rate of the stream has to match the symbol rate and the
- * code rate, which the start-up line states.
+ * its packets. The stream needs the bit rate that the symbol rate and the code
+ * rate leave for it: the start-up line states it.
  *
  * The carrier is a clock output with a fixed amplitude, and its frequency is all
  * that librpitx::ngfmdmasync can set. Every symbol is therefore sent as one
@@ -44,7 +44,9 @@
 #include <cstddef>
 #include <exception>
 #include <iostream>
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "carrier_pll.h"
@@ -94,6 +96,23 @@ namespace pidvb {
         }
 
         /**
+         * @brief Construct the channel encoder of a mode for a code rate.
+         * @param fec --fec value.
+         * @return Encoder, or nullptr when the mode does not have the code rate.
+         */
+        [[nodiscard]] std::unique_ptr<DvbEncoder> makeEncoder(DvbMode mode, std::string_view fec) {
+            // No default branch: DvbMode is closed-set, so -Wswitch flags any future
+            // enumerator that forgets to update this dispatch.
+            switch (mode) {
+                case DvbMode::DvbS:
+                    return makeEncoderFor<DvbsEncoder>(DVBS_CODE_RATES, fec);
+                case DvbMode::DvbS2:
+                    return makeEncoderFor<Dvbs2Encoder>(DVBS2_CODE_RATES, fec);
+            }
+            return nullptr;
+        }
+
+        /**
          * @brief Let the write of a frequency sample itself wait for the pacing FIFO instead of the write behind it.
          *
          * The engine feeds the FIFO behind every frequency sample and loads the control block of the next one only
@@ -110,18 +129,6 @@ namespace pidvb {
             }
         }
     }  // namespace
-
-    std::unique_ptr<DvbEncoder> makeEncoder(DvbMode mode, std::string_view fec) {
-        // No default branch: DvbMode is closed-set, so -Wswitch flags any future
-        // enumerator that forgets to update this dispatch.
-        switch (mode) {
-            case DvbMode::DvbS:
-                return makeEncoderFor<DvbsEncoder>(DVBS_CODE_RATES, fec);
-            case DvbMode::DvbS2:
-                return makeEncoderFor<Dvbs2Encoder>(DVBS2_CODE_RATES, fec);
-        }
-        return nullptr;
-    }
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
