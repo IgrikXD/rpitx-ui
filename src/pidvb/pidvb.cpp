@@ -266,7 +266,7 @@ namespace pidvb {
                 }
             }};
 
-            transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SYMBOLS);
+            transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
             bool packetSent{false};
             while (running.load(std::memory_order_relaxed)) {
                 if (status == TsReadStatus::Error) {
