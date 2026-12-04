@@ -94,6 +94,7 @@ namespace pispectrumpaint {
                        params.sampleRate,
                        "DMA sample rate in Hz, one picture pixel per sample (default " +
                            std::to_string(DEFAULT_SAMPLE_RATE) + ")")
+            ->transform(rpitx::cli::validators::DecimalDigits)
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
         // --image and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce

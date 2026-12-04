@@ -167,6 +167,7 @@ namespace pidvb {
         app.add_option("--symbol-rate",
                        params.symbolRate,
                        "Symbol rate in symbols per second, " + std::to_string(DEFAULT_SYMBOL_RATE) + " by default")
+            ->transform(rpitx::cli::validators::DecimalDigits)
             ->check(CLI::Range(MIN_SYMBOL_RATE, MAX_SYMBOL_RATE));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
