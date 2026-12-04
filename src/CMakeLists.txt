@@ -12,6 +12,12 @@ add_subdirectory(utils)
 # ----------------------------------------------------------
 # Define targets for each rpitx-ui component
 # ----------------------------------------------------------
+# Executables that older versions built in place of the module directories
+file(GLOB OLD_EXECUTABLES LIST_DIRECTORIES FALSE "${CMAKE_CURRENT_BINARY_DIR}/pi*")
+if(OLD_EXECUTABLES)
+    file(REMOVE ${OLD_EXECUTABLES})
+endif()
+
 add_subdirectory(piam)
 add_subdirectory(pichirp)
 add_subdirectory(pidvb)
