@@ -120,6 +120,7 @@ namespace pisendiq {
             app.add_option("--sample-rate",
                            params.sampleRate,
                            "Sample rate of raw IQ samples in Hz, required with them (a sound file states its own)")
+                ->transform(rpitx::cli::validators::DecimalDigits)
                 ->check(CLI::Range(MIN_INPUT_RATE, MAX_INPUT_RATE))};
         app.add_option("--gain",
                        params.gain,

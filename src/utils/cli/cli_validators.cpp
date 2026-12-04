@@ -11,6 +11,7 @@
 
 #include "cli_validators.h"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <filesystem>
@@ -57,6 +58,17 @@ namespace rpitx::cli::validators {
             if (statusError == std::error_code{} && std::filesystem::is_regular_file(pathStatus) == false) {
                 return "must be a regular file; a pipe or a device is read through --stdin";
             }
+            return {};
+        },
+        ""};
+
+    const CLI::Validator DecimalDigits{
+        [](std::string& text) -> std::string {
+            if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos) {
+                return "must be an integer in decimal digits";
+            }
+            // The last digit stays, so a run of zeros reads as 0.
+            text.erase(0, std::min(text.find_first_not_of('0'), text.size() - 1));
             return {};
         },
         ""};
