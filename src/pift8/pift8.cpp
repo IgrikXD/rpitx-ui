@@ -99,27 +99,34 @@ namespace pift8 {
          * @brief How queueing carrier-off samples up to the start of a transmission ended.
          */
         enum class Wait : uint8_t {
-            Reached,  ///< The next sample queued is played at the start.
-            Passed,   ///< The start was already among the queued samples.
-            Stopped,  ///< A stop was requested.
+            Reached,      ///< The next sample queued is played at the start.
+            Passed,       ///< The start was already among the queued samples.
+            SteppedBack,  ///< The start lies farther ahead than any start of the slot: the clock stepped back.
+            Stopped,      ///< A stop was requested.
         };
 
         /**
          * @brief Queue carrier-off samples up to start on the running engine.
          *
          * Their count is taken anew before every block from the system clock and the samples still queued ahead of
-         * the engine, so a step of the clock moves the start with it.
+         * the engine, so a step of the clock moves the start with it. longestWait is the farthest a start of the
+         * slot lies ahead when it is chosen.
          */
-        [[nodiscard]] Wait queueIdleUntil(iqdmasync& dma, std::chrono::system_clock::time_point start) {
+        [[nodiscard]] Wait queueIdleUntil(iqdmasync& dma, std::chrono::system_clock::time_point start,
+                                          std::chrono::system_clock::duration longestWait) {
             std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
             while (running.load(std::memory_order_relaxed) != 0) {
-                const double ahead{std::chrono::duration<double>(start - std::chrono::system_clock::now()).count()};
-                const long queued{static_cast<long>(DMA_FIFO_SIZE) - dma.GetBufferAvailable()};
-                const long remaining{std::lround(ahead * SAMPLE_RATE) - queued};
+                const auto ahead{start - std::chrono::system_clock::now()};
+                if (ahead > longestWait) {
+                    return Wait::SteppedBack;
+                }
+                const int64_t queued{int64_t{DMA_FIFO_SIZE} - dma.GetBufferAvailable()};
+                const int64_t remaining{std::llround(std::chrono::duration<double>(ahead).count() * SAMPLE_RATE) -
+                                        queued};
                 if (remaining < 0) {
                     return Wait::Passed;
                 }
-                const long count{std::min<long>(remaining, static_cast<long>(block.size()))};
+                const int64_t count{std::min<int64_t>(remaining, static_cast<int64_t>(block.size()))};
                 // SetIQSamples blocks until the block is in the ring, so the loop runs at the pace of the engine.
                 dma.SetIQSamples(block.data(), static_cast<std::size_t>(count), DEFAULT_HARMONIC);
                 if (count == remaining) {
@@ -313,17 +320,25 @@ namespace pift8 {
             // Slot 0 and the start-up burst of the engine get carrier-off samples.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
+            // The farthest a start of the slot lies ahead when it is chosen.
+            const auto longestWait{params.slot->interval * PERIOD + START_DELAY + SETUP_TIME};
             bool sent{false};
             do {
                 const auto start{nextStart(*params.slot, std::chrono::system_clock::now() + SETUP_TIME)};
                 std::cout << "pift8: next transmission at " << utcTimeOfDay(start) << " UTC" << std::endl;
-                const Wait wait{queueIdleUntil(dma, start)};
+                const Wait wait{queueIdleUntil(dma, start, longestWait)};
                 if (wait == Wait::Stopped) {
                     break;
                 }
-                // A step of the system clock or a stopped process can pass the start: wait for the next period then.
+                // A step of the system clock or a stopped process moves the start: the next period is chosen anew.
                 if (wait == Wait::Passed) {
                     std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used!"
+                              << std::endl;
+                    continue;
+                }
+                if (wait == Wait::SteppedBack) {
+                    std::cerr << "[WARNING] pift8: the system clock has stepped back during the wait, the next "
+                                 "period is used!"
                               << std::endl;
                     continue;
                 }
@@ -331,7 +346,7 @@ namespace pift8 {
                     break;
                 }
                 sent = true;
-            } while (params.loop || !sent);
+            } while ((params.loop || !sent) && running.load(std::memory_order_relaxed) != 0);
 
             // The queued samples are transmitted when the message ended, discarded on a stop request.
             rpitx::dma::stopTransmission(

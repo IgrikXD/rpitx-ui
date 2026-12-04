@@ -129,21 +129,29 @@ do_send()
 	return 0
 }
 
-# Send a message of the standard QSO sequence to the partner: do_send_to_partner <ending> [--loop]
+# Send a message of the standard QSO sequence to the partner, asked for first when none is set:
+# do_send_to_partner grid|report|r-report|RR73|73 [--loop]
 do_send_to_partner()
 {
-	local callsigns
+	local callsigns ending
 
 	if [ -z "$PARTNER_CALLSIGN" ] && ! do_partner; then
 		return 1
 	fi
+	# The report is read only now: do_partner may have just set it
+	case "$1" in
+		grid) ending=$FT8_GRID ;;
+		report) ending=$PARTNER_REPORT ;;
+		r-report) ending="R$PARTNER_REPORT" ;;
+		*) ending=$1 ;;
+	esac
 	# A message carries either /P or /R behind its callsigns, not both
 	callsigns="$PARTNER_CALLSIGN $FT8_CALLSIGN"
 	if [[ "$callsigns" == */P* && "$callsigns" == */R* ]]; then
 		whiptail --title "Error!" --msgbox "Callsigns with /P and with /R cannot be sent in one message!" 8 78
 		return 1
 	fi
-	do_send "$PARTNER_CALLSIGN $FT8_CALLSIGN $1" "$2"
+	do_send "$PARTNER_CALLSIGN $FT8_CALLSIGN $ending" "$2"
 }
 
 do_enter_text()
@@ -213,11 +221,11 @@ do
 	LAST_ITEM=$menuchoice
 	case "$menuchoice" in
 		CQ) do_send "CQ $FT8_CALLSIGN $FT8_GRID" --loop && LAST_SENT=CQ && LAST_ITEM="Partner" ;;
-		Grid) do_send_to_partner "$FT8_GRID" --loop && LAST_SENT=Grid && LAST_ITEM="R-Report" ;;
-		Report) do_send_to_partner "$PARTNER_REPORT" --loop && LAST_SENT=Report && LAST_ITEM="RR73" ;;
-		R-Report) do_send_to_partner "R$PARTNER_REPORT" --loop && LAST_SENT=R-Report && LAST_ITEM="73" ;;
-		RR73) do_send_to_partner "RR73" --loop && LAST_SENT=RR73 && LAST_ITEM="CQ" ;;
-		73) do_send_to_partner "73" && LAST_SENT=73 && LAST_ITEM="CQ" ;;
+		Grid) do_send_to_partner grid --loop && LAST_SENT=Grid && LAST_ITEM="R-Report" ;;
+		Report) do_send_to_partner report --loop && LAST_SENT=Report && LAST_ITEM="RR73" ;;
+		R-Report) do_send_to_partner r-report --loop && LAST_SENT=R-Report && LAST_ITEM="73" ;;
+		RR73) do_send_to_partner RR73 --loop && LAST_SENT=RR73 && LAST_ITEM="CQ" ;;
+		73) do_send_to_partner 73 && LAST_SENT=73 && LAST_ITEM="CQ" ;;
 		Text) do_enter_text && do_send "$FT8_TEXT" --loop && LAST_SENT=Text && LAST_ITEM="CQ" ;;
 		Partner) if do_partner; then
 			if [ "$LAST_SENT" = "CQ" ]; then
