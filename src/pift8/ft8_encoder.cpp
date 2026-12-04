@@ -191,21 +191,17 @@ namespace pift8 {
             pulse[i] = 0.5 * (std::erf(gaussianScale * (symbols + 0.5)) - std::erf(gaussianScale * (symbols - 0.5)));
         }
 
-        // Tones weighted by the pulses, from one symbol ahead of the first symbol to one behind the last.
-        std::vector<double> tone((SYMBOL_COUNT + 2) * SYMBOL_SAMPLES);
-        for (std::size_t symbol{0}; symbol < SYMBOL_COUNT; ++symbol) {
-            for (std::size_t i{0}; i < PULSE_SAMPLES; ++i) {
-                tone[symbol * SYMBOL_SAMPLES + i] += pulse[i] * tones[symbol];
-            }
-        }
-        for (std::size_t i{0}; i < 2 * SYMBOL_SAMPLES; ++i) {
-            tone[i] += pulse[SYMBOL_SAMPLES + i] * tones.front();
-            tone[SYMBOL_COUNT * SYMBOL_SAMPLES + i] += pulse[i] * tones.back();
-        }
-
+        // Every sample sums the pulses of its symbol and of both neighbours; the end tones are held beyond the ends.
         std::vector<float> frequencies(SYMBOL_COUNT * SYMBOL_SAMPLES);
-        for (std::size_t i{0}; i < frequencies.size(); ++i) {
-            frequencies[i] = static_cast<float>(tone[SYMBOL_SAMPLES + i] * TONE_SPACING_HZ);
+        for (std::size_t symbol{0}; symbol < SYMBOL_COUNT; ++symbol) {
+            const double previous{static_cast<double>(symbol > 0 ? tones[symbol - 1] : tones.front())};
+            const double current{static_cast<double>(tones[symbol])};
+            const double next{static_cast<double>(symbol + 1 < SYMBOL_COUNT ? tones[symbol + 1] : tones.back())};
+            for (std::size_t i{0}; i < SYMBOL_SAMPLES; ++i) {
+                const double tone{previous * pulse[2 * SYMBOL_SAMPLES + i] + current * pulse[SYMBOL_SAMPLES + i] +
+                                  next * pulse[i]};
+                frequencies[symbol * SYMBOL_SAMPLES + i] = static_cast<float>(tone * TONE_SPACING_HZ);
+            }
         }
         return frequencies;
     }
