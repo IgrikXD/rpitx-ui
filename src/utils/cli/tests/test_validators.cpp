@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 #include <sys/stat.h>
 
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ostream>
@@ -24,6 +25,7 @@
 #include "cli_validators.h"
 
 namespace {
+    using rpitx::cli::validators::DecimalDigits;
     using rpitx::cli::validators::FrequencyHz;
     using rpitx::cli::validators::PositiveFiniteFloat;
     using rpitx::cli::validators::RegularFile;
@@ -379,3 +381,129 @@ INSTANTIATE_TEST_SUITE_P(EntryKinds, RegularFileValidatorTest, ::testing::Values
                          [](const ::testing::TestParamInfo<RegularFileTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    struct ValidDecimalDigitsValidatorTestCase {
+        std::string_view name;
+        std::string_view input;
+        std::string_view expected;  ///< Text CLI11 converts after the transform.
+    };
+
+    /**
+     * @brief Render a ValidDecimalDigitsValidatorTestCase as its name plus the admitted input and the text it
+     *        becomes for gtest listings and failure messages.
+     */
+    void PrintTo(const ValidDecimalDigitsValidatorTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\", expected=\"" << testCase.expected << "\"}";
+    }
+
+    /**
+     * @brief Inputs the transform must admit: decimal numbers without leading zeros stay as they are; with them,
+     *        as CLI11 alone would read an octal number or refuse a digit octal lacks, the zeros go, and a run of
+     *        zeros keeps its last one.
+     */
+    std::vector<ValidDecimalDigitsValidatorTestCase> makeValidDecimalDigitsValidatorTestCases() {
+        return {
+            ValidDecimalDigitsValidatorTestCase{"Zero", "0", "0"},
+            ValidDecimalDigitsValidatorTestCase{"RunOfZeros", "000", "0"},
+            ValidDecimalDigitsValidatorTestCase{"WithoutLeadingZero", "1500", "1500"},
+            ValidDecimalDigitsValidatorTestCase{"OctalLookingValue", "0200", "200"},
+            ValidDecimalDigitsValidatorTestCase{"SeveralLeadingZeros", "000777", "777"},
+            ValidDecimalDigitsValidatorTestCase{"DigitOctalLacks", "048000", "48000"},
+        };
+    }
+}  // namespace
+
+class DecimalDigitsValidatorTest : public ::testing::TestWithParam<ValidDecimalDigitsValidatorTestCase> {};
+
+/**
+ * @brief Text in decimal digits resolves to an empty diagnostic, without its leading zeros.
+ *
+ * CLI11 converts integers with base 0, so the transformed text is what it reads: "0200" and "000777" would arrive
+ * as the octal 128 and 511, and "048000" would be refused, while the transform keeps the value as written.
+ */
+TEST_P(DecimalDigitsValidatorTest, DropsLeadingZeros) {
+    const auto& testCase{GetParam()};
+    std::string text{testCase.input};
+
+    const std::string diagnostic{DecimalDigits(text)};
+
+    EXPECT_EQ(diagnostic, "");
+    EXPECT_EQ(text, testCase.expected);
+}
+
+INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, DecimalDigitsValidatorTest,
+                         ::testing::ValuesIn(makeValidDecimalDigitsValidatorTestCases()),
+                         [](const ::testing::TestParamInfo<ValidDecimalDigitsValidatorTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct InvalidDecimalDigitsValidatorTestCase {
+        std::string_view name;
+        std::string_view input;
+    };
+
+    /**
+     * @brief Render an InvalidDecimalDigitsValidatorTestCase as its name plus the refused input for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const InvalidDecimalDigitsValidatorTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\"}";
+    }
+
+    /**
+     * @brief Inputs the transform must refuse: no digits, the prefixes and digit separators CLI11 would read,
+     *        signs, other notations and surrounding characters.
+     */
+    std::vector<InvalidDecimalDigitsValidatorTestCase> makeInvalidDecimalDigitsValidatorTestCases() {
+        return {
+            InvalidDecimalDigitsValidatorTestCase{"Empty", ""},
+            InvalidDecimalDigitsValidatorTestCase{"HexadecimalPrefix", "0x10"},
+            InvalidDecimalDigitsValidatorTestCase{"OctalPrefix", "0o17"},
+            InvalidDecimalDigitsValidatorTestCase{"BinaryPrefix", "0b101"},
+            InvalidDecimalDigitsValidatorTestCase{"DigitSeparator", "1_000"},
+            InvalidDecimalDigitsValidatorTestCase{"PlusSign", "+5"},
+            InvalidDecimalDigitsValidatorTestCase{"MinusSign", "-5"},
+            InvalidDecimalDigitsValidatorTestCase{"Scientific", "1e3"},
+            InvalidDecimalDigitsValidatorTestCase{"Fraction", "1.5"},
+            InvalidDecimalDigitsValidatorTestCase{"LeadingSpace", " 12"},
+            InvalidDecimalDigitsValidatorTestCase{"TrailingLetter", "12a"},
+        };
+    }
+}  // namespace
+
+class DecimalDigitsValidatorRejectionTest : public ::testing::TestWithParam<InvalidDecimalDigitsValidatorTestCase> {};
+
+/**
+ * @brief Text that is not an integer in decimal digits resolves to a diagnostic.
+ *
+ * One named case per notation CLI11 itself would accept (prefixes, digit separators, signs) or a downstream
+ * conversion would misread, so a regression in the digit test is attributable from the case name alone.
+ */
+TEST_P(DecimalDigitsValidatorRejectionTest, ReturnsDiagnostic) {
+    const auto& testCase{GetParam()};
+    EXPECT_NE(runValidator(DecimalDigits, std::string{testCase.input}), "");
+}
+
+INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, DecimalDigitsValidatorRejectionTest,
+                         ::testing::ValuesIn(makeInvalidDecimalDigitsValidatorTestCases()),
+                         [](const ::testing::TestParamInfo<InvalidDecimalDigitsValidatorTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief An option with the transform and CLI::Range checks the value as written in decimal digits.
+ *
+ * CLI::Range converts the text itself, with the base-0 rule of CLI11, so "0200" passes the range [200, 3000] and
+ * arrives as 200 only when the transform has run first; without it the range sees the octal 128 and refuses it.
+ */
+TEST(DecimalDigitsOptionTest, RangeCheckReadsTheDecimalValue) {
+    CLI::App app;
+    uint32_t value{0};
+    app.add_option("--value", value)->transform(DecimalDigits)->check(CLI::Range(200U, 3000U));
+
+    app.parse("--value 0200", false);
+
+    EXPECT_EQ(value, 200U);
+}
