@@ -12,7 +12,7 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = install.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.47'
+PACKAGE_VERSION='1.48'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
@@ -141,8 +141,6 @@ fi
 # ----------------------------------------------------------
 # Command-line options
 # ----------------------------------------------------------
-# Default: build all project targets and their dependencies
-BUILD_OPTIONAL_TARGETS=true
 # Default: do not build or run tests
 ENABLE_TESTING=false
 # Default: abort the installation on boards without a supported Raspberry Pi SoC
@@ -150,12 +148,10 @@ SKIP_HARDWARE_CHECK=false
 
 for arg in "$@"; do
   case "$arg" in
-    --skip-optional) BUILD_OPTIONAL_TARGETS=false ;;
     --enable-testing) ENABLE_TESTING=true ;;
     --skip-hardware-check) SKIP_HARDWARE_CHECK=true ;;
     -h|--help)
-      echo "Usage: $0 [--skip-optional] [--enable-testing] [--skip-hardware-check]"
-      echo "  --skip-optional        Build only targets used directly by easytest.sh and available through the UI"
+      echo "Usage: $0 [--enable-testing] [--skip-hardware-check]"
       echo "  --enable-testing       Build and execute tests during installation"
       echo "  --skip-hardware-check  Install without checking for a supported Raspberry Pi SoC"
       exit 0
@@ -201,11 +197,6 @@ set_build_jobs
 
 # rpitx-ui build and installation with CMake
 print_banner "$COLOR_GREEN" "rpitx-ui-${PACKAGE_VERSION} build with CMake..."
-if [ "${BUILD_OPTIONAL_TARGETS}" = true ]; then
-  CMAKE_OPTIONAL=ON
-else
-  CMAKE_OPTIONAL=OFF
-fi
 if [ "${ENABLE_TESTING}" = true ]; then
   CMAKE_TESTING=ON
 else
@@ -213,7 +204,6 @@ else
 fi
 cmake -B build \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DBUILD_OPTIONAL_TARGETS="${CMAKE_OPTIONAL}" \
   -DENABLE_TESTING="${CMAKE_TESTING}"
 cmake --build build --parallel "${BUILD_JOBS}"
 

@@ -100,6 +100,21 @@ target_link_libraries(pifsq
         librpitx::librpitx
 )
 
+# --- pift8 (text message -> librpitx iqdmasync, self-contained) ---
+add_executable(pift8
+    pift8/ft8_encoder.cpp
+    pift8/ft8_message.cpp
+    pift8/pift8.cpp
+)
+target_link_libraries(pift8
+    PRIVATE
+        rpitx_cli_utils
+        rpitx_clock_utils
+        rpitx_dma_utils
+        rpitx_realtime_utils
+        librpitx::librpitx
+)
+
 # --- pimorse ---
 add_executable(pimorse pimorse/pimorse.cpp)
 target_link_libraries(pimorse
@@ -262,30 +277,13 @@ add_executable(pitune pitune/pitune.cpp)
 target_link_libraries(pitune PRIVATE rpitx_cli_utils rpitx_clock_utils rpitx_realtime_utils librpitx::librpitx)
 
 # ----------------------------------------------------------
-# Optional targets (not used by easytest.sh directly)
-# ----------------------------------------------------------
-if(BUILD_OPTIONAL_TARGETS)
-    # --- pift8 ---
-    add_executable(pift8 pift8/pift8.cpp)
-    target_compile_options(pift8 PRIVATE -Wno-write-strings)
-    target_link_libraries(pift8 PRIVATE ft8::ft8 librpitx::librpitx)
-else()
-    message(STATUS "Optional targets build disabled - skipping targets not used by easytest.sh")
-endif()
-
-# ----------------------------------------------------------
 # Install compiled binaries to /usr/bin
 # ----------------------------------------------------------
 # Install required targets
 set(INSTALL_TARGETS
-    piam pichirp pidvb pifmrds pifoxhunt pifsq pimorse pinfm piook piopera
-    pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
+    piam pichirp pidvb pifmrds pifoxhunt pifsq pift8 pimorse pinfm piook
+    piopera pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
 )
-
-# Install the optional target if it was built successfully
-if(TARGET pift8)
-    list(APPEND INSTALL_TARGETS pift8)
-endif()
 
 install(TARGETS ${INSTALL_TARGETS}
     RUNTIME DESTINATION bin
@@ -301,18 +299,12 @@ install(PROGRAMS ${CMAKE_SOURCE_DIR}/easytest.sh
 )
 
 # UI-related scripts in the source root
-install(PROGRAMS ${CMAKE_SOURCE_DIR}/rtlmenu.sh DESTINATION bin)
-
-if(BUILD_OPTIONAL_TARGETS)
-    install(PROGRAMS ${CMAKE_SOURCE_DIR}/ft8menu.sh DESTINATION bin)
-else()
-    message(STATUS "Skipping ft8menu.sh installation (requires pift8 from optional targets)")
-endif()
+install(PROGRAMS ${CMAKE_SOURCE_DIR}/ft8menu.sh ${CMAKE_SOURCE_DIR}/rtlmenu.sh DESTINATION bin)
 
 # Helper scripts in the scripts/ subdirectory
 set(SCRIPTS_DIR_SCRIPTS
-    snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh testfoxhunt.sh
-    testfsq.sh testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
+    snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh testfoxhunt.sh testfsq.sh
+    testft8.sh testmorse.sh testnfm.sh testook.sh testopera.sh testpocsag.sh testrfgen.sh
     testrtty.sh testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
 )
 

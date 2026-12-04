@@ -168,8 +168,8 @@ jobs:
             INSTALLED_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
               snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
-              testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
-              testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
+              testfoxhunt.sh testfsq.sh testft8.sh testmorse.sh testnfm.sh
+              testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
             )
 
@@ -245,8 +245,8 @@ jobs:
             ALL_SCRIPTS=(
               rpitx-ui ft8menu.sh rtlmenu.sh
               snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
-              testfoxhunt.sh testfsq.sh testmorse.sh testnfm.sh testook.sh
-              testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
+              testfoxhunt.sh testfsq.sh testft8.sh testmorse.sh testnfm.sh
+              testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
               testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
             )
 
