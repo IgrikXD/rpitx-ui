@@ -131,11 +131,11 @@ Added "_**DVB**_" mode for digital television. You can choose a video file, the 
 Added "_**FT8**_" mode for weak-signal digital messages. You can choose a "_**CQ**_" call with your callsign and grid locator or a "_**Text**_" message of up to 13 characters, then the time slot - "_**Even**_" (_the 15 s periods from 0 and 30 s of every minute_), "_**Odd**_" (_from 15 and 45 s_) or "_**Any**_" (_every period_). The message is sent once, in the next period of the slot, 1500 Hz above the entered dial frequency (_e.g. 14.074 MHz_).  
 ![rpitx-ui-ft8-mode](./doc/rpitx-ui-ft8-mode.gif)
 
-Reworked [`ft8menu.sh`](./ft8menu.sh) into a sequencer for complete FT8 QSOs: it sends the CQ call, your grid locator, the signal reports, RR73 and 73 for the callsign of your QSO partner, repeats the selected message in every period of your slot until you select another one (_73 is sent once_) and preselects the next message of the exchange.
-
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
 Fixed the "_Bye bye_" exit message not being displayed correctly when leaving the program.
+
+Reworked [`ft8menu.sh`](./ft8menu.sh) into a sequencer for complete FT8 QSOs: it sends the CQ call, your grid locator, the signal reports, RR73 and 73 for the callsign of your QSO partner, repeats the selected message in every period of your slot until you select another one (_73 is sent once_) and preselects the next message of the exchange.
 
 ### Changes to core functionality
 Most transmit modes have been rewritten from scratch as standalone C++20 binaries that share a common foundation:
