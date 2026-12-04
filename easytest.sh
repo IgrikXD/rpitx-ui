@@ -801,19 +801,10 @@ else
 fi
 
 # Time slot: the 15 s periods of every minute to transmit in
-if ! FT8_SLOT=$(whiptail --default-item "$DEFAULT_FT8_SLOT" --title "FT8 time slot" --menu "Select FT8 time slot (15 s periods):" 15 78 3 \
+if FT8_SLOT=$(whiptail --default-item "$DEFAULT_FT8_SLOT" --title "FT8 time slot" --menu "Select FT8 time slot (15 s periods):" 15 78 3 \
 	"Even" "From 0 and 30 s of every minute" \
 	"Odd" "From 15 and 45 s of every minute" \
 	"Any" "Every period" \
-	3>&1 1>&2 2>&3); then
-	abort_action=1
-	return
-fi
-
-# Playback mode: the message in every period of the slot or once
-if PLAYBACK_MODE=$(whiptail --default-item "$DEFAULT_PLAYBACK" --title "FT8 playback mode" --menu "Select FT8 playback mode:" 15 78 2 \
-	"loop" "Send the message in every period of the slot" \
-	"once" "Send the message once" \
 	3>&1 1>&2 2>&3); then
 	abort_action=0
 else
@@ -1080,7 +1071,7 @@ do_freq_setup
 
 			18\ *) do_enter_ft8_params
 			if [ $abort_action -eq 0 ]; then
-				testft8.sh "$OUTPUT_FREQ""e6" "$MESSAGE" "$PLAYBACK_MODE" "${FT8_SLOT,,}" >/dev/null 2>/dev/null &
+				testft8.sh "$OUTPUT_FREQ""e6" "$MESSAGE" "${FT8_SLOT,,}" >/dev/null 2>/dev/null &
 				do_status
 			fi
 			;;
