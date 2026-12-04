@@ -62,7 +62,7 @@ if value=$(whiptail --default-item "$FT8_SLOT" --title "FT8 time slot" --menu "S
 fi
 
 if value=$(whiptail --inputbox "Enter audio frequency of the signal (Hz, 200-3000):" 8 78 "$FT8_OFFSET" --title "FT8 audio frequency" 3>&1 1>&2 2>&3); then
-	if printf '%s' "$value" | LC_ALL=C grep -Eq '^[0-9]{3,4}$' && [ "$value" -ge 200 ] && [ "$value" -le 3000 ]; then
+	if printf '%s' "$value" | LC_ALL=C grep -Eq '^[1-9][0-9]{2,3}$' && [ "$value" -ge 200 ] && [ "$value" -le 3000 ]; then
 		FT8_OFFSET=$value
 	else
 		whiptail --title "Error!" --msgbox "Audio frequency must be an integer in [200, 3000]!" 8 78
@@ -89,7 +89,8 @@ fi
 
 if value=$(whiptail --inputbox "Enter signal report for the partner (dB, e.g. -10):" 8 78 "$PARTNER_REPORT" --title "FT8 report" 3>&1 1>&2 2>&3); then
 	if printf '%s' "$value" | LC_ALL=C grep -Eq '^[+-][0-9]{2}$' && [ "${value#[+-]}" -le 50 ]; then
-		PARTNER_REPORT=$value
+		# Receivers print a report of 0 dB as +00
+		PARTNER_REPORT=${value/#-00/+00}
 	else
 		whiptail --title "Error!" --msgbox "Report must be a sign and two digits from -50 to +50 (e.g. -10)!" 8 78
 		return 1
@@ -115,8 +116,15 @@ do_send()
 	local loop_flag=$2
 
 	do_stop
-	sudo pift8 --freq "$OUTPUT_FREQ""e6" --message "$message" --offset "$FT8_OFFSET" --slot "${FT8_SLOT,,}" $loop_flag >/dev/null 2>&1 &
+	sudo pift8 --freq "$OUTPUT_FREQ""e6" --message "$message" --offset "$FT8_OFFSET" --slot "${FT8_SLOT,,}" $loop_flag >/dev/null 2>"$ERROR_FILE" &
 	TX_PID=$!
+	# pift8 checks the frequency and the message at once: show why it refused them
+	sleep 1
+	if [ ! -d "/proc/$TX_PID" ]; then
+		TX_PID=""
+		whiptail --title "Error!" --msgbox "$(grep '\[ERROR\]' "$ERROR_FILE")" 10 78
+		return 1
+	fi
 	CURRENT_MESSAGE=$message
 	return 0
 }
@@ -165,6 +173,11 @@ return 1
 #********************************
 # User interface initialization *
 #********************************
+
+# A transmitter left running would go on in every period: stop it however the menu ends
+ERROR_FILE=$(mktemp)
+trap 'do_stop; rm -f "$ERROR_FILE"' EXIT
+trap 'exit 1' INT TERM HUP
 
 do_settings
 

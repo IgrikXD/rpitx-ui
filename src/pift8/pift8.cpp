@@ -310,13 +310,24 @@ namespace pift8 {
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
 
+            bool sent{false};
             do {
                 const auto start{nextStart(*params.slot, std::chrono::system_clock::now() + SETUP_TIME)};
                 std::cout << "pift8: next transmission at " << utcTimeOfDay(start) << " UTC" << std::endl;
-                if (waitUntil(start - SETUP_TIME) == false || transmit(params, waveform, start) == false) {
+                if (waitUntil(start - SETUP_TIME) == false) {
                     break;
                 }
-            } while (params.loop);
+                // A step of the system clock or a stopped process can pass the start: wait for the next period then.
+                if (std::chrono::system_clock::now() >= start - SETUP_TIME / 2) {
+                    std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used!"
+                              << std::endl;
+                    continue;
+                }
+                if (transmit(params, waveform, start) == false) {
+                    break;
+                }
+                sent = true;
+            } while (params.loop || !sent);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pift8: " << e.what() << std::endl;
             return 1;
