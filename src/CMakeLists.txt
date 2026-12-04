@@ -18,25 +18,25 @@ if(OLD_EXECUTABLES)
     file(REMOVE ${OLD_EXECUTABLES})
 endif()
 
-add_subdirectory(piam)            # AM transmitter
-add_subdirectory(pichirp)         # Chirp transmitter
-add_subdirectory(pidvb)           # DVB transmitter
-add_subdirectory(pifmrds)         # WFM + RDS transmitter
-add_subdirectory(pifoxhunt)       # Foxhunt transmitter
-add_subdirectory(pifsq)           # FSQ transmitter
-add_subdirectory(pift8)           # FT8 transmitter
-add_subdirectory(pimorse)         # Morse transmitter
-add_subdirectory(pinfm)           # NFM transmitter
-add_subdirectory(piook)           # OOK transmitter
-add_subdirectory(piopera)         # Opera transmitter
-add_subdirectory(pipocsag)        # POCSAG transmitter
-add_subdirectory(pirfgen)         # RFgen transmitter
-add_subdirectory(pirtty)          # RTTY transmitter
-add_subdirectory(pisendiq)        # IQ transmitter
-add_subdirectory(pispectrumpaint) # Spectrum transmitter
-add_subdirectory(pissb)           # SSB transmitter
-add_subdirectory(pisstv)          # SSTV transmitter
-add_subdirectory(pitune)          # Tune transmitter
+add_subdirectory(piam)            # AM audio
+add_subdirectory(pichirp)         # Moving carrier (chirp)
+add_subdirectory(pidvb)           # DVB-S / DVB-S2 digital television
+add_subdirectory(pifmrds)         # WFM audio with RDS
+add_subdirectory(pifoxhunt)       # Fox hunting (ARDF) beacon
+add_subdirectory(pifsq)           # FSQ text message
+add_subdirectory(pift8)           # FT8 message
+add_subdirectory(pimorse)         # Morse code (CW) message
+add_subdirectory(pinfm)           # NFM audio
+add_subdirectory(piook)           # On-off keying (OOK) sequence
+add_subdirectory(piopera)         # Opera callsign beacon
+add_subdirectory(pipocsag)        # POCSAG pager call
+add_subdirectory(pirfgen)         # Wideband RF generator signal
+add_subdirectory(pirtty)          # RTTY text message
+add_subdirectory(pisendiq)        # Recorded or streamed IQ samples
+add_subdirectory(pispectrumpaint) # Picture painted on the spectrum
+add_subdirectory(pissb)           # SSB audio
+add_subdirectory(pisstv)          # SSTV picture
+add_subdirectory(pitune)          # Unmodulated carrier
 
 # ----------------------------------------------------------
 # Install resource files to /usr/share/rpitx-ui
