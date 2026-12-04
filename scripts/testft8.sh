@@ -6,13 +6,20 @@
 # Fork: https://github.com/IgrikXD/rpitx-ui
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
-# Usage: testft8.sh <freq_Hz> <message> [slot]
-# Invokes: pift8 --freq <Hz> --message <text> --slot <slot> --loop
+# Usage: testft8.sh <freq_Hz> <message> [playback] [slot]
+# Invokes: pift8 --freq <Hz> --message <text> [--loop] --slot <slot>
 #   --message : a message receivers would not print as written is refused.
+#   --loop    : send the message in every period of the slot when requested by the UI.
 #   --slot    : even (default) | odd | any - the 15 s periods of every minute to transmit in.
-#   --loop    : the message is sent in every period of the slot until the UI stops pift8.
 FREQ="$1"
 MESSAGE="$2"
-SLOT="${3:-even}"
+PLAYBACK="${3:-loop}"
+SLOT="${4:-even}"
 
-sudo pift8 --freq "$FREQ" --message "$MESSAGE" --slot "$SLOT" --loop
+# Check if loop playback mode is requested
+LOOP_FLAG=""
+if [ "$PLAYBACK" = "loop" ]; then
+  LOOP_FLAG="--loop"
+fi
+
+sudo pift8 --freq "$FREQ" --message "$MESSAGE" $LOOP_FLAG --slot "$SLOT"
