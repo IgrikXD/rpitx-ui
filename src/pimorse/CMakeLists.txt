@@ -9,7 +9,9 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pimorse)
 
-add_executable(${MODULE_NAME} pimorse.cpp)
+add_executable(${MODULE_NAME}
+    pimorse.cpp
+)
 target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils

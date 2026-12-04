@@ -10,7 +10,7 @@
 add_subdirectory(utils)
 
 # ----------------------------------------------------------
-# Define targets for each rpitx-ui component
+# rpitx-ui transmitter modules
 # ----------------------------------------------------------
 # Executables that older versions built in place of the module directories
 file(GLOB OLD_EXECUTABLES LIST_DIRECTORIES FALSE "${CMAKE_CURRENT_BINARY_DIR}/pi*")
@@ -18,25 +18,25 @@ if(OLD_EXECUTABLES)
     file(REMOVE ${OLD_EXECUTABLES})
 endif()
 
-add_subdirectory(piam)
-add_subdirectory(pichirp)
-add_subdirectory(pidvb)
-add_subdirectory(pifmrds)
-add_subdirectory(pifoxhunt)
-add_subdirectory(pifsq)
-add_subdirectory(pift8)
-add_subdirectory(pimorse)
-add_subdirectory(pinfm)
-add_subdirectory(piook)
-add_subdirectory(piopera)
-add_subdirectory(pipocsag)
-add_subdirectory(pirfgen)
-add_subdirectory(pirtty)
-add_subdirectory(pisendiq)
-add_subdirectory(pispectrumpaint)
-add_subdirectory(pissb)
-add_subdirectory(pisstv)
-add_subdirectory(pitune)
+add_subdirectory(piam)            # AM transmitter
+add_subdirectory(pichirp)         # Chirp transmitter
+add_subdirectory(pidvb)           # DVB transmitter
+add_subdirectory(pifmrds)         # WFM + RDS transmitter
+add_subdirectory(pifoxhunt)       # Foxhunt transmitter
+add_subdirectory(pifsq)           # FSQ transmitter
+add_subdirectory(pift8)           # FT8 transmitter
+add_subdirectory(pimorse)         # Morse transmitter
+add_subdirectory(pinfm)           # NFM transmitter
+add_subdirectory(piook)           # OOK transmitter
+add_subdirectory(piopera)         # Opera transmitter
+add_subdirectory(pipocsag)        # POCSAG transmitter
+add_subdirectory(pirfgen)         # RFgen transmitter
+add_subdirectory(pirtty)          # RTTY transmitter
+add_subdirectory(pisendiq)        # IQ transmitter
+add_subdirectory(pispectrumpaint) # Spectrum transmitter
+add_subdirectory(pissb)           # SSB transmitter
+add_subdirectory(pisstv)          # SSTV transmitter
+add_subdirectory(pitune)          # Tune transmitter
 
 # ----------------------------------------------------------
 # Install resource files to /usr/share/rpitx-ui

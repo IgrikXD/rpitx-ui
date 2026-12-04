@@ -9,7 +9,9 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pispectrumpaint)
 
-add_executable(${MODULE_NAME} pispectrumpaint.cpp)
+add_executable(${MODULE_NAME}
+    pispectrumpaint.cpp
+)
 target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils

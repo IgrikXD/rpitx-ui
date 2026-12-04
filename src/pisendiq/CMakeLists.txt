@@ -9,7 +9,9 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pisendiq)
 
-add_executable(${MODULE_NAME} pisendiq.cpp)
+add_executable(${MODULE_NAME}
+    pisendiq.cpp
+)
 target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils

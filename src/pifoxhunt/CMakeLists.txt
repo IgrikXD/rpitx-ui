@@ -9,7 +9,9 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pifoxhunt)
 
-add_executable(${MODULE_NAME} pifoxhunt.cpp)
+add_executable(${MODULE_NAME}
+    pifoxhunt.cpp
+)
 target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils

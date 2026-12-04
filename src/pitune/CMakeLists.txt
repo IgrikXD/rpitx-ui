@@ -9,7 +9,9 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pitune)
 
-add_executable(${MODULE_NAME} pitune.cpp)
+add_executable(${MODULE_NAME}
+    pitune.cpp
+)
 target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
