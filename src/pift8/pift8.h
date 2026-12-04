@@ -68,15 +68,10 @@ namespace pift8 {
     inline constexpr std::chrono::milliseconds START_DELAY{500};
 
     /**
-     * @brief Time ahead of a transmission at which its DMA engine is set up, with the carrier off.
+     * @brief Shortest time from the choice of a start to the start: the samples queued ahead of the DMA engine,
+     *        about a quarter of its ring, must fit into it.
      */
     inline constexpr std::chrono::milliseconds SETUP_TIME{200};
-
-    /**
-     * @brief Interval between two checks of the stop flag and the system clock while a transmission waits for
-     *        its period.
-     */
-    inline constexpr std::chrono::milliseconds STOP_CHECK_INTERVAL{100};
 
     /**
      * @brief Default audio frequency of the lowest tone in Hz: the default transmit frequency of WSJT-X.

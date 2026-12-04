@@ -8,9 +8,10 @@
  * the even periods from 0 and 30 s of every minute, the odd ones from 15 and 45 s, or every
  * period. FT8 is a sequence of audio tones sent over single sideband, so the tones are
  * transmitted as the carrier shifted above the requested frequency: a receiver tuned to it in
- * USB mode hears the signal at the audio offset, where FT8 decoders look for it. The carrier
- * is off between the transmissions. Transmission ends with the message (or runs in every
- * period when --loop is set), or on a stop signal.
+ * USB mode hears the signal at the audio offset, where FT8 decoders look for it. The DMA
+ * engine runs from the start of pift8 to its end, the carrier off between the transmissions.
+ * Transmission ends with the message (or runs in every period when --loop is set), or on a
+ * stop signal.
  *
  * @note Usage: pift8 --freq <Hz> --message "<text>" [--offset <Hz>] [--slot even|odd|any] [--loop]
  *               [-h | --help]
@@ -43,7 +44,6 @@
 #include <iostream>
 #include <span>
 #include <string>
-#include <thread>
 #include <vector>
 
 #include "carrier_pll.h"
@@ -96,19 +96,60 @@ namespace pift8 {
         }
 
         /**
-         * @brief Wait until wakeUp.
-         * @return False if a stop was requested before.
+         * @brief How queueing carrier-off samples up to the start of a transmission ended.
          */
-        [[nodiscard]] bool waitUntil(std::chrono::system_clock::time_point wakeUp) {
+        enum class Wait : uint8_t {
+            Reached,  ///< The next sample queued is played at the start.
+            Passed,   ///< The start was already among the queued samples.
+            Stopped,  ///< A stop was requested.
+        };
+
+        /**
+         * @brief Queue carrier-off samples up to start on the running engine.
+         *
+         * Their count is taken anew before every block from the system clock and the samples still queued ahead of
+         * the engine, so a step of the clock moves the start with it.
+         */
+        [[nodiscard]] Wait queueIdleUntil(iqdmasync& dma, std::chrono::system_clock::time_point start) {
+            std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
             while (running.load(std::memory_order_relaxed) != 0) {
-                const auto now{std::chrono::system_clock::now()};
-                if (now >= wakeUp) {
-                    return true;
+                const double ahead{std::chrono::duration<double>(start - std::chrono::system_clock::now()).count()};
+                const long queued{static_cast<long>(DMA_FIFO_SIZE) - dma.GetBufferAvailable()};
+                const long remaining{std::lround(ahead * SAMPLE_RATE) - queued};
+                if (remaining < 0) {
+                    return Wait::Passed;
                 }
-                std::this_thread::sleep_for(
-                    std::min<std::chrono::system_clock::duration>(wakeUp - now, STOP_CHECK_INTERVAL));
+                const long count{std::min<long>(remaining, static_cast<long>(block.size()))};
+                // SetIQSamples blocks until the block is in the ring, so the loop runs at the pace of the engine.
+                dma.SetIQSamples(block.data(), static_cast<std::size_t>(count), DEFAULT_HARMONIC);
+                if (count == remaining) {
+                    return Wait::Reached;
+                }
             }
-            return false;
+            return Wait::Stopped;
+        }
+
+        /**
+         * @brief Queue the waveform at the full pad drive, block by block, until a stop is requested.
+         * @return True if the whole waveform was queued.
+         */
+        [[nodiscard]] bool queueWaveform(iqdmasync& dma, rpitx::clock::PllStepFeedback<clkgpio>& stepFeedback,
+                                         const std::vector<float>& waveform, uint32_t offset) {
+            std::vector<float> deviations(DMA_BLOCK_SAMPLES);
+            std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES);
+            for (std::size_t first{0}; first < waveform.size() && running.load(std::memory_order_relaxed) != 0;
+                 first += DMA_BLOCK_SAMPLES) {
+                const std::size_t count{std::min(DMA_BLOCK_SAMPLES, waveform.size() - first)};
+                for (std::size_t i{0}; i < count; ++i) {
+                    deviations[i] = static_cast<float>(offset) + waveform[first + i];
+                }
+                stepFeedback.apply(std::span{deviations.data(), count});
+                for (std::size_t i{0}; i < count; ++i) {
+                    block[i] = {deviations[i], CARRIER_ON_LEVEL};
+                }
+                dma.SetIQSamples(block.data(), count, DEFAULT_HARMONIC);
+            }
+            return running.load(std::memory_order_relaxed) != 0;
         }
 
         /**
@@ -144,54 +185,6 @@ namespace pift8 {
             return seconds + " s";
         }
 
-        /**
-         * @brief Send one transmission of the waveform at start; the carrier is off before and after it.
-         * @return True if the transmission ended with the message, false on a stop request.
-         */
-        [[nodiscard]] bool transmit(const Ft8Parameters& params, const std::vector<float>& waveform,
-                                    std::chrono::system_clock::time_point start) {
-            iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
-            // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
-            rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma,
-                                                                static_cast<float>(params.offset) + MAX_WAVEFORM_HZ};
-            // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
-
-            // Carrier-off samples up to the start: the engine plays slot 0, the lead and its start-up burst back to
-            // back, so the sample in slot PCM_FIFO_DEPTH is the first one held for a whole sample period.
-            const double ahead{std::chrono::duration<double>(start - std::chrono::system_clock::now()).count()};
-            const long idleSamples{std::lround(ahead * SAMPLE_RATE) + static_cast<long>(rpitx::dma::PCM_FIFO_DEPTH) -
-                                   1 - static_cast<long>(rpitx::dma::leadSamples(SAMPLE_RATE, DMA_FIFO_SIZE))};
-            std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
-            for (long queued{0}; queued < idleSamples && running.load(std::memory_order_relaxed) != 0;
-                 queued += static_cast<long>(block.size())) {
-                // SetIQSamples blocks until the block is in the DMA FIFO (see
-                // iqdmasync.cpp upstream), so no manual pacing is needed here.
-                dma.SetIQSamples(block.data(),
-                                 static_cast<std::size_t>(std::min<long>(idleSamples - queued, block.size())),
-                                 DEFAULT_HARMONIC);
-            }
-
-            // Queue the waveform at the full pad drive, block by block, until a stop is requested.
-            std::vector<float> deviations(DMA_BLOCK_SAMPLES);
-            for (std::size_t first{0}; first < waveform.size() && running.load(std::memory_order_relaxed) != 0;
-                 first += DMA_BLOCK_SAMPLES) {
-                const std::size_t count{std::min(DMA_BLOCK_SAMPLES, waveform.size() - first)};
-                for (std::size_t i{0}; i < count; ++i) {
-                    deviations[i] = static_cast<float>(params.offset) + waveform[first + i];
-                }
-                stepFeedback.apply(std::span{deviations.data(), count});
-                for (std::size_t i{0}; i < count; ++i) {
-                    block[i] = {deviations[i], CARRIER_ON_LEVEL};
-                }
-                dma.SetIQSamples(block.data(), count, DEFAULT_HARMONIC);
-            }
-
-            // The queued samples are transmitted when the message ended, discarded on a stop request.
-            const bool messageEnded{running.load(std::memory_order_relaxed) != 0};
-            rpitx::dma::stopTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, messageEnded);
-            return messageEnded;
-        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -310,24 +303,38 @@ namespace pift8 {
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
 
+            // One engine for the whole run, its carrier off between the transmissions: the carrier frequency moves
+            // for seconds after the clock generator starts, and its constructor switches the carrier on briefly.
+            iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
+            // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
+            rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma,
+                                                                static_cast<float>(params.offset) + MAX_WAVEFORM_HZ};
+            // Slot 0 and the start-up burst of the engine get carrier-off samples.
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+
             bool sent{false};
             do {
                 const auto start{nextStart(*params.slot, std::chrono::system_clock::now() + SETUP_TIME)};
                 std::cout << "pift8: next transmission at " << utcTimeOfDay(start) << " UTC" << std::endl;
-                if (waitUntil(start - SETUP_TIME) == false) {
+                const Wait wait{queueIdleUntil(dma, start)};
+                if (wait == Wait::Stopped) {
                     break;
                 }
                 // A step of the system clock or a stopped process can pass the start: wait for the next period then.
-                if (std::chrono::system_clock::now() >= start - SETUP_TIME / 2) {
+                if (wait == Wait::Passed) {
                     std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used!"
                               << std::endl;
                     continue;
                 }
-                if (transmit(params, waveform, start) == false) {
+                if (queueWaveform(dma, stepFeedback, waveform, params.offset) == false) {
                     break;
                 }
                 sent = true;
             } while (params.loop || !sent);
+
+            // The queued samples are transmitted when the message ended, discarded on a stop request.
+            rpitx::dma::stopTransmission(
+                dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, running.load(std::memory_order_relaxed) != 0);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pift8: " << e.what() << std::endl;
             return 1;
