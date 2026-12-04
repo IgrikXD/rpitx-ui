@@ -4,7 +4,7 @@
 
 **rpitx-ui** is a modernized fork of [rpitx] that ships a [convenient console user interface](#user-interface-changes), replaces the legacy Makefiles with a modern CMake-based build system, and rewrites most transmitter binaries in modern C++20 around a shared DSP / audio / CLI infrastructure - see [changes to core functionality](#changes-to-core-functionality) for the full list.
 
-The [`install.sh`](./install.sh) script installs all system dependencies, builds `librpitx` (_and optionally `ft8_lib`_) under the local tree, and installs binaries to `/usr/bin` and resource files to `/usr/share/rpitx-ui`, so **rpitx-ui** can be run from any directory without being tied to the cloned repository.
+The [`install.sh`](./install.sh) script installs all system dependencies, builds `librpitx` under the local tree, and installs binaries to `/usr/bin` and resource files to `/usr/share/rpitx-ui`, so **rpitx-ui** can be run from any directory without being tied to the cloned repository.
 
 > [!WARNING]
 > The current upstream [rpitx] has a `dvb/dvbsenco8.s` build error. **rpitx-ui** is based on [rpitx] commit [cce1fe6](https://github.com/F5OEO/rpitx/commit/cce1fe6acf90d4d34ce304aed48fe80ec4ff51e7), builds cleanly, and is adapted to work on **Raspberry Pi OS (_64-bit, Debian Trixie_)**. Synchronization with upstream is no longer maintained - **rpitx-ui** evolves independently as its own ecosystem focused on fixing upstream bugs and building a modular, reusable architecture.
@@ -15,7 +15,7 @@ The [`install.sh`](./install.sh) script installs all system dependencies, builds
 Your support helps me continue developing open-source projects like [WSPR-beacon](https://github.com/IgrikXD/WSPR-beacon) and [Easy-SDR](https://github.com/IgrikXD/Easy-SDR), while also enabling the creation of new tools that benefit the community.
 
 ## Current development progress
-[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.46-blue.svg?longCache=true&style=for-the-badge)
+[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.47-blue.svg?longCache=true&style=for-the-badge)
 
 ## Supported hardware
 **rpitx-ui** works only on Raspberry Pi boards built on the SoCs supported by the `librpitx` backend:
@@ -44,11 +44,6 @@ Optionally, you can add any resource files you need to the [`src/resources`](./s
 Install the **rpitx-ui** package:
 ```sh
 ./install.sh
-```
-
-To build only the core targets used directly by the `rpitx-ui` interface (_skipping optional binaries and the ft8_lib dependency_), use the `--skip-optional` flag:
-```sh
-./install.sh --skip-optional
 ```
 
 To run the tests for the [shared utility libraries](#changes-to-core-functionality) during installation, use the `--enable-testing` flag. A failing test aborts the installation before any binaries are installed system-wide or the Raspberry Pi boot configuration is modified:
@@ -92,7 +87,7 @@ You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the 
 
 After selecting a file for transmission, you can choose the playback mode: "_loop_" (_replay continuously_) or "_once_" (_play once and stop at end of file_).
 
-Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_" and "_**OOK**_" modes and to specify your call sign in the "_**Opera**_", "_**Foxhunt**_" and "_**FSQ**_" modes.
+Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your call sign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
 Added "_**CW**_" mode for Morse code transmission with a custom message and adjustable transmission speed in words per minute (_WPM_).  
 ![rpitx-ui-cw-mode](./doc/rpitx-ui-cw-mode.gif)
@@ -132,6 +127,11 @@ Added "_**OOK**_" mode for on-off keying of the carrier with the pulses and gaps
 
 Added "_**DVB**_" mode for digital television. You can choose a video file, the standard - "_**DVB-S**_" or "_**DVB-S2**_" - the symbol rate ("_**125000**_", "_**66000**_" or "_**33000**_" symbols per second) and the error correction (_code rate_). The selection sets the bit rate, and with it the size of the picture; at the lowest bit rates (_33 000 symbols per second at code rate 1/2_) there is no room for sound.  
 ![rpitx-ui-dvb-mode](./doc/rpitx-ui-dvb-mode.gif)
+
+Added "_**FT8**_" mode for weak-signal digital messages. You can choose a "_**CQ**_" call with your callsign and grid locator or a "_**Text**_" message of up to 13 characters, then the time slot - "_**Even**_" (_the 15 s periods from 0 and 30 s of every minute_), "_**Odd**_" (_from 15 and 45 s_) or "_**Any**_" (_every period_). The message is sent 1500 Hz above the entered dial frequency (_e.g. 14.074 MHz_) in every period of the slot until you stop the transmission.  
+![rpitx-ui-ft8-mode](./doc/rpitx-ui-ft8-mode.gif)
+
+Reworked [`ft8menu.sh`](./ft8menu.sh) into a sequencer for complete FT8 QSOs: it sends the CQ call, your grid locator, the signal reports, RR73 and 73 for the callsign of your QSO partner, repeats the selected message in every period of your slot until you select another one (_73 is sent once_) and preselects the next message of the exchange.
 
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
@@ -192,6 +192,8 @@ Most transmit modes have been rewritten from scratch as standalone C++20 binarie
 **IQ ([`pisendiq`](./src/pisendiq/)) - rewritten.** Replaces `sendiq` and `rpitx`, the two original binaries that transmitted IQ samples. Both kept the carrier on at full strength while they waited for their input, never sent the last samples of it (_83 - 167 ms at 48 kHz_) nor an input shorter than a quarter of their sample buffer, and rounded every frequency sample down to the frequency step of the PLL. `sendiq` took a sample rate above 200 kHz by dropping samples without a filter, stored the carrier frequency as `float` and ended its transmission on any signal, a resized terminal included; the other modes of `rpitx` (_RF, RFA, VFO_) did not do what its help stated. The new binary reads a stereo sound file in any format libsndfile supports (_I in the left, Q in the right channel_) or raw samples (_`--format`: unsigned 8-bit, signed 16-bit, 32-bit or 64-bit float, with `--sample-rate`_), from a file or stdin, and resamples an input above 160 kHz to that rate. Every sample is sent as the frequency deviation that carries its phase, the rounding to the frequency step of the PLL carried into the next sample, at the nearest of the eight drive strengths of the GPIO pads for its magnitude; a sample below 1/16 of full scale switches the carrier off, and `--gain` raises the level of a weak recording.
 
 **DVB ([`pidvb`](./src/pidvb/)) - rewritten.** Replaces `dvbrf`, an optional binary of the original package that the UI never offered. Its encoders were 32-bit ARM assembly, so it existed only on 32-bit systems, and it sent its signal on GPIO 12 through the PWM engine of `librpitx`, which generates carriers up to 90 MHz (_a higher one only as a harmonic_). It sent DVB-S2 at code rate 3/4 whatever was requested, repeated packets it had already sent at the end of a file and stopped with symbols still queued in the DMA ring. The new binary runs on 32-bit and 64-bit systems, sends the stream on GPIO 4 and has every code rate of DVB-S2 with QPSK and short frames (_1/4 - 8/9_). The carrier has a constant amplitude: every symbol is one frequency sample, and a fixed [pre-emphasis](./src/pidvb/qpsk_modulator.h) of the phase steps keeps the interference between the symbols low. A delayed memory access disturbs the phase only when the delay exceeds a symbol, so a low symbol rate tolerates a busy system best. The stream needs the bit rate that the binary states when it starts; where stdin is late, null packets take the place of its packets.
+
+**FT8 ([`pift8`](./src/pift8/)) - rewritten.** On BCM2711 the original binary sent every symbol too long, so a transmission ran past the end of its 15 s period. It rounded the tones down to the frequency step of the PLL (_on the UHF bands several of the eight tones fell together_), switched between them without the Gaussian shaping of FT8 and started at the full second of its period instead of half a second after it. Its message encoder (_`ft8_lib`_) sent many messages as other ones without a warning - a `CQ` with a modifier, a callsign with `/P` or in angle brackets, a grid acknowledged with `R`, telemetry, lowercase letters - and a stop signal did not end the transmission in progress. The new binary sends a message (_`--message`_) in the standard, nonstandard-callsign, telemetry or free-text format of WSJT-X from its own [message packer](./src/pift8/ft8_message.h) and [encoder](./src/pift8/ft8_encoder.h), and refuses a message that a receiver would not print as written. It sends the GFSK waveform of WSJT-X half a second into the even, odd or every 15 s period of the system clock (_`--slot`, `--loop` to repeat the message; a warning when the clock is not synchronized_), its lowest tone 200 - 3000 Hz above the dial frequency (_`--offset`_), and the tones keep their 6.25 Hz spacing on every band. A receiver decodes the signal in USB mode at the dial frequency.
 
 ## How to contact me?
 - E-mail: igor.nikolaevich.96@gmail.com

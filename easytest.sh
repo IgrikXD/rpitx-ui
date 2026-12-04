@@ -32,6 +32,11 @@ DEFAULT_OOK_PAUSE=0
 DEFAULT_DVB_MODE="DVB-S"
 DEFAULT_DVB_SYMBOL_RATE="125000"
 DEFAULT_DVB_FEC="1/2"
+DEFAULT_FT8_TYPE="CQ"
+DEFAULT_FT8_CALLSIGN="Q0CAL"
+DEFAULT_FT8_GRID="JN06"
+DEFAULT_FT8_MESSAGE="TNX 73 GL"
+DEFAULT_FT8_SLOT="Even"
 DEFAULT_RFGEN_SAMPLE_RATE=500000
 DEFAULT_RFGEN_BANDWIDTH=200000
 DEFAULT_MULTITONE_TONES=8
@@ -735,6 +740,79 @@ fi
 
 }
 
+do_enter_ft8_params()
+{
+
+local words
+LAST_ITEM="$menuchoice"
+MESSAGE=""
+
+# Message type: a CQ call or free text
+if ! FT8_TYPE=$(whiptail --default-item "$DEFAULT_FT8_TYPE" --title "FT8 message type" --menu "Select FT8 message type:" 15 78 2 \
+	"CQ" "Call CQ with your callsign and grid locator" \
+	"Text" "Free text of up to 13 characters" \
+	3>&1 1>&2 2>&3); then
+	abort_action=1
+	return
+fi
+
+if [ "$FT8_TYPE" = "CQ" ]; then
+	# Standard callsign, the one a CQ with a grid locator carries
+	if FT8_CALLSIGN=$(whiptail --inputbox "Enter your callsign:" 8 78 "$DEFAULT_FT8_CALLSIGN" --title "FT8 callsign" 3>&1 1>&2 2>&3); then
+		if ! printf '%s' "$FT8_CALLSIGN" | LC_ALL=C grep -Eq '^([A-Za-z][A-Za-z0-9]?|[0-9][A-Za-z])[0-9][A-Za-z]{1,3}(/[PpRr])?$'; then
+			whiptail --title "Error!" --msgbox "Callsign must be one or two letters or digits (at least one letter), a digit and one to three letters, optionally followed by /P or /R!" 8 78
+			abort_action=1
+			return
+		fi
+	else
+		abort_action=1
+		return
+	fi
+
+	# Grid locator: 4 characters of the Maidenhead system
+	if FT8_GRID=$(whiptail --inputbox "Enter your grid locator (4 characters):" 8 78 "$DEFAULT_FT8_GRID" --title "FT8 grid locator" 3>&1 1>&2 2>&3); then
+		if ! printf '%s' "$FT8_GRID" | LC_ALL=C grep -Eq '^[A-Ra-r]{2}[0-9]{2}$'; then
+			whiptail --title "Error!" --msgbox "Grid locator must be two letters A-R and two digits!" 8 78
+			abort_action=1
+			return
+		fi
+	else
+		abort_action=1
+		return
+	fi
+	MESSAGE="CQ $FT8_CALLSIGN $FT8_GRID"
+else
+	do_enter_message "FT8" "$DEFAULT_FT8_MESSAGE"
+	if [ $abort_action -ne 0 ]; then
+		return
+	elif printf '%s' "$MESSAGE" | LC_ALL=C grep -q '[^A-Za-z0-9 +./?-]'; then
+		whiptail --title "Error!" --msgbox "Message must contain only letters, digits, spaces and + - . / ?!" 8 78
+		abort_action=1
+		return
+	fi
+	# pift8 sends the words separated by single spaces
+	read -ra words <<< "$MESSAGE"
+	MESSAGE="${words[*]}"
+	if [ -z "$MESSAGE" ] || [ "${#MESSAGE}" -gt 13 ]; then
+		whiptail --title "Error!" --msgbox "Message must have 1-13 characters!" 8 78
+		abort_action=1
+		return
+	fi
+fi
+
+# Time slot: the 15 s periods of every minute to transmit in
+if FT8_SLOT=$(whiptail --default-item "$DEFAULT_FT8_SLOT" --title "FT8 time slot" --menu "Select FT8 time slot (15 s periods):" 15 78 3 \
+	"Even" "From 0 and 30 s of every minute" \
+	"Odd" "From 15 and 45 s of every minute" \
+	"Any" "Every period" \
+	3>&1 1>&2 2>&3); then
+	abort_action=0
+else
+	abort_action=1
+fi
+
+}
+
 do_stop_transmit()
 {
 	sudo killall piam 2>/dev/null
@@ -743,6 +821,7 @@ do_stop_transmit()
 	sudo killall pifmrds 2>/dev/null
 	sudo killall pifoxhunt 2>/dev/null
 	sudo killall pifsq 2>/dev/null
+	sudo killall pift8 2>/dev/null
 	sudo killall pimorse 2>/dev/null
 	sudo killall pinfm 2>/dev/null
 	sudo killall piook 2>/dev/null
@@ -775,6 +854,7 @@ do_stop_transmit()
 			15\ *) sudo killall testfsq.sh >/dev/null 2>/dev/null ;;
 			16\ *) sudo killall testook.sh >/dev/null 2>/dev/null ;;
 			17\ *) sudo killall testdvb.sh >/dev/null 2>/dev/null ;;
+			18\ *) sudo killall testft8.sh >/dev/null 2>/dev/null ;;
 
 	esac
 }
@@ -815,6 +895,7 @@ do_freq_setup
     "15 FSQ" "Fast Simple QSO" \
     "16 OOK" "On-Off Keying" \
     "17 DVB" "Digital television (DVB-S / DVB-S2)" \
+    "18 FT8" "Weak-signal digital messages" \
  	3>&2 2>&1 1>&3)
 		RET=$?
 		if [ $RET -eq 1 ]; then
@@ -985,6 +1066,13 @@ do_freq_setup
 						do_status
 					fi
 				fi
+			fi
+			;;
+
+			18\ *) do_enter_ft8_params
+			if [ $abort_action -eq 0 ]; then
+				testft8.sh "$OUTPUT_FREQ""e6" "$MESSAGE" "${FT8_SLOT,,}" >/dev/null 2>/dev/null &
+				do_status
 			fi
 			;;
 
