@@ -103,6 +103,11 @@ namespace pift8 {
         constexpr std::string_view CALLSIGN_CHARACTERS{FULL_CALLSIGN_CHARACTERS.substr(1)};
 
         /**
+         * @brief Characters of a free text message.
+         */
+        constexpr std::string_view FREE_TEXT_CHARACTERS{" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?"};
+
+        /**
          * @brief Longest callsign sent in full or as a hash code, and the shortest one sent as a hash code.
          */
         constexpr std::size_t MAX_FULL_CALLSIGN_LENGTH{11};
@@ -198,7 +203,7 @@ namespace pift8 {
          *        of base 42; a character the alphabet does not have counts as a blank.
          */
         constexpr Payload freeTextPayload(std::string_view text) noexcept {
-            std::string_view field{text.substr(0, std::min(text.size(), MAX_FREE_TEXT_LENGTH))};
+            std::string_view field{text.substr(0, MAX_FREE_TEXT_LENGTH)};
             while (field.ends_with(' ')) {
                 field.remove_suffix(1);
             }
@@ -211,17 +216,6 @@ namespace pift8 {
                             index == std::string_view::npos ? 0 : static_cast<uint32_t>(index));
             }
             return type0Payload(number, FREE_TEXT_N3);
-        }
-
-        /**
-         * @brief Payload of a string of 0 and 1.
-         */
-        constexpr Payload payloadOf(std::string_view bits) noexcept {
-            Payload payload{};
-            for (std::size_t i{0}; i < PAYLOAD_BITS; ++i) {
-                payload[i] = bits[i] == '1';
-            }
-            return payload;
         }
 
         static_assert(freeTextPayload("TNX BOB 73 GL") ==
@@ -314,7 +308,9 @@ namespace pift8 {
                 const std::string_view modifier{word.substr(3)};
                 const std::string printed{"CQ " + std::string{modifier}};
                 if (modifier.size() == 3 && std::ranges::all_of(modifier, isDigit)) {
-                    return {CQ_NUMBER_TOKEN + static_cast<uint32_t>(std::stoi(std::string{modifier})), printed};
+                    uint32_t number{0};
+                    std::from_chars(modifier.data(), modifier.data() + modifier.size(), number);
+                    return {CQ_NUMBER_TOKEN + number, printed};
                 }
                 if (modifier.empty() == false && modifier.size() <= 4 && std::ranges::all_of(modifier, isLetter)) {
                     // The modifier is right-aligned in four characters.
@@ -511,21 +507,18 @@ namespace pift8 {
                 full.find_first_not_of(CALLSIGN_CHARACTERS) != std::string_view::npos) {
                 return std::nullopt;
             }
+            // CQ has no third word.
             uint32_t ending{0};
-            if (words.size() == 3) {
+            if (words.size() == 3 && cq == false) {
                 if (words[2] == "RRR") {
                     ending = 1;
                 } else if (words[2] == "RR73") {
                     ending = 2;
                 } else if (words[2] == "73") {
                     ending = 3;
-                } else if (cq == false) {
+                } else {
                     return std::nullopt;
                 }
-            }
-            // CQ has no third word.
-            if (cq) {
-                ending = 0;
             }
 
             // The full callsign is right-aligned in 11 characters.
@@ -581,7 +574,7 @@ namespace pift8 {
          *        the alphabet does not have sent as a blank.
          */
         [[nodiscard]] PackedMessage packFreeText(std::string_view message) {
-            std::string received{message.substr(0, std::min(message.size(), MAX_FREE_TEXT_LENGTH))};
+            std::string received{message.substr(0, MAX_FREE_TEXT_LENGTH)};
             std::ranges::replace_if(
                 received, [](char ch) { return FREE_TEXT_CHARACTERS.find(ch) == std::string_view::npos; }, ' ');
             const std::size_t first{received.find_first_not_of(' ')};
@@ -626,10 +619,8 @@ namespace pift8 {
             words.erase(words.begin() + 1);
         }
         // A single word that is no CQ, DE or QRZ is telemetry when it is hexadecimal.
-        const std::string padded{std::string{message} + ' '};
-        const bool token{padded.starts_with("CQ ") || padded.starts_with("DE ") || padded.starts_with("QRZ ")};
         std::optional<PackedMessage> packed;
-        if (token == false && words.size() == 1) {
+        if (words.size() == 1 && words[0] != "CQ" && words[0] != "DE" && words[0] != "QRZ") {
             packed = packTelemetry(words[0]);
         }
         if (packed.has_value() == false) {

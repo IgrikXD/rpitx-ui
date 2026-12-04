@@ -32,14 +32,20 @@ namespace pift8 {
     using Payload = std::array<bool, PAYLOAD_BITS>;
 
     /**
+     * @brief Payload of a string of 0 and 1.
+     */
+    [[nodiscard]] constexpr Payload payloadOf(std::string_view bits) noexcept {
+        Payload payload{};
+        for (std::size_t i{0}; i < PAYLOAD_BITS; ++i) {
+            payload[i] = bits[i] == '1';
+        }
+        return payload;
+    }
+
+    /**
      * @brief Longest free text message, in characters.
      */
     inline constexpr std::size_t MAX_FREE_TEXT_LENGTH{13};
-
-    /**
-     * @brief Characters of a free text message.
-     */
-    inline constexpr std::string_view FREE_TEXT_CHARACTERS{" 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ+-./?"};
 
     /**
      * @brief Type of an FT8 message: the layout of its payload.

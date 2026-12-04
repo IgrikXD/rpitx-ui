@@ -19,11 +19,20 @@ PARTNER_CALLSIGN=""
 PARTNER_REPORT="-10"
 CURRENT_MESSAGE=""
 TX_PID=""
-LAST_SENT=""
 LAST_ITEM="CQ"
 
 # Standard callsign with an optional /P or /R suffix, the callsigns the standard messages carry
 CALLSIGN_PATTERN='^([A-Za-z][A-Za-z0-9]?|[0-9][A-Za-z])[0-9][A-Za-z]{1,3}(/[PpRr])?$'
+
+# Show the error unless the argument is a callsign the standard messages carry: do_check_callsign <callsign>
+do_check_callsign()
+{
+	if printf '%s' "$1" | LC_ALL=C grep -Eq "$CALLSIGN_PATTERN"; then
+		return 0
+	fi
+	whiptail --title "Error!" --msgbox "Callsign must be one or two letters or digits (at least one letter), a digit and one to three letters, optionally followed by /P or /R!" 8 78
+	return 1
+}
 
 do_settings()
 {
@@ -39,10 +48,8 @@ if value=$(whiptail --inputbox "Enter FT8 dial frequency (in MHz):" 8 78 "$OUTPU
 fi
 
 if value=$(whiptail --inputbox "Enter your callsign:" 8 78 "$FT8_CALLSIGN" --title "FT8 callsign" 3>&1 1>&2 2>&3); then
-	if printf '%s' "$value" | LC_ALL=C grep -Eq "$CALLSIGN_PATTERN"; then
+	if do_check_callsign "$value"; then
 		FT8_CALLSIGN=${value^^}
-	else
-		whiptail --title "Error!" --msgbox "Callsign must be one or two letters or digits (at least one letter), a digit and one to three letters, optionally followed by /P or /R!" 8 78
 	fi
 fi
 
@@ -62,7 +69,7 @@ if value=$(whiptail --default-item "$FT8_SLOT" --title "FT8 time slot" --menu "S
 fi
 
 if value=$(whiptail --inputbox "Enter audio frequency of the signal (Hz, 200-3000):" 8 78 "$FT8_OFFSET" --title "FT8 audio frequency" 3>&1 1>&2 2>&3); then
-	if printf '%s' "$value" | LC_ALL=C grep -Eq '^[1-9][0-9]{2,3}$' && [ "$value" -ge 200 ] && [ "$value" -le 3000 ]; then
+	if printf '%s' "$value" | LC_ALL=C grep -Eq '^0*[1-9][0-9]{2,3}$' && [ "$value" -ge 200 ] && [ "$value" -le 3000 ]; then
 		FT8_OFFSET=$value
 	else
 		whiptail --title "Error!" --msgbox "Audio frequency must be an integer in [200, 3000]!" 8 78
@@ -74,21 +81,22 @@ fi
 do_partner()
 {
 
-local value
+local value callsign
 
 if value=$(whiptail --inputbox "Enter callsign of the partner:" 8 78 "$PARTNER_CALLSIGN" --title "FT8 partner" 3>&1 1>&2 2>&3); then
-	if printf '%s' "$value" | LC_ALL=C grep -Eq "$CALLSIGN_PATTERN"; then
-		PARTNER_CALLSIGN=${value^^}
+	if do_check_callsign "$value"; then
+		callsign=${value^^}
 	else
-		whiptail --title "Error!" --msgbox "Callsign must be one or two letters or digits (at least one letter), a digit and one to three letters, optionally followed by /P or /R!" 8 78
 		return 1
 	fi
 else
 	return 1
 fi
 
-if value=$(whiptail --inputbox "Enter signal report for the partner (dB, e.g. -10):" 8 78 "$PARTNER_REPORT" --title "FT8 report" 3>&1 1>&2 2>&3); then
+# The start value may begin with "-": end the options before it
+if value=$(whiptail --title "FT8 report" --inputbox "Enter signal report for the partner (dB, e.g. -10):" 8 78 -- "$PARTNER_REPORT" 3>&1 1>&2 2>&3); then
 	if printf '%s' "$value" | LC_ALL=C grep -Eq '^[+-][0-9]{2}$' && [ "${value#[+-]}" -le 50 ]; then
+		PARTNER_CALLSIGN=$callsign
 		# Receivers print a report of 0 dB as +00
 		PARTNER_REPORT=${value/#-00/+00}
 	else
@@ -104,7 +112,10 @@ return 0
 
 do_stop()
 {
-	sudo killall -q -w pift8
+	sudo killall -q pift8
+	while pgrep -x pift8 >/dev/null; do
+		sleep 0.05
+	done
 	TX_PID=""
 	CURRENT_MESSAGE=""
 }
@@ -159,7 +170,8 @@ do_enter_text()
 
 local value words
 
-if value=$(whiptail --inputbox "Enter free text (up to 13 letters, digits, spaces and + - . / ?):" 8 78 "$FT8_TEXT" --title "FT8 free text" 3>&1 1>&2 2>&3); then
+# The start value may begin with "-": end the options before it
+if value=$(whiptail --title "FT8 free text" --inputbox "Enter free text (up to 13 letters, digits, spaces and + - . / ?):" 8 78 -- "$FT8_TEXT" 3>&1 1>&2 2>&3); then
 	if printf '%s' "$value" | LC_ALL=C grep -q '[^A-Za-z0-9 +./?-]'; then
 		whiptail --title "Error!" --msgbox "Message must contain only letters, digits, spaces and + - . / ?!" 8 78
 		return 1
@@ -216,19 +228,19 @@ do
 		exit 0
 	fi
 
-	# The next message of the sequence is preselected once the chosen one is sent: calling CQ goes on with the
-	# report, answering with the grid; an entry that was cancelled or refused stays selected
+	# Preselect the next message of the sequence once the chosen one is sent
 	LAST_ITEM=$menuchoice
 	case "$menuchoice" in
-		CQ) do_send "CQ $FT8_CALLSIGN $FT8_GRID" --loop && LAST_SENT=CQ && LAST_ITEM="Partner" ;;
-		Grid) do_send_to_partner grid --loop && LAST_SENT=Grid && LAST_ITEM="R-Report" ;;
-		Report) do_send_to_partner report --loop && LAST_SENT=Report && LAST_ITEM="RR73" ;;
-		R-Report) do_send_to_partner r-report --loop && LAST_SENT=R-Report && LAST_ITEM="73" ;;
-		RR73) do_send_to_partner RR73 --loop && LAST_SENT=RR73 && LAST_ITEM="CQ" ;;
-		73) do_send_to_partner 73 && LAST_SENT=73 && LAST_ITEM="CQ" ;;
-		Text) do_enter_text && do_send "$FT8_TEXT" --loop && LAST_SENT=Text && LAST_ITEM="CQ" ;;
+		CQ) do_send "CQ $FT8_CALLSIGN $FT8_GRID" --loop && LAST_ITEM="Partner" ;;
+		Grid) do_send_to_partner grid --loop && LAST_ITEM="R-Report" ;;
+		Report) do_send_to_partner report --loop && LAST_ITEM="RR73" ;;
+		R-Report) do_send_to_partner r-report --loop && LAST_ITEM="73" ;;
+		RR73) do_send_to_partner RR73 --loop && LAST_ITEM="CQ" ;;
+		73) do_send_to_partner 73 && LAST_ITEM="CQ" ;;
+		Text) do_enter_text && do_send "$FT8_TEXT" --loop && LAST_ITEM="CQ" ;;
 		Partner) if do_partner; then
-			if [ "$LAST_SENT" = "CQ" ]; then
+			# Calling CQ goes on with the report, answering a CQ with the grid
+			if [ "$CURRENT_MESSAGE" = "CQ $FT8_CALLSIGN $FT8_GRID" ]; then
 				LAST_ITEM="Report"
 			else
 				LAST_ITEM="Grid"

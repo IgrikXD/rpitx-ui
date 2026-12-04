@@ -68,8 +68,8 @@ namespace pift8 {
     inline constexpr std::chrono::milliseconds START_DELAY{500};
 
     /**
-     * @brief Shortest time from the choice of a start to the start: the samples queued ahead of the DMA engine,
-     *        about a quarter of its ring, must fit into it.
+     * @brief Shortest time from the choice of a start to the start: longer than the DMA ring lasts, so the samples
+     *        queued ahead of the engine end before the start.
      */
     inline constexpr std::chrono::milliseconds SETUP_TIME{200};
 

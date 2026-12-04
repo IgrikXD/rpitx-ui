@@ -11,6 +11,7 @@
 
 #include "ft8_encoder.h"
 
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <string_view>
@@ -119,9 +120,7 @@ namespace pift8 {
          */
         [[nodiscard]] constexpr Tones encode(const Payload& payload) noexcept {
             std::array<bool, CODEWORD_BITS> codeword{};
-            for (std::size_t i{0}; i < PAYLOAD_BITS; ++i) {
-                codeword[i] = payload[i];
-            }
+            std::ranges::copy(payload, codeword.begin());
 
             // CRC of the payload extended by zero bits, the highest bit first.
             uint32_t crc{0};
@@ -147,9 +146,7 @@ namespace pift8 {
 
             Tones tones{};
             for (const std::size_t position: COSTAS_POSITIONS) {
-                for (std::size_t i{0}; i < COSTAS_ARRAY.size(); ++i) {
-                    tones[position + i] = COSTAS_ARRAY[i];
-                }
+                std::ranges::copy(COSTAS_ARRAY, tones.begin() + static_cast<std::ptrdiff_t>(position));
             }
             std::size_t symbol{COSTAS_ARRAY.size()};
             for (std::size_t bit{0}; bit < CODEWORD_BITS; bit += BITS_PER_SYMBOL) {
@@ -162,17 +159,6 @@ namespace pift8 {
                 tones[symbol++] = GRAY_CODE[value];
             }
             return tones;
-        }
-
-        /**
-         * @brief Payload of a string of 0 and 1.
-         */
-        [[nodiscard]] constexpr Payload payloadOf(std::string_view bits) noexcept {
-            Payload payload{};
-            for (std::size_t i{0}; i < PAYLOAD_BITS; ++i) {
-                payload[i] = bits[i] == '1';
-            }
-            return payload;
         }
 
         /**

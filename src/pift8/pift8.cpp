@@ -38,11 +38,11 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <cstdio>
-#include <ctime>
 #include <exception>
+#include <iomanip>
 #include <iostream>
 #include <span>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -77,7 +77,7 @@ namespace pift8 {
         /**
          * @brief Number of periods of a minute.
          */
-        constexpr int PERIODS_PER_MINUTE{60 / static_cast<int>(PERIOD.count())};
+        constexpr int PERIODS_PER_MINUTE{static_cast<int>(std::chrono::minutes{1} / PERIOD)};
 
         /**
          * @brief Start of the first transmission of slot at earliest or later: START_DELAY into one of its periods.
@@ -106,7 +106,7 @@ namespace pift8 {
         };
 
         /**
-         * @brief Queue carrier-off samples up to start on the running engine.
+         * @brief Queue carrier-off samples on the engine up to start.
          *
          * Their count is taken anew before every block from the system clock and the samples still queued ahead of
          * the engine, so a step of the clock moves the start with it. longestWait is the farthest a start of the
@@ -138,7 +138,7 @@ namespace pift8 {
 
         /**
          * @brief Queue the waveform at the full pad drive, block by block, until a stop is requested.
-         * @return True if the whole waveform was queued.
+         * @return False if a stop was requested.
          */
         [[nodiscard]] bool queueWaveform(iqdmasync& dma, rpitx::clock::PllStepFeedback<clkgpio>& stepFeedback,
                                          const std::vector<float>& waveform, uint32_t offset) {
@@ -163,20 +163,13 @@ namespace pift8 {
          * @brief Time of day of time in UTC, as HH:MM:SS.mmm.
          */
         [[nodiscard]] std::string utcTimeOfDay(std::chrono::system_clock::time_point time) {
-            const std::time_t seconds{std::chrono::system_clock::to_time_t(time)};
-            std::tm utc{};
-            gmtime_r(&seconds, &utc);
-            const auto milliseconds{
-                std::chrono::duration_cast<std::chrono::milliseconds>(time.time_since_epoch()).count() % 1'000};
-            std::array<char, 16> text{};
-            std::snprintf(text.data(),
-                          text.size(),
-                          "%02d:%02d:%02d.%03d",
-                          utc.tm_hour,
-                          utc.tm_min,
-                          utc.tm_sec,
-                          static_cast<int>(milliseconds));
-            return text.data();
+            const std::chrono::hh_mm_ss timeOfDay{
+                std::chrono::floor<std::chrono::milliseconds>(time - std::chrono::floor<std::chrono::days>(time))};
+            std::ostringstream text;
+            text << std::setfill('0') << std::setw(2) << timeOfDay.hours().count() << ':' << std::setw(2)
+                 << timeOfDay.minutes().count() << ':' << std::setw(2) << timeOfDay.seconds().count() << '.'
+                 << std::setw(3) << timeOfDay.subseconds().count();
+            return text.str();
         }
 
         /**
@@ -212,7 +205,8 @@ namespace pift8 {
                "--message",
                message,
                "Message to transmit (quote multi-word strings, e.g. --message \"CQ Q0CAL JN06\"), letters are sent "
-               "in upper case: two callsigns, or CQ, DE or QRZ and a callsign, then a 4-character grid with or "
+               "in upper case: two callsigns with or without /P or /R, or CQ (also followed by three digits or up "
+               "to four letters, e.g. CQ DX), DE or QRZ and such a callsign, then a 4-character grid with or "
                "without R, a report from -50 to +50 with or without R in front (e.g. -05, R+10), RRR, RR73, 73 or "
                "nothing; a callsign of up to 11 characters and one in angle brackets, which is sent as its hash "
                "and printed once receivers know it, then RRR, RR73, 73 or nothing; CQ and a callsign of up to 11 "
@@ -286,7 +280,7 @@ namespace pift8 {
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::realtime::enableRealtimeScheduling();
 
-        // Wrap the DMA construction and the transmission loop in a try / catch:
+        // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // checkCarrierPll refuses the PLL settings the board cannot run and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
@@ -301,7 +295,7 @@ namespace pift8 {
             // The transmissions start at the times of the system clock, which FT8 expects to keep UTC.
             timex clockState{};
             if (ntp_adjtime(&clockState) == TIME_ERROR) {
-                std::cerr << "[WARNING] pift8: the system clock is not synchronized, FT8 needs it within 1 s of UTC!"
+                std::cerr << "[WARNING] pift8: the system clock is not synchronized, FT8 needs it within 1 s of UTC."
                           << std::endl;
             }
 
@@ -321,7 +315,7 @@ namespace pift8 {
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // The farthest a start of the slot lies ahead when it is chosen.
-            const auto longestWait{params.slot->interval * PERIOD + START_DELAY + SETUP_TIME};
+            const auto longestWait{params.slot->interval * PERIOD + SETUP_TIME};
             bool sent{false};
             do {
                 const auto start{nextStart(*params.slot, std::chrono::system_clock::now() + SETUP_TIME)};
@@ -332,13 +326,13 @@ namespace pift8 {
                 }
                 // A step of the system clock or a stopped process moves the start: the next period is chosen anew.
                 if (wait == Wait::Passed) {
-                    std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used!"
+                    std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used."
                               << std::endl;
                     continue;
                 }
                 if (wait == Wait::SteppedBack) {
                     std::cerr << "[WARNING] pift8: the system clock has stepped back during the wait, the next "
-                                 "period is used!"
+                                 "period is used."
                               << std::endl;
                     continue;
                 }
