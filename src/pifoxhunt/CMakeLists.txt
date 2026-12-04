@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Fox hunting (ARDF) beacon via librpitx iqdmasync
+# Fox hunting (ARDF) transmitter via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pifoxhunt)
 

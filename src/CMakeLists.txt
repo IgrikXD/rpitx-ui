@@ -20,9 +20,9 @@ endif()
 
 add_subdirectory(piam)            # AM audio
 add_subdirectory(pichirp)         # Moving carrier (chirp)
-add_subdirectory(pidvb)           # DVB-S / DVB-S2 digital television
+add_subdirectory(pidvb)           # DVB digital television
 add_subdirectory(pifmrds)         # WFM audio with RDS
-add_subdirectory(pifoxhunt)       # Fox hunting (ARDF) beacon
+add_subdirectory(pifoxhunt)       # Fox hunting (ARDF) transmitter
 add_subdirectory(pifsq)           # FSQ text message
 add_subdirectory(pift8)           # FT8 message
 add_subdirectory(pimorse)         # Morse code (CW) message
@@ -32,7 +32,7 @@ add_subdirectory(piopera)         # Opera callsign beacon
 add_subdirectory(pipocsag)        # POCSAG pager call
 add_subdirectory(pirfgen)         # Wideband RF generator signal
 add_subdirectory(pirtty)          # RTTY text message
-add_subdirectory(pisendiq)        # Recorded or streamed IQ samples
+add_subdirectory(pisendiq)        # IQ samples
 add_subdirectory(pispectrumpaint) # Picture painted on the spectrum
 add_subdirectory(pissb)           # SSB audio
 add_subdirectory(pisstv)          # SSTV picture
