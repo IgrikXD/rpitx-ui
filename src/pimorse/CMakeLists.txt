@@ -7,8 +7,10 @@
 # ----------------------------------------------------------
 # Morse transmitter (text message -> librpitx ookburst)
 # ----------------------------------------------------------
-add_executable(pimorse pimorse.cpp)
-target_link_libraries(pimorse
+set(MODULE_NAME pimorse)
+
+add_executable(${MODULE_NAME} pimorse.cpp)
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -18,4 +20,4 @@ target_link_libraries(pimorse
         librpitx::librpitx
 )
 
-install(TARGETS pimorse RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

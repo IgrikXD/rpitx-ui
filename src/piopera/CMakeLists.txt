@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # Opera transmitter (callsign -> librpitx iqdmasync)
 # ----------------------------------------------------------
-add_executable(piopera
+set(MODULE_NAME piopera)
+
+add_executable(${MODULE_NAME}
     opera_encoder.cpp
     piopera.cpp
 )
-target_link_libraries(piopera
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -20,4 +22,4 @@ target_link_libraries(piopera
         librpitx::librpitx
 )
 
-install(TARGETS piopera RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # NFM transmitter (audio file -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pinfm
+set(MODULE_NAME pinfm)
+
+add_executable(${MODULE_NAME}
     nfm_processor.cpp
     pinfm.cpp
 )
-target_link_libraries(pinfm
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils
         rpitx_cli_utils
@@ -22,4 +24,4 @@ target_link_libraries(pinfm
         librpitx::librpitx
 )
 
-install(TARGETS pinfm RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

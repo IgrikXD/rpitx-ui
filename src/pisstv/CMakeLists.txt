@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # SSTV transmitter (PPM picture -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pisstv
+set(MODULE_NAME pisstv)
+
+add_executable(${MODULE_NAME}
     pisstv.cpp
     sstv_encoder.cpp
 )
-target_link_libraries(pisstv
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -21,4 +23,4 @@ target_link_libraries(pisstv
         librpitx::librpitx
 )
 
-install(TARGETS pisstv RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

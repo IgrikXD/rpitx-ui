@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # OOK transmitter (keying sequence -> librpitx ookburst)
 # ----------------------------------------------------------
-add_executable(piook
+set(MODULE_NAME piook)
+
+add_executable(${MODULE_NAME}
     ook_sequence.cpp
     piook.cpp
 )
-target_link_libraries(piook
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -20,4 +22,4 @@ target_link_libraries(piook
         librpitx::librpitx
 )
 
-install(TARGETS piook RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

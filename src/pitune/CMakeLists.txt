@@ -7,8 +7,10 @@
 # ----------------------------------------------------------
 # Tune transmitter (unmodulated carrier -> librpitx clkgpio)
 # ----------------------------------------------------------
-add_executable(pitune pitune.cpp)
-target_link_libraries(pitune
+set(MODULE_NAME pitune)
+
+add_executable(${MODULE_NAME} pitune.cpp)
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -16,4 +18,4 @@ target_link_libraries(pitune
         librpitx::librpitx
 )
 
-install(TARGETS pitune RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

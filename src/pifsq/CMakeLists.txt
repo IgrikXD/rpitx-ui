@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # FSQ transmitter (text message -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pifsq
+set(MODULE_NAME pifsq)
+
+add_executable(${MODULE_NAME}
     fsq_encoder.cpp
     pifsq.cpp
 )
-target_link_libraries(pifsq
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -20,4 +22,4 @@ target_link_libraries(pifsq
         librpitx::librpitx
 )
 
-install(TARGETS pifsq RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

@@ -7,14 +7,16 @@
 # ----------------------------------------------------------
 # WFM + RDS transmitter (audio file -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pifmrds
+set(MODULE_NAME pifmrds)
+
+add_executable(${MODULE_NAME}
     fmrds_processor.cpp
     pifmrds.cpp
     rds_encoder.cpp
     rds_modulator.cpp
     rds_pulse.cpp
 )
-target_link_libraries(pifmrds
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils
         rpitx_cli_utils
@@ -25,4 +27,4 @@ target_link_libraries(pifmrds
         librpitx::librpitx
 )
 
-install(TARGETS pifmrds RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

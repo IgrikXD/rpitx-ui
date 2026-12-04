@@ -7,8 +7,10 @@
 # ----------------------------------------------------------
 # Spectrum transmitter (PGM picture -> librpitx iqdmasync)
 # ----------------------------------------------------------
-add_executable(pispectrumpaint pispectrumpaint.cpp)
-target_link_libraries(pispectrumpaint
+set(MODULE_NAME pispectrumpaint)
+
+add_executable(${MODULE_NAME} pispectrumpaint.cpp)
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -18,4 +20,4 @@ target_link_libraries(pispectrumpaint
         librpitx::librpitx
 )
 
-install(TARGETS pispectrumpaint RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

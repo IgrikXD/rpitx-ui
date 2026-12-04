@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # RTTY transmitter (text message -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pirtty
+set(MODULE_NAME pirtty)
+
+add_executable(${MODULE_NAME}
     baudot_encoder.cpp
     pirtty.cpp
 )
-target_link_libraries(pirtty
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -20,4 +22,4 @@ target_link_libraries(pirtty
         librpitx::librpitx
 )
 
-install(TARGETS pirtty RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

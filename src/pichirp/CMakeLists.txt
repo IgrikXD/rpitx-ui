@@ -7,8 +7,10 @@
 # ----------------------------------------------------------
 # Chirp transmitter (frequency sweep -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pichirp pichirp.cpp)
-target_link_libraries(pichirp
+set(MODULE_NAME pichirp)
+
+add_executable(${MODULE_NAME} pichirp.cpp)
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -17,4 +19,4 @@ target_link_libraries(pichirp
         librpitx::librpitx
 )
 
-install(TARGETS pichirp RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # POCSAG transmitter (pager call -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pipocsag
+set(MODULE_NAME pipocsag)
+
+add_executable(${MODULE_NAME}
     pipocsag.cpp
     pocsag_encoder.cpp
 )
-target_link_libraries(pipocsag
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -20,4 +22,4 @@ target_link_libraries(pipocsag
         librpitx::librpitx
 )
 
-install(TARGETS pipocsag RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

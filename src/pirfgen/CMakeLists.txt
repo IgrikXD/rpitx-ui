@@ -7,7 +7,9 @@
 # ----------------------------------------------------------
 # RFgen transmitter (noise, sweep or multitone signal -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pirfgen
+set(MODULE_NAME pirfgen)
+
+add_executable(${MODULE_NAME}
     generators/multitone_generator.cpp
     generators/noise_generator.cpp
     generators/sawtooth.cpp
@@ -15,7 +17,7 @@ add_executable(pirfgen
     pirfgen.cpp
     rfgen_processor.cpp
 )
-target_link_libraries(pirfgen
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -24,4 +26,4 @@ target_link_libraries(pirfgen
         librpitx::librpitx
 )
 
-install(TARGETS pirfgen RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

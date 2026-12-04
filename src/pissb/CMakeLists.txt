@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # SSB transmitter (audio file -> librpitx iqdmasync)
 # ----------------------------------------------------------
-add_executable(pissb
+set(MODULE_NAME pissb)
+
+add_executable(${MODULE_NAME}
     pissb.cpp
     ssb_processor.cpp
 )
-target_link_libraries(pissb
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils
         rpitx_cli_utils
@@ -22,4 +24,4 @@ target_link_libraries(pissb
         librpitx::librpitx
 )
 
-install(TARGETS pissb RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

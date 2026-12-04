@@ -7,8 +7,10 @@
 # ----------------------------------------------------------
 # IQ transmitter (IQ samples -> librpitx iqdmasync)
 # ----------------------------------------------------------
-add_executable(pisendiq pisendiq.cpp)
-target_link_libraries(pisendiq
+set(MODULE_NAME pisendiq)
+
+add_executable(${MODULE_NAME} pisendiq.cpp)
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils
         rpitx_cli_utils
@@ -18,4 +20,4 @@ target_link_libraries(pisendiq
         librpitx::librpitx
 )
 
-install(TARGETS pisendiq RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

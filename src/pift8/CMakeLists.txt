@@ -7,12 +7,14 @@
 # ----------------------------------------------------------
 # FT8 transmitter (text message -> librpitx iqdmasync)
 # ----------------------------------------------------------
-add_executable(pift8
+set(MODULE_NAME pift8)
+
+add_executable(${MODULE_NAME}
     ft8_encoder.cpp
     ft8_message.cpp
     pift8.cpp
 )
-target_link_libraries(pift8
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -21,4 +23,4 @@ target_link_libraries(pift8
         librpitx::librpitx
 )
 
-install(TARGETS pift8 RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

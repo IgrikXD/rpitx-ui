@@ -7,11 +7,13 @@
 # ----------------------------------------------------------
 # AM transmitter (audio file -> librpitx amdmasync)
 # ----------------------------------------------------------
-add_executable(piam
+set(MODULE_NAME piam)
+
+add_executable(${MODULE_NAME}
     am_processor.cpp
     piam.cpp
 )
-target_link_libraries(piam
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_audio_utils
         rpitx_cli_utils
@@ -22,4 +24,4 @@ target_link_libraries(piam
         librpitx::librpitx
 )
 
-install(TARGETS piam RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)

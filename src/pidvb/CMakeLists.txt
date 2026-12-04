@@ -7,13 +7,15 @@
 # ----------------------------------------------------------
 # DVB transmitter (MPEG transport stream -> librpitx ngfmdmasync)
 # ----------------------------------------------------------
-add_executable(pidvb
+set(MODULE_NAME pidvb)
+
+add_executable(${MODULE_NAME}
     dvbs2_encoder.cpp
     dvbs_encoder.cpp
     pidvb.cpp
     ts_source.cpp
 )
-target_link_libraries(pidvb
+target_link_libraries(${MODULE_NAME}
     PRIVATE
         rpitx_cli_utils
         rpitx_clock_utils
@@ -22,4 +24,4 @@ target_link_libraries(pidvb
         librpitx::librpitx
 )
 
-install(TARGETS pidvb RUNTIME DESTINATION bin)
+install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)
