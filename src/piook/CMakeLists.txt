@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# OOK transmitter (keying sequence -> librpitx ookburst)
+# On-off keying (OOK) sequence via librpitx ookburst
 # ----------------------------------------------------------
 set(MODULE_NAME piook)
 

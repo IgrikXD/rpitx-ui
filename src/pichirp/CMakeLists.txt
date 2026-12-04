@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Chirp transmitter (frequency sweep -> librpitx ngfmdmasync)
+# Moving carrier (chirp) via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pichirp)
 

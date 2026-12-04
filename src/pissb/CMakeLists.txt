@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# SSB transmitter (audio -> librpitx iqdmasync)
+# SSB audio via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pissb)
 

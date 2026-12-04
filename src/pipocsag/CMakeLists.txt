@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# POCSAG transmitter (pager call -> librpitx ngfmdmasync)
+# POCSAG pager call via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pipocsag)
 

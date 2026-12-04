@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# IQ transmitter (IQ samples -> librpitx iqdmasync)
+# Recorded or streamed IQ samples via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pisendiq)
 

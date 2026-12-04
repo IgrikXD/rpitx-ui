@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Morse transmitter (text message -> librpitx ookburst)
+# Morse code (CW) message via librpitx ookburst
 # ----------------------------------------------------------
 set(MODULE_NAME pimorse)
 

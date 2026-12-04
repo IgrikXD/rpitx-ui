@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# RTTY transmitter (text message -> librpitx ngfmdmasync)
+# RTTY text message via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pirtty)
 

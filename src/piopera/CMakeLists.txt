@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Opera transmitter (callsign -> librpitx iqdmasync)
+# Opera callsign beacon via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME piopera)
 

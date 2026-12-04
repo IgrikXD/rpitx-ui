@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Spectrum transmitter (PGM picture -> librpitx iqdmasync)
+# Picture painted on the spectrum via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pispectrumpaint)
 

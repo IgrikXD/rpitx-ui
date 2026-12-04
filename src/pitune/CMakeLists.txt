@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Tune transmitter (unmodulated carrier -> librpitx clkgpio)
+# Unmodulated carrier via librpitx clkgpio
 # ----------------------------------------------------------
 set(MODULE_NAME pitune)
 

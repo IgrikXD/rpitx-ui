@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# RFgen transmitter (generated signal -> librpitx ngfmdmasync)
+# Wideband RF generator signal via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pirfgen)
 

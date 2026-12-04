@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# FSQ transmitter (text message -> librpitx ngfmdmasync)
+# FSQ text message via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pifsq)
 

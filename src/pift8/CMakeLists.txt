@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# FT8 transmitter (text message -> librpitx iqdmasync)
+# FT8 message via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pift8)
 

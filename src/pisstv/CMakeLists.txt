@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# SSTV transmitter (PPM picture -> librpitx ngfmdmasync)
+# SSTV picture via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pisstv)
 

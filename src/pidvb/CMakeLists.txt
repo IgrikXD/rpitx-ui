@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# DVB transmitter (MPEG transport stream -> librpitx ngfmdmasync)
+# DVB-S / DVB-S2 digital television via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pidvb)
 

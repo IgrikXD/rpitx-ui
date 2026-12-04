@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# NFM transmitter (audio -> librpitx ngfmdmasync)
+# NFM audio via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pinfm)
 

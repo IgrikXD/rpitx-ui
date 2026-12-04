@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# WFM + RDS transmitter (audio -> librpitx ngfmdmasync)
+# WFM audio with RDS via librpitx ngfmdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME pifmrds)
 
