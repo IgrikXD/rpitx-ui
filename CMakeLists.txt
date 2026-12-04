@@ -76,3 +76,18 @@ if(ENABLE_TESTING)
 endif()
 
 add_subdirectory(src)
+
+# ----------------------------------------------------------
+# Install shell scripts to /usr/bin
+# ----------------------------------------------------------
+# Main UI entry point (installed as 'rpitx-ui')
+install(PROGRAMS easytest.sh
+    DESTINATION bin
+    RENAME rpitx-ui
+)
+
+# UI-related scripts in the source root
+install(PROGRAMS ft8menu.sh rtlmenu.sh DESTINATION bin)
+
+# Helper scripts in the scripts/ subdirectory
+add_subdirectory(scripts)
