@@ -55,8 +55,8 @@ namespace rpitx::cli::validators {
      *
      * CLI11 reads an integer with a leading 0 as an octal number and one with 0x, 0o or 0b as a hexadecimal,
      * octal or binary one, so "0200" would arrive as 128. Added with transform(), as it rewrites the value, it
-     * runs before the checks of the option, CLI::Range included. Backs --sample-rate, --symbol-rate and
-     * --tone-count.
+     * runs before the checks of the option, CLI::Range included. Backs --offset, --sample-rate, --symbol-rate
+     * and --tone-count.
      */
     extern const CLI::Validator DecimalDigits;
 }  // namespace rpitx::cli::validators
