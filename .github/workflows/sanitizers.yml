@@ -1,0 +1,46 @@
+name: Sanitizers
+
+on:
+  pull_request:
+    branches: [ "**" ]
+    paths:
+      - 'src/**'
+      - 'cmake/**'
+      - '**/CMakeLists.txt'
+      - '.github/workflows/sanitizers.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanitizers:
+    name: Unit tests with ASan and UBSan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcli11-dev libsndfile1-dev libsoxr-dev
+
+      - name: Build with ASan and UBSan
+        run: |
+          cmake -B build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DENABLE_TESTING=ON
+          cmake --build build --parallel "$(nproc)"
+
+      - name: Run unit tests
+        run: |
+          if ! ctest --test-dir build --output-on-failure --parallel "$(nproc)"; then
+            # Sanitizer reports written while GoogleTest captured the output of a test
+            cat /tmp/gtest_captured_stream.* 2>/dev/null
+            exit 1
+          fi
