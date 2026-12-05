@@ -33,9 +33,14 @@ jobs:
         run: |
           cmake -B build \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
             -DENABLE_TESTING=ON
           cmake --build build --parallel "$(nproc)"
 
       - name: Run unit tests
-        run: ctest --test-dir build --output-on-failure --parallel "$(nproc)"
+        run: |
+          if ! ctest --test-dir build --output-on-failure --parallel "$(nproc)"; then
+            # Sanitizer reports written while GoogleTest captured the output of a test
+            cat /tmp/gtest_captured_stream.* 2>/dev/null
+            exit 1
+          fi
