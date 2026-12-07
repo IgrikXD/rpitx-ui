@@ -98,7 +98,7 @@ namespace pitune {
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);
 
             carrier.enableclk(CARRIER_GPIO);
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
             carrier.disableclk(CARRIER_GPIO);

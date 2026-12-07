@@ -82,7 +82,7 @@ protected:
     /**
      * @brief Whether the kernel lets the test process use real-time scheduling.
      */
-    bool realtimePermitted() const {
+    [[nodiscard]] bool realtimePermitted() const {
         return realtimePermitted_;
     }
 

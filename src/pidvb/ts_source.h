@@ -60,7 +60,7 @@ namespace pidvb {
         [[nodiscard]] TsReadStatus read(TsPacket& packet, bool wait = false);
 
         /**
-         * @brief Go back to the first packet of the file.
+         * @brief Go back to the first packet of the file, dropping the part of a packet read so far.
          * @return false when the input is not seekable.
          */
         [[nodiscard]] bool rewind() noexcept;

@@ -77,7 +77,7 @@ namespace pipocsag {
          */
         [[nodiscard]] std::optional<uint32_t> parseAddress(std::string_view text) noexcept {
             uint32_t address{};
-            const auto last{text.data() + text.size()};
+            const auto* const last{text.data() + text.size()};
             if (const auto [ptr, ec]{std::from_chars(text.data(), last, address)}; ec != std::errc{} || ptr != last) {
                 return std::nullopt;
             }

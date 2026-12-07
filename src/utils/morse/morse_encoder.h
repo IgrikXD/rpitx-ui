@@ -116,7 +116,7 @@ namespace rpitx::morse {
      */
     [[nodiscard]] inline std::optional<std::string_view> charToMorse(char ch) {
         const auto upper{static_cast<char>(std::toupper(static_cast<unsigned char>(ch)))};
-        const auto it{std::ranges::lower_bound(MORSE_TABLE, upper, {}, &MorseEntry::ch)};
+        const auto* const it{std::ranges::lower_bound(MORSE_TABLE, upper, {}, &MorseEntry::ch)};
         if (it != MORSE_TABLE.end() && it->ch == upper) {
             return it->dits;
         }

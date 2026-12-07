@@ -76,7 +76,7 @@ namespace rpitx::dsp {
               gate_{config.gate},
               env_{config.initialEnvelope} {
             // Negated comparisons, so that a NaN is rejected as well.
-            if (!(config.maxGain >= 1.0f) || !(config.gate >= 0.0f)) {
+            if (!(config.maxGain >= 1.0F) || !(config.gate >= 0.0F)) {
                 throw std::invalid_argument{
                     "Agc: maxGain must be at least 1 and the gate must not be negative, got maxGain " +
                     std::to_string(config.maxGain) + ", gate " + std::to_string(config.gate)};
@@ -132,7 +132,7 @@ namespace rpitx::dsp {
             if (env_ > ENVELOPE_FLOOR) {
                 return std::min(target_ / env_, maxGain_);
             }
-            return 1.0f;
+            return 1.0F;
         }
 
     private:

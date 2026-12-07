@@ -121,7 +121,7 @@ namespace pirtty {
      */
     [[nodiscard]] inline std::optional<BaudotCharacter> charToBaudot(char ch) {
         const auto upper{static_cast<char>(std::toupper(static_cast<unsigned char>(ch)))};
-        const auto it{std::ranges::lower_bound(BAUDOT_TABLE, upper, {}, &BaudotCharacter::ch)};
+        const auto* const it{std::ranges::lower_bound(BAUDOT_TABLE, upper, {}, &BaudotCharacter::ch)};
         if (it != BAUDOT_TABLE.end() && it->ch == upper) {
             return *it;
         }

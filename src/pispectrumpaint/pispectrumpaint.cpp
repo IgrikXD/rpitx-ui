@@ -100,13 +100,13 @@ namespace pispectrumpaint {
                                      std::span<std::uint8_t> row, std::span<std::complex<float>> rowSamples) {
             // SetIQSamples blocks until the block is in the DMA FIFO (see
             // iqdmasync.cpp upstream), so no manual pacing is needed here.
-            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
+            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
                 if (reader.readRow(row) != rpitx::image::PnmReadStatus::Ok) {
                     // A stop request may have ended a read that waited for its producer.
                     return running.load(std::memory_order_relaxed) == 0;
                 }
                 paintRow(row, bandwidth, rowSamples);
-                for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     dma.SetIQSamples(rowSamples.data() + offset,
                                      std::min(DMA_BLOCK_SAMPLES, rowSamples.size() - offset),
@@ -257,7 +257,7 @@ namespace pispectrumpaint {
             std::vector<std::complex<float>> rowSamples;
             auto status{rpitx::image::PnmReadStatus::Ok};
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 if (status == rpitx::image::PnmReadStatus::End) {
                     if (params.loop == false) {
                         break;
@@ -291,7 +291,7 @@ namespace pispectrumpaint {
                     return 1;
                 }
                 // Stop before the next header: skipping the rest of a picture could block on stdin.
-                if (running.load(std::memory_order_relaxed) == false) {
+                if (running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
                 status = reader->readHeader();

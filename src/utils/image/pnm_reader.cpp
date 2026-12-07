@@ -11,6 +11,7 @@
 
 #include "pnm_reader.h"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <filesystem>
@@ -193,11 +194,9 @@ namespace rpitx::image {
         const int maxValue{header_.maxValue};
         const bool twoBytes{maxValue > ONE_BYTE_MAX_VALUE};
         for (std::size_t i{0}; i < row.size(); ++i) {
-            int value{twoBytes ? (byteValue(rawRow_[2 * i]) << 8) | byteValue(rawRow_[(2 * i) + 1])
-                               : byteValue(rawRow_[i])};
-            if (value > maxValue) {
-                value = maxValue;
-            }
+            const int sample{twoBytes ? (byteValue(rawRow_[2 * i]) << 8) | byteValue(rawRow_[(2 * i) + 1])
+                                      : byteValue(rawRow_[i])};
+            const int value{std::min(sample, maxValue)};
             // Rescale to 8 bits with rounding; the common maxValue 255 maps 1:1.
             row[i] = static_cast<std::uint8_t>(
                 maxValue == ONE_BYTE_MAX_VALUE ? value : ((value * ONE_BYTE_MAX_VALUE) + (maxValue / 2)) / maxValue);

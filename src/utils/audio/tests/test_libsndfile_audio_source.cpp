@@ -86,8 +86,9 @@ namespace {
             throw std::runtime_error{std::string{"writeTempWav: sf_open failed: "} + sf_strerror(nullptr)};
         }
 
-        std::vector<float> samples(static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels));
-        for (std::size_t n{0}; n < static_cast<std::size_t>(frames); ++n) {
+        const auto frameCount{static_cast<std::size_t>(frames)};
+        std::vector<float> samples(frameCount * static_cast<std::size_t>(channels));
+        for (std::size_t n{0}; n < frameCount; ++n) {
             const float sample{static_cast<float>(n) / static_cast<float>(frames) * 0.5F};
             for (int c{0}; c < channels; ++c) {
                 samples[(n * static_cast<std::size_t>(channels)) + static_cast<std::size_t>(c)] = sample;

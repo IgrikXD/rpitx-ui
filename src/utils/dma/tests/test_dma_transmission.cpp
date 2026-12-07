@@ -111,7 +111,7 @@ TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
 
     queueDrainTail(ringSize, CARRIER_OFF_SAMPLE, [&pushes, &allCarrierOff](std::vector<std::complex<float>>& tail) {
         ++pushes;
-        allCarrierOff = allCarrierOff && std::all_of(tail.begin(), tail.end(), [](std::complex<float> sample) {
+        allCarrierOff = allCarrierOff && std::ranges::all_of(tail, [](std::complex<float> sample) {
                             return sample == CARRIER_OFF_SAMPLE;
                         });
     });

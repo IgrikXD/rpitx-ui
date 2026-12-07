@@ -80,7 +80,7 @@ namespace pidvb {
          * @brief Remainders of the bytes 0 - 255, in front of BCH_CHECK_BYTES zero bytes, in the division by the
          *        generator polynomial of the BCH code: the product of BCH_POLYNOMIALS.
          */
-        constexpr std::array<std::array<uint8_t, BCH_CHECK_BYTES>, 256> BCH_REMAINDERS{[]() {
+        constexpr std::array<std::array<uint8_t, BCH_CHECK_BYTES>, 256> BCH_REMAINDERS{[] {
             constexpr std::size_t DEGREE{BCH_CHECK_BYTES * 8};
             // Coefficients of the generator polynomial, that of x^0 first.
             std::array<bool, DEGREE + 1> generator{true};

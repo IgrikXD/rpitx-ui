@@ -78,7 +78,7 @@ private:
      * frequency (a constant deviation is an unwanted static carrier shift),
      * so a gentle HPF is applied before AGC.
      */
-    static constexpr float HPF_CUTOFF{30.0f};
+    static constexpr float HPF_CUTOFF{30.0F};
 
     /**
      * @brief Low-pass cutoff frequency in Hz (voice-NBFM audio bandwidth guard).
@@ -88,7 +88,7 @@ private:
      * widen the occupied RF bandwidth beyond the channel mask and splatter
      * onto adjacent allocations.
      */
-    static constexpr float LPF_CUTOFF{3'000.0f};
+    static constexpr float LPF_CUTOFF{3'000.0F};
 
     /**
      * @brief Order of the cascaded Butterworth low-pass filter.
@@ -128,12 +128,12 @@ private:
      * +20 dB.
      */
     static constexpr rpitx::dsp::AgcConfig NFM_AGC_CONFIG{
-        .target          = 0.8f,
-        .attack          = 0.003f,
-        .decay           = 0.0001f,
-        .initialEnvelope = 0.8f,
-        .maxGain         = 10.0f,
-        .gate            = 0.003f,
+        .target          = 0.8F,
+        .attack          = 0.003F,
+        .decay           = 0.0001F,
+        .initialEnvelope = 0.8F,
+        .maxGain         = 10.0F,
+        .gate            = 0.003F,
     };
 
     rpitx::dsp::Biquad hpf_;  ///< DC block.

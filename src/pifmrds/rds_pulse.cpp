@@ -24,6 +24,7 @@
 
 #include "rds_pulse.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -641,9 +642,7 @@ float rdsBiphasePulseOverlapPeak() {
                 const std::size_t sampleIndex{offsetInBit + (pulseIndex * RDS_SAMPLES_PER_BIT)};
                 constructiveSum += std::abs(kRdsBiphasePulse[sampleIndex]);
             }
-            if (constructiveSum > worstCasePeak) {
-                worstCasePeak = constructiveSum;
-            }
+            worstCasePeak = std::max(worstCasePeak, constructiveSum);
         }
         return worstCasePeak;
     }()};

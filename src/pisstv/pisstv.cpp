@@ -249,11 +249,11 @@ namespace pisstv {
             std::vector<std::uint8_t> rows(rowSize * static_cast<std::size_t>(rowsPerSequence(mode)));
 
             // Queue the tones in the DMA engine block by block, until a stop is requested, and empty the list.
-            const auto transmit{[&dma, &sampler, &stepFeedback, &tones, &samples]() {
+            const auto transmit{[&dma, &sampler, &stepFeedback, &tones, &samples] {
                 samples.clear();
                 sampler.append(tones, samples);
                 tones.clear();
-                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     const auto block{
                         std::span{samples}.subspan(offset, std::min(DMA_BLOCK_SAMPLES, samples.size() - offset))};
@@ -264,11 +264,11 @@ namespace pisstv {
                 }
             }};
 
-            while (status == rpitx::image::PnmReadStatus::Ok && running.load(std::memory_order_relaxed)) {
+            while (status == rpitx::image::PnmReadStatus::Ok && running.load(std::memory_order_relaxed) != 0) {
                 appendCalibrationHeader(mode, tones);
                 transmit();
 
-                while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
+                while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
                     if (readSequenceRows(*reader, rows, rowSize) != rpitx::image::PnmReadStatus::Ok) {
                         // A stop request may have ended a read that waited for its producer.
                         if (running.load(std::memory_order_relaxed) == 0) {

@@ -100,7 +100,7 @@ namespace pidvb {
     /**
      * @brief Packet without content, which fills the stream where the input has none: PID 8191 and stuffing bytes.
      */
-    inline constexpr TsPacket NULL_PACKET{[]() {
+    inline constexpr TsPacket NULL_PACKET{[] {
         TsPacket packet{};
         packet.fill(0xFF);
         packet[0] = TS_SYNC_BYTE;

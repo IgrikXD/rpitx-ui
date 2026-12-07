@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace rpitx::audio {
     namespace {
@@ -37,20 +38,14 @@ namespace rpitx::audio {
             // ceiled is bounded below by 1 (positive inputs) and above by the
             // chosen size_t domain - on 32-bit platforms size_t is narrower than
             // long long, so the upper guard is not vacuous.
-            if (ceiled < 1LL || static_cast<unsigned long long>(ceiled) > std::numeric_limits<std::size_t>::max()) {
+            if (ceiled < 1LL || std::cmp_greater(ceiled, std::numeric_limits<std::size_t>::max())) {
                 throw std::invalid_argument{"AudioRateConverter input frame count overflows std::size_t"};
             }
             return static_cast<std::size_t>(ceiled);
         }
     }  // namespace
 
-    AudioRateConverter::AudioRateConverter(int sourceRateHz, int targetRateHz, std::size_t targetOutputFrames)
-        : outputFrames_{0},
-          sourceRate_{0},
-          targetRate_{0},
-          maxInputFrames_{0},
-          inputAccumulator_{0},
-          pendingReadPos_{0} {
+    AudioRateConverter::AudioRateConverter(int sourceRateHz, int targetRateHz, std::size_t targetOutputFrames) {
         if (sourceRateHz < 1 || targetRateHz < 1 || targetOutputFrames == 0) {
             throw std::invalid_argument{"Invalid AudioRateConverter parameters"};
         }
@@ -73,8 +68,7 @@ namespace rpitx::audio {
         // call is guaranteed to consume every input frame (idone == ilen)
         // instead of stalling at the output cap.
         const long long maxStagingLL{ceilDiv(static_cast<long long>(maxInputFrames_) * targetRateHz, sourceRateHz)};
-        if (maxStagingLL < 1LL ||
-            static_cast<unsigned long long>(maxStagingLL) > std::numeric_limits<std::size_t>::max()) {
+        if (maxStagingLL < 1LL || std::cmp_greater(maxStagingLL, std::numeric_limits<std::size_t>::max())) {
             throw std::invalid_argument{"AudioRateConverter staging size overflows std::size_t"};
         }
         stagingBuffer_.assign(static_cast<std::size_t>(maxStagingLL) + STAGING_HEADROOM_SAMPLES, 0.0F);
@@ -144,7 +138,7 @@ namespace rpitx::audio {
             // Passthrough: no Bresenham state, no soxr state - input and output
             // spans have identical size by ctor invariant; std::copy is the
             // canonical zero-overhead memcpy here.
-            std::copy(in.begin(), in.end(), out.begin());
+            std::ranges::copy(in, out.begin());
             return AudioRateConverterStatus::Ok;
         }
 

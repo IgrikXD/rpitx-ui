@@ -111,7 +111,7 @@ TEST(HilbertTest, QChannelImpulseResponseIsAntisymmetric) {
     EXPECT_FLOAT_EQ(qResponse[kTaps / 2], 0.0F);
     EXPECT_GT(qResponse[kTaps / 2 + 1], 0.0F);
 
-    EXPECT_TRUE(std::any_of(qResponse.cbegin(), qResponse.cend(), [](float qSample) { return qSample != 0.0F; }));
+    EXPECT_TRUE(std::ranges::any_of(qResponse, [](float qSample) { return qSample != 0.0F; }));
 }
 
 /**

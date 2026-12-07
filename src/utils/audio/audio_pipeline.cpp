@@ -220,7 +220,7 @@ namespace rpitx::audio {
                                             ")"};
             }
             if (channels == 1) {
-                std::copy(interleaved.begin(), interleaved.end(), mono.begin());
+                std::ranges::copy(interleaved, mono.begin());
                 return;
             }
 
@@ -359,9 +359,7 @@ namespace rpitx::audio {
                 return AudioPipelineStatus::Error;
             }
             const std::size_t produced_n{produced.value()};
-            if (produced_n > producedAnyChannel) {
-                producedAnyChannel = produced_n;
-            }
+            producedAnyChannel = std::max(producedAnyChannel, produced_n);
             if (produced_n < outputFrames_) {
                 std::fill(channel.begin() + static_cast<std::ptrdiff_t>(produced_n), channel.end(), 0.0F);
             }

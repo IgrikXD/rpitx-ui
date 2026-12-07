@@ -63,7 +63,7 @@ namespace pisstv {
     struct SstvParameters {
         uint64_t transmissionFrequency{0};
         const SstvMode* mode{&SSTV_MODES.front()};  ///< Default to Martin M1, the mode of the upstream binary.
-        std::string imagePath{""};
+        std::string imagePath;
         bool useStdin{false};
         bool loop{false};
     };

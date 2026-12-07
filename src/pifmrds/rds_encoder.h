@@ -94,7 +94,7 @@ public:
      * expected to override them with setPi() / setPs() / setRt() before
      * the first nextGroupBits() call.
      */
-    RdsEncoder() : pi_{0x0000}, ta_{false} {
+    RdsEncoder() {
         ps_.fill(' ');
         rt_.fill(' ');
     }
@@ -233,8 +233,8 @@ private:
      */
     static constexpr std::array<uint16_t, RDS_BLOCKS_PER_GROUP> OFFSET_WORDS{0x0FC, 0x198, 0x168, 0x1B4};
 
-    uint16_t pi_;                       ///< PI code (block 1).
-    bool ta_;                           ///< Traffic-announcement flag.
+    uint16_t pi_{0x0000};               ///< PI code (block 1).
+    bool ta_{false};                    ///< Traffic-announcement flag.
     std::array<char, PS_LENGTH> ps_{};  ///< 8-char PS, space-padded.
     std::array<char, RT_LENGTH> rt_{};  ///< 64-char RT, space-padded.
 

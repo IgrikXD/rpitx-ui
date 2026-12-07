@@ -145,11 +145,11 @@ namespace rpitx::audio {
         [[nodiscard]] std::optional<std::size_t> drain(std::span<float> out);
 
     private:
-        std::size_t outputFrames_;
-        int sourceRate_;
-        int targetRate_;
-        std::size_t maxInputFrames_;
-        long long inputAccumulator_;  ///< Bresenham state in [0, targetRate).
+        std::size_t outputFrames_{0};
+        int sourceRate_{0};
+        int targetRate_{0};
+        std::size_t maxInputFrames_{0};
+        long long inputAccumulator_{0};  ///< Bresenham state in [0, targetRate).
 
         std::optional<SoxrResampler> resampler_;  ///< nullopt = passthrough.
 
@@ -173,6 +173,6 @@ namespace rpitx::audio {
          * is dropped before the next samples are appended.
          */
         std::vector<float> pendingOutput_;
-        std::size_t pendingReadPos_;
+        std::size_t pendingReadPos_{0};
     };
 }  // namespace rpitx::audio

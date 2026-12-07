@@ -210,7 +210,7 @@ namespace pirfgen {
             // pacing is needed here.
             std::vector<float> sampleBuf(DMA_BLOCK_SAMPLES);
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 for (auto& sample: sampleBuf) {
                     sample = rfgen.nextSample();
                 }

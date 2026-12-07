@@ -156,7 +156,7 @@ namespace pichirp {
             std::vector<float> sampleBuf(DMA_BLOCK_SAMPLES);
             int count{0};
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 for (auto& sample: sampleBuf) {
                     sample = static_cast<float>(deviation * std::sin(phaseStep * count));
                     if (++count >= params.periodSamples) {

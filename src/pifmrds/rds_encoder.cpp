@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <ctime>
 
 namespace {
@@ -307,13 +308,7 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     // The magnitude field is only 5 bits wide (max 31 half-hours), so we clamp
     // and mask to keep stray bits out of the minute-of-hour field above.
     const int offset{localUtcOffsetHalfHours(utc.now)};
-    int offsetMagnitude{offset};
-    if (offsetMagnitude < 0) {
-        offsetMagnitude = -offsetMagnitude;
-    }
-    if (offsetMagnitude > CT_LOCAL_OFFSET_MAGNITUDE_MASK) {
-        offsetMagnitude = CT_LOCAL_OFFSET_MAGNITUDE_MASK;
-    }
+    const int offsetMagnitude{std::min(std::abs(offset), CT_LOCAL_OFFSET_MAGNITUDE_MASK)};
     blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] |
                                             static_cast<uint16_t>(offsetMagnitude & CT_LOCAL_OFFSET_MAGNITUDE_MASK));
     if (offset < 0) {

@@ -308,7 +308,7 @@ namespace pifoxhunt {
 
             // Queue samples in the DMA engine block by block, until a stop is requested.
             const auto send{[&dma](std::vector<std::complex<float>>& samples) {
-                for (std::size_t first{0}; first < samples.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t first{0}; first < samples.size() && running.load(std::memory_order_relaxed) != 0;
                      first += DMA_BLOCK_SAMPLES) {
                     // SetIQSamples blocks until the block is in the DMA FIFO (see
                     // iqdmasync.cpp upstream), so no manual pacing is needed here.
@@ -319,7 +319,7 @@ namespace pifoxhunt {
             std::vector<std::complex<float>> idleBlock(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
 
             // Send the code over and over: continuously, or while it and the identification fit into the period.
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 bool lastCode{false};
                 if (scheduled) {
                     const auto now{std::chrono::system_clock::now()};

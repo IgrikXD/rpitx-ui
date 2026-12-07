@@ -34,12 +34,12 @@ namespace rpitx::dsp {
          * @return Filled RbjParams.
          */
         [[nodiscard]] RbjParams rbjParams(float cutoffHz, float sampleRate, float q) noexcept {
-            const float w0{2.0f * std::numbers::pi_v<float> * cutoffHz / sampleRate};
-            const float alpha{std::sin(w0) / (2.0f * q)};
+            const float w0{2.0F * std::numbers::pi_v<float> * cutoffHz / sampleRate};
+            const float alpha{std::sin(w0) / (2.0F * q)};
             return {
                 .cosW0 = std::cos(w0),
                 .alpha = alpha,
-                .a0    = 1.0f + alpha,
+                .a0    = 1.0F + alpha,
             };
         }
 
@@ -47,27 +47,27 @@ namespace rpitx::dsp {
 
     Biquad Biquad::highPass(float cutoffHz, float sampleRate, float q) noexcept {
         const auto [cosW0, alpha, a0]{rbjParams(cutoffHz, sampleRate, q)};
-        const float onePlusCosOverA0{(1.0f + cosW0) / a0};
+        const float onePlusCosOverA0{(1.0F + cosW0) / a0};
 
         return Biquad{
-            onePlusCosOverA0 / 2.0f,
+            onePlusCosOverA0 / 2.0F,
             -onePlusCosOverA0,
-            onePlusCosOverA0 / 2.0f,
-            -2.0f * cosW0 / a0,
-            (1.0f - alpha) / a0,
+            onePlusCosOverA0 / 2.0F,
+            -2.0F * cosW0 / a0,
+            (1.0F - alpha) / a0,
         };
     }
 
     Biquad Biquad::lowPass(float cutoffHz, float sampleRate, float q) noexcept {
         const auto [cosW0, alpha, a0]{rbjParams(cutoffHz, sampleRate, q)};
-        const float oneMinusCosOverA0{(1.0f - cosW0) / a0};
+        const float oneMinusCosOverA0{(1.0F - cosW0) / a0};
 
         return Biquad{
-            oneMinusCosOverA0 / 2.0f,
+            oneMinusCosOverA0 / 2.0F,
             oneMinusCosOverA0,
-            oneMinusCosOverA0 / 2.0f,
-            -2.0f * cosW0 / a0,
-            (1.0f - alpha) / a0,
+            oneMinusCosOverA0 / 2.0F,
+            -2.0F * cosW0 / a0,
+            (1.0F - alpha) / a0,
         };
     }
 
@@ -81,16 +81,16 @@ namespace rpitx::dsp {
         // pre-warp factor; no further frequency warping is applied because
         // broadcast pre-emphasis is specified by time constant rather than by
         // a precise corner frequency.
-        const float k{2.0f * sampleRate};
+        const float k{2.0F * sampleRate};
         const float tauP{tauSeconds / boost};
-        const float a0{1.0f + (k * tauP)};
+        const float a0{1.0F + (k * tauP)};
 
         return Biquad{
-            (1.0f + (k * tauSeconds)) / a0,
-            (1.0f - (k * tauSeconds)) / a0,
-            0.0f,
-            (1.0f - (k * tauP)) / a0,
-            0.0f,
+            (1.0F + (k * tauSeconds)) / a0,
+            (1.0F - (k * tauSeconds)) / a0,
+            0.0F,
+            (1.0F - (k * tauP)) / a0,
+            0.0F,
         };
     }
 }  // namespace rpitx::dsp

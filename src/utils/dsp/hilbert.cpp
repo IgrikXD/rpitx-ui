@@ -36,9 +36,9 @@ namespace rpitx::dsp {
     Hilbert::Hilbert(int taps)
         : taps_{validateTaps(taps)},
           delay_{(taps_ - 1) / 2},
-          coeffs_(taps_, 0.0f),
-          hilbertLine_(taps_, 0.0f),
-          delayLine_(taps_, 0.0f) {
+          coeffs_(taps_, 0.0F),
+          hilbertLine_(taps_, 0.0F),
+          delayLine_(taps_, 0.0F) {
         // Hilbert FIR coefficients with Blackman window. Even-indexed taps
         // (relative to the centre) are zero by definition of the ideal Hilbert
         // response, leaving only odd-indexed taps to carry the 2/(pi*k) kernel.
@@ -52,9 +52,9 @@ namespace rpitx::dsp {
                 continue;
             }
 
-            const float w{0.42f - (0.5f * std::cos(2.0f * pi * static_cast<float>(n) / denom)) +
-                          (0.08f * std::cos(4.0f * pi * static_cast<float>(n) / denom))};
-            coeffs_[n] = (2.0f / (pi * static_cast<float>(k))) * w;
+            const float w{0.42F - (0.5F * std::cos(2.0F * pi * static_cast<float>(n) / denom)) +
+                          (0.08F * std::cos(4.0F * pi * static_cast<float>(n) / denom))};
+            coeffs_[n] = (2.0F / (pi * static_cast<float>(k))) * w;
         }
     }
 
@@ -63,7 +63,7 @@ namespace rpitx::dsp {
         delayLine_[pos_]   = in;
 
         // FIR convolution for the Q channel (Hilbert-transformed).
-        float qAcc{0.0f};
+        float qAcc{0.0F};
         int idx{pos_};
         for (int i{0}; i < taps_; ++i) {
             qAcc += coeffs_[i] * hilbertLine_[idx];

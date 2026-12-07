@@ -165,7 +165,7 @@ namespace piam {
             // for the AM envelope in place before handing the block to DMA.
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(outputBuf)};
                 // A stop request may have ended a read that waited for its producer.
                 if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {

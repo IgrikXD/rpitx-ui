@@ -178,9 +178,10 @@ namespace pift8 {
         [[nodiscard]] std::string slotSeconds(const TimeSlot& slot) {
             std::string seconds;
             for (int period{slot.phase}; period < PERIODS_PER_MINUTE; period += slot.interval) {
-                const bool last{period + slot.interval >= PERIODS_PER_MINUTE};
-                seconds += (seconds.empty() ? "" : (last ? " and " : ", ")) +
-                           std::to_string(period * static_cast<int>(PERIOD.count()));
+                if (seconds.empty() == false) {
+                    seconds += period + slot.interval >= PERIODS_PER_MINUTE ? " and " : ", ";
+                }
+                seconds += std::to_string(period * static_cast<int>(PERIOD.count()));
             }
             return seconds + " s";
         }

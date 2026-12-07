@@ -68,9 +68,14 @@ namespace rpitx::clock {
      */
     template <typename Clock>
     [[nodiscard]] double carrierStepHz(const Clock& clock) noexcept {
-        // PLL multiplier per Hz of the carrier, in units of 1 / XOSC_FREQUENCY.
-        const double multiplierScale{clock.PllFixDivider == 1 ? (clock.pi_is_2711 ? 2.0 : 0.5)
-                                                              : clock.PllFixDivider * (clock.pi_is_2711 ? 2.0 : 1.0)};
+        // PLL multiplier per Hz of the carrier, in units of 1 / XOSC_FREQUENCY: the divider, twice that on
+        // BCM2711; on the earlier SoCs a divider of 1 takes half the carrier.
+        double multiplierScale{static_cast<double>(clock.PllFixDivider)};
+        if (clock.pi_is_2711) {
+            multiplierScale *= 2.0;
+        } else if (clock.PllFixDivider == 1) {
+            multiplierScale = 0.5;
+        }
         return static_cast<double>(clock.XOSC_FREQUENCY) / (multiplierScale * PLL_FRACTION_UNITS);
     }
 

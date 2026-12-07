@@ -15,7 +15,7 @@
 
 Sawtooth::Sawtooth(float amplitude, int samplesPerCycle)
     : amplitude_{amplitude},
-      step_{2.0f * amplitude / static_cast<float>(std::max(1, samplesPerCycle))},
+      step_{2.0F * amplitude / static_cast<float>(std::max(1, samplesPerCycle))},
       pos_{-amplitude} {
 }
 
@@ -23,7 +23,7 @@ float Sawtooth::nextSample() {
     const float out{pos_};
     pos_ += step_;
     if (pos_ >= amplitude_) {
-        pos_ -= 2.0f * amplitude_;
+        pos_ -= 2.0F * amplitude_;
     }
     return out;
 }

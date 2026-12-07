@@ -344,7 +344,7 @@ namespace piook {
             if (running.load(std::memory_order_relaxed) != 0) {
                 burst.start();
             }
-            while (burst.isrunning() && running.load(std::memory_order_relaxed)) {
+            while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
             // A stop request ends the chain where it is: the carrier GPIO may be keyed there.

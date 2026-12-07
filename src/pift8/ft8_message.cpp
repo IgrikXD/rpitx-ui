@@ -223,6 +223,17 @@ namespace pift8 {
                       "free text must be packed as WSJT-X 2.6.1 (ft8code) packs it");
 
         /**
+         * @brief Position of the call area digit of a callsign of at least three characters: the third character,
+         *        else the second one, 0 for none.
+         */
+        [[nodiscard]] std::size_t callAreaPosition(std::string_view base) noexcept {
+            if (isDigit(base[2])) {
+                return 2U;
+            }
+            return isDigit(base[1]) ? 1U : 0U;
+        }
+
+        /**
          * @brief Base callsign of word: word itself when it is a standard callsign, the longer part beside its
          *        slash when it is a compound callsign of up to 11 characters.
          *
@@ -244,8 +255,8 @@ namespace pift8 {
                 base.find('/') != std::string_view::npos || (isLetter(base[0]) || isLetter(base[1])) == false) {
                 return std::nullopt;
             }
-            // The call area digit is the third character, else the second one; one to three letters follow it.
-            const std::size_t area{isDigit(base[2]) ? 2U : (isDigit(base[1]) ? 1U : 0U)};
+            // One to three letters follow the call area digit.
+            const std::size_t area{callAreaPosition(base)};
             const std::string_view suffix{base.substr(area + 1)};
             if (area == 0 || suffix.empty() || suffix.size() > 3 || std::ranges::all_of(suffix, isLetter) == false) {
                 return std::nullopt;
@@ -597,9 +608,14 @@ namespace pift8 {
             writer.put(NONSTANDARD_I3, 3);
 
             const std::string hashedText{"<" + std::string{hashed} + ">"};
-            std::string received{cq          ? "CQ " + std::string{full}
-                                 : fullFirst ? std::string{full} + " " + hashedText
-                                             : hashedText + " " + std::string{full}};
+            std::string received;
+            if (cq) {
+                received = "CQ " + std::string{full};
+            } else if (fullFirst) {
+                received = std::string{full} + " " + hashedText;
+            } else {
+                received = hashedText + " " + std::string{full};
+            }
             if (ending != 0) {
                 received += " " + words[2];
             }

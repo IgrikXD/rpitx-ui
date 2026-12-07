@@ -26,8 +26,8 @@ namespace rpitx::cli {
         // in a locale-independent, allocation-free way. The full input must
         // be consumed; trailing garbage is rejected.
         double value{};
-        const auto first{text.data()};
-        const auto last{first + text.size()};
+        const auto* const first{text.data()};
+        const auto* const last{first + text.size()};
         if (const auto [ptr, ec]{std::from_chars(first, last, value)}; ec != std::errc{} || ptr != last) {
             return std::nullopt;
         }

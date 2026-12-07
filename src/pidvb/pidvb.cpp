@@ -256,7 +256,7 @@ namespace pidvb {
                 deviations.clear();
                 modulator.modulate(symbols, deviations);
                 const std::size_t blockSize{fifoSize / DMA_FIFO_BLOCKS};
-                for (std::size_t offset{0}; offset < deviations.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < deviations.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += blockSize) {
                     // SetFrequencySamples blocks until the block is in the DMA FIFO (see
                     // ngfmdmasync.cpp upstream), so no manual pacing is needed here.
@@ -269,13 +269,14 @@ namespace pidvb {
             const auto transmitNullPackets{[&](double symbolCount) {
                 const double packetSymbols{8.0 * TS_PACKET_SIZE / encoder->bitsPerSymbol()};
                 const auto packets{static_cast<std::size_t>(std::ceil(symbolCount / packetSymbols))};
-                for (std::size_t packet{0}; packet < packets && running.load(std::memory_order_relaxed); ++packet) {
+                for (std::size_t packet{0}; packet < packets && running.load(std::memory_order_relaxed) != 0;
+                     ++packet) {
                     transmit(NULL_PACKET);
                 }
             }};
 
             transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 if (status == TsReadStatus::End && params.loop && source->rewind()) {
                     status = source->read(packet);
                 }

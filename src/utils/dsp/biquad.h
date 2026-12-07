@@ -38,7 +38,7 @@ namespace rpitx::dsp {
          * when constructing custom-Q cascades (e.g. "my section 1 Q vs. the
          * nominal Butterworth Q") without hard-coding 0.7071 at the call site.
          */
-        static constexpr float BUTTERWORTH_Q{1.0f / std::numbers::sqrt2_v<float>};
+        static constexpr float BUTTERWORTH_Q{1.0F / std::numbers::sqrt2_v<float>};
 
         /**
          * @brief Create a high-pass biquad section.
@@ -93,7 +93,7 @@ namespace rpitx::dsp {
          * @param boost      Linear high-frequency plateau gain; must be > 1.
          * @return Configured pre-emphasis Biquad instance.
          */
-        [[nodiscard]] static Biquad preEmphasis(float tauSeconds, float sampleRate, float boost = 16.0f) noexcept;
+        [[nodiscard]] static Biquad preEmphasis(float tauSeconds, float sampleRate, float boost = 16.0F) noexcept;
 
         /**
          * @brief Process a single input sample through the filter.
