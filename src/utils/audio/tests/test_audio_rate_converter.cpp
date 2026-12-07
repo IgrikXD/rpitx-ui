@@ -421,8 +421,9 @@ TEST_P(AudioRateConverterContinuityTest, ReturnsEverySampleOnceAndInOrder) {
         if (drainedFrames.value() == 0) {
             break;
         }
-        convertedSignal.insert(
-            convertedSignal.end(), outputSamples.begin(), outputSamples.begin() + drainedFrames.value());
+        convertedSignal.insert(convertedSignal.end(),
+                               outputSamples.begin(),
+                               outputSamples.begin() + static_cast<std::ptrdiff_t>(drainedFrames.value()));
     }
 
     const double expectedFrames{static_cast<double>(consumedFrames) * testCase.targetRateHz / testCase.sourceRateHz};

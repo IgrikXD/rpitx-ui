@@ -52,8 +52,9 @@ namespace rpitx::dsp {
                 continue;
             }
 
-            const float w{0.42f - 0.5f * std::cos(2.0f * pi * n / denom) + 0.08f * std::cos(4.0f * pi * n / denom)};
-            coeffs_[n] = (2.0f / (pi * k)) * w;
+            const float w{0.42f - 0.5f * std::cos(2.0f * pi * static_cast<float>(n) / denom) +
+                          0.08f * std::cos(4.0f * pi * static_cast<float>(n) / denom)};
+            coeffs_[n] = (2.0f / (pi * static_cast<float>(k))) * w;
         }
     }
 

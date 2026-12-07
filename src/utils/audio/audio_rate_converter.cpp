@@ -101,7 +101,7 @@ namespace rpitx::audio {
         {
             const std::size_t available{pendingOutput_.size() - pendingReadPos_};
             const std::size_t take{std::min(available, out.size())};
-            std::copy_n(pendingOutput_.begin() + pendingReadPos_, take, out.begin());
+            std::copy_n(pendingOutput_.begin() + static_cast<std::ptrdiff_t>(pendingReadPos_), take, out.begin());
             pendingReadPos_ += take;
             outIdx += take;
             if (pendingReadPos_ >= pendingOutput_.size()) {
@@ -177,10 +177,13 @@ namespace rpitx::audio {
         // the queue already handed out is dropped first, so the queue stays as
         // short as the backlog.
         if (pendingReadPos_ > 0) {
-            pendingOutput_.erase(pendingOutput_.begin(), pendingOutput_.begin() + pendingReadPos_);
+            pendingOutput_.erase(pendingOutput_.begin(),
+                                 pendingOutput_.begin() + static_cast<std::ptrdiff_t>(pendingReadPos_));
             pendingReadPos_ = 0;
         }
-        pendingOutput_.insert(pendingOutput_.end(), stagingBuffer_.begin(), stagingBuffer_.begin() + produced);
+        pendingOutput_.insert(pendingOutput_.end(),
+                              stagingBuffer_.begin(),
+                              stagingBuffer_.begin() + static_cast<std::ptrdiff_t>(produced));
 
         // 3. Hand out a block only when the queue fills it completely. soxr
         // delivers its output in bursts; padding a short block with silence

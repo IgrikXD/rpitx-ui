@@ -3,6 +3,10 @@ Checks:
   - clang-analyzer-*
   - cppcoreguidelines-owning-memory
   - cppcoreguidelines-pro-type-*
+  - cppcoreguidelines-slicing
+  - cppcoreguidelines-virtual-class-destructor
+  - misc-redundant-expression
+  - misc-throw-by-value-catch-by-reference
   - misc-unused-*
   - modernize-*
   - performance-*
@@ -15,6 +19,7 @@ Checks:
   - -modernize-use-designated-initializers # Table rows are initialized by position
   - -modernize-use-trailing-return-type # Leading return types are the project style
   - -performance-avoid-endl # Every printed line is flushed on purpose
+  - -performance-enum-size # Enumerations are not stored in bulk
   - -readability-identifier-length # Short conventional names (i, q, n, ch, os)
   - -readability-magic-numbers # Signal-processing constants
   - -readability-math-missing-parentheses # Operator precedence is not parenthesized
@@ -22,23 +27,20 @@ Checks:
   - -readability-trailing-comma # Trailing commas are left to clang-format
 
 WarningsAsErrors:
-  - bugprone-*
-  - clang-analyzer-*
-  - cppcoreguidelines-owning-memory
-  - cppcoreguidelines-pro-type-*
-  - misc-unused-*
-  - performance-*
+  - '*' # Every enabled check fails the analysis, except:
+  - -clang-diagnostic-* # Compiler warnings stay warnings, as in the build
+  - -modernize-* # Recommendations
+  - -readability-* # Recommendations
   - -bugprone-float-loop-counter # Loops over floating-point durations
   - -bugprone-implicit-widening-of-multiplication-result # Products of small bounded integers
   - -bugprone-incorrect-roundings # Rounding of positive values in constant expressions
   - -bugprone-misplaced-widening-cast # Products of small bounded integers
   - -bugprone-throwing-static-initialization # Validators and constants built before main
+  - -clang-analyzer-security.FloatLoopCounter # Loops over floating-point durations
   - -cppcoreguidelines-pro-type-reinterpret-cast # Byte-wise stream input and output
-  - -performance-enum-size # Enumerations are not stored in bulk
 
 CheckOptions:
   bugprone-exception-escape.CheckMain: false # main returns run(), whose try block encloses the transmission
-  bugprone-narrowing-conversions.WarnOnEquivalentBitWidth: false # Iterator offsets and sample indices
   bugprone-suspicious-stringview-data-usage.AllowedCallees: '::std::from_chars' # Takes the end of the range
   bugprone-unchecked-optional-access.IgnoreValueCalls: true # value() checks the optional itself
   performance-move-const-arg.CheckTriviallyCopyableMove: false # Parameters taken by value are moved
