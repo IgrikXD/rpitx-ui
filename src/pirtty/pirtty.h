@@ -84,6 +84,7 @@ namespace pirtty {
      * @brief Number of samples of one bit of mode, rounded to a whole sample (22 ms at 45.45 baud).
      */
     [[nodiscard]] constexpr std::size_t samplesPerBit(const RttyMode& mode) noexcept {
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): the baud rate is positive, std::lround is not constexpr
         return static_cast<std::size_t>(SAMPLE_RATE / mode.baudRate + 0.5);
     }
 

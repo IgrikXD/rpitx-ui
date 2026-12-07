@@ -124,8 +124,8 @@ namespace pidvb {
             constexpr uint32_t PACED_BY_FIFO{BCM2708_DMA_D_DREQ | BCM2708_DMA_PER_MAP(DREQ_PCM_TX)};
             for (uint32_t sample{0}; sample < dma.buffersize; ++sample) {
                 // Control blocks of a sample: the write of the PLL fraction and the word for the pacing FIFO.
-                dma.cbarray[2 * sample].info |= PACED_BY_FIFO;
-                dma.cbarray[2 * sample + 1].info &= ~PACED_BY_FIFO;
+                dma.cbarray[2 * std::size_t{sample}].info |= PACED_BY_FIFO;
+                dma.cbarray[2 * std::size_t{sample} + 1].info &= ~PACED_BY_FIFO;
             }
         }
     }  // namespace
@@ -269,7 +269,7 @@ namespace pidvb {
             const auto transmitNullPackets{[&](double symbolCount) {
                 const double packetSymbols{8.0 * TS_PACKET_SIZE / encoder->bitsPerSymbol()};
                 for (double sent{0.0}; sent < symbolCount && running.load(std::memory_order_relaxed);
-                     sent += packetSymbols) {
+                     sent += packetSymbols) {  // NOLINT(bugprone-float-loop-counter): the fill is approximate
                     transmit(NULL_PACKET);
                 }
             }};

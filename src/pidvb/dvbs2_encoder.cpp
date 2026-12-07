@@ -142,7 +142,7 @@ namespace pidvb {
                     const std::size_t position{index - START_OF_FRAME_BITS};
                     bit = (code >> (31 - position / 2)) ^ static_cast<uint32_t>(MODCOD_SCRAMBLING >> (63 - position));
                 }
-                header[index] = static_cast<uint8_t>(index % 2 + 2 * (bit & 1U));
+                header[index] = static_cast<uint8_t>(index % 2 + std::size_t{2} * (bit & 1U));
             }
             return header;
         }

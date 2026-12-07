@@ -329,8 +329,8 @@ void RdsEncoder::fillPsGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks)
     }
     blocks[BLOCK_C] = AF_NO_LIST;
     // Two consecutive PS chars per segment, MSB byte first.
-    const auto hi{static_cast<uint8_t>(ps_[static_cast<std::size_t>(psSegment_ * 2)])};
-    const auto lo{static_cast<uint8_t>(ps_[static_cast<std::size_t>(psSegment_ * 2 + 1)])};
+    const auto hi{static_cast<uint8_t>(ps_[static_cast<std::size_t>(psSegment_) * 2])};
+    const auto lo{static_cast<uint8_t>(ps_[static_cast<std::size_t>(psSegment_) * 2 + 1])};
     blocks[BLOCK_D] = packUint16BigEndian(hi, lo);
 
     psSegment_ = (psSegment_ + 1) % PS_SEGMENTS;
@@ -339,10 +339,10 @@ void RdsEncoder::fillPsGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks)
 void RdsEncoder::fillRtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
     blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_2A_TYPE_VERSION | TP_BIT | rtSegment_);
     // Four consecutive RT chars per segment.
-    const auto c0{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_ * 4 + 0)])};
-    const auto c1{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_ * 4 + 1)])};
-    const auto c2{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_ * 4 + 2)])};
-    const auto c3{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_ * 4 + 3)])};
+    const auto c0{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_) * 4 + 0])};
+    const auto c1{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_) * 4 + 1])};
+    const auto c2{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_) * 4 + 2])};
+    const auto c3{static_cast<uint8_t>(rt_[static_cast<std::size_t>(rtSegment_) * 4 + 3])};
     blocks[BLOCK_C] = packUint16BigEndian(c0, c1);
     blocks[BLOCK_D] = packUint16BigEndian(c2, c3);
 

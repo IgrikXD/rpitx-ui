@@ -13,7 +13,9 @@ Checks:
   - readability-*
   - -bugprone-easily-swappable-parameters # Parameters of one type are told apart by their names
   - -bugprone-signed-bitwise # C++20 defines bitwise operations on signed integers
+  - -bugprone-throwing-static-initialization # Objects built before main can only fail to allocate
   - -clang-analyzer-optin.performance.Padding # Structures are not stored in bulk
+  - -cppcoreguidelines-pro-type-reinterpret-cast # Byte-wise stream input and output through char*
   - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
   - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
   - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX
@@ -32,13 +34,6 @@ WarningsAsErrors:
   - -clang-diagnostic-* # Compiler warnings stay warnings, as in the build
   - -modernize-* # Recommendations
   - -readability-* # Recommendations
-  - -bugprone-float-loop-counter # Loops over floating-point durations
-  - -bugprone-implicit-widening-of-multiplication-result # Products of small bounded integers
-  - -bugprone-incorrect-roundings # Rounding of positive values in constant expressions
-  - -bugprone-misplaced-widening-cast # Products of small bounded integers
-  - -bugprone-throwing-static-initialization # Validators and constants built before main
-  - -clang-analyzer-security.FloatLoopCounter # Loops over floating-point durations
-  - -cppcoreguidelines-pro-type-reinterpret-cast # Byte-wise stream input and output
 
 CheckOptions:
   bugprone-exception-escape.CheckMain: false # main returns run(), whose try block encloses the transmission
