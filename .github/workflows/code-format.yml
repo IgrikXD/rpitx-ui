@@ -4,11 +4,10 @@ on:
   pull_request:
     branches: [ "**" ]
     paths:
-      - 'src/**/*.hpp'
       - 'src/**/*.cpp'
-      - 'src/**/*.c'
       - 'src/**/*.h'
       - '.clang-format'
+      - '.github/workflows/code-format.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
