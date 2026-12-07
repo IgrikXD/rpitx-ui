@@ -34,7 +34,7 @@ namespace rpitx::image {
     /**
      * @brief Binary netpbm image type a PnmReader accepts.
      */
-    enum class PnmFormat {
+    enum class PnmFormat : uint8_t {
         Graymap,  ///< PGM (P5): one gray sample per pixel.
         Pixmap,   ///< PPM (P6): red, green and blue samples per pixel.
     };
@@ -51,7 +51,7 @@ namespace rpitx::image {
     /**
      * @brief Outcome of one PnmReader step.
      */
-    enum class PnmReadStatus {
+    enum class PnmReadStatus : uint8_t {
         Ok,     ///< The requested header or row was read.
         End,    ///< Clean end of the stream between two images.
         Error,  ///< Malformed header, truncated raster, or I/O failure (see PnmReader::lastError()).

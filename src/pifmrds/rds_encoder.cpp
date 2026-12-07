@@ -26,7 +26,7 @@ namespace {
     /**
      * @brief RDS group block indexes.
      */
-    enum RdsBlock : std::size_t {
+    enum RdsBlock : uint8_t {
         BLOCK_A = 0,
         BLOCK_B = 1,
         BLOCK_C = 2,

@@ -280,7 +280,7 @@ namespace {
     /**
      * @brief Kind of directory entry a path of a RegularFile case names.
      */
-    enum class EntryKind {
+    enum class EntryKind : uint8_t {
         RegularFile,
         Missing,
         Fifo,

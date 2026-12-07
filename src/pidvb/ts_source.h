@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -22,7 +23,7 @@ namespace pidvb {
     /**
      * @brief Outcome of TsSource::read().
      */
-    enum class TsReadStatus {
+    enum class TsReadStatus : uint8_t {
         Packet,   ///< A packet was read.
         Pending,  ///< The producer of stdin has not delivered a whole packet yet.
         End,      ///< The input has ended.

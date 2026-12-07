@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace rpitx::cli {
     /**
      * @brief Outcome of command-line argument parsing for migrated rpitx-ui tools.
@@ -19,7 +21,7 @@ namespace rpitx::cli {
      * request so that the caller can exit with a proper status code (0 for
      * Help, non-zero for Error) without extra sentinels.
      */
-    enum class ParseResult {
+    enum class ParseResult : uint8_t {
         Ok,     ///< Options successfully populated.
         Error,  ///< Invalid arguments; caller should exit with non-zero code.
         Help,   ///< User requested help (--help); caller should exit cleanly.

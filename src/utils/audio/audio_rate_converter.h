@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -22,7 +23,7 @@ namespace rpitx::audio {
     /**
      * @brief Outcome of feeding one input block to an AudioRateConverter.
      */
-    enum class AudioRateConverterStatus {
+    enum class AudioRateConverterStatus : uint8_t {
         Ok,          ///< A full output block was written.
         NeedsInput,  ///< The input was consumed; the output block needs a further input block.
         Error,       ///< Invalid buffer geometry or a libsoxr processing error.

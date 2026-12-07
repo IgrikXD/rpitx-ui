@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -23,7 +24,7 @@ namespace rpitx::audio {
     /**
      * @brief Result of pulling one audio block through a shared pipeline stage.
      */
-    enum class AudioPipelineStatus {
+    enum class AudioPipelineStatus : uint8_t {
         Ok,     ///< A full output block is available.
         End,    ///< Clean end-of-stream before any new samples were read.
         Error,  ///< I/O, rewind, or format-contract failure.
@@ -55,7 +56,7 @@ namespace rpitx::audio {
     /**
      * @brief Channel-adaptation mode for AudioPipeline.
      */
-    enum class AudioChannelMode {
+    enum class AudioChannelMode : uint8_t {
         Preserve,  ///< Keep source channels and resample each independently.
         Mono,      ///< Downmix all source channels to one mono channel.
     };
