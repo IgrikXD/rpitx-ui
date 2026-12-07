@@ -1,4 +1,4 @@
-name: Sanitizers
+name: Unit tests
 
 on:
   pull_request:
@@ -7,7 +7,7 @@ on:
       - 'src/**'
       - 'cmake/**'
       - '**/CMakeLists.txt'
-      - '.github/workflows/sanitizers.yml'
+      - '.github/workflows/unit-tests.yml'
   workflow_dispatch:
 
 concurrency:
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sanitizers:
+  unit-tests:
     name: Unit tests with ASan and UBSan
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
