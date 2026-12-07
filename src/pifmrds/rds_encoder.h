@@ -94,6 +94,7 @@ public:
      * expected to override them with setPi() / setPs() / setRt() before
      * the first nextGroupBits() call.
      */
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): ps_ and rt_ are filled in the body
     RdsEncoder() : pi_{0x0000}, ta_{false} {
         ps_.fill(' ');
         rt_.fill(' ');

@@ -205,7 +205,7 @@ TEST(PnmReaderTest, ReadsTwoBytesForEachSampleOfSixteenBitPixmap) {
 TEST(PnmReaderTest, SkipsCommentsAndWhitespaceInHeader) {
     std::string pgm{"P5\n# created by a test\n\t2 # width\r\n1\n255# maxval\n"};
     pgm.append({'\x7F', '\x80'});
-    pgm += "\n";
+    pgm += '\n';
     const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
 
     ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);

@@ -160,7 +160,7 @@ namespace {
     /**
      * @brief Current UTC minute decomposed for CT group encoding.
      */
-    struct UtcMinuteTime {
+    struct UtcMinuteTime {  // NOLINT(cppcoreguidelines-pro-type-member-init): built with every field set
         std::chrono::system_clock::time_point now;
         std::chrono::sys_time<std::chrono::minutes> minutePoint;
         std::chrono::sys_days day;

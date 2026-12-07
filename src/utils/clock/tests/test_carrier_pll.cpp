@@ -148,7 +148,7 @@ TEST_P(PllDividerChoiceTest, PassesThePllFrequencyAndTheGuardBand) {
 
     try {
         choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
-    } catch (const std::runtime_error&) {
+    } catch (const std::runtime_error&) {  // NOLINT(bugprone-empty-catch): only the arguments are checked here
     }
 
     if (testCase.frequency > MAX_CARRIER_FREQUENCY_HZ) {

@@ -51,6 +51,7 @@ namespace rpitx::audio {
          * @brief SF_INFO to open an input with: empty for libsndfile to fill from the header, the stated
          *        format for raw samples.
          */
+        // NOLINTNEXTLINE(bugprone-exception-escape): value() follows the std::nullopt check
         [[nodiscard]] SF_INFO openInfo(const std::optional<RawAudioFormat>& rawFormat) noexcept {
             SF_INFO info{};
             if (rawFormat != std::nullopt) {
@@ -249,7 +250,7 @@ namespace rpitx::audio {
 
         auto source{
             std::make_unique<LibsndfileAudioSource>(handle.get(), info, info.seekable != 0, formatDescription(info))};
-        handle.release();
+        handle.release();  // NOLINT(bugprone-unused-return-value): the source owns the handle now
         return source;
     }
 
@@ -273,7 +274,7 @@ namespace rpitx::audio {
         // wired up at the shell.
         auto source{
             std::make_unique<LibsndfileAudioSource>(handle.get(), info, false, "stdin / " + formatDescription(info))};
-        handle.release();
+        handle.release();  // NOLINT(bugprone-unused-return-value): the source owns the handle now
         return source;
     }
 
