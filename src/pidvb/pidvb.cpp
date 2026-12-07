@@ -265,11 +265,11 @@ namespace pidvb {
                 }
             }};
 
-            // Fill a number of symbols with null packets, until a stop is requested.
+            // Fill at least a number of symbols with whole null packets, until a stop is requested.
             const auto transmitNullPackets{[&](double symbolCount) {
                 const double packetSymbols{8.0 * TS_PACKET_SIZE / encoder->bitsPerSymbol()};
-                for (double sent{0.0}; sent < symbolCount && running.load(std::memory_order_relaxed);
-                     sent += packetSymbols) {  // NOLINT(bugprone-float-loop-counter): the fill is approximate
+                const auto packets{static_cast<std::size_t>(std::ceil(symbolCount / packetSymbols))};
+                for (std::size_t packet{0}; packet < packets && running.load(std::memory_order_relaxed); ++packet) {
                     transmit(NULL_PACKET);
                 }
             }};
