@@ -123,12 +123,12 @@ namespace pifoxhunt {
      * @brief Transmitters of the classic competition of the IARU ARDF rules: the finish beacon and transmitters 1 - 5.
      */
     inline constexpr std::array<FoxTransmitter, 6> FOX_TRANSMITTERS{{
-        {"MO", 0},
-        {"MOE", 1},
-        {"MOI", 2},
-        {"MOS", 3},
-        {"MOH", 4},
-        {"MO5", 5},
+        {.code = "MO", .minute = 0},
+        {.code = "MOE", .minute = 1},
+        {.code = "MOI", .minute = 2},
+        {.code = "MOS", .minute = 3},
+        {.code = "MOH", .minute = 4},
+        {.code = "MO5", .minute = 5},
     }};
 
     /**
@@ -146,8 +146,8 @@ namespace pifoxhunt {
      *        the 144 MHz band at 14 mA and 2 mA: a modulation depth of about 77 % at 144 MHz.
      */
     inline constexpr std::array<EmissionMode, 2> EMISSION_MODES{{
-        {"A1A", 8, 8},
-        {"A2A", 7, 1},
+        {.name = "A1A", .firstHalfLevel = 8, .secondHalfLevel = 8},
+        {.name = "A2A", .firstHalfLevel = 7, .secondHalfLevel = 1},
     }};
 
     /**

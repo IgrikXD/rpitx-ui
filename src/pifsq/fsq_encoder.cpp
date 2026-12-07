@@ -48,10 +48,10 @@ namespace pifsq {
          */
         // clang-format off
         constexpr std::array<VaricodeRow, 4> VARICODE_ROWS{{
-            {NO_SECOND_SYMBOL, " abcdefghijklmnopqrstuvwxyz."},
-            {29,               "@ABCDEFGHIJKLMNOPQRSTUVWXYZ,?"},
-            {30,               "~1234567890!\"#$%&'()*+-/:;<>"},
-            {31,               "=[\\]^_{|}`"},
+            {.second = NO_SECOND_SYMBOL, .characters = " abcdefghijklmnopqrstuvwxyz."},
+            {.second = 29,               .characters = "@ABCDEFGHIJKLMNOPQRSTUVWXYZ,?"},
+            {.second = 30,               .characters = "~1234567890!\"#$%&'()*+-/:;<>"},
+            {.second = 31,               .characters = "=[\\]^_{|}`"},
         }};
         // clang-format on
 
@@ -68,7 +68,7 @@ namespace pifsq {
         /**
          * @brief Symbols of the backspace, the marker that ends a directed sentence.
          */
-        constexpr Varicode BACKSPACE{27, 31};
+        constexpr Varicode BACKSPACE{.first = 27, .second = 31};
 
         /**
          * @brief Generator polynomial of the checksum of a callsign, x^8 + x^2 + x + 1, without its highest term.
@@ -87,7 +87,7 @@ namespace pifsq {
         [[nodiscard]] constexpr std::optional<Varicode> varicode(char ch) noexcept {
             for (const VaricodeRow& row: VARICODE_ROWS) {
                 if (const auto first{row.characters.find(ch)}; first != std::string_view::npos) {
-                    return Varicode{static_cast<uint8_t>(first), row.second};
+                    return Varicode{.first = static_cast<uint8_t>(first), .second = row.second};
                 }
             }
             return std::nullopt;

@@ -117,11 +117,11 @@ namespace pisendiq {
      * @brief IQ formats: a sound file whose header states its format, or raw interleaved I / Q samples.
      */
     inline constexpr std::array<IqFormat, 5> IQ_FORMATS{{
-        {"wav", std::nullopt, 0.0F},
-        {"u8", rpitx::audio::RawSampleFormat::Unsigned8, UNSIGNED_ZERO_OFFSET},
-        {"s16", rpitx::audio::RawSampleFormat::Signed16, 0.0F},
-        {"f32", rpitx::audio::RawSampleFormat::Float32, 0.0F},
-        {"f64", rpitx::audio::RawSampleFormat::Float64, 0.0F},
+        {.name = "wav", .rawSampleFormat = std::nullopt, .zeroOffset = 0.0F},
+        {.name = "u8", .rawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8, .zeroOffset = UNSIGNED_ZERO_OFFSET},
+        {.name = "s16", .rawSampleFormat = rpitx::audio::RawSampleFormat::Signed16, .zeroOffset = 0.0F},
+        {.name = "f32", .rawSampleFormat = rpitx::audio::RawSampleFormat::Float32, .zeroOffset = 0.0F},
+        {.name = "f64", .rawSampleFormat = rpitx::audio::RawSampleFormat::Float64, .zeroOffset = 0.0F},
     }};
 
     /**

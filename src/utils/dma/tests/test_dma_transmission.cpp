@@ -50,11 +50,11 @@ namespace {
      */
     std::vector<DrainTailTestCase> makeDrainTailTestCases() {
         return {
-            DrainTailTestCase{"Ring1024", 1024},
-            DrainTailTestCase{"Ring2048", 2048},
-            DrainTailTestCase{"Ring4096", 4096},
-            DrainTailTestCase{"Ring8192", 8192},
-            DrainTailTestCase{"Ring16384", 16384},
+            DrainTailTestCase{.name = "Ring1024", .fifoSize = 1024},
+            DrainTailTestCase{.name = "Ring2048", .fifoSize = 2048},
+            DrainTailTestCase{.name = "Ring4096", .fifoSize = 4096},
+            DrainTailTestCase{.name = "Ring8192", .fifoSize = 8192},
+            DrainTailTestCase{.name = "Ring16384", .fifoSize = 16384},
         };
     }
 }  // namespace
@@ -150,9 +150,9 @@ namespace {
      */
     std::vector<RingFillTestCase> makeRingFillTestCases() {
         return {
-            RingFillTestCase{"FmEngine", 8192, 1},
-            RingFillTestCase{"AmEngine", 8192, 2},
-            RingFillTestCase{"IqEngine", 1024, 3},
+            RingFillTestCase{.name = "FmEngine", .buffersize = 8192, .registerbysample = 1},
+            RingFillTestCase{.name = "AmEngine", .buffersize = 8192, .registerbysample = 2},
+            RingFillTestCase{.name = "IqEngine", .buffersize = 1024, .registerbysample = 3},
         };
     }
 
@@ -220,11 +220,11 @@ namespace {
      */
     std::vector<LeadTestCase> makeLeadTestCases() {
         return {
-            LeadTestCase{"Opera", 1'000, 1024, 68},
-            LeadTestCase{"Audio", 48'000, 8192, 256},
-            LeadTestCase{"Chirp", 200'000, 4096, 864},
-            LeadTestCase{"SpectrumPaintMaximum", 250'000, 4096, 1024},
-            LeadTestCase{"RfGenerator", 500'000, 4096, 1024},
+            LeadTestCase{.name = "Opera", .sampleRate = 1'000, .fifoSize = 1024, .expectedLead = 68},
+            LeadTestCase{.name = "Audio", .sampleRate = 48'000, .fifoSize = 8192, .expectedLead = 256},
+            LeadTestCase{.name = "Chirp", .sampleRate = 200'000, .fifoSize = 4096, .expectedLead = 864},
+            LeadTestCase{.name = "SpectrumPaintMaximum", .sampleRate = 250'000, .fifoSize = 4096, .expectedLead = 1024},
+            LeadTestCase{.name = "RfGenerator", .sampleRate = 500'000, .fifoSize = 4096, .expectedLead = 1024},
         };
     }
 }  // namespace

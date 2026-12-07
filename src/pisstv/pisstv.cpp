@@ -253,7 +253,7 @@ namespace pisstv {
                 }
 
                 // The carrier is unmodulated between two pictures, also while the next one is awaited.
-                tones.push_back({IDLE_DEVIATION_HZ, PICTURE_GAP_MS});
+                tones.push_back({.frequency = IDLE_DEVIATION_HZ, .durationMs = PICTURE_GAP_MS});
                 transmit();
 
                 // Stop before the next header: reading it could block on stdin.

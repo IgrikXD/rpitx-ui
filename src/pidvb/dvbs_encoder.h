@@ -39,11 +39,11 @@ namespace pidvb {
      * @brief Code rates of DVB-S.
      */
     inline constexpr std::array<DvbsCodeRate, 5> DVBS_CODE_RATES{{
-        {"1/2", "1", "1"},
-        {"2/3", "10", "11"},
-        {"3/4", "101", "110"},
-        {"5/6", "10101", "11010"},
-        {"7/8", "1000101", "1111010"},
+        {.name = "1/2", .patternX = "1", .patternY = "1"},
+        {.name = "2/3", .patternX = "10", .patternY = "11"},
+        {.name = "3/4", .patternX = "101", .patternY = "110"},
+        {.name = "5/6", .patternX = "10101", .patternY = "11010"},
+        {.name = "7/8", .patternX = "1000101", .patternY = "1111010"},
     }};
 
     /**

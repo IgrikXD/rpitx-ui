@@ -206,8 +206,8 @@ namespace {
      */
     std::vector<OpenFormatTestCase> makeOpenFormatTestCases() {
         return {
-            OpenFormatTestCase{"MonoBroadcast", 1, kBroadcastRateHz},
-            OpenFormatTestCase{"StereoCd", 2, kCdAudioRateHz},
+            OpenFormatTestCase{.name = "MonoBroadcast", .channels = 1, .sampleRateHz = kBroadcastRateHz},
+            OpenFormatTestCase{.name = "StereoCd", .channels = 2, .sampleRateHz = kCdAudioRateHz},
         };
     }
 }  // namespace
@@ -400,10 +400,10 @@ namespace {
      */
     std::vector<RawFormatTestCase> makeRawFormatTestCases() {
         return {
-            RawFormatTestCase{"Unsigned8", RawSampleFormat::Unsigned8},
-            RawFormatTestCase{"Signed16", RawSampleFormat::Signed16},
-            RawFormatTestCase{"Float32", RawSampleFormat::Float32},
-            RawFormatTestCase{"Float64", RawSampleFormat::Float64},
+            RawFormatTestCase{.name = "Unsigned8", .sampleFormat = RawSampleFormat::Unsigned8},
+            RawFormatTestCase{.name = "Signed16", .sampleFormat = RawSampleFormat::Signed16},
+            RawFormatTestCase{.name = "Float32", .sampleFormat = RawSampleFormat::Float32},
+            RawFormatTestCase{.name = "Float64", .sampleFormat = RawSampleFormat::Float64},
         };
     }
 }  // namespace

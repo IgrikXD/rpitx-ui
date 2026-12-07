@@ -110,26 +110,26 @@ namespace pisstv {
      * @brief Martin: sync pulse at the line break, then green, blue and red.
      */
     inline constexpr std::array<LineSegment, 8> MARTIN_SEQUENCE{{
-        Tone{SYNC_HZ, 4.862},
-        Tone{BLACK_HZ, 0.572},
+        Tone{.frequency = SYNC_HZ, .durationMs = 4.862},
+        Tone{.frequency = BLACK_HZ, .durationMs = 0.572},
         Scan{.component = Component::Green},
-        Tone{BLACK_HZ, 0.572},
+        Tone{.frequency = BLACK_HZ, .durationMs = 0.572},
         Scan{.component = Component::Blue},
-        Tone{BLACK_HZ, 0.572},
+        Tone{.frequency = BLACK_HZ, .durationMs = 0.572},
         Scan{.component = Component::Red},
-        Tone{BLACK_HZ, 0.572},
+        Tone{.frequency = BLACK_HZ, .durationMs = 0.572},
     }};
 
     /**
      * @brief Scottie: green and blue, then the sync pulse in front of red.
      */
     inline constexpr std::array<LineSegment, 7> SCOTTIE_SEQUENCE{{
-        Tone{BLACK_HZ, 1.5},
+        Tone{.frequency = BLACK_HZ, .durationMs = 1.5},
         Scan{.component = Component::Green},
-        Tone{BLACK_HZ, 1.5},
+        Tone{.frequency = BLACK_HZ, .durationMs = 1.5},
         Scan{.component = Component::Blue},
-        Tone{SYNC_HZ, 9.0},
-        Tone{BLACK_HZ, 1.5},
+        Tone{.frequency = SYNC_HZ, .durationMs = 9.0},
+        Tone{.frequency = BLACK_HZ, .durationMs = 1.5},
         Scan{.component = Component::Red},
     }};
 
@@ -137,17 +137,17 @@ namespace pisstv {
      * @brief Robot 36: two lines, R-Y of both rows behind the first luma scan and B-Y behind the second.
      */
     inline constexpr std::array<LineSegment, 12> ROBOT_36_SEQUENCE{{
-        Tone{SYNC_HZ, 9.0},
-        Tone{BLACK_HZ, 3.0},
+        Tone{.frequency = SYNC_HZ, .durationMs = 9.0},
+        Tone{.frequency = BLACK_HZ, .durationMs = 3.0},
         Scan{.component = Component::Luma},
-        Tone{BLACK_HZ, 4.5},
-        Tone{CHROMA_PORCH_HZ, 1.5},
+        Tone{.frequency = BLACK_HZ, .durationMs = 4.5},
+        Tone{.frequency = CHROMA_PORCH_HZ, .durationMs = 1.5},
         Scan{.component = Component::ChromaRed, .rowCount = 2, .timeShare = 0.5},
-        Tone{SYNC_HZ, 9.0},
-        Tone{BLACK_HZ, 3.0},
+        Tone{.frequency = SYNC_HZ, .durationMs = 9.0},
+        Tone{.frequency = BLACK_HZ, .durationMs = 3.0},
         Scan{.component = Component::Luma, .firstRow = 1},
-        Tone{WHITE_HZ, 4.5},
-        Tone{CHROMA_PORCH_HZ, 1.5},
+        Tone{.frequency = WHITE_HZ, .durationMs = 4.5},
+        Tone{.frequency = CHROMA_PORCH_HZ, .durationMs = 1.5},
         Scan{.component = Component::ChromaBlue, .rowCount = 2, .timeShare = 0.5},
     }};
 
@@ -155,14 +155,14 @@ namespace pisstv {
      * @brief Robot 72: luma, R-Y and B-Y of every row.
      */
     inline constexpr std::array<LineSegment, 9> ROBOT_72_SEQUENCE{{
-        Tone{SYNC_HZ, 9.0},
-        Tone{BLACK_HZ, 3.0},
+        Tone{.frequency = SYNC_HZ, .durationMs = 9.0},
+        Tone{.frequency = BLACK_HZ, .durationMs = 3.0},
         Scan{.component = Component::Luma},
-        Tone{BLACK_HZ, 4.5},
-        Tone{CHROMA_PORCH_HZ, 1.5},
+        Tone{.frequency = BLACK_HZ, .durationMs = 4.5},
+        Tone{.frequency = CHROMA_PORCH_HZ, .durationMs = 1.5},
         Scan{.component = Component::ChromaRed, .timeShare = 0.5},
-        Tone{WHITE_HZ, 4.5},
-        Tone{CHROMA_PORCH_HZ, 1.5},
+        Tone{.frequency = WHITE_HZ, .durationMs = 4.5},
+        Tone{.frequency = CHROMA_PORCH_HZ, .durationMs = 1.5},
         Scan{.component = Component::ChromaBlue, .timeShare = 0.5},
     }};
 
@@ -170,8 +170,8 @@ namespace pisstv {
      * @brief PD: luma of the first row, R-Y and B-Y of both rows, luma of the second row.
      */
     inline constexpr std::array<LineSegment, 6> PD_SEQUENCE{{
-        Tone{SYNC_HZ, 20.0},
-        Tone{BLACK_HZ, 2.08},
+        Tone{.frequency = SYNC_HZ, .durationMs = 20.0},
+        Tone{.frequency = BLACK_HZ, .durationMs = 2.08},
         Scan{.component = Component::Luma},
         Scan{.component = Component::ChromaRed, .rowCount = 2},
         Scan{.component = Component::ChromaBlue, .rowCount = 2},
@@ -183,16 +183,24 @@ namespace pisstv {
      */
     // clang-format off
     inline constexpr std::array<SstvMode, 9> SSTV_MODES{{
-        // name         VIS  width  height  scan ms  start sync ms  sequence
-        {"martin-m1",   44,  320,   256,    146.432, 0.0,           MARTIN_SEQUENCE},
-        {"martin-m2",   40,  320,   256,    73.216,  0.0,           MARTIN_SEQUENCE},
-        {"scottie-s1",  60,  320,   256,    138.240, 9.0,           SCOTTIE_SEQUENCE},
-        {"scottie-s2",  56,  320,   256,    88.064,  9.0,           SCOTTIE_SEQUENCE},
-        {"robot-36",    8,   320,   240,    88.0,    0.0,           ROBOT_36_SEQUENCE},
-        {"robot-72",    12,  320,   240,    138.0,   0.0,           ROBOT_72_SEQUENCE},
-        {"pd-90",       99,  320,   256,    170.240, 0.0,           PD_SEQUENCE},
-        {"pd-120",      95,  640,   496,    121.600, 0.0,           PD_SEQUENCE},
-        {"pd-180",      96,  640,   496,    183.040, 0.0,           PD_SEQUENCE},
+        {.name = "martin-m1",  .visCode = 44, .width = 320, .height = 256, .scanTimeMs = 146.432, .startSyncMs = 0.0,
+         .sequence = MARTIN_SEQUENCE},
+        {.name = "martin-m2",  .visCode = 40, .width = 320, .height = 256, .scanTimeMs = 73.216,  .startSyncMs = 0.0,
+         .sequence = MARTIN_SEQUENCE},
+        {.name = "scottie-s1", .visCode = 60, .width = 320, .height = 256, .scanTimeMs = 138.240, .startSyncMs = 9.0,
+         .sequence = SCOTTIE_SEQUENCE},
+        {.name = "scottie-s2", .visCode = 56, .width = 320, .height = 256, .scanTimeMs = 88.064,  .startSyncMs = 9.0,
+         .sequence = SCOTTIE_SEQUENCE},
+        {.name = "robot-36",   .visCode = 8,  .width = 320, .height = 240, .scanTimeMs = 88.0,    .startSyncMs = 0.0,
+         .sequence = ROBOT_36_SEQUENCE},
+        {.name = "robot-72",   .visCode = 12, .width = 320, .height = 240, .scanTimeMs = 138.0,   .startSyncMs = 0.0,
+         .sequence = ROBOT_72_SEQUENCE},
+        {.name = "pd-90",      .visCode = 99, .width = 320, .height = 256, .scanTimeMs = 170.240, .startSyncMs = 0.0,
+         .sequence = PD_SEQUENCE},
+        {.name = "pd-120",     .visCode = 95, .width = 640, .height = 496, .scanTimeMs = 121.600, .startSyncMs = 0.0,
+         .sequence = PD_SEQUENCE},
+        {.name = "pd-180",     .visCode = 96, .width = 640, .height = 496, .scanTimeMs = 183.040, .startSyncMs = 0.0,
+         .sequence = PD_SEQUENCE},
     }};
     // clang-format on
 

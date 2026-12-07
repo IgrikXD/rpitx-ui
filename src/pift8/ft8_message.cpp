@@ -296,13 +296,13 @@ namespace pift8 {
          */
         [[nodiscard]] CallsignField packCallsign(std::string_view word) {
             if (word == "DE") {
-                return {DE_TOKEN, "DE"};
+                return {.value = DE_TOKEN, .printed = "DE"};
             }
             if (word == "QRZ") {
-                return {QRZ_TOKEN, "QRZ"};
+                return {.value = QRZ_TOKEN, .printed = "QRZ"};
             }
             if (word == "CQ") {
-                return {CQ_TOKEN, "CQ"};
+                return {.value = CQ_TOKEN, .printed = "CQ"};
             }
             if (word.starts_with("CQ_")) {
                 const std::string_view modifier{word.substr(3)};
@@ -310,7 +310,7 @@ namespace pift8 {
                 if (modifier.size() == 3 && std::ranges::all_of(modifier, isDigit)) {
                     uint32_t number{0};
                     std::from_chars(modifier.data(), modifier.data() + modifier.size(), number);
-                    return {CQ_NUMBER_TOKEN + number, printed};
+                    return {.value = CQ_NUMBER_TOKEN + number, .printed = printed};
                 }
                 if (modifier.empty() == false && modifier.size() <= 4 && std::ranges::all_of(modifier, isLetter)) {
                     // The modifier is right-aligned in four characters.
@@ -321,12 +321,12 @@ namespace pift8 {
                         letters = letters * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
                                   static_cast<uint32_t>(SUFFIX_CHARACTERS.find(ch));
                     }
-                    return {CQ_LETTERS_TOKEN + letters, printed};
+                    return {.value = CQ_LETTERS_TOKEN + letters, .printed = printed};
                 }
-                return {TOKEN_COUNT, ""};
+                return {.value = TOKEN_COUNT, .printed = ""};
             }
             if (const auto callsign{hashedCallsign(word)}) {
-                return {TOKEN_COUNT + hashCode(*callsign, 22), std::string{word}};
+                return {.value = TOKEN_COUNT + hashCode(*callsign, 22), .printed = std::string{word}};
             }
             // Six positions with the call area digit in the third one: a single-character prefix moves right.
             const std::string field{std::string{isDigit(word[2]) ? "" : " "} + std::string{word} + "      "};
@@ -338,7 +338,7 @@ namespace pift8 {
                 value = value * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
                         static_cast<uint32_t>(SUFFIX_CHARACTERS.find(field[i]));
             }
-            return {TOKEN_COUNT + HASH22_COUNT + value, std::string{word}};
+            return {.value = TOKEN_COUNT + HASH22_COUNT + value, .printed = std::string{word}};
         }
 
         /**
@@ -468,7 +468,7 @@ namespace pift8 {
             if (firstField.printed.empty() || (cq && (roger || entry >= RRR_ENTRY)) || received.starts_with("CQ <")) {
                 received.clear();
             }
-            return PackedMessage{writer.payload(), MessageType::Standard, received};
+            return PackedMessage{.payload = writer.payload(), .type = MessageType::Standard, .received = received};
         }
 
         /**
@@ -544,7 +544,7 @@ namespace pift8 {
             if (ending != 0) {
                 received += " " + words[2];
             }
-            return PackedMessage{writer.payload(), MessageType::Nonstandard, received};
+            return PackedMessage{.payload = writer.payload(), .type = MessageType::Nonstandard, .received = received};
         }
 
         /**
@@ -566,7 +566,8 @@ namespace pift8 {
             // Receivers print the digits without leading zeros.
             const std::size_t firstDigit{word.find_first_not_of('0')};
             const std::string received{firstDigit == std::string_view::npos ? "" : word.substr(firstDigit)};
-            return PackedMessage{type0Payload(number, TELEMETRY_N3), MessageType::Telemetry, received};
+            return PackedMessage{
+                .payload = type0Payload(number, TELEMETRY_N3), .type = MessageType::Telemetry, .received = received};
         }
 
         /**
@@ -580,7 +581,8 @@ namespace pift8 {
             const std::size_t first{received.find_first_not_of(' ')};
             received =
                 first == std::string::npos ? "" : received.substr(first, received.find_last_not_of(' ') - first + 1);
-            return PackedMessage{freeTextPayload(message), MessageType::FreeText, received};
+            return PackedMessage{
+                .payload = freeTextPayload(message), .type = MessageType::FreeText, .received = received};
         }
 
         /**

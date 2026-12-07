@@ -216,10 +216,12 @@ namespace {
      */
     std::vector<CtorRateRejectionTestCase> makeCtorRateRejectionTestCases() {
         return {
-            CtorRateRejectionTestCase{"SourceRateZero", 0, kBroadcastRateHz},
-            CtorRateRejectionTestCase{"SourceRateNegative", -1, kBroadcastRateHz},
-            CtorRateRejectionTestCase{"TargetRateZero", kBroadcastRateHz, 0},
-            CtorRateRejectionTestCase{"TargetRateNegative", kBroadcastRateHz, -1},
+            CtorRateRejectionTestCase{.name = "SourceRateZero", .sourceRateHz = 0, .targetRateHz = kBroadcastRateHz},
+            CtorRateRejectionTestCase{
+                .name = "SourceRateNegative", .sourceRateHz = -1, .targetRateHz = kBroadcastRateHz},
+            CtorRateRejectionTestCase{.name = "TargetRateZero", .sourceRateHz = kBroadcastRateHz, .targetRateHz = 0},
+            CtorRateRejectionTestCase{
+                .name = "TargetRateNegative", .sourceRateHz = kBroadcastRateHz, .targetRateHz = -1},
         };
     }
 }  // namespace
@@ -265,10 +267,13 @@ namespace {
      */
     std::vector<CtorRatePairTestCase> makeCtorRatePairTestCases() {
         return {
-            CtorRatePairTestCase{"Upsample", kCdAudioRateHz, kBroadcastRateHz},
-            CtorRatePairTestCase{"Downsample", kBroadcastRateHz, kCdAudioRateHz},
-            CtorRatePairTestCase{"Identity", kBroadcastRateHz, kBroadcastRateHz},
-            CtorRatePairTestCase{"ExtremeUpsample", kNarrowRateHz, kVeryWideRateHz},
+            CtorRatePairTestCase{.name = "Upsample", .sourceRateHz = kCdAudioRateHz, .targetRateHz = kBroadcastRateHz},
+            CtorRatePairTestCase{
+                .name = "Downsample", .sourceRateHz = kBroadcastRateHz, .targetRateHz = kCdAudioRateHz},
+            CtorRatePairTestCase{
+                .name = "Identity", .sourceRateHz = kBroadcastRateHz, .targetRateHz = kBroadcastRateHz},
+            CtorRatePairTestCase{
+                .name = "ExtremeUpsample", .sourceRateHz = kNarrowRateHz, .targetRateHz = kVeryWideRateHz},
         };
     }
 }  // namespace
@@ -329,10 +334,10 @@ namespace {
      */
     std::vector<CtorQualityTestCase> makeCtorQualityTestCases() {
         return {
-            CtorQualityTestCase{"Quick", SoxrResampler::Quality::Quick},
-            CtorQualityTestCase{"Low", SoxrResampler::Quality::Low},
-            CtorQualityTestCase{"High", SoxrResampler::Quality::High},
-            CtorQualityTestCase{"VeryHigh", SoxrResampler::Quality::VeryHigh},
+            CtorQualityTestCase{.name = "Quick", .quality = SoxrResampler::Quality::Quick},
+            CtorQualityTestCase{.name = "Low", .quality = SoxrResampler::Quality::Low},
+            CtorQualityTestCase{.name = "High", .quality = SoxrResampler::Quality::High},
+            CtorQualityTestCase{.name = "VeryHigh", .quality = SoxrResampler::Quality::VeryHigh},
         };
     }
 }  // namespace

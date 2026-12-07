@@ -49,7 +49,7 @@ namespace piook {
             if (symbol != '0' && symbol != '1') {
                 return std::nullopt;
             }
-            sequence.push_back({symbol == '1', symbolTime});
+            sequence.push_back({.carrierOn = symbol == '1', .duration = symbolTime});
         }
         return sequence;
     }
@@ -72,7 +72,7 @@ namespace piook {
         sequence.reserve(durations.size());
         for (std::size_t index{0}; index < durations.size(); ++index) {
             const bool carrierOn{signedDurations ? durations[index] > 0.0 : index % 2 == 0};
-            sequence.push_back({carrierOn, std::abs(durations[index])});
+            sequence.push_back({.carrierOn = carrierOn, .duration = std::abs(durations[index])});
         }
         return sequence;
     }

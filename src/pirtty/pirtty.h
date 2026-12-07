@@ -76,9 +76,9 @@ namespace pirtty {
      * @brief RTTY modes of the amateur bands, as fldigi sends RTTY-45, RTTY-50 and RTTY-75N.
      */
     inline constexpr std::array<RttyMode, 3> RTTY_MODES{{
-        {"45", 45.45},
-        {"50", 50.0},
-        {"75", 75.0},
+        {.name = "45", .baudRate = 45.45},
+        {.name = "50", .baudRate = 50.0},
+        {.name = "75", .baudRate = 75.0},
     }};
 
     /**

@@ -65,13 +65,13 @@ namespace {
      */
     std::vector<ValidPositiveFiniteFloatTestCase> makeValidPositiveFiniteFloatTestCases() {
         return {
-            ValidPositiveFiniteFloatTestCase{"IntegerOne", "1"},
-            ValidPositiveFiniteFloatTestCase{"IntegerHundred", "100"},
-            ValidPositiveFiniteFloatTestCase{"DecimalLessThanOne", "0.5"},
-            ValidPositiveFiniteFloatTestCase{"DecimalGreaterThanOne", "3.14"},
-            ValidPositiveFiniteFloatTestCase{"ScientificLowerCaseE", "1e2"},
-            ValidPositiveFiniteFloatTestCase{"ScientificUpperCaseE", "1E2"},
-            ValidPositiveFiniteFloatTestCase{"ScientificNegativeExponent", "1.5e-3"},
+            ValidPositiveFiniteFloatTestCase{.name = "IntegerOne", .input = "1"},
+            ValidPositiveFiniteFloatTestCase{.name = "IntegerHundred", .input = "100"},
+            ValidPositiveFiniteFloatTestCase{.name = "DecimalLessThanOne", .input = "0.5"},
+            ValidPositiveFiniteFloatTestCase{.name = "DecimalGreaterThanOne", .input = "3.14"},
+            ValidPositiveFiniteFloatTestCase{.name = "ScientificLowerCaseE", .input = "1e2"},
+            ValidPositiveFiniteFloatTestCase{.name = "ScientificUpperCaseE", .input = "1E2"},
+            ValidPositiveFiniteFloatTestCase{.name = "ScientificNegativeExponent", .input = "1.5e-3"},
         };
     }
 }  // namespace
@@ -124,20 +124,20 @@ namespace {
      */
     std::vector<InvalidPositiveFiniteFloatTestCase> makeInvalidPositiveFiniteFloatTestCases() {
         return {
-            InvalidPositiveFiniteFloatTestCase{"Empty", ""},
-            InvalidPositiveFiniteFloatTestCase{"Whitespace", " "},
-            InvalidPositiveFiniteFloatTestCase{"NonNumeric", "abc"},
-            InvalidPositiveFiniteFloatTestCase{"TrailingAlpha", "1.0xyz"},
-            InvalidPositiveFiniteFloatTestCase{"TrailingSpace", "1.0 "},
-            InvalidPositiveFiniteFloatTestCase{"IncompleteScientific", "1.0e"},
-            InvalidPositiveFiniteFloatTestCase{"ExponentOverflowsFloat", "1e40"},
-            InvalidPositiveFiniteFloatTestCase{"InfinityLiteral", "inf"},
-            InvalidPositiveFiniteFloatTestCase{"NanLiteral", "nan"},
-            InvalidPositiveFiniteFloatTestCase{"Zero", "0"},
-            InvalidPositiveFiniteFloatTestCase{"ZeroDecimal", "0.0"},
-            InvalidPositiveFiniteFloatTestCase{"NegativeInteger", "-1"},
-            InvalidPositiveFiniteFloatTestCase{"NegativeDecimal", "-1.0"},
-            InvalidPositiveFiniteFloatTestCase{"NegativeScientific", "-1e3"},
+            InvalidPositiveFiniteFloatTestCase{.name = "Empty", .input = ""},
+            InvalidPositiveFiniteFloatTestCase{.name = "Whitespace", .input = " "},
+            InvalidPositiveFiniteFloatTestCase{.name = "NonNumeric", .input = "abc"},
+            InvalidPositiveFiniteFloatTestCase{.name = "TrailingAlpha", .input = "1.0xyz"},
+            InvalidPositiveFiniteFloatTestCase{.name = "TrailingSpace", .input = "1.0 "},
+            InvalidPositiveFiniteFloatTestCase{.name = "IncompleteScientific", .input = "1.0e"},
+            InvalidPositiveFiniteFloatTestCase{.name = "ExponentOverflowsFloat", .input = "1e40"},
+            InvalidPositiveFiniteFloatTestCase{.name = "InfinityLiteral", .input = "inf"},
+            InvalidPositiveFiniteFloatTestCase{.name = "NanLiteral", .input = "nan"},
+            InvalidPositiveFiniteFloatTestCase{.name = "Zero", .input = "0"},
+            InvalidPositiveFiniteFloatTestCase{.name = "ZeroDecimal", .input = "0.0"},
+            InvalidPositiveFiniteFloatTestCase{.name = "NegativeInteger", .input = "-1"},
+            InvalidPositiveFiniteFloatTestCase{.name = "NegativeDecimal", .input = "-1.0"},
+            InvalidPositiveFiniteFloatTestCase{.name = "NegativeScientific", .input = "-1e3"},
         };
     }
 }  // namespace
@@ -184,11 +184,11 @@ namespace {
      */
     std::vector<ValidFrequencyHzValidatorTestCase> makeValidFrequencyHzValidatorTestCases() {
         return {
-            ValidFrequencyHzValidatorTestCase{"IntegerHertz", "1"},
-            ValidFrequencyHzValidatorTestCase{"IntegerHundredMegahertz", "100000000"},
-            ValidFrequencyHzValidatorTestCase{"ScientificMegahertz", "100e6"},
-            ValidFrequencyHzValidatorTestCase{"DecimalMantissaIntegerHz", "100.5e6"},
-            ValidFrequencyHzValidatorTestCase{"GigahertzScientific", "1.5e9"},
+            ValidFrequencyHzValidatorTestCase{.name = "IntegerHertz", .input = "1"},
+            ValidFrequencyHzValidatorTestCase{.name = "IntegerHundredMegahertz", .input = "100000000"},
+            ValidFrequencyHzValidatorTestCase{.name = "ScientificMegahertz", .input = "100e6"},
+            ValidFrequencyHzValidatorTestCase{.name = "DecimalMantissaIntegerHz", .input = "100.5e6"},
+            ValidFrequencyHzValidatorTestCase{.name = "GigahertzScientific", .input = "1.5e9"},
         };
     }
 }  // namespace
@@ -240,17 +240,17 @@ namespace {
      */
     std::vector<InvalidFrequencyHzValidatorTestCase> makeInvalidFrequencyHzValidatorTestCases() {
         return {
-            InvalidFrequencyHzValidatorTestCase{"Empty", ""},
-            InvalidFrequencyHzValidatorTestCase{"Whitespace", " "},
-            InvalidFrequencyHzValidatorTestCase{"NonNumeric", "abc"},
-            InvalidFrequencyHzValidatorTestCase{"ExponentOverflowsDouble", "1e999"},
-            InvalidFrequencyHzValidatorTestCase{"TrailingUnit", "100Hz"},
-            InvalidFrequencyHzValidatorTestCase{"InfinityLiteral", "inf"},
-            InvalidFrequencyHzValidatorTestCase{"NanLiteral", "nan"},
-            InvalidFrequencyHzValidatorTestCase{"NegativeInteger", "-1"},
-            InvalidFrequencyHzValidatorTestCase{"Zero", "0"},
-            InvalidFrequencyHzValidatorTestCase{"AboveTwoToTheSixtyFour", "1e20"},
-            InvalidFrequencyHzValidatorTestCase{"FractionalHzDecimal", "100.5"},
+            InvalidFrequencyHzValidatorTestCase{.name = "Empty", .input = ""},
+            InvalidFrequencyHzValidatorTestCase{.name = "Whitespace", .input = " "},
+            InvalidFrequencyHzValidatorTestCase{.name = "NonNumeric", .input = "abc"},
+            InvalidFrequencyHzValidatorTestCase{.name = "ExponentOverflowsDouble", .input = "1e999"},
+            InvalidFrequencyHzValidatorTestCase{.name = "TrailingUnit", .input = "100Hz"},
+            InvalidFrequencyHzValidatorTestCase{.name = "InfinityLiteral", .input = "inf"},
+            InvalidFrequencyHzValidatorTestCase{.name = "NanLiteral", .input = "nan"},
+            InvalidFrequencyHzValidatorTestCase{.name = "NegativeInteger", .input = "-1"},
+            InvalidFrequencyHzValidatorTestCase{.name = "Zero", .input = "0"},
+            InvalidFrequencyHzValidatorTestCase{.name = "AboveTwoToTheSixtyFour", .input = "1e20"},
+            InvalidFrequencyHzValidatorTestCase{.name = "FractionalHzDecimal", .input = "100.5"},
         };
     }
 }  // namespace
@@ -308,11 +308,11 @@ namespace {
      */
     std::vector<RegularFileTestCase> makeRegularFileTestCases() {
         return {
-            RegularFileTestCase{"RegularFile", EntryKind::RegularFile, true},
-            RegularFileTestCase{"MissingPath", EntryKind::Missing, true},
-            RegularFileTestCase{"Fifo", EntryKind::Fifo, false},
-            RegularFileTestCase{"Device", EntryKind::Device, false},
-            RegularFileTestCase{"Directory", EntryKind::Directory, false},
+            RegularFileTestCase{.name = "RegularFile", .entryKind = EntryKind::RegularFile, .expectedAccepted = true},
+            RegularFileTestCase{.name = "MissingPath", .entryKind = EntryKind::Missing, .expectedAccepted = true},
+            RegularFileTestCase{.name = "Fifo", .entryKind = EntryKind::Fifo, .expectedAccepted = false},
+            RegularFileTestCase{.name = "Device", .entryKind = EntryKind::Device, .expectedAccepted = false},
+            RegularFileTestCase{.name = "Directory", .entryKind = EntryKind::Directory, .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -404,12 +404,12 @@ namespace {
      */
     std::vector<ValidDecimalDigitsValidatorTestCase> makeValidDecimalDigitsValidatorTestCases() {
         return {
-            ValidDecimalDigitsValidatorTestCase{"Zero", "0", "0"},
-            ValidDecimalDigitsValidatorTestCase{"RunOfZeros", "000", "0"},
-            ValidDecimalDigitsValidatorTestCase{"WithoutLeadingZero", "1500", "1500"},
-            ValidDecimalDigitsValidatorTestCase{"OctalLookingValue", "0200", "200"},
-            ValidDecimalDigitsValidatorTestCase{"SeveralLeadingZeros", "000777", "777"},
-            ValidDecimalDigitsValidatorTestCase{"DigitOctalLacks", "048000", "48000"},
+            ValidDecimalDigitsValidatorTestCase{.name = "Zero", .input = "0", .expected = "0"},
+            ValidDecimalDigitsValidatorTestCase{.name = "RunOfZeros", .input = "000", .expected = "0"},
+            ValidDecimalDigitsValidatorTestCase{.name = "WithoutLeadingZero", .input = "1500", .expected = "1500"},
+            ValidDecimalDigitsValidatorTestCase{.name = "OctalLookingValue", .input = "0200", .expected = "200"},
+            ValidDecimalDigitsValidatorTestCase{.name = "SeveralLeadingZeros", .input = "000777", .expected = "777"},
+            ValidDecimalDigitsValidatorTestCase{.name = "DigitOctalLacks", .input = "048000", .expected = "48000"},
         };
     }
 }  // namespace
@@ -458,17 +458,17 @@ namespace {
      */
     std::vector<InvalidDecimalDigitsValidatorTestCase> makeInvalidDecimalDigitsValidatorTestCases() {
         return {
-            InvalidDecimalDigitsValidatorTestCase{"Empty", ""},
-            InvalidDecimalDigitsValidatorTestCase{"HexadecimalPrefix", "0x10"},
-            InvalidDecimalDigitsValidatorTestCase{"OctalPrefix", "0o17"},
-            InvalidDecimalDigitsValidatorTestCase{"BinaryPrefix", "0b101"},
-            InvalidDecimalDigitsValidatorTestCase{"DigitSeparator", "1_000"},
-            InvalidDecimalDigitsValidatorTestCase{"PlusSign", "+5"},
-            InvalidDecimalDigitsValidatorTestCase{"MinusSign", "-5"},
-            InvalidDecimalDigitsValidatorTestCase{"Scientific", "1e3"},
-            InvalidDecimalDigitsValidatorTestCase{"Fraction", "1.5"},
-            InvalidDecimalDigitsValidatorTestCase{"LeadingSpace", " 12"},
-            InvalidDecimalDigitsValidatorTestCase{"TrailingLetter", "12a"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "Empty", .input = ""},
+            InvalidDecimalDigitsValidatorTestCase{.name = "HexadecimalPrefix", .input = "0x10"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "OctalPrefix", .input = "0o17"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "BinaryPrefix", .input = "0b101"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "DigitSeparator", .input = "1_000"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "PlusSign", .input = "+5"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "MinusSign", .input = "-5"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "Scientific", .input = "1e3"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "Fraction", .input = "1.5"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "LeadingSpace", .input = " 12"},
+            InvalidDecimalDigitsValidatorTestCase{.name = "TrailingLetter", .input = "12a"},
         };
     }
 }  // namespace

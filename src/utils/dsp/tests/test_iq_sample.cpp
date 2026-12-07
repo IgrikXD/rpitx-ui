@@ -41,12 +41,24 @@ namespace {
      */
     std::vector<IqSampleTestCase> makeIqSampleTestCases() {
         return {
-            IqSampleTestCase{"DefaultZeroes", IqSample{}, 0.0F, 0.0F},
-            IqSampleTestCase{"PositiveAndNegative", IqSample{.i = 0.25F, .q = -0.5F}, 0.25F, -0.5F},
-            IqSampleTestCase{"BothNegative", IqSample{.i = -0.125F, .q = -0.875F}, -0.125F, -0.875F},
             IqSampleTestCase{
-                "HighPrecisionMixedSigns", IqSample{.i = 1.234567F, .q = -7.654321F}, 1.234567F, -7.654321F},
-            IqSampleTestCase{"WideMagnitudeRange", IqSample{.i = 1.0e-6F, .q = -1.0e3F}, 1.0e-6F, -1.0e3F},
+                .name = "DefaultZeroes", .createdIqSample = IqSample{}, .expectedI = 0.0F, .expectedQ = 0.0F},
+            IqSampleTestCase{.name            = "PositiveAndNegative",
+                             .createdIqSample = IqSample{.i = 0.25F, .q = -0.5F},
+                             .expectedI       = 0.25F,
+                             .expectedQ       = -0.5F},
+            IqSampleTestCase{.name            = "BothNegative",
+                             .createdIqSample = IqSample{.i = -0.125F, .q = -0.875F},
+                             .expectedI       = -0.125F,
+                             .expectedQ       = -0.875F},
+            IqSampleTestCase{.name            = "HighPrecisionMixedSigns",
+                             .createdIqSample = IqSample{.i = 1.234567F, .q = -7.654321F},
+                             .expectedI       = 1.234567F,
+                             .expectedQ       = -7.654321F},
+            IqSampleTestCase{.name            = "WideMagnitudeRange",
+                             .createdIqSample = IqSample{.i = 1.0e-6F, .q = -1.0e3F},
+                             .expectedI       = 1.0e-6F,
+                             .expectedQ       = -1.0e3F},
         };
     }
 }  // namespace

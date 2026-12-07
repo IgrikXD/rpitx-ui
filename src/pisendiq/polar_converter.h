@@ -70,17 +70,18 @@ namespace pisendiq {
             const float magnitude{std::abs(sample)};
             // A magnitude beyond the range of float keeps the carrier off like one too weak for it.
             if (std::isfinite(magnitude) == false) {
-                return {0.0F, 0.0F};
+                return {.deviation = 0.0F, .level = 0.0F};
             }
             peak_ = std::max(peak_, magnitude);
             if (magnitude < CARRIER_ON_MAGNITUDE) {
-                return {0.0F, 0.0F};
+                return {.deviation = 0.0F, .level = 0.0F};
             }
             // Phase step from the last sample that keyed the carrier, within (-pi, pi].
             const std::complex<float> direction{sample / magnitude};
             const float phaseStep{std::arg(direction * std::conj(reference_))};
             reference_ = direction;
-            return {phaseStep * hertzPerRadian_, std::round(std::min(magnitude, 1.0F) * AMPLITUDE_LEVELS)};
+            return {.deviation = phaseStep * hertzPerRadian_,
+                    .level     = std::round(std::min(magnitude, 1.0F) * AMPLITUDE_LEVELS)};
         }
 
         /**

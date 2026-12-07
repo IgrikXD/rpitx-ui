@@ -226,11 +226,26 @@ namespace {
      */
     std::vector<AudioRateConverterCtorRejectionTestCase> makeAudioRateConverterCtorRejectionTestCases() {
         return {
-            AudioRateConverterCtorRejectionTestCase{"SourceRateZero", 0, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"SourceRateNegative", -1, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"TargetRateZero", kBroadcastRateHz, 0, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"TargetRateNegative", kBroadcastRateHz, -1, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"OutputFramesZero", kBroadcastRateHz, kBroadcastRateHz, 0},
+            AudioRateConverterCtorRejectionTestCase{.name               = "SourceRateZero",
+                                                    .sourceRateHz       = 0,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "SourceRateNegative",
+                                                    .sourceRateHz       = -1,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "TargetRateZero",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = 0,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "TargetRateNegative",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = -1,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "OutputFramesZero",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = 0},
         };
     }
 }  // namespace
@@ -278,9 +293,9 @@ namespace {
     std::vector<AudioRateConverterProcessRejectionTestCase> makeAudioRateConverterProcessRejectionTestCases() {
         return {
             AudioRateConverterProcessRejectionTestCase{
-                "WrongInputSize", kDefaultOutputFrames / 2, kDefaultOutputFrames},
+                .name = "WrongInputSize", .inputSize = kDefaultOutputFrames / 2, .outputSize = kDefaultOutputFrames},
             AudioRateConverterProcessRejectionTestCase{
-                "WrongOutputSize", kDefaultOutputFrames, kDefaultOutputFrames / 2},
+                .name = "WrongOutputSize", .inputSize = kDefaultOutputFrames, .outputSize = kDefaultOutputFrames / 2},
         };
     }
 }  // namespace
@@ -337,12 +352,22 @@ namespace {
         constexpr int kMpxRateHz{228'000};
         constexpr std::size_t kMpxOutputFrames{4096};
         return {
-            AudioRateConverterContinuityTestCase{
-                "CdToBroadcast", kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterContinuityTestCase{
-                "VoiceToBroadcast", kVoiceRateHz, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterContinuityTestCase{"CdToMpx", kCdAudioRateHz, kMpxRateHz, kMpxOutputFrames},
-            AudioRateConverterContinuityTestCase{"BroadcastToMpx", kBroadcastRateHz, kMpxRateHz, kMpxOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "CdToBroadcast",
+                                                 .sourceRateHz = kCdAudioRateHz,
+                                                 .targetRateHz = kBroadcastRateHz,
+                                                 .outputFrames = kDefaultOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "VoiceToBroadcast",
+                                                 .sourceRateHz = kVoiceRateHz,
+                                                 .targetRateHz = kBroadcastRateHz,
+                                                 .outputFrames = kDefaultOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "CdToMpx",
+                                                 .sourceRateHz = kCdAudioRateHz,
+                                                 .targetRateHz = kMpxRateHz,
+                                                 .outputFrames = kMpxOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "BroadcastToMpx",
+                                                 .sourceRateHz = kBroadcastRateHz,
+                                                 .targetRateHz = kMpxRateHz,
+                                                 .outputFrames = kMpxOutputFrames},
         };
     }
 }  // namespace

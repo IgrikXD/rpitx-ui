@@ -19,7 +19,6 @@ Checks:
   - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
   - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
   - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX
-  - -modernize-use-designated-initializers # Table rows are initialized by position
   - -modernize-use-trailing-return-type # Leading return types are the project style
   - -performance-avoid-endl # Every printed line is flushed on purpose
   - -performance-enum-size # Enumerations are not stored in bulk

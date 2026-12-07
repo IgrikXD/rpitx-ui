@@ -117,7 +117,7 @@ namespace piook {
                     sampletab[index]              = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
                     cbarray[2 * index + 2].length = sizeof(uint32_t) * run.samples;
                 }};
-                setRun(0, {false, LEAD_SAMPLES});
+                setRun(0, {.carrierOn = false, .samples = LEAD_SAMPLES});
                 for (std::size_t index{0}; index < runs.size(); ++index) {
                     setRun(index + 1, runs[index]);
                 }
@@ -163,7 +163,7 @@ namespace piook {
                         if (runs.size() == MAX_CHAIN_RUNS) {
                             refuse();
                         }
-                        runs.push_back({carrierOn, 0});
+                        runs.push_back({.carrierOn = carrierOn, .samples = 0});
                     }
                     const auto added{std::min<uint64_t>(samples, MAX_RUN_SAMPLES - runs.back().samples)};
                     runs.back().samples += static_cast<uint32_t>(added);

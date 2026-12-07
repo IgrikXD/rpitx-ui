@@ -44,14 +44,14 @@ namespace {
      */
     std::vector<MorseLookupTestCase> makeMorseLookupTestCases() {
         return {
-            MorseLookupTestCase{"Space", ' ', "    "},
-            MorseLookupTestCase{"Punctuation", '?', "..--..  "},
-            MorseLookupTestCase{"Digit", '5', ".....  "},
-            MorseLookupTestCase{"UpperCaseLetter", 'A', ".-  "},
-            MorseLookupTestCase{"LowerCaseLetter", 'z', "--..  "},
-            MorseLookupTestCase{"AsciiOutsideTheTable", '#', std::nullopt},
-            MorseLookupTestCase{"ControlCharacter", '\n', std::nullopt},
-            MorseLookupTestCase{"NonAsciiByte", '\xC3', std::nullopt},
+            MorseLookupTestCase{.name = "Space", .character = ' ', .expectedMorse = "    "},
+            MorseLookupTestCase{.name = "Punctuation", .character = '?', .expectedMorse = "..--..  "},
+            MorseLookupTestCase{.name = "Digit", .character = '5', .expectedMorse = ".....  "},
+            MorseLookupTestCase{.name = "UpperCaseLetter", .character = 'A', .expectedMorse = ".-  "},
+            MorseLookupTestCase{.name = "LowerCaseLetter", .character = 'z', .expectedMorse = "--..  "},
+            MorseLookupTestCase{.name = "AsciiOutsideTheTable", .character = '#', .expectedMorse = std::nullopt},
+            MorseLookupTestCase{.name = "ControlCharacter", .character = '\n', .expectedMorse = std::nullopt},
+            MorseLookupTestCase{.name = "NonAsciiByte", .character = '\xC3', .expectedMorse = std::nullopt},
         };
     }
 }  // namespace
@@ -94,11 +94,11 @@ namespace {
      */
     std::vector<MorseToCwTestCase> makeMorseToCwTestCases() {
         return {
-            MorseToCwTestCase{"DitWithCharacterGap", ".  ", "1000"},
-            MorseToCwTestCase{"DahWithCharacterGap", "-  ", "111000"},
-            MorseToCwTestCase{"DitAndDahWithCharacterGap", ".-  ", "10111000"},
-            MorseToCwTestCase{"WordSpace", "    ", "0000"},
-            MorseToCwTestCase{"OtherSymbolSkipped", ".x-", "101110"},
+            MorseToCwTestCase{.name = "DitWithCharacterGap", .morse = ".  ", .expectedCw = "1000"},
+            MorseToCwTestCase{.name = "DahWithCharacterGap", .morse = "-  ", .expectedCw = "111000"},
+            MorseToCwTestCase{.name = "DitAndDahWithCharacterGap", .morse = ".-  ", .expectedCw = "10111000"},
+            MorseToCwTestCase{.name = "WordSpace", .morse = "    ", .expectedCw = "0000"},
+            MorseToCwTestCase{.name = "OtherSymbolSkipped", .morse = ".x-", .expectedCw = "101110"},
         };
     }
 }  // namespace

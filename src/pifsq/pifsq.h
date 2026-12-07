@@ -81,10 +81,10 @@ namespace pifsq {
      *        256 and 171 ms.
      */
     inline constexpr std::array<FsqMode, 4> FSQ_MODES{{
-        {"2", 6'144},
-        {"3", 4'096},
-        {"4.5", 3'072},
-        {"6", 2'048},
+        {.name = "2", .symbolSamples = 6'144},
+        {.name = "3", .symbolSamples = 4'096},
+        {.name = "4.5", .symbolSamples = 3'072},
+        {.name = "6", .symbolSamples = 2'048},
     }};
 
     static_assert(std::ranges::all_of(FSQ_MODES,

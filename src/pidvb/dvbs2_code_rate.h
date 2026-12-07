@@ -185,17 +185,26 @@ namespace pidvb {
      */
     // clang-format off
     inline constexpr std::array<Dvbs2CodeRate, 10> DVBS2_CODE_RATES{{
-        // name  MODCOD  BBFRAME bytes  long rows  their size  addresses
-        {"1/4",  1,      384,           4,         12,         LDPC_ADDRESSES_1_4},
-        {"1/3",  2,      654,           5,         12,         LDPC_ADDRESSES_1_3},
-        {"2/5",  3,      789,           6,         12,         LDPC_ADDRESSES_2_5},
-        {"1/2",  4,      879,           5,         8,          LDPC_ADDRESSES_1_2},
-        {"3/5",  5,      1'194,         9,         12,         LDPC_ADDRESSES_3_5},
-        {"2/3",  6,      1'329,         3,         13,         LDPC_ADDRESSES_2_3},
-        {"3/4",  7,      1'464,         1,         12,         LDPC_ADDRESSES_3_4},
-        {"4/5",  8,      1'554,         0,         0,          LDPC_ADDRESSES_4_5},
-        {"5/6",  9,      1'644,         1,         13,         LDPC_ADDRESSES_5_6},
-        {"8/9",  10,     1'779,         5,         4,          LDPC_ADDRESSES_8_9},
+        {.name = "1/4", .modcod = 1,  .bbframeSize = 384,   .longRows = 4, .longRowSize = 12,
+         .addresses = LDPC_ADDRESSES_1_4},
+        {.name = "1/3", .modcod = 2,  .bbframeSize = 654,   .longRows = 5, .longRowSize = 12,
+         .addresses = LDPC_ADDRESSES_1_3},
+        {.name = "2/5", .modcod = 3,  .bbframeSize = 789,   .longRows = 6, .longRowSize = 12,
+         .addresses = LDPC_ADDRESSES_2_5},
+        {.name = "1/2", .modcod = 4,  .bbframeSize = 879,   .longRows = 5, .longRowSize = 8,
+         .addresses = LDPC_ADDRESSES_1_2},
+        {.name = "3/5", .modcod = 5,  .bbframeSize = 1'194, .longRows = 9, .longRowSize = 12,
+         .addresses = LDPC_ADDRESSES_3_5},
+        {.name = "2/3", .modcod = 6,  .bbframeSize = 1'329, .longRows = 3, .longRowSize = 13,
+         .addresses = LDPC_ADDRESSES_2_3},
+        {.name = "3/4", .modcod = 7,  .bbframeSize = 1'464, .longRows = 1, .longRowSize = 12,
+         .addresses = LDPC_ADDRESSES_3_4},
+        {.name = "4/5", .modcod = 8,  .bbframeSize = 1'554, .longRows = 0, .longRowSize = 0,
+         .addresses = LDPC_ADDRESSES_4_5},
+        {.name = "5/6", .modcod = 9,  .bbframeSize = 1'644, .longRows = 1, .longRowSize = 13,
+         .addresses = LDPC_ADDRESSES_5_6},
+        {.name = "8/9", .modcod = 10, .bbframeSize = 1'779, .longRows = 5, .longRowSize = 4,
+         .addresses = LDPC_ADDRESSES_8_9},
     }};
     // clang-format on
 

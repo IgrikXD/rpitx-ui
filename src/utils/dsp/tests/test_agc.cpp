@@ -306,9 +306,9 @@ namespace {
      */
     std::vector<AgcConfigRejectionTestCase> makeAgcConfigRejectionTestCases() {
         return {
-            AgcConfigRejectionTestCase{"MaxGainBelowUnity", 0.5F, kNoGate},
-            AgcConfigRejectionTestCase{"MaxGainZero", 0.0F, kNoGate},
-            AgcConfigRejectionTestCase{"NegativeGate", kNoGainLimit, -0.1F},
+            AgcConfigRejectionTestCase{.name = "MaxGainBelowUnity", .maxGain = 0.5F, .gate = kNoGate},
+            AgcConfigRejectionTestCase{.name = "MaxGainZero", .maxGain = 0.0F, .gate = kNoGate},
+            AgcConfigRejectionTestCase{.name = "NegativeGate", .maxGain = kNoGainLimit, .gate = -0.1F},
         };
     }
 }  // namespace
@@ -359,12 +359,12 @@ namespace {
      */
     std::vector<AgcUpdateGainTestCase> makeAboveFloorTestCases() {
         return {
-            AgcUpdateGainTestCase{"Micro", 1e-5F, 1.0e5F},
-            AgcUpdateGainTestCase{"Milli", 1e-3F, 1.0e3F},
-            AgcUpdateGainTestCase{"Tenth", 0.1F, 10.0F},
-            AgcUpdateGainTestCase{"Unity", 1.0F, 1.0F},
-            AgcUpdateGainTestCase{"FiveTimes", 5.0F, 0.2F},
-            AgcUpdateGainTestCase{"Hundred", 100.0F, 0.01F},
+            AgcUpdateGainTestCase{.name = "Micro", .magnitude = 1e-5F, .expectedGain = 1.0e5F},
+            AgcUpdateGainTestCase{.name = "Milli", .magnitude = 1e-3F, .expectedGain = 1.0e3F},
+            AgcUpdateGainTestCase{.name = "Tenth", .magnitude = 0.1F, .expectedGain = 10.0F},
+            AgcUpdateGainTestCase{.name = "Unity", .magnitude = 1.0F, .expectedGain = 1.0F},
+            AgcUpdateGainTestCase{.name = "FiveTimes", .magnitude = 5.0F, .expectedGain = 0.2F},
+            AgcUpdateGainTestCase{.name = "Hundred", .magnitude = 100.0F, .expectedGain = 0.01F},
         };
     }
 
@@ -375,8 +375,8 @@ namespace {
      */
     std::vector<AgcUpdateGainTestCase> makeBelowFloorTestCases() {
         return {
-            AgcUpdateGainTestCase{"ExactlyZero", 0.0F, 1.0F},
-            AgcUpdateGainTestCase{"NearZero", Agc::ENVELOPE_FLOOR / 10.0F, 1.0F},
+            AgcUpdateGainTestCase{.name = "ExactlyZero", .magnitude = 0.0F, .expectedGain = 1.0F},
+            AgcUpdateGainTestCase{.name = "NearZero", .magnitude = Agc::ENVELOPE_FLOOR / 10.0F, .expectedGain = 1.0F},
         };
     }
 }  // namespace

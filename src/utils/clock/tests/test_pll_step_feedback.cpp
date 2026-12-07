@@ -109,11 +109,11 @@ namespace {
      */
     std::vector<ToneTestCase> makeToneTestCases() {
         return {
-            ToneTestCase{"SyncTone", MID_FRACTION_CARRIER_HZ, 1'200.0F},
-            ToneTestCase{"BlackLevel", MID_FRACTION_CARRIER_HZ, 1'500.0F},
-            ToneTestCase{"WhiteLevel", MID_FRACTION_CARRIER_HZ, 2'300.0F},
-            ToneTestCase{"LevelOnAnIntegerStepCarrier", INTEGER_STEP_CARRIER_HZ, 1'900.5F},
-            ToneTestCase{"ToneBelowOneStep", MID_FRACTION_CARRIER_HZ, 10.0F},
+            ToneTestCase{.name = "SyncTone", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 1'200.0F},
+            ToneTestCase{.name = "BlackLevel", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 1'500.0F},
+            ToneTestCase{.name = "WhiteLevel", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 2'300.0F},
+            ToneTestCase{.name = "LevelOnAnIntegerStepCarrier", .carrier = INTEGER_STEP_CARRIER_HZ, .tone = 1'900.5F},
+            ToneTestCase{.name = "ToneBelowOneStep", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 10.0F},
         };
     }
 }  // namespace
@@ -283,11 +283,13 @@ namespace {
      */
     std::vector<IntegerStepTestCase> makeIntegerStepTestCases() {
         return {
-            IntegerStepTestCase{"StepInsideTheDeviations", 1'000.0, false},
-            IntegerStepTestCase{"StepRightAboveTheCarrier", 10.0, false},
-            IntegerStepTestCase{"StepInsideTheReserve", 2'340.0, false},
-            IntegerStepTestCase{"StepBehindTheReserve", 2'360.0, true},
-            IntegerStepTestCase{"CarrierOnTheStep", 0.0, true},
+            IntegerStepTestCase{
+                .name = "StepInsideTheDeviations", .stepAboveCarrier = 1'000.0, .expectedAccepted = false},
+            IntegerStepTestCase{
+                .name = "StepRightAboveTheCarrier", .stepAboveCarrier = 10.0, .expectedAccepted = false},
+            IntegerStepTestCase{.name = "StepInsideTheReserve", .stepAboveCarrier = 2'340.0, .expectedAccepted = false},
+            IntegerStepTestCase{.name = "StepBehindTheReserve", .stepAboveCarrier = 2'360.0, .expectedAccepted = true},
+            IntegerStepTestCase{.name = "CarrierOnTheStep", .stepAboveCarrier = 0.0, .expectedAccepted = true},
         };
     }
 }  // namespace
@@ -415,8 +417,8 @@ namespace {
      */
     std::vector<UnevenDeviationsTestCase> makeUnevenDeviationsTestCases() {
         return {
-            UnevenDeviationsTestCase{"NarrowSideAboveTheCarrier", 1'000.0F},
-            UnevenDeviationsTestCase{"NarrowSideBelowTheCarrier", -1'000.0F},
+            UnevenDeviationsTestCase{.name = "NarrowSideAboveTheCarrier", .narrowDeviation = 1'000.0F},
+            UnevenDeviationsTestCase{.name = "NarrowSideBelowTheCarrier", .narrowDeviation = -1'000.0F},
         };
     }
 }  // namespace
@@ -538,9 +540,12 @@ namespace {
      */
     std::vector<LowerIntegerStepTestCase> makeLowerIntegerStepTestCases() {
         return {
-            LowerIntegerStepTestCase{"StepInsideTheDeviations", 1'000.0, false},
-            LowerIntegerStepTestCase{"StepInsideTheReserve", 2'340.0, false},
-            LowerIntegerStepTestCase{"StepBehindTheReserve", 2'360.0, true},
+            LowerIntegerStepTestCase{
+                .name = "StepInsideTheDeviations", .stepBelowCarrier = 1'000.0, .expectedAccepted = false},
+            LowerIntegerStepTestCase{
+                .name = "StepInsideTheReserve", .stepBelowCarrier = 2'340.0, .expectedAccepted = false},
+            LowerIntegerStepTestCase{
+                .name = "StepBehindTheReserve", .stepBelowCarrier = 2'360.0, .expectedAccepted = true},
         };
     }
 }  // namespace

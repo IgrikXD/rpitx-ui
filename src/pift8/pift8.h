@@ -99,9 +99,9 @@ namespace pift8 {
      *        every period.
      */
     inline constexpr std::array<TimeSlot, 3> TIME_SLOTS{{
-        {"even", 2, 0},
-        {"odd", 2, 1},
-        {"any", 1, 0},
+        {.name = "even", .interval = 2, .phase = 0},
+        {.name = "odd", .interval = 2, .phase = 1},
+        {.name = "any", .interval = 1, .phase = 0},
     }};
 
     /**

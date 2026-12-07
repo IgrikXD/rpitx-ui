@@ -72,13 +72,13 @@ namespace piopera {
      * @brief Opera modes of the amateur bands, from Op05 for 2 m - 23 cm to Op16 and Op32 for 2200 m.
      */
     inline constexpr std::array<OperaMode, 7> OPERA_MODES{{
-        {"op05", 128},
-        {"op1", 256},
-        {"op2", 512},
-        {"op4", 1'024},
-        {"op8", 2'048},
-        {"op16", 4'096},
-        {"op32", 8'192},
+        {.name = "op05", .symbolMs = 128},
+        {.name = "op1", .symbolMs = 256},
+        {.name = "op2", .symbolMs = 512},
+        {.name = "op4", .symbolMs = 1'024},
+        {.name = "op8", .symbolMs = 2'048},
+        {.name = "op16", .symbolMs = 4'096},
+        {.name = "op32", .symbolMs = 8'192},
     }};
 
     /**
