@@ -51,7 +51,7 @@ jobs:
       - name: Check that the compilation database holds every source file
         run: |
           if ! diff <(git ls-files 'src/*.cpp' | sort) \
-            <(jq -r '.[].file' build/compile_commands.json | sed -n "s|^${PWD}/src/|src/|p" | sort); then
+            <(jq -r '.[].file' build/compile_commands.json | sed -n "s|^${PWD}/src/|src/|p" | sort -u); then
             echo "FAIL: the compilation database and the source files of the repository differ"
             exit 1
           fi
