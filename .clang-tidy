@@ -13,6 +13,7 @@ Checks:
   - readability-*
   - -bugprone-easily-swappable-parameters # Parameters of one type are told apart by their names
   - -bugprone-signed-bitwise # C++20 defines bitwise operations on signed integers
+  - -clang-analyzer-optin.performance.Padding # Structures are not stored in bulk
   - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
   - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
   - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX
