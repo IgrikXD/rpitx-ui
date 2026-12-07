@@ -39,7 +39,7 @@ jobs:
 
       - name: Run unit tests
         run: |
-          if ! ctest --test-dir build --output-on-failure --parallel "$(nproc)"; then
+          if ! ctest --test-dir build --output-on-failure --no-tests=error --parallel "$(nproc)"; then
             # Sanitizer reports written while GoogleTest captured the output of a test
             cat /tmp/gtest_captured_stream.* 2>/dev/null
             exit 1
