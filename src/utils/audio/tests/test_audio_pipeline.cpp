@@ -821,7 +821,7 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
     for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
         ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
         for (std::size_t i{0}; i < blockFrames; ++i) {
-            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * blockFrames + i) % sourceFrames])
+            EXPECT_EQ(outputBlock[i], referenceSamples[((blockIdx * blockFrames) + i) % sourceFrames])
                 << "block " << blockIdx << ", sample " << i;
         }
     }

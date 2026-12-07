@@ -125,6 +125,27 @@ namespace pisstv {
             }
             return rpitx::image::PnmReadStatus::Ok;
         }
+
+        /**
+         * @brief Send the rows of the picture that are left, one pass of the timing sequence at a time, until a stop
+         *        is requested.
+         * @param transmit Queues the tones in the DMA engine and empties the list.
+         * @return false when a row cannot be read.
+         */
+        template <typename Transmit>
+        [[nodiscard]] bool sendPictureRows(rpitx::image::PnmReader& reader, const SstvMode& mode,
+                                           std::span<std::uint8_t> rows, std::size_t rowSize, std::vector<Tone>& tones,
+                                           const Transmit& transmit) {
+            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
+                if (readSequenceRows(reader, rows, rowSize) != rpitx::image::PnmReadStatus::Ok) {
+                    // A stop request may have ended a read that waited for its producer.
+                    return running.load(std::memory_order_relaxed) == 0;
+                }
+                appendSequence(mode, rows, tones);
+                transmit();
+            }
+            return true;
+        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -268,18 +289,10 @@ namespace pisstv {
                 appendCalibrationHeader(mode, tones);
                 transmit();
 
-                while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
-                    if (readSequenceRows(*reader, rows, rowSize) != rpitx::image::PnmReadStatus::Ok) {
-                        // A stop request may have ended a read that waited for its producer.
-                        if (running.load(std::memory_order_relaxed) == 0) {
-                            break;
-                        }
-                        std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
-                        dma.stop();
-                        return 1;
-                    }
-                    appendSequence(mode, rows, tones);
-                    transmit();
+                if (sendPictureRows(*reader, mode, rows, rowSize, tones, transmit) == false) {
+                    std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
+                    dma.stop();
+                    return 1;
                 }
 
                 // The carrier is unmodulated between two pictures, also while the next one is awaited.

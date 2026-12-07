@@ -40,7 +40,7 @@ struct FakeClock {
         return result;
     }
 
-    std::uint32_t GetMasterFrac(double frequency) const {
+    [[nodiscard]] std::uint32_t GetMasterFrac(double frequency) const {
         const double crystal{static_cast<double>(XOSC_FREQUENCY) * (1.0 - (clockCorrectionPpm * 1e-6))};
         double multiplier{0.0};
         if (PllFixDivider == 1) {

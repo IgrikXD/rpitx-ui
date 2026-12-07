@@ -131,7 +131,7 @@ namespace pifoxhunt {
             /// No further code fits behind this one and the identification.
             bool last{};
             /// Start of the next operating period, if the code does not fit.
-            std::chrono::system_clock::time_point nextPeriod{};
+            std::chrono::system_clock::time_point nextPeriod;
         };
 
         /**

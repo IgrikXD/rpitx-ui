@@ -308,7 +308,7 @@ namespace rpitx::audio {
                     " interleaved samples, exceeding buffer capacity " + std::to_string(interleavedInput_.size())};
             }
 
-            const auto status{reader_->read({interleavedInput_.data(), interleavedSize})};
+            const auto status{reader_.value().read({interleavedInput_.data(), interleavedSize})};
             if (status == AudioPipelineStatus::Error) {
                 return AudioPipelineStatus::Error;
             }

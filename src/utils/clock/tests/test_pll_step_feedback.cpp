@@ -224,8 +224,8 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsOfACorrectedClockInTheValidatedRange) 
     pllStepFeedback.apply(samples);
 
     const double highestRequest{*std::ranges::max_element(samples)};
-    EXPECT_GT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) + 2.0 * stepHz);
-    EXPECT_LT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION) + 2.0 * stepHz);
+    EXPECT_GT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) + (2.0 * stepHz));
+    EXPECT_LT(highestRequest, (static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) + (2.0 * stepHz));
 }
 
 /**
@@ -377,8 +377,8 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheV
     pllStepFeedback.apply(samples);
 
     const double lowestRequest{*std::ranges::min_element(samples)};
-    EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - 4.0 * stepHz);
-    EXPECT_GT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION) - 2.0 * stepHz);
+    EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - (4.0 * stepHz));
+    EXPECT_GT(lowestRequest, (-static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) - (2.0 * stepHz));
 }
 
 /**
@@ -450,8 +450,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInThe
     const double outermostRequest{testCase.narrowDeviation > 0.0F ? *std::ranges::max_element(samples)
                                                                   : *std::ranges::min_element(samples)};
     const double excess{std::abs(outermostRequest) - std::abs(static_cast<double>(testCase.narrowDeviation))};
-    EXPECT_GT(excess, std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
-    EXPECT_LT(excess, static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
+    EXPECT_GT(excess,
+              (std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
+    EXPECT_LT(excess, (static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
 }
 
 /**

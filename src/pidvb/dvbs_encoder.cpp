@@ -28,14 +28,16 @@ namespace pidvb {
          * @brief Bytes that DISPERSAL_PACKETS packets are combined with by exclusive or: the pseudo-random sequence
          *        between the sync bytes; the sync byte of the first packet is inverted, the others stay as they are.
          */
-        constexpr std::array<uint8_t, DISPERSAL_PACKETS * TS_PACKET_SIZE> ENERGY_DISPERSAL{[] {
+        [[nodiscard]] constexpr std::array<uint8_t, DISPERSAL_PACKETS * TS_PACKET_SIZE> energyDispersal() noexcept {
             const auto sequence{randomizerSequence<(DISPERSAL_PACKETS * TS_PACKET_SIZE) - 1>()};
             std::array<uint8_t, DISPERSAL_PACKETS * TS_PACKET_SIZE> dispersal{0xFF};
             for (std::size_t index{1}; index < dispersal.size(); ++index) {
                 dispersal[index] = index % TS_PACKET_SIZE == 0 ? uint8_t{0} : sequence[index - 1];
             }
             return dispersal;
-        }()};
+        }
+
+        constexpr auto ENERGY_DISPERSAL{energyDispersal()};
 
         /**
          * @brief Number of check bytes of the Reed-Solomon code.
@@ -58,7 +60,7 @@ namespace pidvb {
          * @brief Generator polynomial of the Reed-Solomon code, the product of (x + 2^0) ... (x + 2^15), without its
          *        highest term; the coefficient of x^15 comes first.
          */
-        constexpr std::array<uint8_t, CHECK_BYTES> GENERATOR{[] {
+        [[nodiscard]] constexpr std::array<uint8_t, CHECK_BYTES> generatorPolynomial() noexcept {
             std::array<uint8_t, CHECK_BYTES + 1> polynomial{1};
             uint8_t root{1};
             for (std::size_t degree{1}; degree <= CHECK_BYTES; ++degree) {
@@ -70,14 +72,16 @@ namespace pidvb {
             std::array<uint8_t, CHECK_BYTES> generator{};
             std::ranges::copy(polynomial | std::views::drop(1), generator.begin());
             return generator;
-        }()};
+        }
+
+        constexpr auto GENERATOR{generatorPolynomial()};
 
         static_assert(GENERATOR.front() == 59 && GENERATOR.back() == 59, "GENERATOR must be that of RS(255, 239)");
 
         /**
          * @brief Products of every field element with the coefficients of GENERATOR: the check bytes of that element.
          */
-        constexpr std::array<std::array<uint8_t, CHECK_BYTES>, 256> GENERATOR_MULTIPLES{[] {
+        [[nodiscard]] constexpr std::array<std::array<uint8_t, CHECK_BYTES>, 256> generatorMultiples() noexcept {
             std::array<std::array<uint8_t, CHECK_BYTES>, 256> multiples{};
             for (std::size_t element{0}; element < multiples.size(); ++element) {
                 std::ranges::transform(GENERATOR, multiples[element].begin(), [element](uint8_t coefficient) {
@@ -85,7 +89,9 @@ namespace pidvb {
                 });
             }
             return multiples;
-        }()};
+        }
+
+        constexpr auto GENERATOR_MULTIPLES{generatorMultiples()};
 
         /**
          * @brief Generator of the coded bits X of the convolutional code with the constraint length 7.
