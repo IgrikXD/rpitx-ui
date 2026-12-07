@@ -125,7 +125,7 @@ namespace pidvb {
             for (uint32_t sample{0}; sample < dma.buffersize; ++sample) {
                 // Control blocks of a sample: the write of the PLL fraction and the word for the pacing FIFO.
                 dma.cbarray[2 * std::size_t{sample}].info |= PACED_BY_FIFO;
-                dma.cbarray[2 * std::size_t{sample} + 1].info &= ~PACED_BY_FIFO;
+                dma.cbarray[(2 * std::size_t{sample}) + 1].info &= ~PACED_BY_FIFO;
             }
         }
     }  // namespace

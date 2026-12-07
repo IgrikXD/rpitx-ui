@@ -638,7 +638,7 @@ float rdsBiphasePulseOverlapPeak() {
         for (std::size_t offsetInBit{0}; offsetInBit < RDS_SAMPLES_PER_BIT; ++offsetInBit) {
             float constructiveSum{0.0F};
             for (std::size_t pulseIndex{0}; pulseIndex < OVERLAPPING_PULSES; ++pulseIndex) {
-                const std::size_t sampleIndex{offsetInBit + pulseIndex * RDS_SAMPLES_PER_BIT};
+                const std::size_t sampleIndex{offsetInBit + (pulseIndex * RDS_SAMPLES_PER_BIT)};
                 constructiveSum += std::abs(kRdsBiphasePulse[sampleIndex]);
             }
             if (constructiveSum > worstCasePeak) {

@@ -41,7 +41,7 @@ namespace {
      * @return Pole-pair Q for the given section.
      */
     [[nodiscard]] float butterworthCascadeQ(int order, int section) {
-        const float theta{std::numbers::pi_v<float> * static_cast<float>(2 * section - 1) /
+        const float theta{std::numbers::pi_v<float> * static_cast<float>((2 * section) - 1) /
                           static_cast<float>(2 * order)};
         return 1.0f / (2.0f * std::cos(theta));
     }

@@ -114,8 +114,8 @@ namespace piook {
                 const uint32_t otherPins{Originfsel & ~(0b111U << CARRIER_FUNCTION_SHIFT)};
                 const auto setRun{[&](std::size_t index, const KeyingRun& run) {
                     const uint32_t carrierFunction{run.carrierOn ? fsel_alt0 : fsel_input};
-                    sampletab[index]              = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
-                    cbarray[2 * index + 2].length = sizeof(uint32_t) * run.samples;
+                    sampletab[index]                = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
+                    cbarray[(2 * index) + 2].length = sizeof(uint32_t) * run.samples;
                 }};
                 setRun(0, {.carrierOn = false, .samples = LEAD_SAMPLES});
                 for (std::size_t index{0}; index < runs.size(); ++index) {

@@ -87,7 +87,7 @@ namespace rpitx::image {
             ++digits;
             // Stop accumulating once the limit is exceeded so long fields cannot overflow.
             if (parsed <= maxValue) {
-                parsed = parsed * 10 + (next - '0');
+                parsed = (parsed * 10) + (next - '0');
             } else {
                 overflowed = true;
             }
@@ -186,13 +186,13 @@ namespace rpitx::image {
         const int maxValue{header_.maxValue};
         const bool twoBytes{maxValue > ONE_BYTE_MAX_VALUE};
         for (std::size_t i{0}; i < row.size(); ++i) {
-            int value{twoBytes ? (rawRow_[2 * i] << 8) | rawRow_[2 * i + 1] : rawRow_[i]};
+            int value{twoBytes ? (rawRow_[2 * i] << 8) | rawRow_[(2 * i) + 1] : rawRow_[i]};
             if (value > maxValue) {
                 value = maxValue;
             }
             // Rescale to 8 bits with rounding; the common maxValue 255 maps 1:1.
             row[i] = static_cast<std::uint8_t>(
-                maxValue == ONE_BYTE_MAX_VALUE ? value : (value * ONE_BYTE_MAX_VALUE + maxValue / 2) / maxValue);
+                maxValue == ONE_BYTE_MAX_VALUE ? value : ((value * ONE_BYTE_MAX_VALUE) + (maxValue / 2)) / maxValue);
         }
         return PnmReadStatus::Ok;
     }

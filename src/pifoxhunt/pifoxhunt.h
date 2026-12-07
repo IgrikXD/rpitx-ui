@@ -84,7 +84,7 @@ namespace pifoxhunt {
     [[nodiscard]] constexpr std::size_t samplesPerSymbol(float wpm) noexcept {
         return static_cast<std::size_t>(
             // NOLINTNEXTLINE(bugprone-incorrect-roundings): wpm is positive, std::lround is not constexpr
-            static_cast<float>(SAMPLE_RATE) * rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR / wpm + 0.5F);
+            (static_cast<float>(SAMPLE_RATE) * rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR / wpm) + 0.5F);
     }
 
     /**

@@ -192,7 +192,7 @@ namespace rpitx::audio {
                 const float w{static_cast<float>(f) * invDenom};
                 const float invW{1.0F - w};
                 for (std::size_t c{0}; c < chCount; ++c) {
-                    dst[dstIdx] = dst[dstIdx] * invW + crossfadeBuffer_[srcIdx] * w;
+                    dst[dstIdx] = (dst[dstIdx] * invW) + (crossfadeBuffer_[srcIdx] * w);
                     ++dstIdx;
                     ++srcIdx;
                 }
@@ -228,7 +228,7 @@ namespace rpitx::audio {
             for (std::size_t i{0}; i < mono.size(); ++i) {
                 float sum{0.0F};
                 for (std::size_t c{0}; c < chCount; ++c) {
-                    sum += interleaved[i * chCount + c];
+                    sum += interleaved[(i * chCount) + c];
                 }
                 mono[i] = sum * scale;
             }
@@ -329,7 +329,7 @@ namespace rpitx::audio {
                 for (int c{0}; c < outputChannels_; ++c) {
                     auto& channel{channelInput_[static_cast<std::size_t>(c)]};
                     for (std::size_t i{0}; i < inputFramesThisCall; ++i) {
-                        channel[i] = interleavedInput_[i * static_cast<std::size_t>(sourceFormat_.channels) +
+                        channel[i] = interleavedInput_[(i * static_cast<std::size_t>(sourceFormat_.channels)) +
                                                        static_cast<std::size_t>(c)];
                     }
                 }
@@ -356,7 +356,7 @@ namespace rpitx::audio {
         } else {
             for (std::size_t i{0}; i < outputFrames_; ++i) {
                 for (int c{0}; c < outputChannels_; ++c) {
-                    out[i * static_cast<std::size_t>(outputChannels_) + static_cast<std::size_t>(c)] =
+                    out[(i * static_cast<std::size_t>(outputChannels_)) + static_cast<std::size_t>(c)] =
                         channelOutput_[static_cast<std::size_t>(c)][i];
                 }
             }
@@ -399,7 +399,7 @@ namespace rpitx::audio {
         } else {
             for (std::size_t i{0}; i < outputFrames_; ++i) {
                 for (int c{0}; c < outputChannels_; ++c) {
-                    out[i * static_cast<std::size_t>(outputChannels_) + static_cast<std::size_t>(c)] =
+                    out[(i * static_cast<std::size_t>(outputChannels_)) + static_cast<std::size_t>(c)] =
                         channelOutput_[static_cast<std::size_t>(c)][i];
                 }
             }

@@ -267,7 +267,7 @@ namespace pisendiq {
 
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
                     const PolarSample polar{converter.convert(
-                        {iqBuf[IQ_CHANNELS * i] + zeroOffset, iqBuf[IQ_CHANNELS * i + 1] + zeroOffset})};
+                        {iqBuf[IQ_CHANNELS * i] + zeroOffset, iqBuf[(IQ_CHANNELS * i) + 1] + zeroOffset})};
                     deviations[i] = polar.deviation;
                     polarBuf[i].imag(polar.level);
                 }

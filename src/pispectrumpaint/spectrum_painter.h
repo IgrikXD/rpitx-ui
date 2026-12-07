@@ -53,7 +53,7 @@ namespace pispectrumpaint {
      * AMPLITUDE_LEVELS the strongest drive, 7.
      */
     [[nodiscard]] constexpr float amplitudeLevel(std::uint8_t gray) noexcept {
-        const int level{(gray * AMPLITUDE_LEVELS + GRAY_MAX / 2) / GRAY_MAX};
+        const int level{((gray * AMPLITUDE_LEVELS) + (GRAY_MAX / 2)) / GRAY_MAX};
         return level == 0 ? 0.0F : static_cast<float>(level + WEAKEST_DRIVE_STRENGTH);
     }
 
@@ -65,7 +65,7 @@ namespace pispectrumpaint {
      * step below the upper edge.
      */
     [[nodiscard]] constexpr float frequencyOffset(std::size_t column, std::size_t width, float bandwidth) noexcept {
-        return (static_cast<float>(column) + 0.5F) * (bandwidth / static_cast<float>(width)) - bandwidth * 0.5F;
+        return ((static_cast<float>(column) + 0.5F) * (bandwidth / static_cast<float>(width))) - (bandwidth * 0.5F);
     }
 
     /**

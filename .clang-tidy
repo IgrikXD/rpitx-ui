@@ -24,7 +24,6 @@ Checks:
   - -performance-enum-size # Enumerations are not stored in bulk
   - -readability-identifier-length # Short conventional names (i, q, n, ch, os)
   - -readability-magic-numbers # Signal-processing constants
-  - -readability-math-missing-parentheses # Operator precedence is not parenthesized
   - -readability-simplify-boolean-expr # Comparisons with false are the project style
   - -readability-trailing-comma # Trailing commas are left to clang-format
 

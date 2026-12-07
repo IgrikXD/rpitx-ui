@@ -43,12 +43,12 @@ float MultitoneGenerator::nextSample() {
 std::vector<float> MultitoneGenerator::makeTones(float bandwidth, int toneCount) {
     const float halfBw{bandwidth * 0.5F};
     const float slot{bandwidth / static_cast<float>(toneCount)};
-    const float base{-halfBw + slot * 0.5F};
+    const float base{-halfBw + (slot * 0.5F)};
 
     std::vector<float> result;
     result.reserve(static_cast<std::size_t>(toneCount));
     for (int i{0}; i < toneCount; ++i) {
-        result.push_back(base + slot * static_cast<float>(i));
+        result.push_back(base + (slot * static_cast<float>(i)));
     }
     return result;
 }

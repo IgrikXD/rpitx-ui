@@ -602,8 +602,8 @@ TEST(AudioPipelineReadTest, StereoMonoModeAveragesChannels) {
     constexpr std::size_t kSourceFrames{2048};
     std::vector<float> samples(kSourceFrames * 2);
     for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
-        samples[frame * 2 + 0] = 1.0F;
-        samples[frame * 2 + 1] = 0.5F;
+        samples[(frame * 2) + 0] = 1.0F;
+        samples[(frame * 2) + 1] = 0.5F;
     }
     FakeAudioSource source{AudioFormat{
                                .channels   = 2,
@@ -639,8 +639,8 @@ TEST(AudioPipelineReadTest, StereoPreserveModePropagatesIndependentChannels) {
     constexpr std::size_t kSourceFrames{2048};
     std::vector<float> samples(kSourceFrames * 2);
     for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
-        samples[frame * 2 + 0] = 0.25F;
-        samples[frame * 2 + 1] = -0.5F;
+        samples[(frame * 2) + 0] = 0.25F;
+        samples[(frame * 2) + 1] = -0.5F;
     }
     FakeAudioSource source{AudioFormat{
                                .channels   = 2,
@@ -1119,7 +1119,7 @@ TEST(AudioPipelineReadTest, ResampledStereoCarriesNoSilenceFromFirstFrame) {
         ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
         for (std::size_t frame{0}; frame < kTargetOutputFrames; ++frame) {
             leftSignal.push_back(outputBlock[2 * frame]);
-            rightSignal.push_back(outputBlock[2 * frame + 1]);
+            rightSignal.push_back(outputBlock[(2 * frame) + 1]);
         }
     }
 

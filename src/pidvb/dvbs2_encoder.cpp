@@ -96,7 +96,7 @@ namespace pidvb {
             // Generator polynomial without its highest term, as bytes with the highest power first.
             std::array<uint8_t, BCH_CHECK_BYTES> divisor{};
             for (std::size_t power{0}; power < DEGREE; ++power) {
-                divisor[BCH_CHECK_BYTES - 1 - power / 8] |=
+                divisor[BCH_CHECK_BYTES - 1 - (power / 8)] |=
                     static_cast<uint8_t>((generator[power] ? 1U : 0U) << (power % 8));
             }
 
@@ -140,9 +140,9 @@ namespace pidvb {
                 } else {
                     // Without pilots every bit of the code is sent twice.
                     const std::size_t position{index - START_OF_FRAME_BITS};
-                    bit = (code >> (31 - position / 2)) ^ static_cast<uint32_t>(MODCOD_SCRAMBLING >> (63 - position));
+                    bit = (code >> (31 - (position / 2))) ^ static_cast<uint32_t>(MODCOD_SCRAMBLING >> (63 - position));
                 }
-                header[index] = static_cast<uint8_t>(index % 2 + std::size_t{2} * (bit & 1U));
+                header[index] = static_cast<uint8_t>((index % 2) + (std::size_t{2} * (bit & 1U)));
             }
             return header;
         }
@@ -165,7 +165,7 @@ namespace pidvb {
 
             std::array<uint8_t, FRAME_SYMBOLS> scrambling{};
             for (std::size_t index{0}; index < scrambling.size(); ++index) {
-                scrambling[index] = static_cast<uint8_t>(2 * sequence[index + SECOND_BIT_OFFSET] + sequence[index]);
+                scrambling[index] = static_cast<uint8_t>((2 * sequence[index + SECOND_BIT_OFFSET]) + sequence[index]);
             }
             return scrambling;
         }
@@ -230,10 +230,10 @@ namespace pidvb {
         for (std::size_t group{0}; group < informationBits / LDPC_GROUP_BITS; ++group) {
             const std::size_t rowSize{group < codeRate_.longRows ? codeRate_.longRowSize : SHORT_ROW_SIZE};
             for (std::size_t index{0}; index < LDPC_GROUP_BITS; ++index) {
-                const std::size_t position{group * LDPC_GROUP_BITS + index};
-                bits[position] = (frame_[position / 8] >> (7 - position % 8)) & 1U;
+                const std::size_t position{(group * LDPC_GROUP_BITS) + index};
+                bits[position] = (frame_[position / 8] >> (7 - (position % 8))) & 1U;
                 for (const uint16_t address: addresses.first(rowSize)) {
-                    parity[(address + index * addressStep) % parity.size()] ^= bits[position];
+                    parity[(address + (index * addressStep)) % parity.size()] ^= bits[position];
                 }
             }
             addresses = addresses.subspan(rowSize);
@@ -244,7 +244,7 @@ namespace pidvb {
 
         symbols.insert(symbols.end(), header_.begin(), header_.end());
         for (std::size_t index{0}; index < FRAME_SYMBOLS; ++index) {
-            symbols.push_back((qpskQuadrant(bits[2 * index], bits[2 * index + 1]) + scrambling_[index]) % 4);
+            symbols.push_back((qpskQuadrant(bits[2 * index], bits[(2 * index) + 1]) + scrambling_[index]) % 4);
         }
     }
 }  // namespace pidvb

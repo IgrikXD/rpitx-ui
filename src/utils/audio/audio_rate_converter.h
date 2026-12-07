@@ -109,7 +109,7 @@ namespace rpitx::audio {
             // and the cumulative input across K calls equals
             // K * outputFrames * sourceRate / targetRate, rounded to the
             // nearest integer at each step.
-            const long long total{inputAccumulator_ + static_cast<long long>(outputFrames_) * sourceRate_};
+            const long long total{inputAccumulator_ + (static_cast<long long>(outputFrames_) * sourceRate_)};
             return static_cast<std::size_t>(total / targetRate_);
         }
 

@@ -47,7 +47,7 @@ namespace rpitx::dma {
      * @param fifoSize   Number of samples in the DMA ring.
      */
     [[nodiscard]] constexpr std::size_t leadSamples(uint32_t sampleRate, uint32_t fifoSize) noexcept {
-        const std::size_t lead{PCM_FIFO_DEPTH + std::size_t{sampleRate} * START_BURST_RESERVE_MS / 1000};
+        const std::size_t lead{PCM_FIFO_DEPTH + (std::size_t{sampleRate} * START_BURST_RESERVE_MS / 1000)};
         return std::min(lead, std::size_t{fifoSize} / 4);
     }
 

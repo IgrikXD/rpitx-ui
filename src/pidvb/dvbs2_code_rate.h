@@ -212,8 +212,8 @@ namespace pidvb {
                                       [](const Dvbs2CodeRate& codeRate) {
                                           const std::size_t rows{codeRate.informationBits() / LDPC_GROUP_BITS};
                                           return rows * LDPC_GROUP_BITS == codeRate.informationBits() &&
-                                                 codeRate.longRows * codeRate.longRowSize +
-                                                         (rows - codeRate.longRows) * SHORT_ROW_SIZE ==
+                                                 (codeRate.longRows * codeRate.longRowSize) +
+                                                         ((rows - codeRate.longRows) * SHORT_ROW_SIZE) ==
                                                      codeRate.addresses.size();
                                       }),
                   "every information bit of a code rate must have its row of parity bit addresses");

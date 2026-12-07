@@ -66,7 +66,7 @@ namespace pifsq {
     /**
      * @brief Frequency of the highest tone above the carrier in Hz.
      */
-    inline constexpr float HIGHEST_TONE_HZ{BASE_TONE_HZ + static_cast<float>(TONE_COUNT - 1) * TONE_SPACING_HZ};
+    inline constexpr float HIGHEST_TONE_HZ{BASE_TONE_HZ + (static_cast<float>(TONE_COUNT - 1) * TONE_SPACING_HZ)};
 
     /**
      * @brief FSQ mode: the length of a symbol.

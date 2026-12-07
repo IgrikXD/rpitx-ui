@@ -154,8 +154,8 @@ namespace rpitx::audio {
         // Net effect once committed: accumulator stays in [0, targetRate_), and
         // over K calls the cumulative input matches K * outputFrames *
         // sourceRate / targetRate exactly.
-        const long long nextAccumulator{inputAccumulator_ + static_cast<long long>(outputFrames_) * sourceRate_ -
-                                        static_cast<long long>(expectedIn) * static_cast<long long>(targetRate_)};
+        const long long nextAccumulator{inputAccumulator_ + (static_cast<long long>(outputFrames_) * sourceRate_) -
+                                        (static_cast<long long>(expectedIn) * static_cast<long long>(targetRate_))};
 
         // 1. Run soxr into the staging buffer. The staging buffer is sized so
         // soxr accepts the whole input block; verify that invariant at runtime

@@ -41,7 +41,7 @@ struct FakeClock {
     }
 
     std::uint32_t GetMasterFrac(double frequency) {
-        const double crystal{static_cast<double>(XOSC_FREQUENCY) * (1.0 - clockCorrectionPpm * 1e-6)};
+        const double crystal{static_cast<double>(XOSC_FREQUENCY) * (1.0 - (clockCorrectionPpm * 1e-6))};
         double multiplier{0.0};
         if (PllFixDivider == 1) {
             // Pre-divider: carrier * 2 / crystal on BCM2711, carrier / (2 * crystal) on the earlier SoCs.

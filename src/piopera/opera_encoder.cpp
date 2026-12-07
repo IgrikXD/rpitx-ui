@@ -81,7 +81,7 @@ namespace piopera {
          */
         constexpr int CODEWORDS{FRAME_BITS / DATA_BITS};
 
-        static_assert(1 + 2 * CODEWORDS * CODEWORD_BITS == SYMBOL_COUNT,
+        static_assert(1 + (2 * CODEWORDS * CODEWORD_BITS) == SYMBOL_COUNT,
                       "a transmission must be a carrier-on symbol and a Manchester pair per codeword bit");
 
         /**
@@ -140,10 +140,10 @@ namespace piopera {
          */
         [[nodiscard]] constexpr uint32_t packCallsign(const std::array<char, CALLSIGN_POSITIONS>& positions) noexcept {
             uint32_t packed{characterCode(positions[0])};
-            packed = packed * 36 + characterCode(positions[1]) - characterCode('A');
-            packed = packed * 10 + characterCode(positions[2]) - characterCode('0');
+            packed = (packed * 36) + characterCode(positions[1]) - characterCode('A');
+            packed = (packed * 10) + characterCode(positions[2]) - characterCode('0');
             for (std::size_t position{DIGIT_POSITION + 1}; position < CALLSIGN_POSITIONS; ++position) {
-                packed = packed * 27 + characterCode(positions[position]);
+                packed = (packed * 27) + characterCode(positions[position]);
             }
             return packed;
         }
@@ -197,7 +197,8 @@ namespace piopera {
         auto symbol{symbols.begin() + 1};
         for (unsigned column{1}; column <= CODEWORD_BITS; ++column) {
             for (int codeword{0}; codeword < CODEWORDS; ++codeword) {
-                const auto data{static_cast<unsigned>(scrambled >> (FRAME_BITS - DATA_BITS * (codeword + 1))) & 0b111U};
+                const auto data{static_cast<unsigned>(scrambled >> (FRAME_BITS - (DATA_BITS * (codeword + 1)))) &
+                                0b111U};
                 const bool bit{(std::popcount(data & column) & 1) != 0};
                 *symbol++ = bit == false;
                 *symbol++ = bit;

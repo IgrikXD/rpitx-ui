@@ -90,7 +90,7 @@ namespace pift8 {
             if (period * PERIOD < sinceStart) {
                 ++period;
             }
-            period += (slot.phase - period % slot.interval + slot.interval) % slot.interval;
+            period += (slot.phase - (period % slot.interval) + slot.interval) % slot.interval;
             return std::chrono::system_clock::time_point{
                 std::chrono::duration_cast<std::chrono::system_clock::duration>(period * PERIOD + START_DELAY)};
         }

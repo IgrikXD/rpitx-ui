@@ -112,7 +112,7 @@ namespace pift8 {
         [[nodiscard]] constexpr bool generatorBit(std::size_t row, std::size_t column) noexcept {
             const char digit{GENERATOR_MATRIX[row][column / 4]};
             const auto value{static_cast<uint32_t>(digit <= '9' ? digit - '0' : digit - 'a' + 10)};
-            return ((value >> (3 - column % 4)) & 1U) != 0;
+            return ((value >> (3 - (column % 4))) & 1U) != 0;
         }
 
         /**
@@ -187,7 +187,7 @@ namespace pift8 {
         const double gaussianScale{std::numbers::pi * std::sqrt(2.0 / std::numbers::ln2) * GAUSSIAN_BT};
         std::vector<double> pulse(PULSE_SAMPLES);
         for (std::size_t i{0}; i < PULSE_SAMPLES; ++i) {
-            const double symbols{(static_cast<double>(i + 1) - 1.5 * SYMBOL_SAMPLES) / SYMBOL_SAMPLES};
+            const double symbols{(static_cast<double>(i + 1) - (1.5 * SYMBOL_SAMPLES)) / SYMBOL_SAMPLES};
             pulse[i] = 0.5 * (std::erf(gaussianScale * (symbols + 0.5)) - std::erf(gaussianScale * (symbols - 0.5)));
         }
 
@@ -198,9 +198,9 @@ namespace pift8 {
             const double current{static_cast<double>(tones[symbol])};
             const double next{static_cast<double>(symbol + 1 < SYMBOL_COUNT ? tones[symbol + 1] : tones.back())};
             for (std::size_t i{0}; i < SYMBOL_SAMPLES; ++i) {
-                const double tone{previous * pulse[2 * SYMBOL_SAMPLES + i] + current * pulse[SYMBOL_SAMPLES + i] +
-                                  next * pulse[i]};
-                frequencies[symbol * SYMBOL_SAMPLES + i] = static_cast<float>(tone * TONE_SPACING_HZ);
+                const double tone{(previous * pulse[(2 * SYMBOL_SAMPLES) + i]) + (current * pulse[SYMBOL_SAMPLES + i]) +
+                                  (next * pulse[i])};
+                frequencies[(symbol * SYMBOL_SAMPLES) + i] = static_cast<float>(tone * TONE_SPACING_HZ);
             }
         }
         return frequencies;

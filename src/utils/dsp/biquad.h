@@ -101,7 +101,7 @@ namespace rpitx::dsp {
          * @return Filtered output sample.
          */
         [[nodiscard]] float process(float in) noexcept {
-            const float out{b0_ * in + b1_ * x1_ + b2_ * x2_ - a1_ * y1_ - a2_ * y2_};
+            const float out{(b0_ * in) + (b1_ * x1_) + (b2_ * x2_) - (a1_ * y1_) - (a2_ * y2_)};
 
             x2_ = x1_;
             x1_ = in;

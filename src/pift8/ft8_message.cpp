@@ -178,7 +178,7 @@ namespace pift8 {
         constexpr void multiplyAdd(Number72& number, uint32_t base, uint32_t digit) noexcept {
             uint32_t carry{digit};
             for (std::size_t i{number.size()}; i-- > 0;) {
-                const uint32_t value{number[i] * base + carry};
+                const uint32_t value{(number[i] * base) + carry};
                 number[i] = static_cast<uint8_t>(value & 0xFF);
                 carry     = value >> 8;
             }
@@ -275,7 +275,7 @@ namespace pift8 {
             uint64_t number{0};
             for (std::size_t i{0}; i < MAX_FULL_CALLSIGN_LENGTH; ++i) {
                 const char ch{i < callsign.size() ? callsign[i] : ' '};
-                number = number * FULL_CALLSIGN_CHARACTERS.size() + FULL_CALLSIGN_CHARACTERS.find(ch);
+                number = (number * FULL_CALLSIGN_CHARACTERS.size()) + FULL_CALLSIGN_CHARACTERS.find(ch);
             }
             return static_cast<uint32_t>((HASH_MULTIPLIER * number) >> (64 - bits));
         }
@@ -318,7 +318,7 @@ namespace pift8 {
                     for (std::size_t i{0}; i < 4; ++i) {
                         const std::size_t blanks{4 - modifier.size()};
                         const char ch{i < blanks ? ' ' : modifier[i - blanks]};
-                        letters = letters * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
+                        letters = (letters * static_cast<uint32_t>(SUFFIX_CHARACTERS.size())) +
                                   static_cast<uint32_t>(SUFFIX_CHARACTERS.find(ch));
                     }
                     return {.value = CQ_LETTERS_TOKEN + letters, .printed = printed};
@@ -331,11 +331,11 @@ namespace pift8 {
             // Six positions with the call area digit in the third one: a single-character prefix moves right.
             const std::string field{std::string{isDigit(word[2]) ? "" : " "} + std::string{word} + "      "};
             uint32_t value{static_cast<uint32_t>(FIRST_POSITION_CHARACTERS.find(field[0]))};
-            value = value * static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.size()) +
+            value = (value * static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.size())) +
                     static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.find(field[1]));
-            value = value * 10 + static_cast<uint32_t>(field[2] - '0');
+            value = (value * 10) + static_cast<uint32_t>(field[2] - '0');
             for (std::size_t i{3}; i < MAX_STANDARD_CALLSIGN_LENGTH; ++i) {
-                value = value * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
+                value = (value * static_cast<uint32_t>(SUFFIX_CHARACTERS.size())) +
                         static_cast<uint32_t>(SUFFIX_CHARACTERS.find(field[i]));
             }
             return {.value = TOKEN_COUNT + HASH22_COUNT + value, .printed = std::string{word}};
@@ -370,8 +370,8 @@ namespace pift8 {
         [[nodiscard]] std::string printReport(int report) {
             const int magnitude{report < 0 ? -report : report};
             return std::string{report < 0 ? '-' : '+',
-                               static_cast<char>('0' + magnitude / 10),
-                               static_cast<char>('0' + magnitude % 10)};
+                               static_cast<char>('0' + (magnitude / 10)),
+                               static_cast<char>('0' + (magnitude % 10))};
         }
 
         /**
@@ -413,8 +413,8 @@ namespace pift8 {
                 const std::string_view last{words.back()};
                 const bool rogerReport{last.starts_with("R+") || last.starts_with("R-")};
                 if (startsWithGrid(last)) {
-                    entry  = static_cast<uint32_t>((last[0] - 'A') * 18 * 10 * 10 + (last[1] - 'A') * 10 * 10 +
-                                                  (last[2] - '0') * 10 + (last[3] - '0'));
+                    entry  = static_cast<uint32_t>(((last[0] - 'A') * 18 * 10 * 10) + ((last[1] - 'A') * 10 * 10) +
+                                                  ((last[2] - '0') * 10) + (last[3] - '0'));
                     roger  = words.size() == 4 && words[2] == "R";
                     ending = (roger ? "R " : "") + std::string{last.substr(0, 4)};
                 } else if (last.starts_with('+') || last.starts_with('-') || rogerReport) {
@@ -526,7 +526,7 @@ namespace pift8 {
             const std::size_t blanks{MAX_FULL_CALLSIGN_LENGTH - full.size()};
             for (std::size_t i{0}; i < MAX_FULL_CALLSIGN_LENGTH; ++i) {
                 const char ch{i < blanks ? ' ' : full[i - blanks]};
-                fullNumber = fullNumber * FULL_CALLSIGN_CHARACTERS.size() + FULL_CALLSIGN_CHARACTERS.find(ch);
+                fullNumber = (fullNumber * FULL_CALLSIGN_CHARACTERS.size()) + FULL_CALLSIGN_CHARACTERS.find(ch);
             }
 
             PayloadWriter writer;

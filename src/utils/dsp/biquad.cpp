@@ -83,13 +83,13 @@ namespace rpitx::dsp {
         // a precise corner frequency.
         const float k{2.0f * sampleRate};
         const float tauP{tauSeconds / boost};
-        const float a0{1.0f + k * tauP};
+        const float a0{1.0f + (k * tauP)};
 
         return Biquad{
-            (1.0f + k * tauSeconds) / a0,
-            (1.0f - k * tauSeconds) / a0,
+            (1.0f + (k * tauSeconds)) / a0,
+            (1.0f - (k * tauSeconds)) / a0,
             0.0f,
-            (1.0f - k * tauP) / a0,
+            (1.0f - (k * tauP)) / a0,
             0.0f,
         };
     }

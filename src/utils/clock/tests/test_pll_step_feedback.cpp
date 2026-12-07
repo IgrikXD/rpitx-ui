@@ -238,9 +238,9 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsOfACorrectedClockInTheValidatedRange) 
 TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheClockCorrectionReaches) {
     constexpr double stepsAboveDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier =
-        integerStep - static_cast<double>(WIDE_DEVIATION_HZ) - stepsAboveDeviation * carrierStepHz(fakeClock);
+        integerStep - static_cast<double>(WIDE_DEVIATION_HZ) - (stepsAboveDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ}), std::runtime_error);
 }
@@ -391,9 +391,9 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheV
 TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches) {
     constexpr double stepsBelowDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier =
-        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + stepsBelowDeviation * carrierStepHz(fakeClock);
+        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + (stepsBelowDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}), std::runtime_error);
 }
@@ -467,9 +467,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, RefusesACarrierWhoseStepTheCorrectio
     const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     const double direction{testCase.narrowDeviation > 0.0F ? 1.0 : -1.0};
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        direction * stepsBeyondDeviation * carrierStepHz(fakeClock);
+                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock,
                                              std::max(testCase.narrowDeviation, wideDeviation),
@@ -491,9 +491,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTh
     const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     const double direction{testCase.narrowDeviation > 0.0F ? 1.0 : -1.0};
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        direction * stepsBeyondDeviation * carrierStepHz(fakeClock);
+                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
     PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
                                                std::max(testCase.narrowDeviation, wideDeviation),
                                                std::min(testCase.narrowDeviation, wideDeviation)};

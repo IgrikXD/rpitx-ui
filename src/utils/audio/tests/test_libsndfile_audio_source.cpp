@@ -88,7 +88,7 @@ namespace {
         for (std::size_t n{0}; n < static_cast<std::size_t>(frames); ++n) {
             const float sample{static_cast<float>(n) / static_cast<float>(frames) * 0.5F};
             for (int c{0}; c < channels; ++c) {
-                samples[n * static_cast<std::size_t>(channels) + static_cast<std::size_t>(c)] = sample;
+                samples[(n * static_cast<std::size_t>(channels)) + static_cast<std::size_t>(c)] = sample;
             }
         }
         const sf_count_t written{sf_writef_float(handle, samples.data(), frames)};
@@ -142,7 +142,7 @@ namespace {
         for (const float sample: samples) {
             switch (sampleFormat) {
                 case RawSampleFormat::Unsigned8:
-                    write(static_cast<uint8_t>(128.0F + 128.0F * sample));
+                    write(static_cast<uint8_t>(128.0F + (128.0F * sample)));
                     break;
                 case RawSampleFormat::Signed16:
                     write(static_cast<int16_t>(32768.0F * sample));

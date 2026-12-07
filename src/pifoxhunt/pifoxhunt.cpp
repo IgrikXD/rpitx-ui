@@ -69,7 +69,7 @@ namespace pifoxhunt {
                       "std::atomic<int> must be lock-free for signal-handler access");
 
         static_assert(
-            DMA_FIFO_SIZE / 4 + DMA_BLOCK_SAMPLES <= 7 * samplesPerSymbol(MAX_WPM),
+            (DMA_FIFO_SIZE / 4) + DMA_BLOCK_SAMPLES <= 7 * samplesPerSymbol(MAX_WPM),
             "the samples queued ahead of a code may delay it by no more than the 7 silent symbols that end it");
 
         /**
