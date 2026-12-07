@@ -39,6 +39,13 @@ namespace rpitx::image {
             return character == ' ' || character == '\t' || character == '\n' || character == '\r' ||
                    character == '\v' || character == '\f';
         }
+
+        /**
+         * @brief Value of a raster byte, 0 - 255.
+         */
+        [[nodiscard]] int byteValue(char byte) noexcept {
+            return static_cast<unsigned char>(byte);
+        }
     }  // namespace
 
     PnmReader::PnmReader(std::unique_ptr<std::istream> stream, PnmFormat format, bool seekable,
@@ -177,7 +184,7 @@ namespace rpitx::image {
                                         " samples of an image row"};
         }
 
-        stream_->read(reinterpret_cast<char*>(rawRow_.data()), static_cast<std::streamsize>(rawRow_.size()));
+        stream_->read(rawRow_.data(), static_cast<std::streamsize>(rawRow_.size()));
         if (static_cast<std::size_t>(stream_->gcount()) != rawRow_.size()) {
             return fail("truncated " + formatName_ + " raster");
         }
@@ -186,7 +193,8 @@ namespace rpitx::image {
         const int maxValue{header_.maxValue};
         const bool twoBytes{maxValue > ONE_BYTE_MAX_VALUE};
         for (std::size_t i{0}; i < row.size(); ++i) {
-            int value{twoBytes ? (rawRow_[2 * i] << 8) | rawRow_[(2 * i) + 1] : rawRow_[i]};
+            int value{twoBytes ? (byteValue(rawRow_[2 * i]) << 8) | byteValue(rawRow_[(2 * i) + 1])
+                               : byteValue(rawRow_[i])};
             if (value > maxValue) {
                 value = maxValue;
             }

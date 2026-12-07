@@ -15,10 +15,12 @@
 #include <unistd.h>
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <ostream>
 #include <random>
@@ -137,8 +139,10 @@ namespace {
             (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
                 .string()};
         std::ofstream file{path, std::ios::binary};
-        const auto write{
-            [&file](const auto value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); }};
+        const auto write{[&file](const auto value) {
+            const auto bytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
+            file.write(bytes.data(), std::ssize(bytes));
+        }};
         for (const float sample: samples) {
             switch (sampleFormat) {
                 case RawSampleFormat::Unsigned8:

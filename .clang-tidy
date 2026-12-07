@@ -14,7 +14,6 @@ Checks:
   - -bugprone-easily-swappable-parameters # Parameters of one type are told apart by their names
   - -bugprone-signed-bitwise # C++20 defines bitwise operations on signed integers
   - -bugprone-throwing-static-initialization # Objects built before main can only fail to allocate
-  - -cppcoreguidelines-pro-type-reinterpret-cast # Byte-wise stream input and output through char*
   - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
   - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
   - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX

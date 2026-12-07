@@ -191,7 +191,7 @@ namespace rpitx::image {
         std::string descriptionPrefix_;
         PnmHeader header_{};
         int rowsRemaining_{0};
-        std::vector<std::uint8_t> rawRow_;  ///< Raster bytes of one row (one or two bytes per sample).
+        std::vector<char> rawRow_;  ///< Raster bytes of one row (one or two bytes per sample).
         std::string lastError_;
     };
 
