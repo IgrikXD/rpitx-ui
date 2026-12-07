@@ -146,9 +146,11 @@ TEST_P(PllDividerChoiceTest, PassesThePllFrequencyAndTheGuardBand) {
     const auto& testCase{GetParam()};
     FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result, .divider = testCase.divider};
 
-    try {
-        choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
-    } catch (const std::runtime_error&) {  // NOLINT(bugprone-empty-catch): only the arguments are checked here
+    if (testCase.expectedError.empty()) {
+        EXPECT_NO_THROW(choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", ""));
+    } else {
+        EXPECT_THROW(choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", ""),
+                     std::runtime_error);
     }
 
     if (testCase.frequency > MAX_CARRIER_FREQUENCY_HZ) {

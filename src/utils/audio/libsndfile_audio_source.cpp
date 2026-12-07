@@ -51,13 +51,12 @@ namespace rpitx::audio {
          * @brief SF_INFO to open an input with: empty for libsndfile to fill from the header, the stated
          *        format for raw samples.
          */
-        // NOLINTNEXTLINE(bugprone-exception-escape): value() follows the std::nullopt check
         [[nodiscard]] SF_INFO openInfo(const std::optional<RawAudioFormat>& rawFormat) noexcept {
             SF_INFO info{};
             if (rawFormat != std::nullopt) {
-                info.samplerate = rawFormat.value().format.sampleRate;
-                info.channels   = rawFormat.value().format.channels;
-                info.format     = SF_FORMAT_RAW | SF_ENDIAN_LITTLE | rawSubtype(rawFormat.value().sampleFormat);
+                info.samplerate = rawFormat->format.sampleRate;
+                info.channels   = rawFormat->format.channels;
+                info.format     = SF_FORMAT_RAW | SF_ENDIAN_LITTLE | rawSubtype(rawFormat->sampleFormat);
             }
             return info;
         }

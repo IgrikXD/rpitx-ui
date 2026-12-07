@@ -199,8 +199,7 @@ namespace pisstv {
     /**
      * @brief Number of picture rows carried by one pass of the timing sequence of mode.
      */
-    // NOLINTNEXTLINE(bugprone-exception-escape): std::get follows the std::holds_alternative check
-    [[nodiscard]] constexpr int rowsPerSequence(const SstvMode& mode) noexcept {
+    [[nodiscard]] constexpr int rowsPerSequence(const SstvMode& mode) {
         int rows{0};
         for (const LineSegment& segment: mode.sequence) {
             if (std::holds_alternative<Scan>(segment)) {
@@ -218,8 +217,7 @@ namespace pisstv {
     /**
      * @brief Duration of the picture of mode in milliseconds, without the calibration header.
      */
-    // NOLINTNEXTLINE(bugprone-exception-escape): std::get follows the std::holds_alternative check
-    [[nodiscard]] constexpr double pictureTimeMs(const SstvMode& mode) noexcept {
+    [[nodiscard]] constexpr double pictureTimeMs(const SstvMode& mode) {
         double sequenceTimeMs{0.0};
         for (const LineSegment& segment: mode.sequence) {
             if (std::holds_alternative<Tone>(segment)) {

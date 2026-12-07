@@ -11,10 +11,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <ostream>
 #include <random>
@@ -81,9 +83,8 @@ namespace {
             if (reader.readRow(row) != PnmReadStatus::Ok) {
                 throw std::runtime_error{"readAllRows: " + std::string{reader.lastError()}};
             }
-            pixels.insert(pixels.end(), row.begin(), row.end());
+            std::ranges::copy(row, std::back_inserter(pixels));
         }
-        // cppcheck-suppress[returnDanglingLifetime] insert() copies the samples of the row
         return pixels;
     }
 
