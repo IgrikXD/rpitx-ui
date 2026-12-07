@@ -4,11 +4,11 @@ on:
   pull_request:
     branches: [ "**" ]
     paths:
-      - 'src/**/*.hpp'
       - 'src/**/*.cpp'
-      - 'src/**/*.c'
       - 'src/**/*.h'
       - '.clang-format'
+      - '.github/workflows/code-format.yml'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -35,7 +35,7 @@ jobs:
           style: 'file' # Use .clang-format config file in the repo
           tidy-checks: '-*' # Disable clang-tidy checks
           version: '21'
-          files-changed-only: true
+          files-changed-only: false
           # Always delete an outdated thread comment and post a new comment
           thread-comments: ${{ github.event_name == 'pull_request' && 'true' }}
           # Enable PR reviews from clang-format
