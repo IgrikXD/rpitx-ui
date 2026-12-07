@@ -39,6 +39,9 @@ jobs:
       - name: Install Clang-Tidy
         run: python -m pip install --disable-pip-version-check clang-tidy==23.1.6
 
+      - name: Verify Clang-Tidy configuration
+        run: clang-tidy --verify-config
+
       - name: Generate compilation database
         run: |
           cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DENABLE_TESTING=ON
