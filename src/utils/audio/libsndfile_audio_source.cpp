@@ -250,7 +250,8 @@ namespace rpitx::audio {
 
         auto source{
             std::make_unique<LibsndfileAudioSource>(handle.get(), info, info.seekable != 0, formatDescription(info))};
-        handle.release();  // NOLINT(bugprone-unused-return-value): the source owns the handle now
+        // The source owns the handle now
+        static_cast<void>(handle.release());
         return source;
     }
 
@@ -274,7 +275,8 @@ namespace rpitx::audio {
         // wired up at the shell.
         auto source{
             std::make_unique<LibsndfileAudioSource>(handle.get(), info, false, "stdin / " + formatDescription(info))};
-        handle.release();  // NOLINT(bugprone-unused-return-value): the source owns the handle now
+        // The source owns the handle now
+        static_cast<void>(handle.release());
         return source;
     }
 

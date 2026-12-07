@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   static-analysis:
-    name: Static analysis with Clang-Tidy
+    name: Static analysis with Clang-Tidy and Cppcheck
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
 
@@ -34,7 +34,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libcli11-dev libsndfile1-dev libsoxr-dev
+          sudo apt-get install -y cppcheck libcli11-dev libsndfile1-dev libsoxr-dev
 
       - name: Install Clang-Tidy
         run: python -m pip install --disable-pip-version-check clang-tidy==23.1.6
@@ -58,3 +58,11 @@ jobs:
 
       - name: Run Clang-Tidy
         run: run-clang-tidy.py -p build -quiet -header-filter="^${PWD}/src/" "^${PWD}/src/"
+
+      - name: Run Cppcheck
+        # Also after a failed Clang-Tidy run, so that one run reports the findings of both
+        if: ${{ !cancelled() }}
+        run: |
+          cppcheck --project=build/compile_commands.json -i build \
+            --enable=warning,performance,portability --check-level=exhaustive \
+            --inline-suppr --error-exitcode=1

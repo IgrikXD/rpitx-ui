@@ -43,4 +43,5 @@ CheckOptions:
   bugprone-exception-escape.CheckMain: false # main returns run(), whose try block encloses the transmission
   bugprone-suspicious-stringview-data-usage.AllowedCallees: '::std::from_chars' # Takes the end of the range
   bugprone-unchecked-optional-access.IgnoreValueCalls: true # value() checks the optional itself
+  bugprone-unused-return-value.AllowCastToVoid: true # A cast to void discards a result on purpose
   performance-move-const-arg.CheckTriviallyCopyableMove: false # Parameters taken by value are moved

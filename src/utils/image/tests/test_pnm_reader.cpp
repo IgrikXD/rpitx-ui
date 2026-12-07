@@ -83,6 +83,7 @@ namespace {
             }
             pixels.insert(pixels.end(), row.begin(), row.end());
         }
+        // cppcheck-suppress[returnDanglingLifetime] insert() copies the samples of the row
         return pixels;
     }
 
