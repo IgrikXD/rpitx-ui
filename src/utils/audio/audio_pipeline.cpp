@@ -15,7 +15,6 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
-#include <utility>
 
 namespace rpitx::audio {
     namespace {
@@ -237,7 +236,7 @@ namespace rpitx::audio {
 
     AudioPipeline::AudioPipeline(AudioSource& source, AudioPipelineConfig config)
         : sourceFormat_{source.format()},
-          config_{std::move(config)},
+          config_{config},
           outputChannels_{config_.channelMode == AudioChannelMode::Mono ? 1 : sourceFormat_.channels} {
         if (sourceFormat_.channels <= 0) {
             throw std::invalid_argument{"AudioPipeline: source channel count must be positive, got " +
