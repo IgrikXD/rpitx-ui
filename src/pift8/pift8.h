@@ -90,8 +90,8 @@ namespace pift8 {
      */
     struct TimeSlot {
         std::string_view name;  ///< --slot value.
-        int interval;           ///< Number of periods from one transmission to the next.
-        int phase;              ///< First period of a minute with a transmission.
+        int interval{};         ///< Number of periods from one transmission to the next.
+        int phase{};            ///< First period of a minute with a transmission.
     };
 
     /**

@@ -27,7 +27,7 @@ namespace {
 
     struct MorseLookupTestCase {
         std::string_view name;
-        char character;
+        char character{};
         std::optional<std::string_view> expectedMorse;  ///< std::nullopt for a character outside the table.
     };
 

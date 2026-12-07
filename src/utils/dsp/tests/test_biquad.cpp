@@ -343,8 +343,8 @@ TEST(BiquadTest, PreEmphasisCustomBoostScalesShelfPlateau) {
 namespace {
     struct BiquadFrequencyTestCase {
         std::string_view name;
-        float cutoffHz;
-        float sampleRate;
+        float cutoffHz{};
+        float sampleRate{};
     };
 
     /**
@@ -449,7 +449,7 @@ INSTANTIATE_TEST_SUITE_P(CornerRateMatrix, BiquadLowPassDcResponseTest, ::testin
 namespace {
     struct BiquadCustomQTestCase {
         std::string_view name;
-        float q;
+        float q{};
     };
 
     /**

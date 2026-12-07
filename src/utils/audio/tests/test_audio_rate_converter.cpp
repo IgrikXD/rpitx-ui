@@ -204,9 +204,9 @@ TEST(AudioRateConverterTest, DrainSucceedsAfterRealConversion) {
 namespace {
     struct AudioRateConverterCtorRejectionTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
-        std::size_t targetOutputFrames;
+        int sourceRateHz{};
+        int targetRateHz{};
+        std::size_t targetOutputFrames{};
     };
 
     /**
@@ -271,8 +271,8 @@ INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, AudioRateConverterCtorRejectionTe
 namespace {
     struct AudioRateConverterProcessRejectionTestCase {
         std::string_view name;
-        std::size_t inputSize;
-        std::size_t outputSize;
+        std::size_t inputSize{};
+        std::size_t outputSize{};
     };
 
     /**
@@ -328,9 +328,9 @@ INSTANTIATE_TEST_SUITE_P(OffendingSpan, AudioRateConverterProcessRejectionTest,
 namespace {
     struct AudioRateConverterContinuityTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
-        std::size_t outputFrames;
+        int sourceRateHz{};
+        int targetRateHz{};
+        std::size_t outputFrames{};
     };
 
     /**

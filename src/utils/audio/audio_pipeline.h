@@ -64,10 +64,10 @@ namespace rpitx::audio {
      * @brief Configuration for AudioPipeline.
      */
     struct AudioPipelineConfig {
-        bool loop;
-        int targetSampleRate;
-        std::size_t targetOutputFrames;
-        AudioChannelMode channelMode;
+        bool loop{};
+        int targetSampleRate{};
+        std::size_t targetOutputFrames{};
+        AudioChannelMode channelMode{};
         bool loopCrossfade{true};     ///< Smooth the loop seam; false replays the source sample for sample.
         bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
     };

@@ -28,7 +28,7 @@ namespace {
     struct ValidFrequencyTestCase {
         std::string_view name;
         std::string_view input;
-        std::uint64_t expectedHz;
+        std::uint64_t expectedHz{};
     };
 
     /**

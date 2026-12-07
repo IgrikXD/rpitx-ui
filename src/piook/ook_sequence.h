@@ -37,8 +37,8 @@ namespace piook {
      * @brief Interval of a keying sequence: the carrier on or off for a duration; equal neighbours join.
      */
     struct KeyingInterval {
-        bool carrierOn;
-        double duration;  ///< Microseconds.
+        bool carrierOn{};
+        double duration{};  ///< Microseconds.
     };
 
     /**

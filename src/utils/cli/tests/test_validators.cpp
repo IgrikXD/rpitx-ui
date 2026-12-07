@@ -290,8 +290,8 @@ namespace {
 
     struct RegularFileTestCase {
         std::string_view name;
-        EntryKind entryKind;
-        bool expectedAccepted;
+        EntryKind entryKind{};
+        bool expectedAccepted{};
     };
 
     /**

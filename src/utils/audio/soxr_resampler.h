@@ -21,8 +21,8 @@ namespace rpitx::audio {
      * @brief Result of a single resampling step.
      */
     struct SoxrProcessResult {
-        std::size_t inputConsumed;   ///< Frames accepted from the input span.
-        std::size_t outputProduced;  ///< Frames written into the output span.
+        std::size_t inputConsumed{};   ///< Frames accepted from the input span.
+        std::size_t outputProduced{};  ///< Frames written into the output span.
     };
 
     /**

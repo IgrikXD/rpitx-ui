@@ -33,7 +33,7 @@ namespace rpitx::audio {
      * @brief Format of raw audio: interleaved samples without a header that would state it.
      */
     struct RawAudioFormat {
-        RawSampleFormat sampleFormat;
+        RawSampleFormat sampleFormat{};
         AudioFormat format;  ///< Channel count and sample rate, as a header would state them.
     };
 

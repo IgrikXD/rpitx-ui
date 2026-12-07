@@ -69,7 +69,7 @@ namespace pirtty {
      */
     struct RttyMode {
         std::string_view name;  ///< --mode value.
-        double baudRate;        ///< Bits per second.
+        double baudRate{};      ///< Bits per second.
     };
 
     /**

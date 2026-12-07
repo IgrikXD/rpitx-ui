@@ -90,8 +90,8 @@ namespace piook {
          * @brief Run of the DMA chain: the carrier keyed on or off for a number of samples.
          */
         struct KeyingRun {
-            bool carrierOn;
-            uint32_t samples;
+            bool carrierOn{};
+            uint32_t samples{};
         };
 
         /**

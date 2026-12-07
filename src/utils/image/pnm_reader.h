@@ -43,9 +43,9 @@ namespace rpitx::image {
      * @brief Dimensions and sample depth of one PGM / PPM image.
      */
     struct PnmHeader {
-        int width;     ///< Pixels per row.
-        int height;    ///< Rows per image.
-        int maxValue;  ///< Largest sample value: one byte per sample up to 255, two bytes above.
+        int width{};     ///< Pixels per row.
+        int height{};    ///< Rows per image.
+        int maxValue{};  ///< Largest sample value: one byte per sample up to 255, two bytes above.
     };
 
     /**

@@ -116,7 +116,7 @@ namespace pifoxhunt {
      */
     struct FoxTransmitter {
         std::string_view code;  ///< --code value, sent in Morse code.
-        int minute;             ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
+        int minute{};           ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
     };
 
     /**
@@ -137,8 +137,8 @@ namespace pifoxhunt {
      */
     struct EmissionMode {
         std::string_view name;  ///< --mode value.
-        int firstHalfLevel;     ///< Pad drive level in the first half period of the AF tone.
-        int secondHalfLevel;    ///< Pad drive level in the second half period, the first one's for no tone.
+        int firstHalfLevel{};   ///< Pad drive level in the first half period of the AF tone.
+        int secondHalfLevel{};  ///< Pad drive level in the second half period, the first one's for no tone.
     };
 
     /**

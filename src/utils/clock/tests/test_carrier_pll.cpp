@@ -31,11 +31,11 @@ namespace {
 
     struct PllDividerChoiceTestCase {
         std::string_view name;
-        bool pi4;
-        uint64_t frequency;
-        int guardBand;
-        int result;
-        int divider;
+        bool pi4{};
+        uint64_t frequency{};
+        int guardBand{};
+        int result{};
+        int divider{};
         std::string_view expectedError;  ///< Part of the diagnostic; empty when the setting is accepted.
     };
 
@@ -209,9 +209,9 @@ TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
 namespace {
     struct PllRateTestCase {
         std::string_view name;
-        uint64_t pllFrequency;
-        int divider;
-        uint64_t expectedRateHz;
+        uint64_t pllFrequency{};
+        int divider{};
+        uint64_t expectedRateHz{};
     };
 
     /**
@@ -270,9 +270,9 @@ INSTANTIATE_TEST_SUITE_P(CarrierSettings, PllRateTest, ::testing::ValuesIn(makeP
 namespace {
     struct CarrierStepTestCase {
         std::string_view name;
-        bool pi4;
-        int divider;
-        double expectedStepHz;
+        bool pi4{};
+        int divider{};
+        double expectedStepHz{};
     };
 
     /**
@@ -330,12 +330,12 @@ INSTANTIATE_TEST_SUITE_P(PllSettings, CarrierStepTest, ::testing::ValuesIn(makeC
 namespace {
     struct IntegerStepCrossingTestCase {
         std::string_view name;
-        bool pi4;
-        int divider;
-        double carrier;
-        double lowestDeviation;
-        double highestDeviation;
-        bool expectedCrossing;
+        bool pi4{};
+        int divider{};
+        double carrier{};
+        double lowestDeviation{};
+        double highestDeviation{};
+        bool expectedCrossing{};
     };
 
     /**

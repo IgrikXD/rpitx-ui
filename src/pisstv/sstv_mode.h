@@ -62,8 +62,8 @@ namespace pisstv {
      * @brief Tone of constant frequency.
      */
     struct Tone {
-        float frequency;    ///< Frequency in Hz.
-        double durationMs;  ///< Duration in milliseconds.
+        float frequency{};    ///< Frequency in Hz.
+        double durationMs{};  ///< Duration in milliseconds.
     };
 
     /**
@@ -82,7 +82,7 @@ namespace pisstv {
      * @brief Scan of one picture component across the picture width, one tone per pixel.
      */
     struct Scan {
-        Component component;
+        Component component{};
         int firstRow{0};        ///< First picture row of the timing sequence the component is taken from.
         int rowCount{1};        ///< Rows averaged into the component.
         double timeShare{1.0};  ///< Duration as a share of the scan time of the mode.
@@ -98,11 +98,11 @@ namespace pisstv {
      */
     struct SstvMode {
         std::string_view name;                  ///< Value of --mode.
-        std::uint8_t visCode;                   ///< 7-bit VIS code sent in the calibration header.
-        int width;                              ///< Pixels per picture row.
-        int height;                             ///< Picture rows.
-        double scanTimeMs;                      ///< Scan time of a picture component in milliseconds.
-        double startSyncMs;                     ///< Sync pulse in front of the first line in milliseconds, 0 for none.
+        std::uint8_t visCode{};                 ///< 7-bit VIS code sent in the calibration header.
+        int width{};                            ///< Pixels per picture row.
+        int height{};                           ///< Picture rows.
+        double scanTimeMs{};                    ///< Scan time of a picture component in milliseconds.
+        double startSyncMs{};                   ///< Sync pulse in front of the first line in milliseconds, 0 for none.
         std::span<const LineSegment> sequence;  ///< Timing sequence repeated down the picture.
     };
 

@@ -287,8 +287,8 @@ TEST(AgcTest, AttackAppliesBelowTheGate) {
 namespace {
     struct AgcConfigRejectionTestCase {
         std::string_view name;
-        float maxGain;
-        float gate;
+        float maxGain{};
+        float gate{};
     };
 
     /**
@@ -341,8 +341,8 @@ INSTANTIATE_TEST_SUITE_P(InvalidLimitOrGate, AgcConfigRejectionTest,
 namespace {
     struct AgcUpdateGainTestCase {
         std::string_view name;
-        float magnitude;
-        float expectedGain;
+        float magnitude{};
+        float expectedGain{};
     };
 
     /**

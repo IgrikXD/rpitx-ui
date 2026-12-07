@@ -61,9 +61,9 @@ namespace {
 
     struct StopSignalTestCase {
         std::string_view name;
-        int signal;
-        bool ignoredAtStart;
-        bool caught;
+        int signal{};
+        bool ignoredAtStart{};
+        bool caught{};
     };
 
     /**

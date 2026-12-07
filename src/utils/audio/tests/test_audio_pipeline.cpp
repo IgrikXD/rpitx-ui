@@ -68,8 +68,8 @@ namespace {
 namespace {
     struct ValidateAudioFormatAcceptTestCase {
         std::string_view name;
-        int channels;
-        int sampleRate;
+        int channels{};
+        int sampleRate{};
     };
 
     /**
@@ -131,8 +131,8 @@ INSTANTIATE_TEST_SUITE_P(InRange, ValidateAudioFormatAcceptTest,
 namespace {
     struct ValidateAudioFormatRejectTestCase {
         std::string_view name;
-        int channels;
-        int sampleRate;
+        int channels{};
+        int sampleRate{};
         std::string_view diagnosticSubstring;
     };
 
@@ -206,9 +206,9 @@ INSTANTIATE_TEST_SUITE_P(OutOfRange, ValidateAudioFormatRejectTest,
 namespace {
     struct ValidateLoopSupportTestCase {
         std::string_view name;
-        bool seekable;
-        bool loopRequested;
-        bool expectedAccepted;
+        bool seekable{};
+        bool loopRequested{};
+        bool expectedAccepted{};
         std::optional<std::string_view> diagnosticSubstring;  ///< std::nullopt on accept cases.
     };
 
@@ -288,8 +288,8 @@ INSTANTIATE_TEST_SUITE_P(TruthTable, ValidateLoopSupportTest, ::testing::ValuesI
 namespace {
     struct AudioPipelineCtorRejectionTestCase {
         std::string_view name;
-        int sourceChannels;
-        std::size_t targetOutputFrames;
+        int sourceChannels{};
+        std::size_t targetOutputFrames{};
     };
 
     /**
@@ -385,11 +385,11 @@ TEST(AudioPipelineCtorInteractionTest, CtorTouchesOnlyFormatOnce) {
 namespace {
     struct OutputGeometryTestCase {
         std::string_view name;
-        int sourceChannels;
-        AudioChannelMode channelMode;
-        std::size_t targetOutputFrames;
-        int expectedOutputChannels;
-        std::size_t expectedOutputSamplesPerBlock;
+        int sourceChannels{};
+        AudioChannelMode channelMode{};
+        std::size_t targetOutputFrames{};
+        int expectedOutputChannels{};
+        std::size_t expectedOutputSamplesPerBlock{};
     };
 
     /**
@@ -830,7 +830,7 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
 namespace {
     struct ClampTestCase {
         std::string_view name;
-        bool clampToFullScale;
+        bool clampToFullScale{};
         std::vector<float> expectedSamples;
     };
 
@@ -1182,8 +1182,8 @@ TEST(AudioPipelineReadTest, LoopedBlockAlignedSourceKeepsDeliveringTheTone) {
 namespace {
     struct ResampleTestCase {
         std::string_view name;
-        int sourceRate;
-        int targetRate;
+        int sourceRate{};
+        int targetRate{};
     };
 
     /**

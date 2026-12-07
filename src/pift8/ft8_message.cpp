@@ -284,7 +284,7 @@ namespace pift8 {
          * @brief Value of a 28-bit callsign field and the text receivers print for it, empty if they print none.
          */
         struct CallsignField {
-            uint32_t value;
+            uint32_t value{};
             std::string printed;
         };
 

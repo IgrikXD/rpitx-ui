@@ -24,8 +24,8 @@ namespace {
     struct IqSampleTestCase {
         std::string_view name;
         IqSample createdIqSample;
-        float expectedI;
-        float expectedQ;
+        float expectedI{};
+        float expectedQ{};
     };
 
     /**

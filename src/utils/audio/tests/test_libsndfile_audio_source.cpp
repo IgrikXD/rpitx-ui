@@ -185,8 +185,8 @@ TEST_F(MakeFileAudioSourceFailureTest, ReturnsNullptrAndPrintsDiagnosticForNonex
 namespace {
     struct OpenFormatTestCase {
         std::string_view name;
-        int channels;
-        int sampleRateHz;
+        int channels{};
+        int sampleRateHz{};
     };
 
     /**
@@ -385,7 +385,7 @@ TEST(MakeAudioSourceTest, DispatchesToFileFactoryWhenStdinFlagFalse) {
 namespace {
     struct RawFormatTestCase {
         std::string_view name;
-        RawSampleFormat sampleFormat;
+        RawSampleFormat sampleFormat{};
     };
 
     /**

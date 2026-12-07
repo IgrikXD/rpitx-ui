@@ -41,9 +41,9 @@ namespace pirtty {
      * @brief Baudot code of an ASCII character.
      */
     struct BaudotCharacter {
-        char ch;                ///< ASCII character (upper case for letters).
-        std::uint8_t code;      ///< Five-bit code, the first data bit on the air as bit 0.
-        BaudotCase letterCase;  ///< Case the code prints the character in.
+        char ch{};                ///< ASCII character (upper case for letters).
+        std::uint8_t code{};      ///< Five-bit code, the first data bit on the air as bit 0.
+        BaudotCase letterCase{};  ///< Case the code prints the character in.
     };
 
     /**

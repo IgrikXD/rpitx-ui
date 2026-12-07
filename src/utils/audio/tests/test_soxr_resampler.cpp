@@ -197,8 +197,8 @@ TEST(SoxrResamplerTest, MoveAssignedInstanceProcessesSuccessfully) {
 namespace {
     struct CtorRateRejectionTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
+        int sourceRateHz{};
+        int targetRateHz{};
     };
 
     /**
@@ -246,8 +246,8 @@ INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, SoxrResamplerCtorRejectionTest,
 namespace {
     struct CtorRatePairTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
+        int sourceRateHz{};
+        int targetRateHz{};
     };
 
     /**
@@ -297,7 +297,7 @@ INSTANTIATE_TEST_SUITE_P(RatioShapes, SoxrResamplerCtorRatePairTest, ::testing::
 namespace {
     struct CtorQualityTestCase {
         std::string_view name;
-        SoxrResampler::Quality quality;
+        SoxrResampler::Quality quality{};
     };
 
     /**

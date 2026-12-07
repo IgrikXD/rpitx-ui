@@ -72,8 +72,8 @@ namespace pifsq {
      * @brief FSQ mode: the length of a symbol.
      */
     struct FsqMode {
-        std::string_view name;      ///< --mode value, the nominal baud rate.
-        std::size_t symbolSamples;  ///< Length of a symbol in samples.
+        std::string_view name;        ///< --mode value, the nominal baud rate.
+        std::size_t symbolSamples{};  ///< Length of a symbol in samples.
     };
 
     /**

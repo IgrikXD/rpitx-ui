@@ -34,7 +34,7 @@ namespace {
 
     struct DrainTailTestCase {
         std::string_view name;
-        uint32_t fifoSize;
+        uint32_t fifoSize{};
     };
 
     /**
@@ -125,15 +125,15 @@ namespace {
      * @brief Sample table of a DMA engine with the members fillRingWithSlotZero() uses, named as librpitx names them.
      */
     struct FakeRingEngine {
-        uint32_t buffersize;
-        uint32_t registerbysample;
-        uint32_t* sampletab;
+        uint32_t buffersize{};
+        uint32_t registerbysample{};
+        uint32_t* sampletab{};
     };
 
     struct RingFillTestCase {
         std::string_view name;
-        uint32_t buffersize;
-        uint32_t registerbysample;
+        uint32_t buffersize{};
+        uint32_t registerbysample{};
     };
 
     /**
@@ -200,9 +200,9 @@ INSTANTIATE_TEST_SUITE_P(EngineLayouts, RingFillTest, ::testing::ValuesIn(makeRi
 namespace {
     struct LeadTestCase {
         std::string_view name;
-        uint32_t sampleRate;
-        uint32_t fifoSize;
-        std::size_t expectedLead;
+        uint32_t sampleRate{};
+        uint32_t fifoSize{};
+        std::size_t expectedLead{};
     };
 
     /**

@@ -28,7 +28,7 @@ namespace rpitx::morse {
      * @brief Morse code entry mapping an ASCII character to its dit/dah pattern.
      */
     struct MorseEntry {
-        char ch;                ///< ASCII character (uppercase letter, digit, punctuation, or space).
+        char ch{};              ///< ASCII character (uppercase letter, digit, punctuation, or space).
         std::string_view dits;  ///< Morse pattern: '.' = dit, '-' = dah, ' ' = one more silent symbol.
     };
 

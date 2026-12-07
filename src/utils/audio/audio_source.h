@@ -26,8 +26,8 @@ namespace rpitx::audio {
      * yields float normalized to full scale regardless of on-disk encoding.
      */
     struct AudioFormat {
-        int channels;    ///< Channel count (1 = mono, 2 = stereo, ...).
-        int sampleRate;  ///< Audio sample rate in Hz.
+        int channels{};    ///< Channel count (1 = mono, 2 = stereo, ...).
+        int sampleRate{};  ///< Audio sample rate in Hz.
     };
 
     /**

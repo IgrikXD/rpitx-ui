@@ -21,9 +21,9 @@ namespace rpitx::dsp {
          * @brief Common RBJ-cookbook intermediate quantities for low/high-pass sections.
          */
         struct RbjParams {
-            float cosW0;  ///< cos(omega_0).
-            float alpha;  ///< sin(omega_0) / (2 * Q).
-            float a0;     ///< Unnormalised feedback coefficient a0 = 1 + alpha.
+            float cosW0{};  ///< cos(omega_0).
+            float alpha{};  ///< sin(omega_0) / (2 * Q).
+            float a0{};     ///< Unnormalised feedback coefficient a0 = 1 + alpha.
         };
 
         /**

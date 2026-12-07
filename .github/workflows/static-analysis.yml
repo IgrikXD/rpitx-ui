@@ -67,7 +67,6 @@ jobs:
         # Also after a failed Clang-Tidy run, so that one run reports the findings of both
         if: ${{ !cancelled() && steps.clang-tidy.outcome != 'skipped' }}
         run: |
-          # uninitMemberVarNoCtor reports every member of an aggregate, which the code initializes with braces
           cppcheck --project=build/compile_commands.json -i build \
             --enable=warning,performance,portability --check-level=exhaustive \
-            --inline-suppr --suppress=uninitMemberVarNoCtor --error-exitcode=1
+            --inline-suppr --error-exitcode=1

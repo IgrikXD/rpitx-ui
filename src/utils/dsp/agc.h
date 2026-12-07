@@ -30,12 +30,12 @@ namespace rpitx::dsp {
      * @endcode
      */
     struct AgcConfig {
-        float target;           ///< Target output amplitude.
-        float attack;           ///< Envelope attack coefficient (fast response to level increase).
-        float decay;            ///< Envelope decay coefficient (slow response to level decrease).
-        float initialEnvelope;  ///< Initial envelope estimate.
-        float maxGain;          ///< Upper bound of the gain (>= 1).
-        float gate;             ///< Magnitude below which the envelope holds instead of decaying (>= 0).
+        float target{};           ///< Target output amplitude.
+        float attack{};           ///< Envelope attack coefficient (fast response to level increase).
+        float decay{};            ///< Envelope decay coefficient (slow response to level decrease).
+        float initialEnvelope{};  ///< Initial envelope estimate.
+        float maxGain{};          ///< Upper bound of the gain (>= 1).
+        float gate{};             ///< Magnitude below which the envelope holds instead of decaying (>= 0).
     };
 
     /**

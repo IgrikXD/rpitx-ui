@@ -65,7 +65,7 @@ namespace piopera {
      */
     struct OperaMode {
         std::string_view name;  ///< --mode value, named after the transmission time in minutes.
-        uint32_t symbolMs;      ///< Duration of a symbol in ms, 256 ms times the number of the mode.
+        uint32_t symbolMs{};    ///< Duration of a symbol in ms, 256 ms times the number of the mode.
     };
 
     /**

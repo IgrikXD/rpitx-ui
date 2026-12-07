@@ -31,8 +31,8 @@ namespace pisendiq {
      * @brief Sample of librpitx::iqdmasync in its frequency / amplitude mode.
      */
     struct PolarSample {
-        float deviation;  ///< Frequency deviation from the carrier in Hz.
-        float level;      ///< Amplitude level: 0 switches the carrier off, 1 to AMPLITUDE_LEVELS select its strength.
+        float deviation{};  ///< Frequency deviation from the carrier in Hz.
+        float level{};      ///< Amplitude level: 0 switches the carrier off, 1 to AMPLITUDE_LEVELS select its strength.
     };
 
     /**

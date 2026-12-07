@@ -30,15 +30,15 @@ namespace pifsq {
          * @brief Symbols of a character of the FSQ varicode.
          */
         struct Varicode {
-            uint8_t first;   ///< First symbol, 0 - 28.
-            uint8_t second;  ///< Second symbol, 29 - 31, or NO_SECOND_SYMBOL.
+            uint8_t first{};   ///< First symbol, 0 - 28.
+            uint8_t second{};  ///< Second symbol, 29 - 31, or NO_SECOND_SYMBOL.
         };
 
         /**
          * @brief Characters of the FSQ varicode that share a second symbol.
          */
         struct VaricodeRow {
-            uint8_t second;               ///< Second symbol of the characters, or NO_SECOND_SYMBOL.
+            uint8_t second{};             ///< Second symbol of the characters, or NO_SECOND_SYMBOL.
             std::string_view characters;  ///< Characters in the order of their first symbol, from 0 on.
         };
 

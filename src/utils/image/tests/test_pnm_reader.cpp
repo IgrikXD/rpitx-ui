@@ -240,7 +240,7 @@ TEST(PnmReaderTest, ReadsLineFeedAfterCarriageReturnAsRasterData) {
 namespace {
     struct SampleRescalingTestCase {
         std::string_view name;
-        int maxValue;
+        int maxValue{};
         std::vector<std::uint8_t> raster;
         std::vector<std::uint8_t> expectedPixels;
         std::string_view expectedDescription;
@@ -444,7 +444,7 @@ TEST(PnmReaderTest, RewindRestartsSeekableStreamOnly) {
 namespace {
     struct MalformedHeaderTestCase {
         std::string_view name;
-        PnmFormat format;
+        PnmFormat format{};
         std::string_view header;
         std::string_view expectedErrorFragment;
     };

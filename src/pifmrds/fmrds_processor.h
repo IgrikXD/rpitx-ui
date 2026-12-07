@@ -26,11 +26,11 @@
  * @attention All fields must be set explicitly - no in-class initializers.
  */
 struct FmRdsConfig {
-    int channels;          ///< Channel count: 1 (mono) or 2 (stereo).
-    int mpxSampleRate;     ///< MPX/DMA sample rate in Hz (228000 - locked to 4 x 57 kHz). Audio fed to
-                           ///< process() must already be at this rate (AudioPipeline handles conversion).
-    float peakDeviation;   ///< FM peak deviation in Hz (75000 for FM broadcast).
-    float preEmphasisTau;  ///< Pre-emphasis time constant in seconds (50e-6 or 75e-6).
+    int channels{};          ///< Channel count: 1 (mono) or 2 (stereo).
+    int mpxSampleRate{};     ///< MPX/DMA sample rate in Hz (228000 - locked to 4 x 57 kHz). Audio fed to
+                             ///< process() must already be at this rate (AudioPipeline handles conversion).
+    float peakDeviation{};   ///< FM peak deviation in Hz (75000 for FM broadcast).
+    float preEmphasisTau{};  ///< Pre-emphasis time constant in seconds (50e-6 or 75e-6).
 };
 
 /**

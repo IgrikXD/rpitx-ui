@@ -166,10 +166,10 @@ namespace pidvb {
      */
     struct Dvbs2CodeRate {
         std::string_view name;                ///< --fec value.
-        uint8_t modcod;                       ///< Number that announces the modulation and the code rate.
-        std::size_t bbframeSize;              ///< Number of bytes of a frame in front of its check bytes.
-        std::size_t longRows;                 ///< Number of rows with longRowSize parity bit addresses.
-        std::size_t longRowSize;              ///< Number of addresses of those rows.
+        uint8_t modcod{};                     ///< Number that announces the modulation and the code rate.
+        std::size_t bbframeSize{};            ///< Number of bytes of a frame in front of its check bytes.
+        std::size_t longRows{};               ///< Number of rows with longRowSize parity bit addresses.
+        std::size_t longRowSize{};            ///< Number of addresses of those rows.
         std::span<const uint16_t> addresses;  ///< Rows of addresses, one behind the other.
 
         /**

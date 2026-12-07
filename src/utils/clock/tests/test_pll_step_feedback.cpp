@@ -91,8 +91,8 @@ namespace {
 namespace {
     struct ToneTestCase {
         std::string_view name;
-        double carrier;
-        float tone;
+        double carrier{};
+        float tone{};
     };
 
     /**
@@ -261,8 +261,8 @@ TEST(PllStepFeedbackTest, RefusesADeviationAsWideAsTheIntegerSteps) {
 namespace {
     struct IntegerStepTestCase {
         std::string_view name;
-        double stepAboveCarrier;  ///< Distance from the carrier up to the next integer step, in Hz.
-        bool expectedAccepted;
+        double stepAboveCarrier{};  ///< Distance from the carrier up to the next integer step, in Hz.
+        bool expectedAccepted{};
     };
 
     /**
@@ -401,7 +401,7 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches
 namespace {
     struct UnevenDeviationsTestCase {
         std::string_view name;
-        float narrowDeviation;  ///< Deviation of the narrow side in Hz; the wide side is 600 kHz the other way.
+        float narrowDeviation{};  ///< Deviation of the narrow side in Hz; the wide side is 600 kHz the other way.
     };
 
     /**
@@ -520,8 +520,8 @@ INSTANTIATE_TEST_SUITE_P(Orientations, PllStepFeedbackUnevenDeviationsTest,
 namespace {
     struct LowerIntegerStepTestCase {
         std::string_view name;
-        double stepBelowCarrier;  ///< Distance from the carrier down to the next integer step, in Hz.
-        bool expectedAccepted;
+        double stepBelowCarrier{};  ///< Distance from the carrier down to the next integer step, in Hz.
+        bool expectedAccepted{};
     };
 
     /**

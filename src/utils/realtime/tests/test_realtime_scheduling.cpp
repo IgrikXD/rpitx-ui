@@ -25,8 +25,8 @@ namespace {
 
     struct RealtimePolicyTestCase {
         std::string_view name;
-        int policy;
-        int priority;
+        int policy{};
+        int priority{};
     };
 
     /**
