@@ -173,6 +173,22 @@ namespace rpitx::audio {
              */
             [[nodiscard]] std::size_t readSource(std::span<float> dst);
 
+            /**
+             * @brief Throw std::logic_error unless samples is a whole number of frames.
+             */
+            void requireWholeFrames(std::size_t samples) const;
+
+            /**
+             * @brief Read up to samples of the rewound source into the crossfade buffer.
+             * @return Samples read: fewer at the end of the source or after a read error.
+             */
+            [[nodiscard]] std::size_t readCrossfadeHead(std::size_t samples);
+
+            /**
+             * @brief Blend the head in the crossfade buffer linearly into tail, the samples in front of the seam.
+             */
+            void blendTail(std::span<float> tail) const;
+
             AudioSource& source_;
             int channels_;
             bool loop_;
@@ -191,6 +207,16 @@ namespace rpitx::audio {
          * samples, End once all converters are fully drained.
          */
         [[nodiscard]] AudioPipelineStatus drainBlock(std::span<float> out);
+
+        /**
+         * @brief Downmix the interleaved input block of frames to mono, or split it into one buffer per channel.
+         */
+        void splitInput(std::size_t frames);
+
+        /**
+         * @brief Interleave the output buffers of the channels into out.
+         */
+        void interleaveOutput(std::span<float> out) const;
 
         AudioFormat sourceFormat_;
         AudioPipelineConfig config_;

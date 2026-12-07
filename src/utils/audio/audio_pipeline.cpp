@@ -27,6 +27,18 @@ namespace rpitx::audio {
          * many of them is broken, and a real-time thread must not spin on it.
          */
         constexpr int MAX_INPUT_BLOCKS_PER_READ{32};
+
+        /**
+         * @brief Status of a block at the end of the source: End when nothing was read into it, otherwise Ok with
+         *        the rest of the block filled with zeros.
+         */
+        [[nodiscard]] AudioPipelineStatus finishBlock(std::span<float> dst, std::size_t filledSamples) {
+            if (filledSamples == 0) {
+                return AudioPipelineStatus::End;
+            }
+            std::fill(dst.begin() + static_cast<std::ptrdiff_t>(filledSamples), dst.end(), 0.0F);
+            return AudioPipelineStatus::Ok;
+        }
     }  // namespace
 
     bool validateAudioFormat(AudioFormat format, int minSampleRate, int maxSampleRate) {
@@ -77,6 +89,43 @@ namespace rpitx::audio {
         return samplesRead;
     }
 
+    void AudioPipeline::AudioBlockReader::requireWholeFrames(std::size_t samples) const {
+        if (samples % static_cast<std::size_t>(channels_) != 0) {
+            throw std::logic_error{"AudioBlockReader::read: source returned a partial frame (" +
+                                   std::to_string(samples) + " samples, channels " + std::to_string(channels_) + ")"};
+        }
+    }
+
+    std::size_t AudioPipeline::AudioBlockReader::readCrossfadeHead(std::size_t samples) {
+        std::size_t headFilled{0};
+        while (headFilled < samples) {
+            const std::size_t got{
+                readSource(std::span<float>{crossfadeBuffer_.data() + headFilled, samples - headFilled})};
+            if (source_.error() || got == 0) {
+                break;
+            }
+            requireWholeFrames(got);
+            headFilled += got;
+        }
+        return headFilled;
+    }
+
+    void AudioPipeline::AudioBlockReader::blendTail(std::span<float> tail) const {
+        // w goes 0 -> 1 per frame, so the seam matches both surrounding sides without a discontinuity.
+        const std::size_t chCount{static_cast<std::size_t>(channels_)};
+        const std::size_t blendFrames{tail.size() / chCount};
+        const float invDenom{1.0F / static_cast<float>(blendFrames - 1)};
+        std::size_t index{0};
+        for (std::size_t f{0}; f < blendFrames; ++f) {
+            const float w{static_cast<float>(f) * invDenom};
+            const float invW{1.0F - w};
+            for (std::size_t c{0}; c < chCount; ++c) {
+                tail[index] = (tail[index] * invW) + (crossfadeBuffer_[index] * w);
+                ++index;
+            }
+        }
+    }
+
     AudioPipelineStatus AudioPipeline::AudioBlockReader::read(std::span<float> dst) {
         // Caller contract: dst must be a non-empty whole number of frames.
         // Surface as throw (consistent with downmixInterleavedToMono and the
@@ -93,48 +142,26 @@ namespace rpitx::audio {
 
         while (filledSamples < dst.size()) {
             const std::size_t samplesRead{readSource(dst.subspan(filledSamples))};
-
-            if (samplesRead > 0) {
-                if (samplesRead % static_cast<std::size_t>(channels_) != 0) {
-                    throw std::logic_error{"AudioBlockReader::read: source returned a partial frame (" +
-                                           std::to_string(samplesRead) + " samples, channels " +
-                                           std::to_string(channels_) + ")"};
-                }
-                filledSamples += samplesRead;
-                rewoundSinceProgress = false;
-                if (source_.error()) {
-                    return AudioPipelineStatus::Error;
-                }
-                continue;
-            }
-
+            requireWholeFrames(samplesRead);
             if (source_.error()) {
                 return AudioPipelineStatus::Error;
             }
+            if (samplesRead > 0) {
+                filledSamples += samplesRead;
+                rewoundSinceProgress = false;
+                continue;
+            }
 
-            // EOF in non-loop mode is terminal.
-            if (loop_ == false) {
-                if (filledSamples == 0) {
-                    return AudioPipelineStatus::End;
-                }
-                std::fill(dst.begin() + static_cast<std::ptrdiff_t>(filledSamples), dst.end(), 0.0F);
-                return AudioPipelineStatus::Ok;
+            // EOF in non-loop mode is terminal. In loop mode a source that produced nothing after a rewind is
+            // empty; the block keeps the data read before the rewind.
+            if (loop_ == false || rewoundSinceProgress) {
+                return finishBlock(dst, filledSamples);
             }
 
             // Loop mode: rewind in place to keep the loop boundary gap-free.
             // A short crossfade smooths the seam when pre-rewind tail is
             // present in the buffer; on a block-aligned EOF there is no tail
             // and the block simply continues with the start of the file.
-            if (rewoundSinceProgress) {
-                // Source produced nothing after a rewind: it is empty.
-                if (filledSamples == 0) {
-                    return AudioPipelineStatus::End;
-                }
-                // Tail of the block holds pre-rewind data plus a zero pad.
-                std::fill(dst.begin() + static_cast<std::ptrdiff_t>(filledSamples), dst.end(), 0.0F);
-                return AudioPipelineStatus::Ok;
-            }
-
             const std::size_t chCount{static_cast<std::size_t>(channels_)};
             const std::size_t blendFrames{crossfade_ ? std::min(kCrossfadeFrames, filledSamples / chCount) : 0};
 
@@ -150,22 +177,9 @@ namespace rpitx::audio {
 
             // Pull blendFrames of post-rewind audio into scratch (handle short reads).
             const std::size_t blendSamples{blendFrames * chCount};
-            std::size_t headFilled{0};
-            while (headFilled < blendSamples) {
-                const std::size_t got{
-                    readSource(std::span<float>{crossfadeBuffer_.data() + headFilled, blendSamples - headFilled})};
-                if (source_.error()) {
-                    return AudioPipelineStatus::Error;
-                }
-                if (got == 0) {
-                    break;
-                }
-                if (got % chCount != 0) {
-                    throw std::logic_error{
-                        "AudioBlockReader::read: source returned a partial frame during crossfade (" +
-                        std::to_string(got) + " samples, channels " + std::to_string(channels_) + ")"};
-                }
-                headFilled += got;
+            const std::size_t headFilled{readCrossfadeHead(blendSamples)};
+            if (source_.error()) {
+                return AudioPipelineStatus::Error;
             }
 
             if (headFilled < blendSamples) {
@@ -181,22 +195,8 @@ namespace rpitx::audio {
                 continue;
             }
 
-            // Linear crossfade in place over the trailing blendFrames of dst:
-            // w goes 0 -> 1 per frame, so the seam matches both surrounding
-            // sides without a discontinuity.
-            const std::size_t blendStart{filledSamples - blendSamples};
-            const float invDenom{1.0F / static_cast<float>(blendFrames - 1)};
-            std::size_t dstIdx{blendStart};
-            std::size_t srcIdx{0};
-            for (std::size_t f{0}; f < blendFrames; ++f) {
-                const float w{static_cast<float>(f) * invDenom};
-                const float invW{1.0F - w};
-                for (std::size_t c{0}; c < chCount; ++c) {
-                    dst[dstIdx] = (dst[dstIdx] * invW) + (crossfadeBuffer_[srcIdx] * w);
-                    ++dstIdx;
-                    ++srcIdx;
-                }
-            }
+            // Linear crossfade in place over the trailing blendFrames of dst.
+            blendTail(dst.subspan(filledSamples - blendSamples, blendSamples));
             // Source is now at frame blendFrames of the rewound file; the
             // outer loop fills the remainder. Reset the empty-source guard
             // since post-head data was successfully consumed.
@@ -321,19 +321,7 @@ namespace rpitx::audio {
                 return drainBlock(out);
             }
 
-            if (config_.channelMode == AudioChannelMode::Mono) {
-                downmixInterleavedToMono(std::span<const float>{interleavedInput_.data(), interleavedSize},
-                                         sourceFormat_.channels,
-                                         std::span<float>{channelInput_[0].data(), inputFramesThisCall});
-            } else {
-                for (int c{0}; c < outputChannels_; ++c) {
-                    auto& channel{channelInput_[static_cast<std::size_t>(c)]};
-                    for (std::size_t i{0}; i < inputFramesThisCall; ++i) {
-                        channel[i] = interleavedInput_[(i * static_cast<std::size_t>(sourceFormat_.channels)) +
-                                                       static_cast<std::size_t>(c)];
-                    }
-                }
-            }
+            splitInput(inputFramesThisCall);
 
             // Identical converters fed the same frame counts answer alike; a
             // channel that differs would be a logic bug, not a runtime failure.
@@ -351,17 +339,7 @@ namespace rpitx::audio {
             }
         }
 
-        if (outputChannels_ == 1) {
-            std::copy(channelOutput_[0].begin(), channelOutput_[0].end(), out.begin());
-        } else {
-            for (std::size_t i{0}; i < outputFrames_; ++i) {
-                for (int c{0}; c < outputChannels_; ++c) {
-                    out[(i * static_cast<std::size_t>(outputChannels_)) + static_cast<std::size_t>(c)] =
-                        channelOutput_[static_cast<std::size_t>(c)][i];
-                }
-            }
-        }
-
+        interleaveOutput(out);
         return AudioPipelineStatus::Ok;
     }
 
@@ -394,17 +372,36 @@ namespace rpitx::audio {
             return AudioPipelineStatus::End;
         }
 
-        if (outputChannels_ == 1) {
-            std::copy(channelOutput_[0].begin(), channelOutput_[0].end(), out.begin());
-        } else {
-            for (std::size_t i{0}; i < outputFrames_; ++i) {
-                for (int c{0}; c < outputChannels_; ++c) {
-                    out[(i * static_cast<std::size_t>(outputChannels_)) + static_cast<std::size_t>(c)] =
-                        channelOutput_[static_cast<std::size_t>(c)][i];
-                }
+        interleaveOutput(out);
+        return AudioPipelineStatus::Ok;
+    }
+
+    void AudioPipeline::splitInput(std::size_t frames) {
+        const auto sourceChannels{static_cast<std::size_t>(sourceFormat_.channels)};
+        if (config_.channelMode == AudioChannelMode::Mono) {
+            downmixInterleavedToMono(std::span<const float>{interleavedInput_.data(), frames * sourceChannels},
+                                     sourceFormat_.channels,
+                                     std::span<float>{channelInput_[0].data(), frames});
+            return;
+        }
+        for (int c{0}; c < outputChannels_; ++c) {
+            auto& channel{channelInput_[static_cast<std::size_t>(c)]};
+            for (std::size_t i{0}; i < frames; ++i) {
+                channel[i] = interleavedInput_[(i * sourceChannels) + static_cast<std::size_t>(c)];
             }
         }
+    }
 
-        return AudioPipelineStatus::Ok;
+    void AudioPipeline::interleaveOutput(std::span<float> out) const {
+        if (outputChannels_ == 1) {
+            std::copy(channelOutput_[0].begin(), channelOutput_[0].end(), out.begin());
+            return;
+        }
+        for (std::size_t i{0}; i < outputFrames_; ++i) {
+            for (int c{0}; c < outputChannels_; ++c) {
+                out[(i * static_cast<std::size_t>(outputChannels_)) + static_cast<std::size_t>(c)] =
+                    channelOutput_[static_cast<std::size_t>(c)][i];
+            }
+        }
     }
 }  // namespace rpitx::audio

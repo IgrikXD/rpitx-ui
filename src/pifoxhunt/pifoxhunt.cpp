@@ -123,6 +123,56 @@ namespace pifoxhunt {
         }
 
         /**
+         * @brief Place of a code that starts now in the operating periods of a transmitter.
+         */
+        struct CodeSlot {
+            /// The code and the identification end within the operating period.
+            bool fits{};
+            /// No further code fits behind this one and the identification.
+            bool last{};
+            /// Start of the next operating period, if the code does not fit.
+            std::chrono::system_clock::time_point nextPeriod{};
+        };
+
+        /**
+         * @brief Whether a code that starts now and the identification behind it fit into the operating period of
+         *        transmitter, and whether the code is the last one of the period.
+         */
+        [[nodiscard]] CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
+                                        std::chrono::system_clock::duration codeDuration,
+                                        std::chrono::system_clock::duration idDuration) {
+            const auto periodStart{operatingPeriodStart(transmitter, now)};
+            const auto periodEnd{periodStart + OPERATING_PERIOD};
+            if (now < periodStart) {
+                return {.fits = false, .last = false, .nextPeriod = periodStart};
+            }
+            if (now + codeDuration + idDuration > periodEnd) {
+                return {.fits = false, .last = false, .nextPeriod = operatingPeriodStart(transmitter, periodEnd)};
+            }
+            return {.fits = true, .last = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd};
+        }
+
+        /**
+         * @brief Emission mode as the start-up line shows it: the name, with the AF tone of a tone-modulated mode.
+         */
+        [[nodiscard]] std::string modeText(const EmissionMode& mode) {
+            if (isToneModulated(mode)) {
+                return std::string{mode.name} + " (" + std::to_string(AF_TONE_HZ) + " Hz tone)";
+            }
+            return std::string{mode.name};
+        }
+
+        /**
+         * @brief Schedule of a transmitter as the start-up line shows it.
+         */
+        [[nodiscard]] std::string scheduleText(const FoxTransmitter& transmitter) {
+            if (transmitter.minute == 0) {
+                return "continuous";
+            }
+            return "minute " + std::to_string(transmitter.minute) + " of " + std::to_string(CYCLE.count());
+        }
+
+        /**
          * @brief Whether callsign is 1 - MAX_CALLSIGN_LENGTH letters, digits or /.
          */
         [[nodiscard]] bool isCallsign(std::string_view callsign) {
@@ -235,14 +285,9 @@ namespace pifoxhunt {
         // A stray throw escaping main would terminate via std::terminate without the
         // destructor of iqdmasync stopping the DMA engine and the clock generator.
         try {
-            const std::string modeText{isToneModulated(mode)
-                                           ? std::string{mode.name} + " (" + std::to_string(AF_TONE_HZ) + " Hz tone)"
-                                           : std::string{mode.name}};
-            const std::string schedule{transmitter.minute == 0 ? "continuous"
-                                                               : "minute " + std::to_string(transmitter.minute) +
-                                                                     " of " + std::to_string(CYCLE.count())};
             std::cout << "pifoxhunt: carrier=" << params.transmissionFrequency << " Hz, code=" << transmitter.code
-                      << ", mode=" << modeText << ", wpm=" << params.wpm << ", schedule=" << schedule
+                      << ", mode=" << modeText(mode) << ", wpm=" << params.wpm
+                      << ", schedule=" << scheduleText(transmitter)
                       << (params.callsign.empty() ? "" : ", callsign=" + params.callsign) << std::endl;
 
             const std::size_t symbolSamples{samplesPerSymbol(params.wpm)};
@@ -278,22 +323,19 @@ namespace pifoxhunt {
                 bool lastCode{false};
                 if (scheduled) {
                     const auto now{std::chrono::system_clock::now()};
-                    const auto periodStart{operatingPeriodStart(transmitter, now)};
-                    const auto periodEnd{periodStart + OPERATING_PERIOD};
-                    if (now < periodStart || now + codeDuration + idDuration > periodEnd) {
+                    const CodeSlot slot{codeSlot(transmitter, now, codeDuration, idDuration)};
+                    if (slot.fits == false) {
                         if (dma.has_value()) {
                             // The engine keeps the carrier off between the operating periods.
                             send(idleBlock);
                         } else {
-                            const auto wakeUp{now < periodStart ? periodStart
-                                                                : operatingPeriodStart(transmitter, periodEnd)};
-                            std::this_thread::sleep_for(
-                                std::min<std::chrono::system_clock::duration>(wakeUp - now, STOP_CHECK_INTERVAL));
+                            std::this_thread::sleep_for(std::min<std::chrono::system_clock::duration>(
+                                slot.nextPeriod - now, STOP_CHECK_INTERVAL));
                         }
                         continue;
                     }
                     // The identification follows the last code of the period.
-                    lastCode = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd;
+                    lastCode = slot.last;
                 }
                 if (dma.has_value() == false) {
                     dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
