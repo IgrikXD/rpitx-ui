@@ -25,8 +25,8 @@
  * (overlap-add of the precomputed RDS_PULSE_SAMPLES kernel) -> mixing onto
  * the 57 kHz subcarrier as a 4-phase walk [0, +s, 0, -s] (which is
  * sin(2 pi * 57 kHz * t) sampled at 228 kHz, i.e. exactly four samples per
- * subcarrier cycle, phase-locked to the 19 kHz pilot's rising zero crossing
- * to satisfy EN 50067).
+ * subcarrier cycle, in phase with the third harmonic of the 19 kHz pilot as
+ * EN 50067 1.2 allows).
  *
  * The modulator owns the encoder and pulls a fresh group whenever its
  * 104-bit buffer empties; callers therefore only ever interact with the
@@ -109,7 +109,7 @@ private:
     /**
      * @brief Apply differential encoding to a raw RDS bit.
      *
-     * EN 50067 3.2.1.6: differential encoding XORs the current bit with
+     * EN 50067 1.6: differential encoding XORs the current bit with
      * the previous output, which keeps the receiver agnostic to absolute
      * carrier polarity (a 180-deg phase ambiguity is inherent to BPSK).
      *

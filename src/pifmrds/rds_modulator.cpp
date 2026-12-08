@@ -98,10 +98,9 @@ float RdsModulator::nextSample() {
     // Modulate onto the 57 kHz subcarrier as a 4-phase walk. With Fs = 228
     // kHz and Fc = 57 kHz, sin(2 pi Fc / Fs * n) = sin(pi/2 * n) walks
     // through {0, +1, 0, -1} - exactly the [0, +s, 0, -s] sequence used by
-    // Christophe Jacquet's reference RDS encoder. Sine form (rather than
-    // cosine) is the canonical EN 50067 phase: starts at zero with a rising
-    // slope, so the subcarrier is phase-locked to the 19 kHz pilot's rising
-    // zero crossing (which is itself sine-form here).
+    // Christophe Jacquet's reference RDS encoder. The sine form is in phase
+    // with the third harmonic of the sine-form 19 kHz pilot, one of the two
+    // phases EN 50067 1.2 allows (in phase or in quadrature).
     //
     // Multiply by the cached 1/peak so the output is normalised to [-1, +1]:
     // the worst-case 3-pulse overlap-add hits exactly that peak, and the

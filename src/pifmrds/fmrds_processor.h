@@ -156,8 +156,8 @@ private:
     /**
      * @brief Audio LPF cutoff: FM broadcast mask, in Hz.
      *
-     * EN 50067 / ITU-R BS.450 cap the audio bandwidth of an FM broadcast
-     * MPX at 15 kHz so the 19 kHz stereo pilot region stays clean.
+     * Keeps the audio below the 19 kHz pilot; ITU-R BS.450-4 2.2.3.4 leaves
+     * 15 - 23 kHz to supplementary signals.
      */
     static constexpr float LPF_CUTOFF{15'000.0F};
 
@@ -178,11 +178,11 @@ private:
      *                                                 -> ~58 kHz peak deviation
      *   - stereo (any L/R mix):   0.45 * 1.132 + 0.10 (pilot) + 0.05 (RDS) ~= 0.66
      *                                                 -> ~50 kHz peak deviation
-     * Both stay comfortably below the 75 kHz EN 50067 cap, leaving headroom
+     * Both stay comfortably below the 75 kHz cap of EN 50067 1.3, leaving headroom
      * for AGC overshoot transients without driving the hard +-1 clamp.
      * Stereo lands quieter than mono by design - the deviation budget split
-     * with the pilot and the L-R subcarrier follows EN 50067 / ITU-R BS.450
-     * convention so receivers tuned against any compliant FM-broadcast
+     * with the pilot and the L-R subcarrier follows ITU-R BS.450-4 2.2.2.4
+     * so receivers tuned against any compliant FM-broadcast
      * source see comparable level statistics.
      */
     static constexpr float AUDIO_SUM_GAIN{0.45F};
@@ -190,7 +190,7 @@ private:
     /**
      * @brief 19 kHz pilot tone level, fraction of peak deviation.
      *
-     * EN 50067 / ITU-R BS.450 specify the pilot at 8-10 % of peak
+     * ITU-R BS.450-4 2.2.2.4 specifies the pilot at 8 - 10 % of the peak
      * deviation. 10 % matches the upstream PiFmRds reference and keeps
      * stereo lock margin generous on inexpensive receivers.
      */
@@ -202,8 +202,8 @@ private:
      * RdsModulator emits samples normalised to [-1, +1] (the worst-case
      * 3-pulse overlap-add peak is divided out internally), so this gain has
      * the literal physical meaning "peak RDS contribution as a fraction of
-     * peakDeviation". 0.05 -> 5 % of 75 kHz = 3.75 kHz peak deviation, the
-     * EN 50067 "high pilot level" preset preferred for noisy reception.
+     * peakDeviation". 0.05 -> 5 % of 75 kHz = 3.75 kHz peak deviation,
+     * within the +-1.0 to +-7.5 kHz of EN 50067 1.3.
      */
     static constexpr float RDS_GAIN{0.05F};
 

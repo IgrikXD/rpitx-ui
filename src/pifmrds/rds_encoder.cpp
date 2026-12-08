@@ -35,7 +35,7 @@ namespace {
     };
 
     /**
-     * @brief CRC generator polynomial (EN 50067 3.2.1.4).
+     * @brief CRC generator polynomial (EN 50067 2.3).
      *
      * The polynomial is x^10 + x^8 + x^7 + x^5 + x^4 + x^3 + x^0 = 0x5B9.
      * The 0x1B9 form drops the implicit x^10 leading bit so the value fits
@@ -49,11 +49,10 @@ namespace {
     constexpr uint16_t BLOCK_MSB{0x8000};
 
     /**
-     * @brief AF (Alternative Frequencies) field signalling "no AF list".
+     * @brief AF (Alternative Frequencies) field without an AF list.
      *
-     * EN 50067 3.1.5.4: 0xCD in the high byte and low byte means "method A,
-     * 0 frequencies" - the canonical encoding for stations that do not
-     * advertise an alternative-frequency list.
+     * Two filler codes (205 = 0xCD in table 11 of EN 50067 3.2.1.6): block 3
+     * of the 0A group carries no alternative frequency.
      */
     constexpr uint16_t AF_NO_LIST{0xCDCD};
 
