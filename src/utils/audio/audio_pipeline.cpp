@@ -151,8 +151,7 @@ namespace rpitx::audio {
                 continue;
             }
 
-            // EOF in non-loop mode is terminal. In loop mode a source that produced nothing after a rewind is
-            // empty; the block keeps the data read before the rewind.
+            // EOF ends the block in non-loop mode and when the source produced nothing after a rewind.
             if (loop_ == false || rewoundSinceProgress) {
                 return finishBlock(dst, filledSamples);
             }

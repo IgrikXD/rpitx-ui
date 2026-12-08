@@ -25,8 +25,8 @@ namespace rpitx::dsp {
      * All fields must be explicitly provided - no domain-specific defaults.
      *
      * @code
-     * Agc agc{{.target = 0.8f, .attack = 0.1f, .decay = 0.001f,
-     *          .initialEnvelope = 1e-4f, .maxGain = 10.0f, .gate = 0.003f}};
+     * Agc agc{{.target = 0.8F, .attack = 0.1F, .decay = 0.001F,
+     *          .initialEnvelope = 1e-4F, .maxGain = 10.0F, .gate = 0.003F}};
      * @endcode
      */
     struct AgcConfig {
@@ -50,8 +50,8 @@ namespace rpitx::dsp {
      * to be used for one signal domain at a time.
      *
      * @code
-     * Agc agc{{.target = 0.8f, .attack = 0.1f, .decay = 0.001f,
-     *          .initialEnvelope = 1e-4f, .maxGain = 10.0f, .gate = 0.003f}};
+     * Agc agc{{.target = 0.8F, .attack = 0.1F, .decay = 0.001F,
+     *          .initialEnvelope = 1e-4F, .maxGain = 10.0F, .gate = 0.003F}};
      * auto normalized{agc.process(iq)};
      * @endcode
      */

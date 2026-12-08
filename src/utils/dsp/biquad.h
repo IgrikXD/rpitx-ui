@@ -24,8 +24,8 @@ namespace rpitx::dsp {
      * are pre-normalized by a0 during construction.
      *
      * @code
-     * auto hpf{Biquad::highPass(300.0f, 48'000.0f)};                       // 2nd-order Butterworth
-     * auto lpf{Biquad::lowPass(3'000.0f, 48'000.0f, 0.5412f)};             // section of a 4th-order cascade
+     * auto hpf{Biquad::highPass(300.0F, 48'000.0F)};                       // 2nd-order Butterworth
+     * auto lpf{Biquad::lowPass(3'000.0F, 48'000.0F, 0.5412F)};             // section of a 4th-order cascade
      * float filtered{hpf.process(sample)};
      * @endcode
      */

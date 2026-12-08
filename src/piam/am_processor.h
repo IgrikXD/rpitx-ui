@@ -27,7 +27,7 @@
  * guard) -> scalar AGC -> 0.5 * (1 + m * a) envelope formation.
  *
  * @code
- * AmProcessor am{48'000.0f};
+ * AmProcessor am{48'000.0F};
  * const float envelope{am.process(audioSample)};
  * @endcode
  */

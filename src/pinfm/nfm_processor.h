@@ -30,7 +30,7 @@
  * hard clamp.
  *
  * @code
- * NfmProcessor nfm{48'000.0f, 5'000.0f};
+ * NfmProcessor nfm{48'000.0F, 5'000.0F};
  * const float offsetHz{nfm.process(audioSample)};
  * @endcode
  */

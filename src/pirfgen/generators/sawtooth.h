@@ -18,7 +18,7 @@
  * that wraps back to -amplitude once the positive peak is reached.
  *
  * @code
- * Sawtooth sawtooth{100.0f, 500};
+ * Sawtooth sawtooth{100.0F, 500};
  * const float offsetHz{sawtooth.nextSample()};
  * @endcode
  */

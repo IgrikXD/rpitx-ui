@@ -126,8 +126,7 @@ namespace rpitx::audio {
                   format_{.channels = info.channels, .sampleRate = info.samplerate},
                   seekable_{seekable},
                   description_{std::move(description)} {
-                // The factories reject a null handle before reaching this point,
-                // so no defensive runtime check is needed here.
+                // The factories reject a null handle.
             }
 
             /**
