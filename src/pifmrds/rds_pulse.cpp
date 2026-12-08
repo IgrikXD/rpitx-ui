@@ -30,7 +30,7 @@
 
 namespace {
     /**
-     * @brief Samples per symbol period of the data-shaping filter: td / 2 at 228 kHz.
+     * @brief Samples per symbol period T = td / 2 (half a bit) of the data-shaping filter at 228 kHz.
      */
     constexpr int SAMPLES_PER_SYMBOL_PERIOD{static_cast<int>(RDS_SAMPLES_PER_BIT / 2)};
 

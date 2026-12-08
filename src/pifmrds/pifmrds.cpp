@@ -100,10 +100,10 @@ namespace pifmrds {
         /**
          * @brief Build a CLI11 validator for RDS PS / RT text fields.
          *
-         * RDS PS/RT use the 8-bit code table of EN 50067:1998 annex E
-         * (figure E.1), not UTF-8: a multi-byte character would show as
-         * other characters on receivers and overflow the fixed-length PS/RT
-         * fields. Validating bytes consistently here keeps CLI behaviour
+         * RDS PS/RT use the 8-bit code tables of EN 50067:1998 annex E (by
+         * default figure E.1), not UTF-8: a multi-byte character would show
+         * as other characters on receivers and overflow the fixed-length
+         * PS/RT fields. Validating bytes consistently here keeps CLI behaviour
          * aligned with the bash UI's character checks once both sides agree
          * the input is ASCII.
          */
