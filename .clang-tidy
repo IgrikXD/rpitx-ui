@@ -22,7 +22,7 @@ Checks:
   - -readability-identifier-length # Short conventional names (i, q, n, ch, os)
   - -readability-magic-numbers # Signal-processing constants
   - -readability-simplify-boolean-expr # Comparisons with false are the project style
-  - -readability-trailing-comma # Trailing commas are left to clang-format
+  - -readability-trailing-comma # A trailing comma makes clang-format put one element per line
 
 WarningsAsErrors:
   - '*' # Every enabled check fails the analysis, except:
@@ -32,5 +32,5 @@ CheckOptions:
   bugprone-exception-escape.CheckMain: false # main returns run(), whose try block encloses the transmission
   bugprone-suspicious-stringview-data-usage.AllowedCallees: '::std::from_chars' # Takes the end of the range
   bugprone-unchecked-optional-access.IgnoreValueCalls: true # value() checks the optional itself
-  modernize-use-std-numbers.DiffThreshold: 0.0001 # Typed constants have four or more correct decimals
+  modernize-use-std-numbers.DiffThreshold: 0.0001 # Samples of the RDS pulse lie within 0.001 of std::numbers constants
   readability-function-cognitive-complexity.IgnoreMacros: true # GoogleTest assertions expand to branches
