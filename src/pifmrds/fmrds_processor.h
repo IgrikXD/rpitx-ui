@@ -23,7 +23,7 @@
 /**
  * @brief Configuration for FmRdsProcessor.
  *
- * @attention All fields must be set explicitly - no in-class initializers.
+ * @attention All fields must be set explicitly: a field left to its {} initializer is zero.
  */
 struct FmRdsConfig {
     int channels{};          ///< Channel count: 1 (mono) or 2 (stereo).

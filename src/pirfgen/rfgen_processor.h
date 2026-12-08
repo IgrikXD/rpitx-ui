@@ -29,7 +29,7 @@ enum class RfGenMode : uint8_t {
 /**
  * @brief Configuration parameters for the RfGenProcessor.
  *
- * @attention All fields must be set explicitly - no in-class initializers.
+ * @attention All fields must be set explicitly: a field left to its {} initializer is zero.
  *
  * @code
  * RfGenProcessor rfgen{{.mode = RfGenMode::Multitone, .bandwidth = 50'000.0F,
