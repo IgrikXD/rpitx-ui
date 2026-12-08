@@ -45,16 +45,9 @@ int RdsModulator::nextBit() {
 }
 
 void RdsModulator::prime() {
-    // Stamp the first two pulses without emitting output. Together with the
-    // third pulse stamped by the upcoming nextSample() call, this puts the
-    // buffer into the steady-state 3-pulse overlap before the first read,
-    // eliminating the cold-start RRC edge transient.
-    for (int i{0}; i < 2; ++i) {
-        stampPulse(differentialEncode(nextBit()) == 1);
+    for (std::size_t sample{0}; sample < 2 * RDS_SAMPLES_PER_BIT; ++sample) {
+        produceSample();
     }
-
-    // First slot of the 3-pulse overlap region.
-    readIndex_ = 2 * static_cast<int>(RDS_SAMPLES_PER_BIT);
 }
 
 void RdsModulator::stampPulse(bool invert) {
@@ -84,14 +77,18 @@ float RdsModulator::nextSample() {
         prime();
         primed_ = true;
     }
+    return produceSample();
+}
 
+float RdsModulator::produceSample() {
     if (samplesToNextBit_ >= RDS_SAMPLES_PER_BIT) {
         // At each RDS bit boundary, fetch and differentially encode one bit,
         // then stamp its shaped pulse one bit period ahead of the read head.
         const int raw{nextBit()};
         const int enc{differentialEncode(raw)};
 
-        stampPulse(enc == 1);
+        // EN 50067:1998 1.7 equation (1): an encoded 1 is the pulse itself
+        stampPulse(enc == 0);
         samplesToNextBit_ = 0;
     }
 

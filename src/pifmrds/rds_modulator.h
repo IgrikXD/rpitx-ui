@@ -53,8 +53,8 @@ public:
     /**
      * @brief Access the underlying encoder for parameter updates.
      *
-     * Exposed so main() can wire CLI flags (PI / PS / RT / TA) directly to
-     * the encoder without the modulator having to mirror every setter.
+     * Exposed so main() can wire CLI flags (PI / PS / RT) directly to the
+     * encoder without the modulator having to mirror every setter.
      *
      * @return Reference to the owned encoder.
      */
@@ -84,27 +84,27 @@ private:
     int nextBit();
 
     /**
-     * @brief Pre-fill the overlap-add buffer so the first emitted sample
-     *        already sees the steady-state 3-pulse overlap.
+     * @brief Run the first two bit periods without output, so the first
+     *        emitted sample already sees the overlap of three pulses.
      *
-     * Without priming, the cold-start modulator would emit one bit period
-     * of single-pulse output followed by one of two-pulse overlap before
-     * reaching the proper three-pulse overlap-add state - an audible RRC
-     * edge transient on the subcarrier. We stamp the first two pulses
-     * up-front and place the read head where the third pulse (stamped by
-     * the first nextSample() call) will complete the 3-pulse overlap.
-     *
-     * The 3-pulse overlap region spans samples
-     * [2 * RDS_SAMPLES_PER_BIT, 3 * RDS_SAMPLES_PER_BIT - 1] - the only
-     * slots where pulse1 [0, 3*BIT-1], pulse2 [BIT, 4*BIT-1] and pulse3
-     * [2*BIT, 5*BIT-1] all contribute simultaneously. readIndex_ is anchored
-     * at the first such slot (2 * RDS_SAMPLES_PER_BIT).
+     * Without it, the cold-start modulator would emit one bit period of a
+     * single pulse and one of two overlapping pulses - an RRC edge transient
+     * on the subcarrier. The two bit periods run through produceSample(), so
+     * every slot they read is cleared before the buffer wraps.
      *
      * Called lazily from nextSample() rather than from the constructor so
      * priming consumes bits from the encoder configured by main()
-     * (PI / PS / RT / TA), not the default-constructed encoder state.
+     * (PI / PS / RT), not the default-constructed encoder state.
      */
     void prime();
+
+    /**
+     * @brief Advance by one 228 kHz sample: stamp the pulse of the next bit
+     *        at a bit boundary, then read and clear one slot of the buffer.
+     *
+     * @return RDS baseband sample at 228 kHz, in [-1, +1].
+     */
+    float produceSample();
 
     /**
      * @brief Apply differential encoding to a raw RDS bit.
@@ -126,8 +126,8 @@ private:
      *
      * The RDS pulse spans three RDS bit periods (RDS_PULSE_SAMPLES samples
      * at 228 kHz), so successive pulses overlap by two bits. The pulse is
-     * either added or subtracted depending on the differentially-encoded
-     * bit polarity, which realises the Manchester biphase keying.
+     * added for a differentially-encoded 1 and subtracted for a 0, the
+     * impulse pairs of equations (1) and (2) of EN 50067:1998 1.7.
      *
      * @param invert If true, subtract the pulse (negative polarity); else add.
      */
@@ -152,9 +152,9 @@ private:
      * @brief Rolling overlap-add buffer of partially-emitted RDS pulses.
      *
      * Sized to RDS_PULSE_SAMPLES so a freshly stamped pulse never wraps
-     * onto itself before being read out. Indexed circularly via in_/out_
-     * position counters, which advance by 1 sample per nextSample() and
-     * by RDS_SAMPLES_PER_BIT per stampPulse().
+     * onto itself before being read out. Indexed circularly via readIndex_,
+     * which advances by 1 sample per produceSample(), and writeIndex_, which
+     * advances by RDS_SAMPLES_PER_BIT per stampPulse().
      */
     std::array<float, RDS_PULSE_SAMPLES> overlapBuffer_{};
 
@@ -165,17 +165,13 @@ private:
     int writeIndex_{0};
 
     /**
-     * @brief Read head into overlapBuffer_, advanced by 1 each nextSample().
-     *
-     * Set by prime() on the first nextSample() call to 2 * RDS_SAMPLES_PER_BIT,
-     * the first slot that holds the full 3-pulse overlap once that same call
-     * stamps the third pulse.
+     * @brief Read head into overlapBuffer_, advanced by 1 each produceSample().
      */
     int readIndex_{0};
 
     /**
-     * @brief Sample countdown to the next bit boundary; the first nextSample()
-     *        call (after priming) fetches a bit and stamps the third pulse.
+     * @brief Samples since the last bit boundary; starts at a boundary, so
+     *        the first produceSample() call fetches a bit and stamps its pulse.
      */
     std::size_t samplesToNextBit_{RDS_SAMPLES_PER_BIT};
 
@@ -192,7 +188,7 @@ private:
      * opposed to the cosine [+1, 0, -1, 0]) so the subcarrier crosses zero
      * with positive slope at sample 0, in phase with the third harmonic of
      * the 19 kHz pilot. That also matches Christophe Jacquet's reference
-     * modulator, so receivers built against PiFmRds lock without a sign flip.
+     * modulator.
      */
     int subcarrierPhase_{0};
 
