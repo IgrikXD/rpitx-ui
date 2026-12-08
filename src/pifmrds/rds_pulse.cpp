@@ -2,12 +2,12 @@
  * @file rds_pulse.cpp
  * @brief RDS biphase pulse computation and accessor.
  *
- * The pulse is the shaped biphase symbol of EN 50067 1.7: the impulse pair
- * of a source bit (+1, then -1 half a bit period later) through the
- * data-shaping filter HT(f) = cos(pi * f * Td / 4) for 0 <= f <= 2 / Td
- * (Td = 1 / 1187.5 s), sampled at 228 kHz. Biphase coding keeps the data
- * power away from the 57 kHz subcarrier, and the filter limits the data
- * spectrum to 2 / Td on either side of it.
+ * The pulse is the shaped biphase symbol of EN 50067:1998 1.7: the impulse
+ * pair of a logic 1 in equation (1) (+1, then -1 half a bit period later)
+ * through the data-shaping filter HT(f) = cos(pi * f * Td / 4) for
+ * 0 <= f <= 2 / Td (Td = 1 / 1187.5 s), sampled at 228 kHz. Biphase coding
+ * keeps the data power away from the 57 kHz subcarrier, and the filter
+ * limits the data spectrum to 2 / Td on either side of it.
  *
  * The computation follows generate_waveforms.py (Christophe Jacquet,
  * GPL-3.0).
@@ -29,7 +29,7 @@
 
 namespace {
     /**
-     * @brief Impulse response of the EN 50067 1.7 data-shaping filter.
+     * @brief Impulse response of the EN 50067:1998 1.7 data-shaping filter.
      *
      * HT(f) is a root-raised-cosine filter with roll-off 1 and symbol period
      * Td / 2.
@@ -45,9 +45,10 @@ namespace {
      * @brief Computes the RDS biphase pulse, 228 kHz sampling.
      *
      * +1 a quarter bit before the centre and -1 a quarter bit after it
-     * through rootRaisedCosine(), three RDS bit periods long. The step of
-     * 1 / 228001 s and the division by 2.5 are those of
-     * generate_waveforms.py (C) 2014 Christophe Jacquet, GPL-3.0.
+     * through rootRaisedCosine(), three RDS bit periods long. The division
+     * by 2.5 is that of generate_waveforms.py (C) 2014 Christophe Jacquet,
+     * GPL-3.0, the step of 1 / 228001 s that of the Pydemod filter the
+     * script calls.
      *
      * @return The pulse.
      */

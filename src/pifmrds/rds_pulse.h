@@ -18,9 +18,9 @@
  * @brief Length of the RDS biphase pulse, in 228 kHz samples.
  *
  * The pulse spans three RDS bit periods (192 samples per bit at 228 kHz):
- * the shaped biphase symbol of EN 50067 1.7 within 1.5 bit periods of its
- * centre. Successive pulses are added together with a one-bit stride, so
- * three of them overlap at every output sample.
+ * the shaped biphase symbol of EN 50067:1998 1.7 within 1.5 bit periods of
+ * its centre. Successive pulses are added together with a one-bit stride,
+ * so three of them overlap at every output sample.
  */
 inline constexpr std::size_t RDS_PULSE_SAMPLES{576};
 
@@ -32,8 +32,9 @@ inline constexpr std::size_t RDS_SAMPLES_PER_BIT{192};
 /**
  * @brief Read-only view of the RDS biphase data-shaping pulse.
  *
- * The shaped biphase symbol of EN 50067 1.7, computed once at the first
- * call, so the data-shaping filter does not run at the 228 kHz MPX rate.
+ * The shaped biphase symbol of EN 50067:1998 1.7, computed once at the
+ * first call, so the data-shaping filter does not run at the 228 kHz MPX
+ * rate.
  *
  * @return Span over the 576-sample pulse.
  */
