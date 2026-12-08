@@ -122,10 +122,10 @@ namespace pidvb {
          */
         void paceFrequencySamples(ngfmdmasync& dma) {
             constexpr uint32_t PACED_BY_FIFO{BCM2708_DMA_D_DREQ | BCM2708_DMA_PER_MAP(DREQ_PCM_TX)};
-            for (uint32_t sample{0}; sample < dma.buffersize; ++sample) {
+            for (std::size_t sample{0}; sample < dma.buffersize; ++sample) {
                 // Control blocks of a sample: the write of the PLL fraction and the word for the pacing FIFO.
-                dma.cbarray[2 * std::size_t{sample}].info |= PACED_BY_FIFO;
-                dma.cbarray[(2 * std::size_t{sample}) + 1].info &= ~PACED_BY_FIFO;
+                dma.cbarray[2 * sample].info |= PACED_BY_FIFO;
+                dma.cbarray[(2 * sample) + 1].info &= ~PACED_BY_FIFO;
             }
         }
     }  // namespace
