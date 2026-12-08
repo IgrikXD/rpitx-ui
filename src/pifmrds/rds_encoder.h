@@ -1,6 +1,6 @@
 /**
  * @file rds_encoder.h
- * @brief RDS group encoder (PI / PS / RT / CT) per EN 50067.
+ * @brief RDS group encoder (PI / PS / RT / CT) per EN 50067:1998.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 25.04.2026
@@ -31,7 +31,7 @@ inline constexpr int RDS_BLOCKS_PER_GROUP{4};
 inline constexpr int RDS_BLOCK_BITS{16};
 
 /**
- * @brief CRC checkword length in bits (EN 50067 3.2.1).
+ * @brief CRC checkword length in bits (EN 50067:1998 2.1).
  */
 inline constexpr int RDS_CRC_BITS{10};
 
@@ -43,20 +43,19 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
 /**
  * @brief Streaming RDS group encoder.
  *
- * Produces one EN 50067 RDS group at a time, cycling through the standard
- * 0A (PS) / 2A (RT) sequence with the 4A (CT) group inserted whenever the
- * UTC minute rolls over. The cycle pattern is fixed at 4x 0A followed by
- * 1x 2A, which is the canonical mix used by every reference RDS encoder
- * (e.g. PiFmRds, the EBU SDP_T 22 example). At 1187.5 bit/s the 5-group
- * cycle lasts ~438 ms, so a full PS rotates in well under a second
- * (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments at
- * one segment per cycle).
+ * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
+ * 2A (RT) groups with the 4A (CT) group inserted whenever the UTC minute
+ * rolls over. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
+ * PiFmRds; EN 50067:1998 3.1.1 fixes no rhythm of repetition. At 1187.5 bit/s
+ * the 5-group cycle lasts ~438 ms, so a full PS rotates in well under a
+ * second (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments
+ * at one segment per cycle).
  *
  * The encoder does no modulation - it emits raw bit sequences that the
  * RdsModulator differentially encodes, biphase-shapes, and modulates
  * onto the 57 kHz subcarrier. Splitting concerns this way mirrors the
- * EN 50067 reference architecture and lets the modulator stay free of
- * any group-cycle state.
+ * transmitter block diagram of EN 50067:1998 figure 1 and lets the
+ * modulator stay free of any group-cycle state.
  *
  * @code
  * RdsEncoder enc{};
@@ -72,17 +71,17 @@ public:
     /**
      * @brief Maximum PS (Programme Service name) length, in characters.
      *
-     * EN 50067 3.1.5.2: PS is exactly 8 7-bit characters, transmitted as
-     * 4 segments of 2 characters each across consecutive 0A groups.
+     * EN 50067:1998 3.1.5.1: PS is 8 characters, transmitted as 4 segments of
+     * 2 characters, one segment per type 0 group.
      */
     static constexpr int PS_LENGTH{8};
 
     /**
      * @brief Maximum RT (RadioText) length, in characters.
      *
-     * EN 50067 3.1.5.3: RT is up to 64 characters in mode 2A, transmitted
-     * as 16 segments of 4 characters each. Strings shorter than 64 are
-     * space-padded to fill the field.
+     * EN 50067:1998 3.1.5.3: RT is up to 64 characters in type 2A groups,
+     * transmitted as 16 segments of 4 characters each. A shorter non-empty
+     * text ends with 0x0D, and the rest of the field is spaces.
      */
     static constexpr int RT_LENGTH{64};
 
@@ -107,8 +106,8 @@ public:
     /**
      * @brief Set the Programme Identification (PI) code.
      *
-     * EN 50067 3.2.1.1: PI is a 16-bit station identifier transmitted in
-     * block 1 of every group.
+     * EN 50067:1998 3.1.2 and annex D: PI is the 16-bit programme identification
+     * code, carried in block 1 of every group.
      *
      * @param pi 16-bit PI code.
      */
@@ -167,7 +166,7 @@ public:
 
 private:
     /**
-     * @brief Compute the EN 50067 3.2.1 checkword for a 16-bit data block.
+     * @brief Compute the EN 50067:1998 2.3 checkword of a 16-bit data block, before its offset word.
      *
      * The generator polynomial is x^10 + x^8 + x^7 + x^5 + x^4 + x^3 + 1,
      * encoded as 0x1B9 with implicit MSB.
@@ -194,7 +193,7 @@ private:
      * @brief Populate the four blocks with a PS-carrying 0A group.
      *
      * Block 2 carries the TA bit and PS segment index; block 3 is the AF
-     * code (we transmit 0xCDCD = "no AF list", per EN 50067 3.1.5.4);
+     * code (we transmit 0xCDCD, two filler codes of EN 50067:1998 3.2.1.6: no AF);
      * block 4 is the two PS characters for this segment.
      *
      * @param blocks Output - blocks[1..3] populated.
@@ -226,7 +225,7 @@ private:
     /**
      * @brief CRC offset words for each block position.
      *
-     * EN 50067 3.2.2 Table 5: every block position uses a different offset
+     * EN 50067:1998 2.4 and table A.1: every block position uses a different offset
      * word XORed into the checkword to enable block-position synchronisation
      * at the receiver. Offset C' (variant for type-B groups) is omitted -
      * we never emit type-B groups (0B / 2B / 4B etc.).

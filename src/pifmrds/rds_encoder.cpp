@@ -35,7 +35,7 @@ namespace {
     };
 
     /**
-     * @brief CRC generator polynomial (EN 50067 3.2.1.4).
+     * @brief CRC generator polynomial (EN 50067:1998 2.3).
      *
      * The polynomial is x^10 + x^8 + x^7 + x^5 + x^4 + x^3 + x^0 = 0x5B9.
      * The 0x1B9 form drops the implicit x^10 leading bit so the value fits
@@ -49,11 +49,10 @@ namespace {
     constexpr uint16_t BLOCK_MSB{0x8000};
 
     /**
-     * @brief AF (Alternative Frequencies) field signalling "no AF list".
+     * @brief AF (Alternative Frequencies) field without an AF list.
      *
-     * EN 50067 3.1.5.4: 0xCD in the high byte and low byte means "method A,
-     * 0 frequencies" - the canonical encoding for stations that do not
-     * advertise an alternative-frequency list.
+     * Two filler codes (205 = 0xCD in table 11 of EN 50067:1998 3.2.1.6): block 3
+     * of the 0A group carries no alternative frequency.
      */
     constexpr uint16_t AF_NO_LIST{0xCDCD};
 
@@ -98,7 +97,7 @@ namespace {
     constexpr uint16_t TA_BIT{0x0010};
 
     /**
-     * @brief RadioText end-of-message marker (EN 50067 3.1.5.3).
+     * @brief RadioText end-of-message marker (EN 50067:1998 3.1.5.3).
      *
      * When the RT string is shorter than the 64-character buffer, a 0x0D
      * carriage-return byte is inserted right after the last character so
@@ -137,7 +136,7 @@ namespace {
     /**
      * @brief Local-time offset unit in seconds for the RDS CT field.
      *
-     * EN 50067 3.1.5.6 encodes the local-time offset in 30-minute steps
+     * EN 50067:1998 3.1.5.6 encodes the local-time offset in 30-minute steps
      * (signed), which is 30 * 60 = 1800 seconds.
      */
     constexpr int CT_LOCAL_OFFSET_UNIT_SECONDS{1800};
@@ -150,7 +149,7 @@ namespace {
     /**
      * @brief Mask for the 5-bit local-time offset magnitude (bits 0..4 of block 3).
      *
-     * EN 50067 3.1.5.6 reserves five bits for the magnitude, so the largest
+     * EN 50067:1998 3.1.5.6 reserves five bits for the magnitude, so the largest
      * representable offset is 31 half-hours (15.5 h). We mask defensively to
      * keep the value from leaking into the minute-of-hour field above.
      * Stored as int because every use site combines it with int magnitude

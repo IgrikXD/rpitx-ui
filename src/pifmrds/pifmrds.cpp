@@ -100,12 +100,12 @@ namespace pifmrds {
         /**
          * @brief Build a CLI11 validator for RDS PS / RT text fields.
          *
-         * RDS PS/RT use the EN 50067 G0 character set, not UTF-8: bytes
-         * outside printable ASCII (0x20-0x7E) would render as garbage on
-         * receivers and also overflow the fixed-length PS/RT fields when
-         * a multi-byte encoding is used. Validating bytes consistently here
-         * keeps CLI behaviour aligned with the bash UI's character checks
-         * once both sides agree the input is ASCII.
+         * RDS PS/RT use the 8-bit code tables of EN 50067:1998 annex E (by
+         * default figure E.1), not UTF-8: a multi-byte character would show
+         * as other characters on receivers and overflow the fixed-length
+         * PS/RT fields. Validating bytes consistently here keeps CLI behaviour
+         * aligned with the bash UI's character checks once both sides agree
+         * the input is ASCII.
          */
         [[nodiscard]] CLI::Validator makeRdsTextValidator(int maxBytes, std::string fieldName) {
             auto check{[maxBytes](const std::string& text) -> std::string {

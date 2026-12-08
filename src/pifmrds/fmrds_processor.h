@@ -156,17 +156,16 @@ private:
     /**
      * @brief Audio LPF cutoff: FM broadcast mask, in Hz.
      *
-     * EN 50067 / ITU-R BS.450 cap the audio bandwidth of an FM broadcast
-     * MPX at 15 kHz so the 19 kHz stereo pilot region stays clean.
+     * 15 kHz audio bandwidth, below the 19 kHz pilot; ITU-R BS.450-4 2.2.3.4
+     * allows sub-carriers of supplementary information signals at 15 - 23 kHz.
      */
     static constexpr float LPF_CUTOFF{15'000.0F};
 
     /**
-     * @brief Number of cascaded biquad sections for the 4th-order LPF.
+     * @brief Order of the Butterworth audio LPF (LPF_ORDER / 2 cascaded biquad sections).
      *
-     * 4th-order Butterworth (-24 dB/oct) gives ~40 dB attenuation an
-     * octave above 15 kHz, which keeps audio energy out of both the
-     * 19 kHz pilot region and the 38 kHz stereo subcarrier.
+     * 4th-order Butterworth (-24 dB/oct): -9 dB at the 19 kHz pilot, -26 dB
+     * an octave above 15 kHz and -35 dB at the 38 kHz stereo subcarrier.
      */
     static constexpr int LPF_ORDER{4};
 
@@ -176,23 +175,21 @@ private:
      * Worked through the AGC target (0.8) the gain budget breaks down to:
      *   - mono:                   2 * 0.45 * 0.8 + 0.05 (RDS) ~= 0.77
      *                                                 -> ~58 kHz peak deviation
-     *   - stereo (any L/R mix):   0.45 * 1.132 + 0.10 (pilot) + 0.05 (RDS) ~= 0.66
-     *                                                 -> ~50 kHz peak deviation
-     * Both stay comfortably below the 75 kHz EN 50067 cap, leaving headroom
-     * for AGC overshoot transients without driving the hard +-1 clamp.
-     * Stereo lands quieter than mono by design - the deviation budget split
-     * with the pilot and the L-R subcarrier follows EN 50067 / ITU-R BS.450
-     * convention so receivers tuned against any compliant FM-broadcast
-     * source see comparable level statistics.
+     *   - stereo (any L/R mix):   0.45 * 1.6 + 0.10 (pilot) + 0.05 (RDS) ~= 0.87
+     *                                                 -> ~65 kHz peak deviation
+     * Both stay below the 75 kHz cap of EN 50067:1998 1.3, leaving headroom
+     * for AGC overshoot transients without driving the hard +-1 clamp. The
+     * stereo split (M and S up to 72 %, pilot 10 %) stays within
+     * ITU-R BS.450-4 2.2.2.4.
      */
     static constexpr float AUDIO_SUM_GAIN{0.45F};
 
     /**
      * @brief 19 kHz pilot tone level, fraction of peak deviation.
      *
-     * EN 50067 / ITU-R BS.450 specify the pilot at 8-10 % of peak
-     * deviation. 10 % matches the upstream PiFmRds reference and keeps
-     * stereo lock margin generous on inexpensive receivers.
+     * ITU-R BS.450-4 2.2.2.4 specifies the pilot at 8 - 10 % of the peak
+     * deviation. 10 %, the top of that range, keeps stereo lock margin
+     * generous on inexpensive receivers.
      */
     static constexpr float PILOT_GAIN{0.10F};
 
@@ -202,8 +199,9 @@ private:
      * RdsModulator emits samples normalised to [-1, +1] (the worst-case
      * 3-pulse overlap-add peak is divided out internally), so this gain has
      * the literal physical meaning "peak RDS contribution as a fraction of
-     * peakDeviation". 0.05 -> 5 % of 75 kHz = 3.75 kHz peak deviation, the
-     * EN 50067 "high pilot level" preset preferred for noisy reception.
+     * peakDeviation". 0.05 -> 5 % of 75 kHz = 3.75 kHz peak deviation; for
+     * the all-zeroes stream of EN 50067:1998 1.3 (footnote 1) about 3.7 kHz,
+     * within its +-1.0 to +-7.5 kHz.
      */
     static constexpr float RDS_GAIN{0.05F};
 
