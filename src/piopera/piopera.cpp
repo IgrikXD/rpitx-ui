@@ -177,5 +177,10 @@ namespace piopera {
 }  // namespace piopera
 
 int main(int argc, char* argv[]) {
-    return piopera::run(argc, argv);
+    try {
+        return piopera::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] piopera: " << e.what() << std::endl;
+        return 1;
+    }
 }

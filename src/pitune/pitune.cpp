@@ -113,5 +113,10 @@ namespace pitune {
 }  // namespace pitune
 
 int main(int argc, char* argv[]) {
-    return pitune::run(argc, argv);
+    try {
+        return pitune::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pitune: " << e.what() << std::endl;
+        return 1;
+    }
 }

@@ -228,5 +228,10 @@ namespace pirfgen {
 }  // namespace pirfgen
 
 int main(int argc, char* argv[]) {
-    return pirfgen::run(argc, argv);
+    try {
+        return pirfgen::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pirfgen: " << e.what() << std::endl;
+        return 1;
+    }
 }

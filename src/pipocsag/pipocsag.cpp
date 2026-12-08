@@ -273,5 +273,10 @@ namespace pipocsag {
 }  // namespace pipocsag
 
 int main(int argc, char* argv[]) {
-    return pipocsag::run(argc, argv);
+    try {
+        return pipocsag::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pipocsag: " << e.what() << std::endl;
+        return 1;
+    }
 }

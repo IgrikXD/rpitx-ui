@@ -307,5 +307,10 @@ namespace pidvb {
 }  // namespace pidvb
 
 int main(int argc, char* argv[]) {
-    return pidvb::run(argc, argv);
+    try {
+        return pidvb::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pidvb: " << e.what() << std::endl;
+        return 1;
+    }
 }
