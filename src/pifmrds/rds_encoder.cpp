@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <optional>
 
 namespace {
     /**
@@ -216,16 +217,22 @@ namespace {
      * in the libstdc++ versions shipped on Debian/RPi.
      *
      * @param now Current system-clock time point.
-     * @return Local UTC offset in 30-minute steps, or 0 if localtime_r fails.
+     * @return Local UTC offset in 30-minute steps, or std::nullopt when CT
+     *         cannot carry it: localtime_r fails, or the offset is not a whole
+     *         number of half hours within -12 h .. +12 h.
      */
-    [[nodiscard]] int localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
+    [[nodiscard]] std::optional<int> localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
         const std::time_t localTime{std::chrono::system_clock::to_time_t(now)};
         std::tm local{};
         if (localtime_r(&localTime, &local) == nullptr) {
-            return 0;
+            return std::nullopt;
         }
 
-        return static_cast<int>(local.tm_gmtoff / CT_LOCAL_OFFSET_UNIT_SECONDS);
+        const auto halfHours{local.tm_gmtoff / CT_LOCAL_OFFSET_UNIT_SECONDS};
+        if (local.tm_gmtoff % CT_LOCAL_OFFSET_UNIT_SECONDS != 0 || std::abs(halfHours) > CT_LOCAL_OFFSET_MAX_HALF_HOURS) {
+            return std::nullopt;
+        }
+        return static_cast<int>(halfHours);
     }
 
     /**
@@ -301,18 +308,25 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     }
     lastCtUtcMinute_ = utc.minutePoint;
 
+    // A local time that CT cannot carry exactly goes out with every CT code
+    // zero (EN 50067:1998 3.1.5.6); receivers do not set their clocks from MJD 0 (4.2).
+    const std::optional<int> offset{localUtcOffsetHalfHours(utc.now)};
+    if (offset.has_value() == false) {
+        blocks[BLOCK_B] = GROUP_4A_TYPE_VERSION;
+        blocks[BLOCK_C] = 0;
+        blocks[BLOCK_D] = 0;
+        return true;
+    }
+
     const int mjd{computeMjd(utc.day)};
 
     blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_4A_TYPE_VERSION | (mjd >> 15));
     blocks[BLOCK_C] = static_cast<uint16_t>((mjd << 1) | (utc.hourOfDay >> 4));
     blocks[BLOCK_D] = static_cast<uint16_t>(((utc.hourOfDay & 0xF) << 12) | (utc.minuteOfHour << 6));
 
-    // Local-offset half-hours are encoded as magnitude plus a separate sign bit;
-    // zones beyond +-12 h are sent as +-12 h, the limit of the standard.
-    const int offset{localUtcOffsetHalfHours(utc.now)};
-    const int offsetMagnitude{std::min(std::abs(offset), CT_LOCAL_OFFSET_MAX_HALF_HOURS)};
-    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | static_cast<uint16_t>(offsetMagnitude));
-    if (offset < 0) {
+    // Local-offset half-hours are encoded as magnitude plus a separate sign bit
+    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | static_cast<uint16_t>(std::abs(*offset)));
+    if (*offset < 0) {
         blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | CT_LOCAL_OFFSET_SIGN_BIT);
     }
     return true;
