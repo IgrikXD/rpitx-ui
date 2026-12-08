@@ -100,7 +100,7 @@ float RdsModulator::nextSample() {
     // through {0, +1, 0, -1} - exactly the [0, +s, 0, -s] sequence used by
     // Christophe Jacquet's reference RDS encoder. The sine form is in phase
     // with the third harmonic of the sine-form 19 kHz pilot, one of the two
-    // phases EN 50067 1.2 allows (in phase or in quadrature).
+    // phases EN 50067:1998 1.2 allows (in phase or in quadrature).
     //
     // Multiply by the cached 1/peak so the output is normalised to [-1, +1]:
     // the worst-case 3-pulse overlap-add hits exactly that peak, and the

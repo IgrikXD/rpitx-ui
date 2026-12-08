@@ -178,12 +178,12 @@ private:
      *                                                 -> ~58 kHz peak deviation
      *   - stereo (any L/R mix):   0.45 * 1.132 + 0.10 (pilot) + 0.05 (RDS) ~= 0.66
      *                                                 -> ~50 kHz peak deviation
-     * Both stay comfortably below the 75 kHz cap of EN 50067 1.3, leaving headroom
-     * for AGC overshoot transients without driving the hard +-1 clamp.
-     * Stereo lands quieter than mono by design - the deviation budget split
-     * with the pilot and the L-R subcarrier follows ITU-R BS.450-4 2.2.2.4
-     * so receivers tuned against any compliant FM-broadcast
-     * source see comparable level statistics.
+     * Both stay comfortably below the 75 kHz cap of EN 50067:1998 1.3,
+     * leaving headroom for AGC overshoot transients without driving the hard
+     * +-1 clamp. Stereo lands quieter than mono by design - the deviation
+     * budget split with the pilot and the L-R subcarrier stays within
+     * ITU-R BS.450-4 2.2.2.4, so receivers tuned against any compliant
+     * FM-broadcast source see comparable level statistics.
      */
     static constexpr float AUDIO_SUM_GAIN{0.45F};
 

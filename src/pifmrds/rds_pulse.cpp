@@ -44,7 +44,7 @@ namespace {
      * @return Impulse response, 4 / pi at the centre.
      */
     double rootRaisedCosine(int samplesFromCentre) {
-        // A quarter symbol period from the centre the formula is 0 / 0, and its limit is 1
+        // A quarter symbol period from the centre, the formula is 0 / 0 and its limit is 1
         if (4 * std::abs(samplesFromCentre) == SAMPLES_PER_SYMBOL_PERIOD) {
             return 1.0;
         }

@@ -35,7 +35,7 @@ namespace {
     };
 
     /**
-     * @brief CRC generator polynomial (EN 50067 2.3).
+     * @brief CRC generator polynomial (EN 50067:1998 2.3).
      *
      * The polynomial is x^10 + x^8 + x^7 + x^5 + x^4 + x^3 + x^0 = 0x5B9.
      * The 0x1B9 form drops the implicit x^10 leading bit so the value fits

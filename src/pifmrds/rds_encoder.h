@@ -1,6 +1,6 @@
 /**
  * @file rds_encoder.h
- * @brief RDS group encoder (PI / PS / RT / CT) per EN 50067.
+ * @brief RDS group encoder (PI / PS / RT / CT) per EN 50067:1998.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 25.04.2026
@@ -43,14 +43,13 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
 /**
  * @brief Streaming RDS group encoder.
  *
- * Produces one EN 50067 RDS group at a time, cycling through the standard
- * 0A (PS) / 2A (RT) sequence with the 4A (CT) group inserted whenever the
- * UTC minute rolls over. The cycle pattern is fixed at 4x 0A followed by
- * 1x 2A, which is the canonical mix used by every reference RDS encoder
- * (e.g. PiFmRds, the EBU SDP_T 22 example). At 1187.5 bit/s the 5-group
- * cycle lasts ~438 ms, so a full PS rotates in well under a second
- * (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments at
- * one segment per cycle).
+ * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
+ * 2A (RT) groups with the 4A (CT) group inserted whenever the UTC minute
+ * rolls over. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
+ * PiFmRds; EN 50067 3.1.1 fixes no rhythm of repetition. At 1187.5 bit/s
+ * the 5-group cycle lasts ~438 ms, so a full PS rotates in well under a
+ * second (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments
+ * at one segment per cycle).
  *
  * The encoder does no modulation - it emits raw bit sequences that the
  * RdsModulator differentially encodes, biphase-shapes, and modulates
@@ -107,7 +106,7 @@ public:
     /**
      * @brief Set the Programme Identification (PI) code.
      *
-     * EN 50067 3.2.1.1: PI is a 16-bit station identifier transmitted in
+     * EN 50067 3.1.2 and annex D: PI is a 16-bit station identifier transmitted in
      * block 1 of every group.
      *
      * @param pi 16-bit PI code.
