@@ -1,6 +1,6 @@
 /**
  * @file rds_pulse.h
- * @brief Pre-computed RDS biphase RRC pulse used by the RDS modulator.
+ * @brief RDS biphase pulse used by the RDS modulator.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 25.04.2026
@@ -17,11 +17,10 @@
 /**
  * @brief Length of the RDS biphase pulse, in 228 kHz samples.
  *
- * The pulse spans three RDS bit periods (192 samples per bit at 228 kHz),
- * which is the support of the RRC-shaped Manchester biphase symbol used by
- * the EN 50067 RDS standard. Successive pulses are added together with a
- * one-bit stride; the three-bit support gives the inter-symbol overlap
- * characteristic of the root-raised-cosine prototype.
+ * The pulse spans three RDS bit periods (192 samples per bit at 228 kHz):
+ * the shaped biphase symbol of EN 50067 1.7 within 1.5 bit periods of its
+ * centre. Successive pulses are added together with a one-bit stride, so
+ * three of them overlap at every output sample.
  */
 inline constexpr std::size_t RDS_PULSE_SAMPLES{576};
 
@@ -33,12 +32,8 @@ inline constexpr std::size_t RDS_SAMPLES_PER_BIT{192};
 /**
  * @brief Read-only view of the RDS biphase data-shaping pulse.
  *
- * Numerical realisation of the EN 50067 Annex A.1 pulse shape (Manchester
- * biphase symbol convolved with the standard's RRC data prototype). Pre-
- * computed and stored as a constant so the RRC filter does not have to run
- * at the 228 kHz MPX rate on the Pi. The sample values originate from
- * Christophe Jacquet's generate_waveforms.py (GPL-3.0); in-tree code has no
- * runtime or build dependency on that script.
+ * The shaped biphase symbol of EN 50067 1.7, computed once at the first
+ * call, so the data-shaping filter does not run at the 228 kHz MPX rate.
  *
  * @return Span over the 576-sample pulse.
  */
