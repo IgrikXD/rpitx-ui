@@ -391,7 +391,7 @@ namespace rpitx::audio {
 
     void AudioPipeline::interleaveOutput(std::span<float> out) const {
         if (outputChannels_ == 1) {
-            std::copy(channelOutput_[0].begin(), channelOutput_[0].end(), out.begin());
+            std::ranges::copy(channelOutput_[0], out.begin());
             return;
         }
         for (std::size_t i{0}; i < outputFrames_; ++i) {

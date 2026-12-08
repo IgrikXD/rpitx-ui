@@ -76,7 +76,7 @@ TEST_P(DrainTailTest, QueuesOneRingOfIdleSamplesInTwoHalves) {
 
     queueDrainTail(testCase.fifoSize, IDLE_DEVIATION_HZ, [&pushedSizes, &idleSamples](std::vector<float>& tail) {
         pushedSizes.push_back(tail.size());
-        idleSamples += static_cast<std::size_t>(std::count(tail.begin(), tail.end(), IDLE_DEVIATION_HZ));
+        idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
     });
 
     const std::size_t halfRing{testCase.fifoSize / 2};
