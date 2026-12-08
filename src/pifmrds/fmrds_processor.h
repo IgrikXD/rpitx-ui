@@ -162,7 +162,7 @@ private:
     static constexpr float LPF_CUTOFF{15'000.0F};
 
     /**
-     * @brief Number of cascaded biquad sections for the 4th-order LPF.
+     * @brief Order of the Butterworth audio LPF (LPF_ORDER / 2 cascaded biquad sections).
      *
      * 4th-order Butterworth (-24 dB/oct): -9 dB at the 19 kHz pilot, -26 dB
      * an octave above 15 kHz and -35 dB at the 38 kHz stereo subcarrier.

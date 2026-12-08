@@ -80,8 +80,8 @@ public:
      * @brief Maximum RT (RadioText) length, in characters.
      *
      * EN 50067:1998 3.1.5.3: RT is up to 64 characters in type 2A groups,
-     * transmitted as 16 segments of 4 characters each. A shorter text ends
-     * with 0x0D, and the rest of the field is spaces.
+     * transmitted as 16 segments of 4 characters each. A shorter non-empty
+     * text ends with 0x0D, and the rest of the field is spaces.
      */
     static constexpr int RT_LENGTH{64};
 
