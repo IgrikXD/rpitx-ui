@@ -212,5 +212,10 @@ namespace pirtty {
 }  // namespace pirtty
 
 int main(int argc, char* argv[]) {
-    return pirtty::run(argc, argv);
+    try {
+        return pirtty::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pirtty: " << e.what() << std::endl;
+        return 1;
+    }
 }

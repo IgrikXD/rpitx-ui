@@ -300,5 +300,10 @@ namespace pisendiq {
 }  // namespace pisendiq
 
 int main(int argc, char* argv[]) {
-    return pisendiq::run(argc, argv);
+    try {
+        return pisendiq::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pisendiq: " << e.what() << std::endl;
+        return 1;
+    }
 }

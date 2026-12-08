@@ -356,5 +356,10 @@ namespace pift8 {
 }  // namespace pift8
 
 int main(int argc, char* argv[]) {
-    return pift8::run(argc, argv);
+    try {
+        return pift8::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pift8: " << e.what() << std::endl;
+        return 1;
+    }
 }

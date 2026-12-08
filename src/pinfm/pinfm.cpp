@@ -235,5 +235,10 @@ namespace pinfm {
 }  // namespace pinfm
 
 int main(int argc, char* argv[]) {
-    return pinfm::run(argc, argv);
+    try {
+        return pinfm::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pinfm: " << e.what() << std::endl;
+        return 1;
+    }
 }

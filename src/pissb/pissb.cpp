@@ -225,5 +225,10 @@ namespace pissb {
 }  // namespace pissb
 
 int main(int argc, char* argv[]) {
-    return pissb::run(argc, argv);
+    try {
+        return pissb::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pissb: " << e.what() << std::endl;
+        return 1;
+    }
 }

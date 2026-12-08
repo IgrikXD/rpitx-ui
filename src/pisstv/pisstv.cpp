@@ -323,5 +323,10 @@ namespace pisstv {
 }  // namespace pisstv
 
 int main(int argc, char* argv[]) {
-    return pisstv::run(argc, argv);
+    try {
+        return pisstv::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pisstv: " << e.what() << std::endl;
+        return 1;
+    }
 }

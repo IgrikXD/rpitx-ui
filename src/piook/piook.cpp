@@ -360,5 +360,10 @@ namespace piook {
 }  // namespace piook
 
 int main(int argc, char* argv[]) {
-    return piook::run(argc, argv);
+    try {
+        return piook::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] piook: " << e.what() << std::endl;
+        return 1;
+    }
 }

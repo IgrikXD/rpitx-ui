@@ -177,5 +177,10 @@ namespace pichirp {
 }  // namespace pichirp
 
 int main(int argc, char* argv[]) {
-    return pichirp::run(argc, argv);
+    try {
+        return pichirp::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pichirp: " << e.what() << std::endl;
+        return 1;
+    }
 }

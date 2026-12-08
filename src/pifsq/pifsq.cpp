@@ -235,5 +235,10 @@ namespace pifsq {
 }  // namespace pifsq
 
 int main(int argc, char* argv[]) {
-    return pifsq::run(argc, argv);
+    try {
+        return pifsq::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pifsq: " << e.what() << std::endl;
+        return 1;
+    }
 }

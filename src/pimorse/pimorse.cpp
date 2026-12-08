@@ -206,5 +206,10 @@ namespace pimorse {
 }  // namespace pimorse
 
 int main(int argc, char* argv[]) {
-    return pimorse::run(argc, argv);
+    try {
+        return pimorse::run(argc, argv);
+    } catch (const std::exception& e) {
+        std::cerr << "[ERROR] pimorse: " << e.what() << std::endl;
+        return 1;
+    }
 }
