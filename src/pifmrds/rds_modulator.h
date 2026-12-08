@@ -173,7 +173,7 @@ private:
      * @brief Samples since the last bit boundary; starts at a boundary, so
      *        the first produceSample() call fetches a bit and stamps its pulse.
      */
-    std::size_t samplesToNextBit_{RDS_SAMPLES_PER_BIT};
+    std::size_t samplesSinceBit_{RDS_SAMPLES_PER_BIT};
 
     /**
      * @brief Gates the one-shot prime() call from nextSample().

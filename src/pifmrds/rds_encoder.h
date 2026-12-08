@@ -43,8 +43,9 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
 /**
  * @brief Streaming RDS group encoder.
  *
- * TP and TA are 0 in every group: the transmitter carries no traffic
- * announcements (EN 50067:1998 3.2.1.3, table 8).
+ * TP is 0 in every group and TA in every 0A group: the programme carries
+ * no traffic announcements and refers to none via EON (EN 50067:1998
+ * 3.2.1.3, table 8).
  *
  * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
  * 2A (RT) groups with the 4A (CT) group inserted whenever the UTC minute

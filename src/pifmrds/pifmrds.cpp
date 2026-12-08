@@ -127,7 +127,7 @@ namespace pifmrds {
                     const auto byte{static_cast<unsigned char>(ch)};
                     if (byte < 0x20 || byte > 0x7E || RDS_REFUSED_CHARACTERS.find(ch) != std::string_view::npos) {
                         return "must contain only printable ASCII (0x20-0x7E) without $ [ ] ^ ` { } ~, "
-                               "which RDS receivers show as other characters or not at all";
+                               "which RDS receivers show as other characters or may not show at all";
                     }
                 }
                 return {};

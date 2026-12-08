@@ -81,15 +81,15 @@ float RdsModulator::nextSample() {
 }
 
 float RdsModulator::produceSample() {
-    if (samplesToNextBit_ >= RDS_SAMPLES_PER_BIT) {
+    if (samplesSinceBit_ >= RDS_SAMPLES_PER_BIT) {
         // At each RDS bit boundary, fetch and differentially encode one bit,
-        // then stamp its shaped pulse one bit period ahead of the read head.
+        // then stamp its shaped pulse at the read head.
         const int raw{nextBit()};
         const int enc{differentialEncode(raw)};
 
         // EN 50067:1998 1.7 equation (1): an encoded 1 is the pulse itself
         stampPulse(enc == 0);
-        samplesToNextBit_ = 0;
+        samplesSinceBit_ = 0;
     }
 
     // Modulate onto the 57 kHz subcarrier as a 4-phase walk. With Fs = 228
@@ -110,13 +110,13 @@ float RdsModulator::produceSample() {
                        SUBCARRIER_GAIN[static_cast<std::size_t>(subcarrierPhase_)]};
     overlapBuffer_[bufferIndex] = 0.0F;
 
-    // The read head stays one bit period behind the write head.
+    // The write head leads the read head by at most one bit period.
     if (++readIndex_ >= OVERLAP_BUFFER_SIZE) {
         readIndex_ = 0;
     }
 
     subcarrierPhase_ = (subcarrierPhase_ + 1) % static_cast<int>(SUBCARRIER_GAIN.size());
-    ++samplesToNextBit_;
+    ++samplesSinceBit_;
 
     return sample;
 }

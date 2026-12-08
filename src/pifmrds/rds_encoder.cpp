@@ -51,9 +51,9 @@ namespace {
     /**
      * @brief AF (Alternative Frequencies) field without an AF list.
      *
-     * Method A of EN 50067:1998 3.2.1.6 starts a list with its length code:
-     * 224 (0xE0, "No AF exists" in table 11), followed by the filler code
-     * 205 (0xCD).
+     * AF method A (EN 50067:1998 3.2.1.6.3) starts a list with its length
+     * code: 224 (0xE0, "No AF exists" in table 11), followed by the filler
+     * code 205 (0xCD).
      */
     constexpr uint16_t AF_NO_LIST{0xE0CD};
 
@@ -93,9 +93,9 @@ namespace {
     /**
      * @brief DI (decoder identification) bit in 0A block 2.
      *
-     * EN 50067:1998 3.2.1.5: the four DI bits travel one per 0A group, d3
-     * with PS segment 0 down to d0 with segment 3; d0 = 1 marks stereo
-     * (table 9), the other bits stay 0.
+     * EN 50067:1998 3.1.5.1 (figure 12, note 5): the four DI bits travel one
+     * per type 0 group, d3 with PS segment 0 down to d0 with segment 3;
+     * d0 = 1 marks stereo (3.2.1.5, table 9), the other bits stay 0.
      */
     constexpr uint16_t DI_BIT{0x0004};
 
