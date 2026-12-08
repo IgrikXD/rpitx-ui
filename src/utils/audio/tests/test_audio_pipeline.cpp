@@ -68,8 +68,8 @@ namespace {
 namespace {
     struct ValidateAudioFormatAcceptTestCase {
         std::string_view name;
-        int channels;
-        int sampleRate;
+        int channels{};
+        int sampleRate{};
     };
 
     /**
@@ -88,10 +88,12 @@ namespace {
      */
     std::vector<ValidateAudioFormatAcceptTestCase> makeValidateAudioFormatAcceptTestCases() {
         return {
-            ValidateAudioFormatAcceptTestCase{"MonoBroadcast", 1, kBroadcastRateHz},
-            ValidateAudioFormatAcceptTestCase{"StereoCdAudio", 2, kCdAudioRateHz},
-            ValidateAudioFormatAcceptTestCase{"MonoAtMinBoundary", 1, kMinSampleRateHz},
-            ValidateAudioFormatAcceptTestCase{"MonoAtMaxBoundary", 1, kMaxSampleRateHz},
+            ValidateAudioFormatAcceptTestCase{.name = "MonoBroadcast", .channels = 1, .sampleRate = kBroadcastRateHz},
+            ValidateAudioFormatAcceptTestCase{.name = "StereoCdAudio", .channels = 2, .sampleRate = kCdAudioRateHz},
+            ValidateAudioFormatAcceptTestCase{
+                .name = "MonoAtMinBoundary", .channels = 1, .sampleRate = kMinSampleRateHz},
+            ValidateAudioFormatAcceptTestCase{
+                .name = "MonoAtMaxBoundary", .channels = 1, .sampleRate = kMaxSampleRateHz},
         };
     }
 }  // namespace
@@ -129,8 +131,8 @@ INSTANTIATE_TEST_SUITE_P(InRange, ValidateAudioFormatAcceptTest,
 namespace {
     struct ValidateAudioFormatRejectTestCase {
         std::string_view name;
-        int channels;
-        int sampleRate;
+        int channels{};
+        int sampleRate{};
         std::string_view diagnosticSubstring;
     };
 
@@ -150,12 +152,22 @@ namespace {
      */
     std::vector<ValidateAudioFormatRejectTestCase> makeValidateAudioFormatRejectTestCases() {
         return {
-            ValidateAudioFormatRejectTestCase{"ZeroChannels", 0, kBroadcastRateHz, "mono or stereo"},
-            ValidateAudioFormatRejectTestCase{"FiveChannels", 5, kBroadcastRateHz, "mono or stereo"},
-            ValidateAudioFormatRejectTestCase{
-                "RateBelowMinimum", 1, kMinSampleRateHz - 1, "outside the supported range"},
-            ValidateAudioFormatRejectTestCase{
-                "RateAboveMaximum", 1, kMaxSampleRateHz + 1, "outside the supported range"},
+            ValidateAudioFormatRejectTestCase{.name                = "ZeroChannels",
+                                              .channels            = 0,
+                                              .sampleRate          = kBroadcastRateHz,
+                                              .diagnosticSubstring = "mono or stereo"},
+            ValidateAudioFormatRejectTestCase{.name                = "FiveChannels",
+                                              .channels            = 5,
+                                              .sampleRate          = kBroadcastRateHz,
+                                              .diagnosticSubstring = "mono or stereo"},
+            ValidateAudioFormatRejectTestCase{.name                = "RateBelowMinimum",
+                                              .channels            = 1,
+                                              .sampleRate          = kMinSampleRateHz - 1,
+                                              .diagnosticSubstring = "outside the supported range"},
+            ValidateAudioFormatRejectTestCase{.name                = "RateAboveMaximum",
+                                              .channels            = 1,
+                                              .sampleRate          = kMaxSampleRateHz + 1,
+                                              .diagnosticSubstring = "outside the supported range"},
         };
     }
 }  // namespace
@@ -194,9 +206,9 @@ INSTANTIATE_TEST_SUITE_P(OutOfRange, ValidateAudioFormatRejectTest,
 namespace {
     struct ValidateLoopSupportTestCase {
         std::string_view name;
-        bool seekable;
-        bool loopRequested;
-        bool expectedAccepted;
+        bool seekable{};
+        bool loopRequested{};
+        bool expectedAccepted{};
         std::optional<std::string_view> diagnosticSubstring;  ///< std::nullopt on accept cases.
     };
 
@@ -219,10 +231,26 @@ namespace {
      */
     std::vector<ValidateLoopSupportTestCase> makeValidateLoopSupportTestCases() {
         return {
-            ValidateLoopSupportTestCase{"NoLoopOnNonSeekable", false, false, true, std::nullopt},
-            ValidateLoopSupportTestCase{"NoLoopOnSeekable", true, false, true, std::nullopt},
-            ValidateLoopSupportTestCase{"LoopOnSeekable", true, true, true, std::nullopt},
-            ValidateLoopSupportTestCase{"LoopOnNonSeekable", false, true, false, "not seekable"},
+            ValidateLoopSupportTestCase{.name                = "NoLoopOnNonSeekable",
+                                        .seekable            = false,
+                                        .loopRequested       = false,
+                                        .expectedAccepted    = true,
+                                        .diagnosticSubstring = std::nullopt},
+            ValidateLoopSupportTestCase{.name                = "NoLoopOnSeekable",
+                                        .seekable            = true,
+                                        .loopRequested       = false,
+                                        .expectedAccepted    = true,
+                                        .diagnosticSubstring = std::nullopt},
+            ValidateLoopSupportTestCase{.name                = "LoopOnSeekable",
+                                        .seekable            = true,
+                                        .loopRequested       = true,
+                                        .expectedAccepted    = true,
+                                        .diagnosticSubstring = std::nullopt},
+            ValidateLoopSupportTestCase{.name                = "LoopOnNonSeekable",
+                                        .seekable            = false,
+                                        .loopRequested       = true,
+                                        .expectedAccepted    = false,
+                                        .diagnosticSubstring = "not seekable"},
         };
     }
 }  // namespace
@@ -260,8 +288,8 @@ INSTANTIATE_TEST_SUITE_P(TruthTable, ValidateLoopSupportTest, ::testing::ValuesI
 namespace {
     struct AudioPipelineCtorRejectionTestCase {
         std::string_view name;
-        int sourceChannels;
-        std::size_t targetOutputFrames;
+        int sourceChannels{};
+        std::size_t targetOutputFrames{};
     };
 
     /**
@@ -283,8 +311,9 @@ namespace {
      */
     std::vector<AudioPipelineCtorRejectionTestCase> makeAudioPipelineCtorRejectionTestCases() {
         return {
-            AudioPipelineCtorRejectionTestCase{"ZeroChannels", 0, 1024},
-            AudioPipelineCtorRejectionTestCase{"ZeroTargetOutputFrames", 1, 0},
+            AudioPipelineCtorRejectionTestCase{.name = "ZeroChannels", .sourceChannels = 0, .targetOutputFrames = 1024},
+            AudioPipelineCtorRejectionTestCase{
+                .name = "ZeroTargetOutputFrames", .sourceChannels = 1, .targetOutputFrames = 0},
         };
     }
 }  // namespace
@@ -356,11 +385,11 @@ TEST(AudioPipelineCtorInteractionTest, CtorTouchesOnlyFormatOnce) {
 namespace {
     struct OutputGeometryTestCase {
         std::string_view name;
-        int sourceChannels;
-        AudioChannelMode channelMode;
-        std::size_t targetOutputFrames;
-        int expectedOutputChannels;
-        std::size_t expectedOutputSamplesPerBlock;
+        int sourceChannels{};
+        AudioChannelMode channelMode{};
+        std::size_t targetOutputFrames{};
+        int expectedOutputChannels{};
+        std::size_t expectedOutputSamplesPerBlock{};
     };
 
     /**
@@ -386,9 +415,24 @@ namespace {
      */
     std::vector<OutputGeometryTestCase> makeOutputGeometryTestCases() {
         return {
-            OutputGeometryTestCase{"StereoSourceMono", 2, AudioChannelMode::Mono, 512, 1, 512},
-            OutputGeometryTestCase{"StereoSourcePreserve", 2, AudioChannelMode::Preserve, 256, 2, 512},
-            OutputGeometryTestCase{"MonoSourcePreserve", 1, AudioChannelMode::Preserve, 256, 1, 256},
+            OutputGeometryTestCase{.name                          = "StereoSourceMono",
+                                   .sourceChannels                = 2,
+                                   .channelMode                   = AudioChannelMode::Mono,
+                                   .targetOutputFrames            = 512,
+                                   .expectedOutputChannels        = 1,
+                                   .expectedOutputSamplesPerBlock = 512},
+            OutputGeometryTestCase{.name                          = "StereoSourcePreserve",
+                                   .sourceChannels                = 2,
+                                   .channelMode                   = AudioChannelMode::Preserve,
+                                   .targetOutputFrames            = 256,
+                                   .expectedOutputChannels        = 2,
+                                   .expectedOutputSamplesPerBlock = 512},
+            OutputGeometryTestCase{.name                          = "MonoSourcePreserve",
+                                   .sourceChannels                = 1,
+                                   .channelMode                   = AudioChannelMode::Preserve,
+                                   .targetOutputFrames            = 256,
+                                   .expectedOutputChannels        = 1,
+                                   .expectedOutputSamplesPerBlock = 256},
         };
     }
 }  // namespace
@@ -558,8 +602,8 @@ TEST(AudioPipelineReadTest, StereoMonoModeAveragesChannels) {
     constexpr std::size_t kSourceFrames{2048};
     std::vector<float> samples(kSourceFrames * 2);
     for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
-        samples[frame * 2 + 0] = 1.0F;
-        samples[frame * 2 + 1] = 0.5F;
+        samples[(frame * 2) + 0] = 1.0F;
+        samples[(frame * 2) + 1] = 0.5F;
     }
     FakeAudioSource source{AudioFormat{
                                .channels   = 2,
@@ -595,8 +639,8 @@ TEST(AudioPipelineReadTest, StereoPreserveModePropagatesIndependentChannels) {
     constexpr std::size_t kSourceFrames{2048};
     std::vector<float> samples(kSourceFrames * 2);
     for (std::size_t frame{0}; frame < kSourceFrames; ++frame) {
-        samples[frame * 2 + 0] = 0.25F;
-        samples[frame * 2 + 1] = -0.5F;
+        samples[(frame * 2) + 0] = 0.25F;
+        samples[(frame * 2) + 1] = -0.5F;
     }
     FakeAudioSource source{AudioFormat{
                                .channels   = 2,
@@ -777,7 +821,7 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
     for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
         ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
         for (std::size_t i{0}; i < blockFrames; ++i) {
-            EXPECT_EQ(outputBlock[i], referenceSamples[(blockIdx * blockFrames + i) % sourceFrames])
+            EXPECT_EQ(outputBlock[i], referenceSamples[((blockIdx * blockFrames) + i) % sourceFrames])
                 << "block " << blockIdx << ", sample " << i;
         }
     }
@@ -786,7 +830,7 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
 namespace {
     struct ClampTestCase {
         std::string_view name;
-        bool clampToFullScale;
+        bool clampToFullScale{};
         std::vector<float> expectedSamples;
     };
 
@@ -807,8 +851,9 @@ namespace {
      */
     std::vector<ClampTestCase> makeClampTestCases() {
         return {
-            ClampTestCase{"Clamped", true, {1.0F, -1.0F, 0.5F, -0.25F}},
-            ClampTestCase{"Unclamped", false, {2.5F, -3.0F, 0.5F, -0.25F}},
+            ClampTestCase{.name = "Clamped", .clampToFullScale = true, .expectedSamples = {1.0F, -1.0F, 0.5F, -0.25F}},
+            ClampTestCase{
+                .name = "Unclamped", .clampToFullScale = false, .expectedSamples = {2.5F, -3.0F, 0.5F, -0.25F}},
         };
     }
 }  // namespace
@@ -1074,7 +1119,7 @@ TEST(AudioPipelineReadTest, ResampledStereoCarriesNoSilenceFromFirstFrame) {
         ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
         for (std::size_t frame{0}; frame < kTargetOutputFrames; ++frame) {
             leftSignal.push_back(outputBlock[2 * frame]);
-            rightSignal.push_back(outputBlock[2 * frame + 1]);
+            rightSignal.push_back(outputBlock[(2 * frame) + 1]);
         }
     }
 
@@ -1137,8 +1182,8 @@ TEST(AudioPipelineReadTest, LoopedBlockAlignedSourceKeepsDeliveringTheTone) {
 namespace {
     struct ResampleTestCase {
         std::string_view name;
-        int sourceRate;
-        int targetRate;
+        int sourceRate{};
+        int targetRate{};
     };
 
     /**
@@ -1160,9 +1205,11 @@ namespace {
      */
     std::vector<ResampleTestCase> makeResampleTestCases() {
         return {
-            ResampleTestCase{"Upsample441kTo48k", kCdAudioRateHz, kBroadcastRateHz},
-            ResampleTestCase{"Downsample48kTo441k", kBroadcastRateHz, kCdAudioRateHz},
-            ResampleTestCase{"LargeUpsample441kTo192k", kCdAudioRateHz, kMaxSampleRateHz},
+            ResampleTestCase{.name = "Upsample441kTo48k", .sourceRate = kCdAudioRateHz, .targetRate = kBroadcastRateHz},
+            ResampleTestCase{
+                .name = "Downsample48kTo441k", .sourceRate = kBroadcastRateHz, .targetRate = kCdAudioRateHz},
+            ResampleTestCase{
+                .name = "LargeUpsample441kTo192k", .sourceRate = kCdAudioRateHz, .targetRate = kMaxSampleRateHz},
         };
     }
 }  // namespace

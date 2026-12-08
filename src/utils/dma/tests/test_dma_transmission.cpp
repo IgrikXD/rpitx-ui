@@ -34,7 +34,7 @@ namespace {
 
     struct DrainTailTestCase {
         std::string_view name;
-        uint32_t fifoSize;
+        uint32_t fifoSize{};
     };
 
     /**
@@ -50,11 +50,11 @@ namespace {
      */
     std::vector<DrainTailTestCase> makeDrainTailTestCases() {
         return {
-            DrainTailTestCase{"Ring1024", 1024},
-            DrainTailTestCase{"Ring2048", 2048},
-            DrainTailTestCase{"Ring4096", 4096},
-            DrainTailTestCase{"Ring8192", 8192},
-            DrainTailTestCase{"Ring16384", 16384},
+            DrainTailTestCase{.name = "Ring1024", .fifoSize = 1024},
+            DrainTailTestCase{.name = "Ring2048", .fifoSize = 2048},
+            DrainTailTestCase{.name = "Ring4096", .fifoSize = 4096},
+            DrainTailTestCase{.name = "Ring8192", .fifoSize = 8192},
+            DrainTailTestCase{.name = "Ring16384", .fifoSize = 16384},
         };
     }
 }  // namespace
@@ -76,7 +76,7 @@ TEST_P(DrainTailTest, QueuesOneRingOfIdleSamplesInTwoHalves) {
 
     queueDrainTail(testCase.fifoSize, IDLE_DEVIATION_HZ, [&pushedSizes, &idleSamples](std::vector<float>& tail) {
         pushedSizes.push_back(tail.size());
-        idleSamples += static_cast<std::size_t>(std::count(tail.begin(), tail.end(), IDLE_DEVIATION_HZ));
+        idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
     });
 
     const std::size_t halfRing{testCase.fifoSize / 2};
@@ -111,7 +111,7 @@ TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
 
     queueDrainTail(ringSize, CARRIER_OFF_SAMPLE, [&pushes, &allCarrierOff](std::vector<std::complex<float>>& tail) {
         ++pushes;
-        allCarrierOff = allCarrierOff && std::all_of(tail.begin(), tail.end(), [](std::complex<float> sample) {
+        allCarrierOff = allCarrierOff && std::ranges::all_of(tail, [](std::complex<float> sample) {
                             return sample == CARRIER_OFF_SAMPLE;
                         });
     });
@@ -125,15 +125,15 @@ namespace {
      * @brief Sample table of a DMA engine with the members fillRingWithSlotZero() uses, named as librpitx names them.
      */
     struct FakeRingEngine {
-        uint32_t buffersize;
-        uint32_t registerbysample;
-        uint32_t* sampletab;
+        uint32_t buffersize{};
+        uint32_t registerbysample{};
+        uint32_t* sampletab{};
     };
 
     struct RingFillTestCase {
         std::string_view name;
-        uint32_t buffersize;
-        uint32_t registerbysample;
+        uint32_t buffersize{};
+        uint32_t registerbysample{};
     };
 
     /**
@@ -150,9 +150,9 @@ namespace {
      */
     std::vector<RingFillTestCase> makeRingFillTestCases() {
         return {
-            RingFillTestCase{"FmEngine", 8192, 1},
-            RingFillTestCase{"AmEngine", 8192, 2},
-            RingFillTestCase{"IqEngine", 1024, 3},
+            RingFillTestCase{.name = "FmEngine", .buffersize = 8192, .registerbysample = 1},
+            RingFillTestCase{.name = "AmEngine", .buffersize = 8192, .registerbysample = 2},
+            RingFillTestCase{.name = "IqEngine", .buffersize = 1024, .registerbysample = 3},
         };
     }
 
@@ -200,9 +200,9 @@ INSTANTIATE_TEST_SUITE_P(EngineLayouts, RingFillTest, ::testing::ValuesIn(makeRi
 namespace {
     struct LeadTestCase {
         std::string_view name;
-        uint32_t sampleRate;
-        uint32_t fifoSize;
-        std::size_t expectedLead;
+        uint32_t sampleRate{};
+        uint32_t fifoSize{};
+        std::size_t expectedLead{};
     };
 
     /**
@@ -220,11 +220,11 @@ namespace {
      */
     std::vector<LeadTestCase> makeLeadTestCases() {
         return {
-            LeadTestCase{"Opera", 1'000, 1024, 68},
-            LeadTestCase{"Audio", 48'000, 8192, 256},
-            LeadTestCase{"Chirp", 200'000, 4096, 864},
-            LeadTestCase{"SpectrumPaintMaximum", 250'000, 4096, 1024},
-            LeadTestCase{"RfGenerator", 500'000, 4096, 1024},
+            LeadTestCase{.name = "Opera", .sampleRate = 1'000, .fifoSize = 1024, .expectedLead = 68},
+            LeadTestCase{.name = "Audio", .sampleRate = 48'000, .fifoSize = 8192, .expectedLead = 256},
+            LeadTestCase{.name = "Chirp", .sampleRate = 200'000, .fifoSize = 4096, .expectedLead = 864},
+            LeadTestCase{.name = "SpectrumPaintMaximum", .sampleRate = 250'000, .fifoSize = 4096, .expectedLead = 1024},
+            LeadTestCase{.name = "RfGenerator", .sampleRate = 500'000, .fifoSize = 4096, .expectedLead = 1024},
         };
     }
 }  // namespace

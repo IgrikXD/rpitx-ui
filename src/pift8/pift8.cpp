@@ -90,7 +90,7 @@ namespace pift8 {
             if (period * PERIOD < sinceStart) {
                 ++period;
             }
-            period += (slot.phase - period % slot.interval + slot.interval) % slot.interval;
+            period += (slot.phase - (period % slot.interval) + slot.interval) % slot.interval;
             return std::chrono::system_clock::time_point{
                 std::chrono::duration_cast<std::chrono::system_clock::duration>(period * PERIOD + START_DELAY)};
         }
@@ -178,9 +178,10 @@ namespace pift8 {
         [[nodiscard]] std::string slotSeconds(const TimeSlot& slot) {
             std::string seconds;
             for (int period{slot.phase}; period < PERIODS_PER_MINUTE; period += slot.interval) {
-                const bool last{period + slot.interval >= PERIODS_PER_MINUTE};
-                seconds += (seconds.empty() ? "" : (last ? " and " : ", ")) +
-                           std::to_string(period * static_cast<int>(PERIOD.count()));
+                if (seconds.empty() == false) {
+                    seconds += period + slot.interval >= PERIODS_PER_MINUTE ? " and " : ", ";
+                }
+                seconds += std::to_string(period * static_cast<int>(PERIOD.count()));
             }
             return seconds + " s";
         }

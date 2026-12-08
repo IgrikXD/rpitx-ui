@@ -57,7 +57,11 @@ namespace pidvb {
     }
 
     bool TsSource::rewind() noexcept {
-        return lseek(descriptor_, 0, SEEK_SET) == 0;
+        if (lseek(descriptor_, 0, SEEK_SET) != 0) {
+            return false;
+        }
+        filled_ = 0;
+        return true;
     }
 
     std::unique_ptr<TsSource> makeTsSource(bool useStdin, const std::string& path) {

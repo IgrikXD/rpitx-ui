@@ -83,7 +83,8 @@ namespace pifoxhunt {
      */
     [[nodiscard]] constexpr std::size_t samplesPerSymbol(float wpm) noexcept {
         return static_cast<std::size_t>(
-            static_cast<float>(SAMPLE_RATE) * rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR / wpm + 0.5F);
+            // NOLINTNEXTLINE(bugprone-incorrect-roundings): wpm is positive, std::lround is not constexpr
+            (static_cast<float>(SAMPLE_RATE) * rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR / wpm) + 0.5F);
     }
 
     /**
@@ -115,19 +116,19 @@ namespace pifoxhunt {
      */
     struct FoxTransmitter {
         std::string_view code;  ///< --code value, sent in Morse code.
-        int minute;             ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
+        int minute{};           ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
     };
 
     /**
      * @brief Transmitters of the classic competition of the IARU ARDF rules: the finish beacon and transmitters 1 - 5.
      */
     inline constexpr std::array<FoxTransmitter, 6> FOX_TRANSMITTERS{{
-        {"MO", 0},
-        {"MOE", 1},
-        {"MOI", 2},
-        {"MOS", 3},
-        {"MOH", 4},
-        {"MO5", 5},
+        {.code = "MO", .minute = 0},
+        {.code = "MOE", .minute = 1},
+        {.code = "MOI", .minute = 2},
+        {.code = "MOS", .minute = 3},
+        {.code = "MOH", .minute = 4},
+        {.code = "MO5", .minute = 5},
     }};
 
     /**
@@ -136,8 +137,8 @@ namespace pifoxhunt {
      */
     struct EmissionMode {
         std::string_view name;  ///< --mode value.
-        int firstHalfLevel;     ///< Pad drive level in the first half period of the AF tone.
-        int secondHalfLevel;    ///< Pad drive level in the second half period, the first one's for no tone.
+        int firstHalfLevel{};   ///< Pad drive level in the first half period of the AF tone.
+        int secondHalfLevel{};  ///< Pad drive level in the second half period, the first one's for no tone.
     };
 
     /**
@@ -145,8 +146,8 @@ namespace pifoxhunt {
      *        the 144 MHz band at 14 mA and 2 mA: a modulation depth of about 77 % at 144 MHz.
      */
     inline constexpr std::array<EmissionMode, 2> EMISSION_MODES{{
-        {"A1A", 8, 8},
-        {"A2A", 7, 1},
+        {.name = "A1A", .firstHalfLevel = 8, .secondHalfLevel = 8},
+        {.name = "A2A", .firstHalfLevel = 7, .secondHalfLevel = 1},
     }};
 
     /**

@@ -100,14 +100,16 @@ namespace pidvb {
     /**
      * @brief Packet without content, which fills the stream where the input has none: PID 8191 and stuffing bytes.
      */
-    inline constexpr TsPacket NULL_PACKET{[]() {
+    [[nodiscard]] constexpr TsPacket nullPacket() noexcept {
         TsPacket packet{};
         packet.fill(0xFF);
         packet[0] = TS_SYNC_BYTE;
         packet[1] = 0x1F;
         packet[3] = 0x10;
         return packet;
-    }()};
+    }
+
+    inline constexpr auto NULL_PACKET{nullPacket()};
 
     /**
      * @brief DVB parameters extracted from argv.

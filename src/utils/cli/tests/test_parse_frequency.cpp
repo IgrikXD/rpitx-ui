@@ -28,7 +28,7 @@ namespace {
     struct ValidFrequencyTestCase {
         std::string_view name;
         std::string_view input;
-        std::uint64_t expectedHz;
+        std::uint64_t expectedHz{};
     };
 
     /**
@@ -48,17 +48,24 @@ namespace {
      */
     std::vector<ValidFrequencyTestCase> makeValidFrequencyTestCases() {
         return {
-            ValidFrequencyTestCase{"IntegerOne", "1", 1ULL},
-            ValidFrequencyTestCase{"IntegerKilohertz", "1000", 1'000ULL},
-            ValidFrequencyTestCase{"IntegerHundredMegahertz", "100000000", 100'000'000ULL},
-            ValidFrequencyTestCase{"ScientificLowerCaseE", "100e6", 100'000'000ULL},
-            ValidFrequencyTestCase{"ScientificUpperCaseE", "100E6", 100'000'000ULL},
-            ValidFrequencyTestCase{"DecimalMantissaIntegerHz", "100.0e6", 100'000'000ULL},
-            ValidFrequencyTestCase{"FractionalMantissaResolvesToInteger", "100.5e6", 100'500'000ULL},
-            ValidFrequencyTestCase{"GigahertzScientific", "1.5e9", 1'500'000'000ULL},
-            ValidFrequencyTestCase{"SixDecimalsResolveToInteger", "1.234567e6", 1'234'567ULL},
-            ValidFrequencyTestCase{"AtTwoToTheThirtyTwo", "4294967296", 4'294'967'296ULL},
-            ValidFrequencyTestCase{"NearTwoToTheSixtyFour", "18446744073709549568", 18'446'744'073'709'549'568ULL},
+            ValidFrequencyTestCase{.name = "IntegerOne", .input = "1", .expectedHz = 1ULL},
+            ValidFrequencyTestCase{.name = "IntegerKilohertz", .input = "1000", .expectedHz = 1'000ULL},
+            ValidFrequencyTestCase{
+                .name = "IntegerHundredMegahertz", .input = "100000000", .expectedHz = 100'000'000ULL},
+            ValidFrequencyTestCase{.name = "ScientificLowerCaseE", .input = "100e6", .expectedHz = 100'000'000ULL},
+            ValidFrequencyTestCase{.name = "ScientificUpperCaseE", .input = "100E6", .expectedHz = 100'000'000ULL},
+            ValidFrequencyTestCase{
+                .name = "DecimalMantissaIntegerHz", .input = "100.0e6", .expectedHz = 100'000'000ULL},
+            ValidFrequencyTestCase{
+                .name = "FractionalMantissaResolvesToInteger", .input = "100.5e6", .expectedHz = 100'500'000ULL},
+            ValidFrequencyTestCase{.name = "GigahertzScientific", .input = "1.5e9", .expectedHz = 1'500'000'000ULL},
+            ValidFrequencyTestCase{
+                .name = "SixDecimalsResolveToInteger", .input = "1.234567e6", .expectedHz = 1'234'567ULL},
+            ValidFrequencyTestCase{
+                .name = "AtTwoToTheThirtyTwo", .input = "4294967296", .expectedHz = 4'294'967'296ULL},
+            ValidFrequencyTestCase{.name       = "NearTwoToTheSixtyFour",
+                                   .input      = "18446744073709549568",
+                                   .expectedHz = 18'446'744'073'709'549'568ULL},
         };
     }
 }  // namespace
@@ -114,24 +121,24 @@ namespace {
      */
     std::vector<InvalidFrequencyTestCase> makeInvalidFrequencyTestCases() {
         return {
-            InvalidFrequencyTestCase{"Empty", ""},
-            InvalidFrequencyTestCase{"Whitespace", " "},
-            InvalidFrequencyTestCase{"NonNumeric", "abc"},
-            InvalidFrequencyTestCase{"ExponentOverflowsDouble", "1e999"},
-            InvalidFrequencyTestCase{"TrailingAlpha", "100abc"},
-            InvalidFrequencyTestCase{"TrailingUnit", "100Hz"},
-            InvalidFrequencyTestCase{"TrailingSpace", "100 "},
-            InvalidFrequencyTestCase{"TrailingScientificUnit", "1e6kHz"},
-            InvalidFrequencyTestCase{"InfinityLiteral", "inf"},
-            InvalidFrequencyTestCase{"NanLiteral", "nan"},
-            InvalidFrequencyTestCase{"NegativeInteger", "-1"},
-            InvalidFrequencyTestCase{"NegativeScientific", "-1e3"},
-            InvalidFrequencyTestCase{"Zero", "0"},
-            InvalidFrequencyTestCase{"ZeroDecimal", "0.0"},
-            InvalidFrequencyTestCase{"AtTwoToTheSixtyFour", "18446744073709551616"},
-            InvalidFrequencyTestCase{"AboveTwoToTheSixtyFour", "1e20"},
-            InvalidFrequencyTestCase{"FractionalHzDecimal", "100.5"},
-            InvalidFrequencyTestCase{"FractionalHzScientific", "1.55e1"},
+            InvalidFrequencyTestCase{.name = "Empty", .input = ""},
+            InvalidFrequencyTestCase{.name = "Whitespace", .input = " "},
+            InvalidFrequencyTestCase{.name = "NonNumeric", .input = "abc"},
+            InvalidFrequencyTestCase{.name = "ExponentOverflowsDouble", .input = "1e999"},
+            InvalidFrequencyTestCase{.name = "TrailingAlpha", .input = "100abc"},
+            InvalidFrequencyTestCase{.name = "TrailingUnit", .input = "100Hz"},
+            InvalidFrequencyTestCase{.name = "TrailingSpace", .input = "100 "},
+            InvalidFrequencyTestCase{.name = "TrailingScientificUnit", .input = "1e6kHz"},
+            InvalidFrequencyTestCase{.name = "InfinityLiteral", .input = "inf"},
+            InvalidFrequencyTestCase{.name = "NanLiteral", .input = "nan"},
+            InvalidFrequencyTestCase{.name = "NegativeInteger", .input = "-1"},
+            InvalidFrequencyTestCase{.name = "NegativeScientific", .input = "-1e3"},
+            InvalidFrequencyTestCase{.name = "Zero", .input = "0"},
+            InvalidFrequencyTestCase{.name = "ZeroDecimal", .input = "0.0"},
+            InvalidFrequencyTestCase{.name = "AtTwoToTheSixtyFour", .input = "18446744073709551616"},
+            InvalidFrequencyTestCase{.name = "AboveTwoToTheSixtyFour", .input = "1e20"},
+            InvalidFrequencyTestCase{.name = "FractionalHzDecimal", .input = "100.5"},
+            InvalidFrequencyTestCase{.name = "FractionalHzScientific", .input = "1.55e1"},
         };
     }
 }  // namespace

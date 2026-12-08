@@ -91,8 +91,8 @@ namespace {
 namespace {
     struct ToneTestCase {
         std::string_view name;
-        double carrier;
-        float tone;
+        double carrier{};
+        float tone{};
     };
 
     /**
@@ -109,11 +109,11 @@ namespace {
      */
     std::vector<ToneTestCase> makeToneTestCases() {
         return {
-            ToneTestCase{"SyncTone", MID_FRACTION_CARRIER_HZ, 1'200.0F},
-            ToneTestCase{"BlackLevel", MID_FRACTION_CARRIER_HZ, 1'500.0F},
-            ToneTestCase{"WhiteLevel", MID_FRACTION_CARRIER_HZ, 2'300.0F},
-            ToneTestCase{"LevelOnAnIntegerStepCarrier", INTEGER_STEP_CARRIER_HZ, 1'900.5F},
-            ToneTestCase{"ToneBelowOneStep", MID_FRACTION_CARRIER_HZ, 10.0F},
+            ToneTestCase{.name = "SyncTone", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 1'200.0F},
+            ToneTestCase{.name = "BlackLevel", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 1'500.0F},
+            ToneTestCase{.name = "WhiteLevel", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 2'300.0F},
+            ToneTestCase{.name = "LevelOnAnIntegerStepCarrier", .carrier = INTEGER_STEP_CARRIER_HZ, .tone = 1'900.5F},
+            ToneTestCase{.name = "ToneBelowOneStep", .carrier = MID_FRACTION_CARRIER_HZ, .tone = 10.0F},
         };
     }
 }  // namespace
@@ -224,8 +224,8 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsOfACorrectedClockInTheValidatedRange) 
     pllStepFeedback.apply(samples);
 
     const double highestRequest{*std::ranges::max_element(samples)};
-    EXPECT_GT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) + 2.0 * stepHz);
-    EXPECT_LT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION) + 2.0 * stepHz);
+    EXPECT_GT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) + (2.0 * stepHz));
+    EXPECT_LT(highestRequest, (static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) + (2.0 * stepHz));
 }
 
 /**
@@ -238,9 +238,9 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsOfACorrectedClockInTheValidatedRange) 
 TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheClockCorrectionReaches) {
     constexpr double stepsAboveDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier =
-        integerStep - static_cast<double>(WIDE_DEVIATION_HZ) - stepsAboveDeviation * carrierStepHz(fakeClock);
+        integerStep - static_cast<double>(WIDE_DEVIATION_HZ) - (stepsAboveDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ}), std::runtime_error);
 }
@@ -261,8 +261,8 @@ TEST(PllStepFeedbackTest, RefusesADeviationAsWideAsTheIntegerSteps) {
 namespace {
     struct IntegerStepTestCase {
         std::string_view name;
-        double stepAboveCarrier;  ///< Distance from the carrier up to the next integer step, in Hz.
-        bool expectedAccepted;
+        double stepAboveCarrier{};  ///< Distance from the carrier up to the next integer step, in Hz.
+        bool expectedAccepted{};
     };
 
     /**
@@ -283,11 +283,13 @@ namespace {
      */
     std::vector<IntegerStepTestCase> makeIntegerStepTestCases() {
         return {
-            IntegerStepTestCase{"StepInsideTheDeviations", 1'000.0, false},
-            IntegerStepTestCase{"StepRightAboveTheCarrier", 10.0, false},
-            IntegerStepTestCase{"StepInsideTheReserve", 2'340.0, false},
-            IntegerStepTestCase{"StepBehindTheReserve", 2'360.0, true},
-            IntegerStepTestCase{"CarrierOnTheStep", 0.0, true},
+            IntegerStepTestCase{
+                .name = "StepInsideTheDeviations", .stepAboveCarrier = 1'000.0, .expectedAccepted = false},
+            IntegerStepTestCase{
+                .name = "StepRightAboveTheCarrier", .stepAboveCarrier = 10.0, .expectedAccepted = false},
+            IntegerStepTestCase{.name = "StepInsideTheReserve", .stepAboveCarrier = 2'340.0, .expectedAccepted = false},
+            IntegerStepTestCase{.name = "StepBehindTheReserve", .stepAboveCarrier = 2'360.0, .expectedAccepted = true},
+            IntegerStepTestCase{.name = "CarrierOnTheStep", .stepAboveCarrier = 0.0, .expectedAccepted = true},
         };
     }
 }  // namespace
@@ -375,8 +377,8 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheV
     pllStepFeedback.apply(samples);
 
     const double lowestRequest{*std::ranges::min_element(samples)};
-    EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - 4.0 * stepHz);
-    EXPECT_GT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION) - 2.0 * stepHz);
+    EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - (4.0 * stepHz));
+    EXPECT_GT(lowestRequest, (-static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) - (2.0 * stepHz));
 }
 
 /**
@@ -389,9 +391,9 @@ TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheV
 TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches) {
     constexpr double stepsBelowDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier =
-        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + stepsBelowDeviation * carrierStepHz(fakeClock);
+        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + (stepsBelowDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}), std::runtime_error);
 }
@@ -399,7 +401,7 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches
 namespace {
     struct UnevenDeviationsTestCase {
         std::string_view name;
-        float narrowDeviation;  ///< Deviation of the narrow side in Hz; the wide side is 600 kHz the other way.
+        float narrowDeviation{};  ///< Deviation of the narrow side in Hz; the wide side is 600 kHz the other way.
     };
 
     /**
@@ -415,8 +417,8 @@ namespace {
      */
     std::vector<UnevenDeviationsTestCase> makeUnevenDeviationsTestCases() {
         return {
-            UnevenDeviationsTestCase{"NarrowSideAboveTheCarrier", 1'000.0F},
-            UnevenDeviationsTestCase{"NarrowSideBelowTheCarrier", -1'000.0F},
+            UnevenDeviationsTestCase{.name = "NarrowSideAboveTheCarrier", .narrowDeviation = 1'000.0F},
+            UnevenDeviationsTestCase{.name = "NarrowSideBelowTheCarrier", .narrowDeviation = -1'000.0F},
         };
     }
 }  // namespace
@@ -448,8 +450,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInThe
     const double outermostRequest{testCase.narrowDeviation > 0.0F ? *std::ranges::max_element(samples)
                                                                   : *std::ranges::min_element(samples)};
     const double excess{std::abs(outermostRequest) - std::abs(static_cast<double>(testCase.narrowDeviation))};
-    EXPECT_GT(excess, std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
-    EXPECT_LT(excess, static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION + 2.0 * stepHz);
+    EXPECT_GT(excess,
+              (std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
+    EXPECT_LT(excess, (static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
 }
 
 /**
@@ -465,9 +468,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, RefusesACarrierWhoseStepTheCorrectio
     const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     const double direction{testCase.narrowDeviation > 0.0F ? 1.0 : -1.0};
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        direction * stepsBeyondDeviation * carrierStepHz(fakeClock);
+                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
 
     EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock,
                                              std::max(testCase.narrowDeviation, wideDeviation),
@@ -489,9 +492,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTh
     const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     const double direction{testCase.narrowDeviation > 0.0F ? 1.0 : -1.0};
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
-    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + CLOCK_CORRECTION_PPM * 1e-6)};
+    const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        direction * stepsBeyondDeviation * carrierStepHz(fakeClock);
+                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
     PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
                                                std::max(testCase.narrowDeviation, wideDeviation),
                                                std::min(testCase.narrowDeviation, wideDeviation)};
@@ -518,8 +521,8 @@ INSTANTIATE_TEST_SUITE_P(Orientations, PllStepFeedbackUnevenDeviationsTest,
 namespace {
     struct LowerIntegerStepTestCase {
         std::string_view name;
-        double stepBelowCarrier;  ///< Distance from the carrier down to the next integer step, in Hz.
-        bool expectedAccepted;
+        double stepBelowCarrier{};  ///< Distance from the carrier down to the next integer step, in Hz.
+        bool expectedAccepted{};
     };
 
     /**
@@ -538,9 +541,12 @@ namespace {
      */
     std::vector<LowerIntegerStepTestCase> makeLowerIntegerStepTestCases() {
         return {
-            LowerIntegerStepTestCase{"StepInsideTheDeviations", 1'000.0, false},
-            LowerIntegerStepTestCase{"StepInsideTheReserve", 2'340.0, false},
-            LowerIntegerStepTestCase{"StepBehindTheReserve", 2'360.0, true},
+            LowerIntegerStepTestCase{
+                .name = "StepInsideTheDeviations", .stepBelowCarrier = 1'000.0, .expectedAccepted = false},
+            LowerIntegerStepTestCase{
+                .name = "StepInsideTheReserve", .stepBelowCarrier = 2'340.0, .expectedAccepted = false},
+            LowerIntegerStepTestCase{
+                .name = "StepBehindTheReserve", .stepBelowCarrier = 2'360.0, .expectedAccepted = true},
         };
     }
 }  // namespace

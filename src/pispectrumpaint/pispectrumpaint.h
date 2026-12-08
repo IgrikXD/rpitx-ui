@@ -73,7 +73,7 @@ namespace pispectrumpaint {
         uint64_t transmissionFrequency{0};
         float bandwidth{0.0F};
         int sampleRate{DEFAULT_SAMPLE_RATE};
-        std::string imagePath{""};
+        std::string imagePath;
         bool useStdin{false};
         bool loop{false};
     };

@@ -71,9 +71,9 @@ namespace rpitx::clock {
             : clock_{clock}, stepHz_{carrierStepHz(clock)}, idleFraction_{clock.GetMasterFrac(0.0)} {
             // A sample carries the clock correction of the sample before it: the wider side sets it for both bounds.
             const double correction{static_cast<double>(std::max(maxDeviation, -minDeviation)) * MAX_CLOCK_CORRECTION};
-            const double maxRequest{static_cast<double>(maxDeviation) + correction + 2.0 * stepHz_};
+            const double maxRequest{static_cast<double>(maxDeviation) + correction + (2.0 * stepHz_)};
             if (minDeviation < 0.0F) {
-                minRequest_ = static_cast<double>(minDeviation) - correction - 2.0 * stepHz_;
+                minRequest_ = static_cast<double>(minDeviation) - correction - (2.0 * stepHz_);
             }
             if (crossesIntegerStep(clock, minRequest_, maxRequest)) {
                 const std::string range{minDeviation < 0.0F ? std::to_string(std::llround(minDeviation)) + " to " +
@@ -95,7 +95,7 @@ namespace rpitx::clock {
                 sample = static_cast<float>(std::max(wanted, minRequest_));
                 const double fractionUnits{static_cast<double>(clock_.GetMasterFrac(sample)) -
                                            static_cast<double>(idleFraction_)};
-                remainder_ = wanted - fractionUnits * stepHz_;
+                remainder_ = wanted - (fractionUnits * stepHz_);
             }
         }
 

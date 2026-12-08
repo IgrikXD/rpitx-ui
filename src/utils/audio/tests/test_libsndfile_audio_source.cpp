@@ -15,10 +15,12 @@
 #include <unistd.h>
 
 #include <array>
+#include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <ostream>
 #include <random>
@@ -84,11 +86,12 @@ namespace {
             throw std::runtime_error{std::string{"writeTempWav: sf_open failed: "} + sf_strerror(nullptr)};
         }
 
-        std::vector<float> samples(static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels));
-        for (std::size_t n{0}; n < static_cast<std::size_t>(frames); ++n) {
+        const auto frameCount{static_cast<std::size_t>(frames)};
+        std::vector<float> samples(frameCount * static_cast<std::size_t>(channels));
+        for (std::size_t n{0}; n < frameCount; ++n) {
             const float sample{static_cast<float>(n) / static_cast<float>(frames) * 0.5F};
             for (int c{0}; c < channels; ++c) {
-                samples[n * static_cast<std::size_t>(channels) + static_cast<std::size_t>(c)] = sample;
+                samples[(n * static_cast<std::size_t>(channels)) + static_cast<std::size_t>(c)] = sample;
             }
         }
         const sf_count_t written{sf_writef_float(handle, samples.data(), frames)};
@@ -137,12 +140,14 @@ namespace {
             (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
                 .string()};
         std::ofstream file{path, std::ios::binary};
-        const auto write{
-            [&file](const auto value) { file.write(reinterpret_cast<const char*>(&value), sizeof(value)); }};
+        const auto write{[&file](const auto value) {
+            const auto bytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
+            file.write(bytes.data(), std::ssize(bytes));
+        }};
         for (const float sample: samples) {
             switch (sampleFormat) {
                 case RawSampleFormat::Unsigned8:
-                    write(static_cast<uint8_t>(128.0F + 128.0F * sample));
+                    write(static_cast<uint8_t>(128.0F + (128.0F * sample)));
                     break;
                 case RawSampleFormat::Signed16:
                     write(static_cast<int16_t>(32768.0F * sample));
@@ -185,8 +190,8 @@ TEST_F(MakeFileAudioSourceFailureTest, ReturnsNullptrAndPrintsDiagnosticForNonex
 namespace {
     struct OpenFormatTestCase {
         std::string_view name;
-        int channels;
-        int sampleRateHz;
+        int channels{};
+        int sampleRateHz{};
     };
 
     /**
@@ -206,8 +211,8 @@ namespace {
      */
     std::vector<OpenFormatTestCase> makeOpenFormatTestCases() {
         return {
-            OpenFormatTestCase{"MonoBroadcast", 1, kBroadcastRateHz},
-            OpenFormatTestCase{"StereoCd", 2, kCdAudioRateHz},
+            OpenFormatTestCase{.name = "MonoBroadcast", .channels = 1, .sampleRateHz = kBroadcastRateHz},
+            OpenFormatTestCase{.name = "StereoCd", .channels = 2, .sampleRateHz = kCdAudioRateHz},
         };
     }
 }  // namespace
@@ -385,7 +390,7 @@ TEST(MakeAudioSourceTest, DispatchesToFileFactoryWhenStdinFlagFalse) {
 namespace {
     struct RawFormatTestCase {
         std::string_view name;
-        RawSampleFormat sampleFormat;
+        RawSampleFormat sampleFormat{};
     };
 
     /**
@@ -400,10 +405,10 @@ namespace {
      */
     std::vector<RawFormatTestCase> makeRawFormatTestCases() {
         return {
-            RawFormatTestCase{"Unsigned8", RawSampleFormat::Unsigned8},
-            RawFormatTestCase{"Signed16", RawSampleFormat::Signed16},
-            RawFormatTestCase{"Float32", RawSampleFormat::Float32},
-            RawFormatTestCase{"Float64", RawSampleFormat::Float64},
+            RawFormatTestCase{.name = "Unsigned8", .sampleFormat = RawSampleFormat::Unsigned8},
+            RawFormatTestCase{.name = "Signed16", .sampleFormat = RawSampleFormat::Signed16},
+            RawFormatTestCase{.name = "Float32", .sampleFormat = RawSampleFormat::Float32},
+            RawFormatTestCase{.name = "Float64", .sampleFormat = RawSampleFormat::Float64},
         };
     }
 }  // namespace

@@ -27,7 +27,7 @@
  * guard) -> scalar AGC -> 0.5 * (1 + m * a) envelope formation.
  *
  * @code
- * AmProcessor am{48'000.0f};
+ * AmProcessor am{48'000.0F};
  * const float envelope{am.process(audioSample)};
  * @endcode
  */
@@ -68,7 +68,7 @@ public:
     /**
      * @brief Envelope of digital silence: the unmodulated carrier, 0.5 * (1 + m * 0).
      */
-    static constexpr float CARRIER_ENVELOPE{0.5f};
+    static constexpr float CARRIER_ENVELOPE{0.5F};
 
 private:
     /**
@@ -77,7 +77,7 @@ private:
      * A residual DC offset in the audio would bias the envelope asymmetrically
      * and waste modulation headroom, so a gentle HPF is applied before AGC.
      */
-    static constexpr float HPF_CUTOFF{30.0f};
+    static constexpr float HPF_CUTOFF{30.0F};
 
     /**
      * @brief Low-pass cutoff frequency in Hz (voice-AM bandwidth guard).
@@ -86,7 +86,7 @@ private:
      * (~4.5 kHz); at the 48 kHz input rate used by piam this also sits
      * comfortably below Nyquist.
      */
-    static constexpr float LPF_CUTOFF{4'500.0f};
+    static constexpr float LPF_CUTOFF{4'500.0F};
 
     /**
      * @brief AM modulation depth (m), canonical voice-AM value.
@@ -96,7 +96,7 @@ private:
      * clear of both zero-crossing (over-modulation carrier phase flip) and
      * unity (pad-drive saturation).
      */
-    static constexpr float MODULATION_DEPTH{0.9f};
+    static constexpr float MODULATION_DEPTH{0.9F};
 
     /**
      * @brief AGC configuration tuned for AM voice transmission.
@@ -123,12 +123,12 @@ private:
      * +20 dB.
      */
     static constexpr rpitx::dsp::AgcConfig AM_AGC_CONFIG{
-        .target          = 0.8f,
-        .attack          = 0.003f,
-        .decay           = 0.0001f,
-        .initialEnvelope = 0.8f,
-        .maxGain         = 10.0f,
-        .gate            = 0.003f,
+        .target          = 0.8F,
+        .attack          = 0.003F,
+        .decay           = 0.0001F,
+        .initialEnvelope = 0.8F,
+        .maxGain         = 10.0F,
+        .gate            = 0.003F,
     };
 
     rpitx::dsp::Biquad hpf_;              ///< DC block.

@@ -25,8 +25,8 @@ namespace {
 
     struct RealtimePolicyTestCase {
         std::string_view name;
-        int policy;
-        int priority;
+        int policy{};
+        int priority{};
     };
 
     /**
@@ -43,8 +43,12 @@ namespace {
      */
     std::vector<RealtimePolicyTestCase> makeRealtimePolicyTestCases() {
         return {
-            RealtimePolicyTestCase{"FifoAboveTheLowestPriority", SCHED_FIFO, sched_get_priority_min(SCHED_FIFO) + 1},
-            RealtimePolicyTestCase{"RoundRobinAtTheLowestPriority", SCHED_RR, sched_get_priority_min(SCHED_RR)},
+            RealtimePolicyTestCase{.name     = "FifoAboveTheLowestPriority",
+                                   .policy   = SCHED_FIFO,
+                                   .priority = sched_get_priority_min(SCHED_FIFO) + 1},
+            RealtimePolicyTestCase{.name     = "RoundRobinAtTheLowestPriority",
+                                   .policy   = SCHED_RR,
+                                   .priority = sched_get_priority_min(SCHED_RR)},
         };
     }
 }  // namespace
@@ -78,7 +82,7 @@ protected:
     /**
      * @brief Whether the kernel lets the test process use real-time scheduling.
      */
-    bool realtimePermitted() const {
+    [[nodiscard]] bool realtimePermitted() const {
         return realtimePermitted_;
     }
 

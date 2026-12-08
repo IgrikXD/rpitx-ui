@@ -156,7 +156,7 @@ namespace piopera {
                     break;
                 }
                 std::ranges::fill(block, carrierOn ? CARRIER_ON_SAMPLE : CARRIER_OFF_SAMPLE);
-                for (std::size_t queued{0}; queued < symbolSamples && running.load(std::memory_order_relaxed);
+                for (std::size_t queued{0}; queued < symbolSamples && running.load(std::memory_order_relaxed) != 0;
                      queued += block.size()) {
                     // SetIQSamples blocks until the block is in the DMA FIFO (see
                     // iqdmasync.cpp upstream), so no manual pacing is needed here.

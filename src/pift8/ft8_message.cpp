@@ -178,7 +178,7 @@ namespace pift8 {
         constexpr void multiplyAdd(Number72& number, uint32_t base, uint32_t digit) noexcept {
             uint32_t carry{digit};
             for (std::size_t i{number.size()}; i-- > 0;) {
-                const uint32_t value{number[i] * base + carry};
+                const uint32_t value{(number[i] * base) + carry};
                 number[i] = static_cast<uint8_t>(value & 0xFF);
                 carry     = value >> 8;
             }
@@ -223,6 +223,17 @@ namespace pift8 {
                       "free text must be packed as WSJT-X 2.6.1 (ft8code) packs it");
 
         /**
+         * @brief Position of the call area digit of a callsign of at least three characters: the third character,
+         *        else the second one, 0 for none.
+         */
+        [[nodiscard]] std::size_t callAreaPosition(std::string_view base) noexcept {
+            if (isDigit(base[2])) {
+                return 2U;
+            }
+            return isDigit(base[1]) ? 1U : 0U;
+        }
+
+        /**
          * @brief Base callsign of word: word itself when it is a standard callsign, the longer part beside its
          *        slash when it is a compound callsign of up to 11 characters.
          *
@@ -244,8 +255,8 @@ namespace pift8 {
                 base.find('/') != std::string_view::npos || (isLetter(base[0]) || isLetter(base[1])) == false) {
                 return std::nullopt;
             }
-            // The call area digit is the third character, else the second one; one to three letters follow it.
-            const std::size_t area{isDigit(base[2]) ? 2U : (isDigit(base[1]) ? 1U : 0U)};
+            // One to three letters follow the call area digit.
+            const std::size_t area{callAreaPosition(base)};
             const std::string_view suffix{base.substr(area + 1)};
             if (area == 0 || suffix.empty() || suffix.size() > 3 || std::ranges::all_of(suffix, isLetter) == false) {
                 return std::nullopt;
@@ -275,7 +286,7 @@ namespace pift8 {
             uint64_t number{0};
             for (std::size_t i{0}; i < MAX_FULL_CALLSIGN_LENGTH; ++i) {
                 const char ch{i < callsign.size() ? callsign[i] : ' '};
-                number = number * FULL_CALLSIGN_CHARACTERS.size() + FULL_CALLSIGN_CHARACTERS.find(ch);
+                number = (number * FULL_CALLSIGN_CHARACTERS.size()) + FULL_CALLSIGN_CHARACTERS.find(ch);
             }
             return static_cast<uint32_t>((HASH_MULTIPLIER * number) >> (64 - bits));
         }
@@ -284,7 +295,7 @@ namespace pift8 {
          * @brief Value of a 28-bit callsign field and the text receivers print for it, empty if they print none.
          */
         struct CallsignField {
-            uint32_t value;
+            uint32_t value{};
             std::string printed;
         };
 
@@ -296,13 +307,13 @@ namespace pift8 {
          */
         [[nodiscard]] CallsignField packCallsign(std::string_view word) {
             if (word == "DE") {
-                return {DE_TOKEN, "DE"};
+                return {.value = DE_TOKEN, .printed = "DE"};
             }
             if (word == "QRZ") {
-                return {QRZ_TOKEN, "QRZ"};
+                return {.value = QRZ_TOKEN, .printed = "QRZ"};
             }
             if (word == "CQ") {
-                return {CQ_TOKEN, "CQ"};
+                return {.value = CQ_TOKEN, .printed = "CQ"};
             }
             if (word.starts_with("CQ_")) {
                 const std::string_view modifier{word.substr(3)};
@@ -310,7 +321,7 @@ namespace pift8 {
                 if (modifier.size() == 3 && std::ranges::all_of(modifier, isDigit)) {
                     uint32_t number{0};
                     std::from_chars(modifier.data(), modifier.data() + modifier.size(), number);
-                    return {CQ_NUMBER_TOKEN + number, printed};
+                    return {.value = CQ_NUMBER_TOKEN + number, .printed = printed};
                 }
                 if (modifier.empty() == false && modifier.size() <= 4 && std::ranges::all_of(modifier, isLetter)) {
                     // The modifier is right-aligned in four characters.
@@ -318,27 +329,27 @@ namespace pift8 {
                     for (std::size_t i{0}; i < 4; ++i) {
                         const std::size_t blanks{4 - modifier.size()};
                         const char ch{i < blanks ? ' ' : modifier[i - blanks]};
-                        letters = letters * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
+                        letters = (letters * static_cast<uint32_t>(SUFFIX_CHARACTERS.size())) +
                                   static_cast<uint32_t>(SUFFIX_CHARACTERS.find(ch));
                     }
-                    return {CQ_LETTERS_TOKEN + letters, printed};
+                    return {.value = CQ_LETTERS_TOKEN + letters, .printed = printed};
                 }
-                return {TOKEN_COUNT, ""};
+                return {.value = TOKEN_COUNT, .printed = ""};
             }
             if (const auto callsign{hashedCallsign(word)}) {
-                return {TOKEN_COUNT + hashCode(*callsign, 22), std::string{word}};
+                return {.value = TOKEN_COUNT + hashCode(*callsign, 22), .printed = std::string{word}};
             }
             // Six positions with the call area digit in the third one: a single-character prefix moves right.
             const std::string field{std::string{isDigit(word[2]) ? "" : " "} + std::string{word} + "      "};
             uint32_t value{static_cast<uint32_t>(FIRST_POSITION_CHARACTERS.find(field[0]))};
-            value = value * static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.size()) +
+            value = (value * static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.size())) +
                     static_cast<uint32_t>(SECOND_POSITION_CHARACTERS.find(field[1]));
-            value = value * 10 + static_cast<uint32_t>(field[2] - '0');
+            value = (value * 10) + static_cast<uint32_t>(field[2] - '0');
             for (std::size_t i{3}; i < MAX_STANDARD_CALLSIGN_LENGTH; ++i) {
-                value = value * static_cast<uint32_t>(SUFFIX_CHARACTERS.size()) +
+                value = (value * static_cast<uint32_t>(SUFFIX_CHARACTERS.size())) +
                         static_cast<uint32_t>(SUFFIX_CHARACTERS.find(field[i]));
             }
-            return {TOKEN_COUNT + HASH22_COUNT + value, std::string{word}};
+            return {.value = TOKEN_COUNT + HASH22_COUNT + value, .printed = std::string{word}};
         }
 
         /**
@@ -370,8 +381,8 @@ namespace pift8 {
         [[nodiscard]] std::string printReport(int report) {
             const int magnitude{report < 0 ? -report : report};
             return std::string{report < 0 ? '-' : '+',
-                               static_cast<char>('0' + magnitude / 10),
-                               static_cast<char>('0' + magnitude % 10)};
+                               static_cast<char>('0' + (magnitude / 10)),
+                               static_cast<char>('0' + (magnitude % 10))};
         }
 
         /**
@@ -379,6 +390,100 @@ namespace pift8 {
          */
         [[nodiscard]] bool hasSuffix(std::string_view word, std::string_view suffix) noexcept {
             return word.size() >= suffix.size() + 3 && word.ends_with(suffix);
+        }
+
+        /**
+         * @brief Whether a callsign of a standard message is flagged: it ends in /P or /R.
+         */
+        [[nodiscard]] bool isFlagged(std::string_view word) noexcept {
+            return hasSuffix(word, "/P") || hasSuffix(word, "/R");
+        }
+
+        /**
+         * @brief Callsign field as receivers print it: with suffix behind a flagged callsign of three or more
+         *        characters, not behind a hash code or a CQ modifier.
+         */
+        [[nodiscard]] std::string printedCallsign(std::string_view word, const CallsignField& field,
+                                                  std::string_view suffix) {
+            const bool callsign{field.printed.size() >= 3 && field.printed.starts_with('<') == false &&
+                                field.printed.starts_with("CQ ") == false};
+            if (isFlagged(word) && callsign) {
+                return field.printed + std::string{suffix};
+            }
+            return field.printed;
+        }
+
+        /**
+         * @brief Last part of a standard message: the 15-bit entry of a grid, a report, RRR, RR73, 73 or none,
+         *        whether R comes with it, and the text receivers print for it.
+         */
+        struct StandardEnding {
+            uint32_t entry{NO_ENTRY};
+            bool roger{};
+            std::string printed;
+        };
+
+        /**
+         * @brief Ending of a standard message: nothing behind two words, a grid with or without R, a report with
+         *        or without R, RRR, RR73 or 73 as the last of three or four words.
+         * @return The ending, std::nullopt if the words behind the callsigns are none of these.
+         */
+        [[nodiscard]] std::optional<StandardEnding> parseEnding(const std::vector<std::string>& words) {
+            if (words.size() == 2) {
+                return StandardEnding{};
+            }
+            if (words.size() == 4 && words[2] != "R") {
+                return std::nullopt;
+            }
+            const std::string_view last{words.back()};
+            if (startsWithGrid(last)) {
+                const bool roger{words.size() == 4};
+                return StandardEnding{
+                    .entry   = static_cast<uint32_t>(((last[0] - 'A') * 18 * 10 * 10) + ((last[1] - 'A') * 10 * 10) +
+                                                   ((last[2] - '0') * 10) + (last[3] - '0')),
+                    .roger   = roger,
+                    .printed = (roger ? "R " : "") + std::string{last.substr(0, 4)},
+                };
+            }
+            const bool rogerReport{last.starts_with("R+") || last.starts_with("R-")};
+            if (last.starts_with('+') || last.starts_with('-') || rogerReport) {
+                const auto report{parseReport(rogerReport ? last.substr(1) : last)};
+                if (report.has_value() == false || *report < MIN_REPORT || *report > MAX_REPORT) {
+                    return std::nullopt;
+                }
+                return StandardEnding{
+                    .entry   = static_cast<uint32_t>(ZERO_REPORT_ENTRY + *report +
+                                                   (*report < MIN_DIRECT_REPORT ? REPORT_WRAP : 0)),
+                    .roger   = rogerReport,
+                    .printed = (rogerReport ? "R" : "") + printReport(*report),
+                };
+            }
+            if (last == "RRR") {
+                return StandardEnding{.entry = RRR_ENTRY, .roger = false, .printed = "RRR"};
+            }
+            if (last == "RR73") {
+                return StandardEnding{.entry = RR73_ENTRY, .roger = false, .printed = "RR73"};
+            }
+            if (last == "73") {
+                return StandardEnding{.entry = SEVENTY_THREE_ENTRY, .roger = false, .printed = "73"};
+            }
+            return std::nullopt;
+        }
+
+        /**
+         * @brief Code of the last word of a nonstandard message: 1 for RRR, 2 for RR73, 3 for 73.
+         */
+        [[nodiscard]] std::optional<uint32_t> nonstandardEnding(std::string_view word) noexcept {
+            if (word == "RRR") {
+                return 1U;
+            }
+            if (word == "RR73") {
+                return 2U;
+            }
+            if (word == "73") {
+                return 3U;
+            }
+            return std::nullopt;
         }
 
         /**
@@ -405,70 +510,39 @@ namespace pift8 {
                 return std::nullopt;
             }
 
-            // The last word of three or four: a grid, a report, RRR, RR73 or 73.
-            uint32_t entry{NO_ENTRY};
-            bool roger{false};
-            std::string ending;
-            if (words.size() > 2) {
-                const std::string_view last{words.back()};
-                const bool rogerReport{last.starts_with("R+") || last.starts_with("R-")};
-                if (startsWithGrid(last)) {
-                    entry  = static_cast<uint32_t>((last[0] - 'A') * 18 * 10 * 10 + (last[1] - 'A') * 10 * 10 +
-                                                  (last[2] - '0') * 10 + (last[3] - '0'));
-                    roger  = words.size() == 4 && words[2] == "R";
-                    ending = (roger ? "R " : "") + std::string{last.substr(0, 4)};
-                } else if (last.starts_with('+') || last.starts_with('-') || rogerReport) {
-                    const auto report{parseReport(rogerReport ? last.substr(1) : last)};
-                    if (report.has_value() == false || *report < MIN_REPORT || *report > MAX_REPORT) {
-                        return std::nullopt;
-                    }
-                    entry  = static_cast<uint32_t>(ZERO_REPORT_ENTRY + *report +
-                                                  (*report < MIN_DIRECT_REPORT ? REPORT_WRAP : 0));
-                    roger  = rogerReport;
-                    ending = (roger ? "R" : "") + printReport(*report);
-                } else if (last == "RRR" || last == "RR73" || last == "73") {
-                    entry  = last == "RRR" ? RRR_ENTRY : (last == "RR73" ? RR73_ENTRY : SEVENTY_THREE_ENTRY);
-                    ending = std::string{last};
-                } else {
-                    return std::nullopt;
-                }
-                if (words.size() == 4 && words[2] != "R") {
-                    return std::nullopt;
-                }
+            const auto parsedEnding{parseEnding(words)};
+            if (parsedEnding == std::nullopt) {
+                return std::nullopt;
             }
+            const StandardEnding& ending{*parsedEnding};
 
             // A /P suffix makes the message type 2, where every flagged callsign carries /P instead of /R.
             const bool portable{hasSuffix(first, "/P") || hasSuffix(second, "/P")};
-            const auto flagged{[](std::string_view word) { return hasSuffix(word, "/P") || hasSuffix(word, "/R"); }};
             const CallsignField firstField{packCallsign(firstBase.value_or(first))};
             const CallsignField secondField{packCallsign(secondBase.value_or(second))};
 
             PayloadWriter writer;
             writer.put(firstField.value, 28);
-            writer.put(flagged(first) ? 1 : 0, 1);
+            writer.put(isFlagged(first) ? 1 : 0, 1);
             writer.put(secondField.value, 28);
-            writer.put(flagged(second) ? 1 : 0, 1);
-            writer.put(roger ? 1 : 0, 1);
-            writer.put(entry, 15);
+            writer.put(isFlagged(second) ? 1 : 0, 1);
+            writer.put(ending.roger ? 1 : 0, 1);
+            writer.put(ending.entry, 15);
             writer.put(portable ? PORTABLE_I3 : STANDARD_I3, 3);
 
-            // Receivers print the suffix behind a flagged callsign of three or more characters, not behind a hash.
-            const std::string suffix{portable ? "/P" : "/R"};
-            const auto printed{[&](std::string_view word, const CallsignField& field) {
-                const bool callsign{field.printed.size() >= 3 && field.printed.starts_with('<') == false &&
-                                    field.printed.starts_with("CQ ") == false};
-                return field.printed + (flagged(word) && callsign ? suffix : "");
-            }};
-            std::string received{printed(first, firstField) + " " + printed(second, secondField)};
-            if (ending.empty() == false) {
-                received += " " + ending;
+            const std::string_view suffix{portable ? "/P" : "/R"};
+            std::string received{printedCallsign(first, firstField, suffix) + " " +
+                                 printedCallsign(second, secondField, suffix)};
+            if (ending.printed.empty() == false) {
+                received += " " + ending.printed;
             }
             // Receivers print nothing for an unknown token, CQ with R or anything but a grid, or CQ to a hash code.
             const bool cq{received.starts_with("CQ ")};
-            if (firstField.printed.empty() || (cq && (roger || entry >= RRR_ENTRY)) || received.starts_with("CQ <")) {
+            if (firstField.printed.empty() || (cq && (ending.roger || ending.entry >= RRR_ENTRY)) ||
+                received.starts_with("CQ <")) {
                 received.clear();
             }
-            return PackedMessage{writer.payload(), MessageType::Standard, received};
+            return PackedMessage{.payload = writer.payload(), .type = MessageType::Standard, .received = received};
         }
 
         /**
@@ -510,15 +584,11 @@ namespace pift8 {
             // CQ has no third word.
             uint32_t ending{0};
             if (words.size() == 3 && cq == false) {
-                if (words[2] == "RRR") {
-                    ending = 1;
-                } else if (words[2] == "RR73") {
-                    ending = 2;
-                } else if (words[2] == "73") {
-                    ending = 3;
-                } else {
+                const auto code{nonstandardEnding(words[2])};
+                if (code == std::nullopt) {
                     return std::nullopt;
                 }
+                ending = *code;
             }
 
             // The full callsign is right-aligned in 11 characters.
@@ -526,7 +596,7 @@ namespace pift8 {
             const std::size_t blanks{MAX_FULL_CALLSIGN_LENGTH - full.size()};
             for (std::size_t i{0}; i < MAX_FULL_CALLSIGN_LENGTH; ++i) {
                 const char ch{i < blanks ? ' ' : full[i - blanks]};
-                fullNumber = fullNumber * FULL_CALLSIGN_CHARACTERS.size() + FULL_CALLSIGN_CHARACTERS.find(ch);
+                fullNumber = (fullNumber * FULL_CALLSIGN_CHARACTERS.size()) + FULL_CALLSIGN_CHARACTERS.find(ch);
             }
 
             PayloadWriter writer;
@@ -538,13 +608,18 @@ namespace pift8 {
             writer.put(NONSTANDARD_I3, 3);
 
             const std::string hashedText{"<" + std::string{hashed} + ">"};
-            std::string received{cq          ? "CQ " + std::string{full}
-                                 : fullFirst ? std::string{full} + " " + hashedText
-                                             : hashedText + " " + std::string{full}};
+            std::string received;
+            if (cq) {
+                received = "CQ " + std::string{full};
+            } else if (fullFirst) {
+                received = std::string{full} + " " + hashedText;
+            } else {
+                received = hashedText + " " + std::string{full};
+            }
             if (ending != 0) {
                 received += " " + words[2];
             }
-            return PackedMessage{writer.payload(), MessageType::Nonstandard, received};
+            return PackedMessage{.payload = writer.payload(), .type = MessageType::Nonstandard, .received = received};
         }
 
         /**
@@ -566,7 +641,8 @@ namespace pift8 {
             // Receivers print the digits without leading zeros.
             const std::size_t firstDigit{word.find_first_not_of('0')};
             const std::string received{firstDigit == std::string_view::npos ? "" : word.substr(firstDigit)};
-            return PackedMessage{type0Payload(number, TELEMETRY_N3), MessageType::Telemetry, received};
+            return PackedMessage{
+                .payload = type0Payload(number, TELEMETRY_N3), .type = MessageType::Telemetry, .received = received};
         }
 
         /**
@@ -580,7 +656,8 @@ namespace pift8 {
             const std::size_t first{received.find_first_not_of(' ')};
             received =
                 first == std::string::npos ? "" : received.substr(first, received.find_last_not_of(' ') - first + 1);
-            return PackedMessage{freeTextPayload(message), MessageType::FreeText, received};
+            return PackedMessage{
+                .payload = freeTextPayload(message), .type = MessageType::FreeText, .received = received};
         }
 
         /**

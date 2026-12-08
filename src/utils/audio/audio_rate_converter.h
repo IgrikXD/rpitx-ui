@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -22,7 +23,7 @@ namespace rpitx::audio {
     /**
      * @brief Outcome of feeding one input block to an AudioRateConverter.
      */
-    enum class AudioRateConverterStatus {
+    enum class AudioRateConverterStatus : uint8_t {
         Ok,          ///< A full output block was written.
         NeedsInput,  ///< The input was consumed; the output block needs a further input block.
         Error,       ///< Invalid buffer geometry or a libsoxr processing error.
@@ -109,7 +110,7 @@ namespace rpitx::audio {
             // and the cumulative input across K calls equals
             // K * outputFrames * sourceRate / targetRate, rounded to the
             // nearest integer at each step.
-            const long long total{inputAccumulator_ + static_cast<long long>(outputFrames_) * sourceRate_};
+            const long long total{inputAccumulator_ + (static_cast<long long>(outputFrames_) * sourceRate_)};
             return static_cast<std::size_t>(total / targetRate_);
         }
 
@@ -144,11 +145,11 @@ namespace rpitx::audio {
         [[nodiscard]] std::optional<std::size_t> drain(std::span<float> out);
 
     private:
-        std::size_t outputFrames_;
-        int sourceRate_;
-        int targetRate_;
-        std::size_t maxInputFrames_;
-        long long inputAccumulator_;  ///< Bresenham state in [0, targetRate).
+        std::size_t outputFrames_{0};
+        int sourceRate_{0};
+        int targetRate_{0};
+        std::size_t maxInputFrames_{0};
+        long long inputAccumulator_{0};  ///< Bresenham state in [0, targetRate).
 
         std::optional<SoxrResampler> resampler_;  ///< nullopt = passthrough.
 
@@ -172,6 +173,6 @@ namespace rpitx::audio {
          * is dropped before the next samples are appended.
          */
         std::vector<float> pendingOutput_;
-        std::size_t pendingReadPos_;
+        std::size_t pendingReadPos_{0};
     };
 }  // namespace rpitx::audio

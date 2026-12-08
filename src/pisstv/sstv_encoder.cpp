@@ -60,11 +60,11 @@ namespace pisstv {
                 case Component::Blue:
                     return blue;
                 case Component::Luma:
-                    return 16.0F + (65.738F * red + 129.057F * green + 25.064F * blue) / 256.0F;
+                    return 16.0F + (((65.738F * red) + (129.057F * green) + (25.064F * blue)) / 256.0F);
                 case Component::ChromaRed:
-                    return 128.0F + (112.439F * red - 94.154F * green - 18.285F * blue) / 256.0F;
+                    return 128.0F + (((112.439F * red) - (94.154F * green) - (18.285F * blue)) / 256.0F);
                 case Component::ChromaBlue:
-                    return 128.0F + (-37.945F * red - 74.494F * green + 112.439F * blue) / 256.0F;
+                    return 128.0F + (((-37.945F * red) - (74.494F * green) + (112.439F * blue)) / 256.0F);
             }
             // Closed enum + -Wswitch guarantees this is unreachable; return 0 only
             // to silence "control reaches end of non-void function" on old toolchains.
@@ -87,34 +87,35 @@ namespace pisstv {
                 float green{0.0F};
                 float blue{0.0F};
                 for (std::size_t row{firstRow}; row < firstRow + rowCount; ++row) {
-                    const std::size_t pixel{(row * width + column) * BYTES_PER_PIXEL};
+                    const std::size_t pixel{((row * width) + column) * BYTES_PER_PIXEL};
                     red += static_cast<float>(rows[pixel]);
                     green += static_cast<float>(rows[pixel + 1]);
                     blue += static_cast<float>(rows[pixel + 2]);
                 }
                 const float level{
                     componentLevel(scan.component, red / averagedRows, green / averagedRows, blue / averagedRows)};
-                tones.push_back({BLACK_HZ + level * HZ_PER_LEVEL, pixelMs});
+                tones.push_back({.frequency = BLACK_HZ + (level * HZ_PER_LEVEL), .durationMs = pixelMs});
             }
         }
     }  // namespace
 
     void appendCalibrationHeader(const SstvMode& mode, std::vector<Tone>& tones) {
-        tones.push_back({LEADER_HZ, LEADER_MS});
-        tones.push_back({SYNC_HZ, BREAK_MS});
-        tones.push_back({LEADER_HZ, LEADER_MS});
+        tones.push_back({.frequency = LEADER_HZ, .durationMs = LEADER_MS});
+        tones.push_back({.frequency = SYNC_HZ, .durationMs = BREAK_MS});
+        tones.push_back({.frequency = LEADER_HZ, .durationMs = LEADER_MS});
 
         // Start bit, the VIS code with its parity bit as the eighth bit, stop bit
         const unsigned parityBit{static_cast<unsigned>(std::popcount(mode.visCode)) % 2U};
         const unsigned visBits{mode.visCode | (parityBit << VIS_CODE_BITS)};
-        tones.push_back({SYNC_HZ, VIS_BIT_MS});
+        tones.push_back({.frequency = SYNC_HZ, .durationMs = VIS_BIT_MS});
         for (int bit{0}; bit <= VIS_CODE_BITS; ++bit) {
-            tones.push_back({((visBits >> bit) & 1U) != 0U ? VIS_BIT_ONE_HZ : VIS_BIT_ZERO_HZ, VIS_BIT_MS});
+            tones.push_back({.frequency  = ((visBits >> bit) & 1U) != 0U ? VIS_BIT_ONE_HZ : VIS_BIT_ZERO_HZ,
+                             .durationMs = VIS_BIT_MS});
         }
-        tones.push_back({SYNC_HZ, VIS_BIT_MS});
+        tones.push_back({.frequency = SYNC_HZ, .durationMs = VIS_BIT_MS});
 
         if (mode.startSyncMs > 0.0) {
-            tones.push_back({SYNC_HZ, mode.startSyncMs});
+            tones.push_back({.frequency = SYNC_HZ, .durationMs = mode.startSyncMs});
         }
     }
 

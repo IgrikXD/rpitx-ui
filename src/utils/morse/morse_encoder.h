@@ -28,7 +28,7 @@ namespace rpitx::morse {
      * @brief Morse code entry mapping an ASCII character to its dit/dah pattern.
      */
     struct MorseEntry {
-        char ch;                ///< ASCII character (uppercase letter, digit, punctuation, or space).
+        char ch{};              ///< ASCII character (uppercase letter, digit, punctuation, or space).
         std::string_view dits;  ///< Morse pattern: '.' = dit, '-' = dah, ' ' = one more silent symbol.
     };
 
@@ -41,58 +41,58 @@ namespace rpitx::morse {
      */
     // clang-format off
     inline constexpr std::array<MorseEntry, 52> MORSE_TABLE{{
-        {' ',  "    "},
-        {'!',  "-.-.--  "},
-        {'"',  ".-..-.  "},
-        {'\'', ".----.  "},
-        {'(',  "-.--.  "},
-        {')',  "-.--.-  "},
-        {'+',  ".-.-.  "},
-        {',',  "--..--  "},
-        {'-',  "-....-  "},
-        {'.',  ".-.-.-  "},
-        {'/',  "-..-.  "},
-        {'0',  "-----  "},
-        {'1',  ".----  "},
-        {'2',  "..---  "},
-        {'3',  "...--  "},
-        {'4',  "....-  "},
-        {'5',  ".....  "},
-        {'6',  "-....  "},
-        {'7',  "--...  "},
-        {'8',  "---..  "},
-        {'9',  "----.  "},
-        {':',  "---...  "},
-        {';',  "-.-.-.  "},
-        {'=',  "-...-  "},
-        {'?',  "..--..  "},
-        {'@',  ".--.-.  "},
-        {'A',  ".-  "},
-        {'B',  "-...  "},
-        {'C',  "-.-.  "},
-        {'D',  "-..  "},
-        {'E',  ".  "},
-        {'F',  "..-.  "},
-        {'G',  "--.  "},
-        {'H',  "....  "},
-        {'I',  "..  "},
-        {'J',  ".---  "},
-        {'K',  "-.-  "},
-        {'L',  ".-..  "},
-        {'M',  "--  "},
-        {'N',  "-.  "},
-        {'O',  "---  "},
-        {'P',  ".--.  "},
-        {'Q',  "--.-  "},
-        {'R',  ".-.  "},
-        {'S',  "...  "},
-        {'T',  "-  "},
-        {'U',  "..-  "},
-        {'V',  "...-  "},
-        {'W',  ".--  "},
-        {'X',  "-..-  "},
-        {'Y',  "-.--  "},
-        {'Z',  "--..  "},
+        {.ch = ' ',  .dits = "    "},
+        {.ch = '!',  .dits = "-.-.--  "},
+        {.ch = '"',  .dits = ".-..-.  "},
+        {.ch = '\'', .dits = ".----.  "},
+        {.ch = '(',  .dits = "-.--.  "},
+        {.ch = ')',  .dits = "-.--.-  "},
+        {.ch = '+',  .dits = ".-.-.  "},
+        {.ch = ',',  .dits = "--..--  "},
+        {.ch = '-',  .dits = "-....-  "},
+        {.ch = '.',  .dits = ".-.-.-  "},
+        {.ch = '/',  .dits = "-..-.  "},
+        {.ch = '0',  .dits = "-----  "},
+        {.ch = '1',  .dits = ".----  "},
+        {.ch = '2',  .dits = "..---  "},
+        {.ch = '3',  .dits = "...--  "},
+        {.ch = '4',  .dits = "....-  "},
+        {.ch = '5',  .dits = ".....  "},
+        {.ch = '6',  .dits = "-....  "},
+        {.ch = '7',  .dits = "--...  "},
+        {.ch = '8',  .dits = "---..  "},
+        {.ch = '9',  .dits = "----.  "},
+        {.ch = ':',  .dits = "---...  "},
+        {.ch = ';',  .dits = "-.-.-.  "},
+        {.ch = '=',  .dits = "-...-  "},
+        {.ch = '?',  .dits = "..--..  "},
+        {.ch = '@',  .dits = ".--.-.  "},
+        {.ch = 'A',  .dits = ".-  "},
+        {.ch = 'B',  .dits = "-...  "},
+        {.ch = 'C',  .dits = "-.-.  "},
+        {.ch = 'D',  .dits = "-..  "},
+        {.ch = 'E',  .dits = ".  "},
+        {.ch = 'F',  .dits = "..-.  "},
+        {.ch = 'G',  .dits = "--.  "},
+        {.ch = 'H',  .dits = "....  "},
+        {.ch = 'I',  .dits = "..  "},
+        {.ch = 'J',  .dits = ".---  "},
+        {.ch = 'K',  .dits = "-.-  "},
+        {.ch = 'L',  .dits = ".-..  "},
+        {.ch = 'M',  .dits = "--  "},
+        {.ch = 'N',  .dits = "-.  "},
+        {.ch = 'O',  .dits = "---  "},
+        {.ch = 'P',  .dits = ".--.  "},
+        {.ch = 'Q',  .dits = "--.-  "},
+        {.ch = 'R',  .dits = ".-.  "},
+        {.ch = 'S',  .dits = "...  "},
+        {.ch = 'T',  .dits = "-  "},
+        {.ch = 'U',  .dits = "..-  "},
+        {.ch = 'V',  .dits = "...-  "},
+        {.ch = 'W',  .dits = ".--  "},
+        {.ch = 'X',  .dits = "-..-  "},
+        {.ch = 'Y',  .dits = "-.--  "},
+        {.ch = 'Z',  .dits = "--..  "},
     }};
     // clang-format on
 
@@ -116,7 +116,7 @@ namespace rpitx::morse {
      */
     [[nodiscard]] inline std::optional<std::string_view> charToMorse(char ch) {
         const auto upper{static_cast<char>(std::toupper(static_cast<unsigned char>(ch)))};
-        const auto it{std::ranges::lower_bound(MORSE_TABLE, upper, {}, &MorseEntry::ch)};
+        const auto* const it{std::ranges::lower_bound(MORSE_TABLE, upper, {}, &MorseEntry::ch)};
         if (it != MORSE_TABLE.end() && it->ch == upper) {
             return it->dits;
         }

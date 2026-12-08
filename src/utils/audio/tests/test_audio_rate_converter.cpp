@@ -204,9 +204,9 @@ TEST(AudioRateConverterTest, DrainSucceedsAfterRealConversion) {
 namespace {
     struct AudioRateConverterCtorRejectionTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
-        std::size_t targetOutputFrames;
+        int sourceRateHz{};
+        int targetRateHz{};
+        std::size_t targetOutputFrames{};
     };
 
     /**
@@ -226,11 +226,26 @@ namespace {
      */
     std::vector<AudioRateConverterCtorRejectionTestCase> makeAudioRateConverterCtorRejectionTestCases() {
         return {
-            AudioRateConverterCtorRejectionTestCase{"SourceRateZero", 0, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"SourceRateNegative", -1, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"TargetRateZero", kBroadcastRateHz, 0, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"TargetRateNegative", kBroadcastRateHz, -1, kDefaultOutputFrames},
-            AudioRateConverterCtorRejectionTestCase{"OutputFramesZero", kBroadcastRateHz, kBroadcastRateHz, 0},
+            AudioRateConverterCtorRejectionTestCase{.name               = "SourceRateZero",
+                                                    .sourceRateHz       = 0,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "SourceRateNegative",
+                                                    .sourceRateHz       = -1,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "TargetRateZero",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = 0,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "TargetRateNegative",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = -1,
+                                                    .targetOutputFrames = kDefaultOutputFrames},
+            AudioRateConverterCtorRejectionTestCase{.name               = "OutputFramesZero",
+                                                    .sourceRateHz       = kBroadcastRateHz,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = 0},
         };
     }
 }  // namespace
@@ -256,8 +271,8 @@ INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, AudioRateConverterCtorRejectionTe
 namespace {
     struct AudioRateConverterProcessRejectionTestCase {
         std::string_view name;
-        std::size_t inputSize;
-        std::size_t outputSize;
+        std::size_t inputSize{};
+        std::size_t outputSize{};
     };
 
     /**
@@ -278,9 +293,9 @@ namespace {
     std::vector<AudioRateConverterProcessRejectionTestCase> makeAudioRateConverterProcessRejectionTestCases() {
         return {
             AudioRateConverterProcessRejectionTestCase{
-                "WrongInputSize", kDefaultOutputFrames / 2, kDefaultOutputFrames},
+                .name = "WrongInputSize", .inputSize = kDefaultOutputFrames / 2, .outputSize = kDefaultOutputFrames},
             AudioRateConverterProcessRejectionTestCase{
-                "WrongOutputSize", kDefaultOutputFrames, kDefaultOutputFrames / 2},
+                .name = "WrongOutputSize", .inputSize = kDefaultOutputFrames, .outputSize = kDefaultOutputFrames / 2},
         };
     }
 }  // namespace
@@ -313,9 +328,9 @@ INSTANTIATE_TEST_SUITE_P(OffendingSpan, AudioRateConverterProcessRejectionTest,
 namespace {
     struct AudioRateConverterContinuityTestCase {
         std::string_view name;
-        int sourceRateHz;
-        int targetRateHz;
-        std::size_t outputFrames;
+        int sourceRateHz{};
+        int targetRateHz{};
+        std::size_t outputFrames{};
     };
 
     /**
@@ -337,12 +352,22 @@ namespace {
         constexpr int kMpxRateHz{228'000};
         constexpr std::size_t kMpxOutputFrames{4096};
         return {
-            AudioRateConverterContinuityTestCase{
-                "CdToBroadcast", kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterContinuityTestCase{
-                "VoiceToBroadcast", kVoiceRateHz, kBroadcastRateHz, kDefaultOutputFrames},
-            AudioRateConverterContinuityTestCase{"CdToMpx", kCdAudioRateHz, kMpxRateHz, kMpxOutputFrames},
-            AudioRateConverterContinuityTestCase{"BroadcastToMpx", kBroadcastRateHz, kMpxRateHz, kMpxOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "CdToBroadcast",
+                                                 .sourceRateHz = kCdAudioRateHz,
+                                                 .targetRateHz = kBroadcastRateHz,
+                                                 .outputFrames = kDefaultOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "VoiceToBroadcast",
+                                                 .sourceRateHz = kVoiceRateHz,
+                                                 .targetRateHz = kBroadcastRateHz,
+                                                 .outputFrames = kDefaultOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "CdToMpx",
+                                                 .sourceRateHz = kCdAudioRateHz,
+                                                 .targetRateHz = kMpxRateHz,
+                                                 .outputFrames = kMpxOutputFrames},
+            AudioRateConverterContinuityTestCase{.name         = "BroadcastToMpx",
+                                                 .sourceRateHz = kBroadcastRateHz,
+                                                 .targetRateHz = kMpxRateHz,
+                                                 .outputFrames = kMpxOutputFrames},
         };
     }
 }  // namespace
@@ -421,8 +446,9 @@ TEST_P(AudioRateConverterContinuityTest, ReturnsEverySampleOnceAndInOrder) {
         if (drainedFrames.value() == 0) {
             break;
         }
-        convertedSignal.insert(
-            convertedSignal.end(), outputSamples.begin(), outputSamples.begin() + drainedFrames.value());
+        convertedSignal.insert(convertedSignal.end(),
+                               outputSamples.begin(),
+                               outputSamples.begin() + static_cast<std::ptrdiff_t>(drainedFrames.value()));
     }
 
     const double expectedFrames{static_cast<double>(consumedFrames) * testCase.targetRateHz / testCase.sourceRateHz};

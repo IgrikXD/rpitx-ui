@@ -1,0 +1,36 @@
+Checks:
+  - bugprone-*
+  - clang-analyzer-*
+  - cppcoreguidelines-owning-memory
+  - cppcoreguidelines-pro-type-*
+  - cppcoreguidelines-slicing
+  - cppcoreguidelines-virtual-class-destructor
+  - misc-redundant-expression
+  - misc-throw-by-value-catch-by-reference
+  - misc-unused-*
+  - modernize-*
+  - performance-*
+  - readability-*
+  - -bugprone-easily-swappable-parameters # Parameters of one type are told apart by their names
+  - -bugprone-signed-bitwise # C++20 defines bitwise operations on signed integers
+  - -bugprone-throwing-static-initialization # Objects built before main can only fail to allocate
+  - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
+  - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
+  - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX
+  - -modernize-use-trailing-return-type # Leading return types are the project style
+  - -performance-avoid-endl # Every printed line is flushed on purpose
+  - -readability-identifier-length # Short conventional names (i, q, n, ch, os)
+  - -readability-magic-numbers # Signal-processing constants
+  - -readability-simplify-boolean-expr # Comparisons with false are the project style
+  - -readability-trailing-comma # A trailing comma makes clang-format put one element per line
+
+WarningsAsErrors:
+  - '*' # Every enabled check fails the analysis, except:
+  - -clang-diagnostic-* # Compiler warnings stay warnings, as in the build
+
+CheckOptions:
+  bugprone-exception-escape.CheckMain: false # main returns run(), whose try block encloses the transmission
+  bugprone-suspicious-stringview-data-usage.AllowedCallees: '::std::from_chars' # Takes the end of the range
+  bugprone-unchecked-optional-access.IgnoreValueCalls: true # value() checks the optional itself
+  modernize-use-std-numbers.DiffThreshold: 0.0001 # Samples of the RDS pulse lie within 0.001 of std::numbers constants
+  readability-function-cognitive-complexity.IgnoreMacros: true # GoogleTest assertions expand to branches

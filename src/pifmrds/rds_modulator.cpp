@@ -85,7 +85,7 @@ float RdsModulator::nextSample() {
         primed_ = true;
     }
 
-    if (samplesToNextBit_ >= static_cast<int>(RDS_SAMPLES_PER_BIT)) {
+    if (samplesToNextBit_ >= RDS_SAMPLES_PER_BIT) {
         // At each RDS bit boundary, fetch and differentially encode one bit,
         // then stamp its shaped pulse one bit period ahead of the read head.
         const int raw{nextBit()};

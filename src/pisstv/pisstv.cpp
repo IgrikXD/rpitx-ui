@@ -92,6 +92,60 @@ namespace pisstv {
             }
             return status;
         }
+
+        /**
+         * @brief Read the header of the next picture as readPictureHeader does; at the end of a looped input,
+         *        rewind it and read the header of its first picture.
+         * @return As readPictureHeader; Error also when the input cannot be rewound, after a diagnostic.
+         */
+        [[nodiscard]] rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader,
+                                                                        const SstvMode& mode, bool loop) {
+            const auto status{readPictureHeader(reader, mode)};
+            if (status != rpitx::image::PnmReadStatus::End || loop == false) {
+                return status;
+            }
+            if (reader.rewind() == false) {
+                std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
+                return rpitx::image::PnmReadStatus::Error;
+            }
+            return readPictureHeader(reader, mode);
+        }
+
+        /**
+         * @brief Read the picture rows of one pass of the timing sequence, rowSize bytes each.
+         * @return Ok, or the status of the first row that could not be read.
+         */
+        [[nodiscard]] rpitx::image::PnmReadStatus readSequenceRows(rpitx::image::PnmReader& reader,
+                                                                   std::span<std::uint8_t> rows, std::size_t rowSize) {
+            for (std::size_t offset{0}; offset < rows.size(); offset += rowSize) {
+                const auto status{reader.readRow(rows.subspan(offset, rowSize))};
+                if (status != rpitx::image::PnmReadStatus::Ok) {
+                    return status;
+                }
+            }
+            return rpitx::image::PnmReadStatus::Ok;
+        }
+
+        /**
+         * @brief Send the rows of the picture that are left, one pass of the timing sequence at a time, until a stop
+         *        is requested.
+         * @param transmit Queues the tones in the DMA engine and empties the list.
+         * @return false when a row cannot be read.
+         */
+        template <typename Transmit>
+        [[nodiscard]] bool sendPictureRows(rpitx::image::PnmReader& reader, const SstvMode& mode,
+                                           std::span<std::uint8_t> rows, std::size_t rowSize, std::vector<Tone>& tones,
+                                           const Transmit& transmit) {
+            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
+                if (readSequenceRows(reader, rows, rowSize) != rpitx::image::PnmReadStatus::Ok) {
+                    // A stop request may have ended a read that waited for its producer.
+                    return running.load(std::memory_order_relaxed) == 0;
+                }
+                appendSequence(mode, rows, tones);
+                transmit();
+            }
+            return true;
+        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -216,11 +270,11 @@ namespace pisstv {
             std::vector<std::uint8_t> rows(rowSize * static_cast<std::size_t>(rowsPerSequence(mode)));
 
             // Queue the tones in the DMA engine block by block, until a stop is requested, and empty the list.
-            const auto transmit{[&dma, &sampler, &stepFeedback, &tones, &samples]() {
+            const auto transmit{[&dma, &sampler, &stepFeedback, &tones, &samples] {
                 samples.clear();
                 sampler.append(tones, samples);
                 tones.clear();
-                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     const auto block{
                         std::span{samples}.subspan(offset, std::min(DMA_BLOCK_SAMPLES, samples.size() - offset))};
@@ -231,44 +285,25 @@ namespace pisstv {
                 }
             }};
 
-            while (status == rpitx::image::PnmReadStatus::Ok && running.load(std::memory_order_relaxed)) {
+            while (status == rpitx::image::PnmReadStatus::Ok && running.load(std::memory_order_relaxed) != 0) {
                 appendCalibrationHeader(mode, tones);
                 transmit();
 
-                while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
-                    for (std::size_t offset{0}; offset < rows.size(); offset += rowSize) {
-                        if (reader->readRow(std::span{rows}.subspan(offset, rowSize)) !=
-                            rpitx::image::PnmReadStatus::Ok) {
-                            // A stop request may have ended a read that waited for its producer.
-                            if (running.load(std::memory_order_relaxed) == 0) {
-                                break;
-                            }
-                            std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
-                            dma.stop();
-                            return 1;
-                        }
-                    }
-                    appendSequence(mode, rows, tones);
-                    transmit();
+                if (sendPictureRows(*reader, mode, rows, rowSize, tones, transmit) == false) {
+                    std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
+                    dma.stop();
+                    return 1;
                 }
 
                 // The carrier is unmodulated between two pictures, also while the next one is awaited.
-                tones.push_back({IDLE_DEVIATION_HZ, PICTURE_GAP_MS});
+                tones.push_back({.frequency = IDLE_DEVIATION_HZ, .durationMs = PICTURE_GAP_MS});
                 transmit();
 
                 // Stop before the next header: reading it could block on stdin.
                 if (running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
-                status = readPictureHeader(*reader, mode);
-                if (status == rpitx::image::PnmReadStatus::End && params.loop) {
-                    if (reader->rewind() == false) {
-                        std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
-                        dma.stop();
-                        return 1;
-                    }
-                    status = readPictureHeader(*reader, mode);
-                }
+                status = readNextPictureHeader(*reader, mode, params.loop);
             }
             if (status == rpitx::image::PnmReadStatus::Error) {
                 dma.stop();

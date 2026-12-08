@@ -343,8 +343,8 @@ TEST(BiquadTest, PreEmphasisCustomBoostScalesShelfPlateau) {
 namespace {
     struct BiquadFrequencyTestCase {
         std::string_view name;
-        float cutoffHz;
-        float sampleRate;
+        float cutoffHz{};
+        float sampleRate{};
     };
 
     /**
@@ -364,11 +364,11 @@ namespace {
      */
     std::vector<BiquadFrequencyTestCase> makeHighPassDcTestCases() {
         return {
-            BiquadFrequencyTestCase{"Cutoff50Fs8000", 50.0F, 8'000.0F},
-            BiquadFrequencyTestCase{"Cutoff300Fs44100", 300.0F, 44'100.0F},
-            BiquadFrequencyTestCase{"Cutoff100Fs48000", 100.0F, 48'000.0F},
-            BiquadFrequencyTestCase{"Cutoff1000Fs96000", 1'000.0F, 96'000.0F},
-            BiquadFrequencyTestCase{"Cutoff500Fs192000", 500.0F, 192'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff50Fs8000", .cutoffHz = 50.0F, .sampleRate = 8'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff300Fs44100", .cutoffHz = 300.0F, .sampleRate = 44'100.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff100Fs48000", .cutoffHz = 100.0F, .sampleRate = 48'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff1000Fs96000", .cutoffHz = 1'000.0F, .sampleRate = 96'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff500Fs192000", .cutoffHz = 500.0F, .sampleRate = 192'000.0F},
         };
     }
 
@@ -380,11 +380,11 @@ namespace {
      */
     std::vector<BiquadFrequencyTestCase> makeLowPassDcTestCases() {
         return {
-            BiquadFrequencyTestCase{"Cutoff1000Fs8000", 1'000.0F, 8'000.0F},
-            BiquadFrequencyTestCase{"Cutoff3000Fs44100", 3'000.0F, 44'100.0F},
-            BiquadFrequencyTestCase{"Cutoff500Fs48000", 500.0F, 48'000.0F},
-            BiquadFrequencyTestCase{"Cutoff8000Fs96000", 8'000.0F, 96'000.0F},
-            BiquadFrequencyTestCase{"Cutoff10000Fs192000", 10'000.0F, 192'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff1000Fs8000", .cutoffHz = 1'000.0F, .sampleRate = 8'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff3000Fs44100", .cutoffHz = 3'000.0F, .sampleRate = 44'100.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff500Fs48000", .cutoffHz = 500.0F, .sampleRate = 48'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff8000Fs96000", .cutoffHz = 8'000.0F, .sampleRate = 96'000.0F},
+            BiquadFrequencyTestCase{.name = "Cutoff10000Fs192000", .cutoffHz = 10'000.0F, .sampleRate = 192'000.0F},
         };
     }
 }  // namespace
@@ -449,7 +449,7 @@ INSTANTIATE_TEST_SUITE_P(CornerRateMatrix, BiquadLowPassDcResponseTest, ::testin
 namespace {
     struct BiquadCustomQTestCase {
         std::string_view name;
-        float q;
+        float q{};
     };
 
     /**
@@ -467,10 +467,10 @@ namespace {
      */
     std::vector<BiquadCustomQTestCase> makeCustomQTestCases() {
         return {
-            BiquadCustomQTestCase{"Overdamped", 0.5F},
-            BiquadCustomQTestCase{"Unity", 1.0F},
-            BiquadCustomQTestCase{"MildPeak", 2.0F},
-            BiquadCustomQTestCase{"SharpPeak", 4.0F},
+            BiquadCustomQTestCase{.name = "Overdamped", .q = 0.5F},
+            BiquadCustomQTestCase{.name = "Unity", .q = 1.0F},
+            BiquadCustomQTestCase{.name = "MildPeak", .q = 2.0F},
+            BiquadCustomQTestCase{.name = "SharpPeak", .q = 4.0F},
         };
     }
 }  // namespace

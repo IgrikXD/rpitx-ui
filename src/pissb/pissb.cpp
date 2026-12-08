@@ -193,7 +193,7 @@ namespace pissb {
             std::vector<float> audioBuf(audio.outputSamplesPerBlock());
             std::vector<std::complex<float>> iqBuf(audio.outputFrames());
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(audioBuf)};
                 // A stop request may have ended a read that waited for its producer.
                 if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {

@@ -66,14 +66,14 @@ namespace pifsq {
     /**
      * @brief Frequency of the highest tone above the carrier in Hz.
      */
-    inline constexpr float HIGHEST_TONE_HZ{BASE_TONE_HZ + static_cast<float>(TONE_COUNT - 1) * TONE_SPACING_HZ};
+    inline constexpr float HIGHEST_TONE_HZ{BASE_TONE_HZ + (static_cast<float>(TONE_COUNT - 1) * TONE_SPACING_HZ)};
 
     /**
      * @brief FSQ mode: the length of a symbol.
      */
     struct FsqMode {
-        std::string_view name;      ///< --mode value, the nominal baud rate.
-        std::size_t symbolSamples;  ///< Length of a symbol in samples.
+        std::string_view name;        ///< --mode value, the nominal baud rate.
+        std::size_t symbolSamples{};  ///< Length of a symbol in samples.
     };
 
     /**
@@ -81,10 +81,10 @@ namespace pifsq {
      *        256 and 171 ms.
      */
     inline constexpr std::array<FsqMode, 4> FSQ_MODES{{
-        {"2", 6'144},
-        {"3", 4'096},
-        {"4.5", 3'072},
-        {"6", 2'048},
+        {.name = "2", .symbolSamples = 6'144},
+        {.name = "3", .symbolSamples = 4'096},
+        {.name = "4.5", .symbolSamples = 3'072},
+        {.name = "6", .symbolSamples = 2'048},
     }};
 
     static_assert(std::ranges::all_of(FSQ_MODES,

@@ -12,6 +12,7 @@
 #pragma once
 
 #include <array>
+#include <cstddef>
 
 #include "rds_encoder.h"
 #include "rds_pulse.h"
@@ -176,7 +177,7 @@ private:
      * @brief Sample countdown to the next bit boundary; the first nextSample()
      *        call (after priming) fetches a bit and stamps the third pulse.
      */
-    int samplesToNextBit_{static_cast<int>(RDS_SAMPLES_PER_BIT)};
+    std::size_t samplesToNextBit_{RDS_SAMPLES_PER_BIT};
 
     /**
      * @brief Gates the one-shot prime() call from nextSample().

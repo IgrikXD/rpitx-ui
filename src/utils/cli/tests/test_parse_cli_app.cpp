@@ -106,8 +106,8 @@ namespace {
      */
     std::vector<HelpFlagTestCase> makeHelpFlagTestCases() {
         return {
-            HelpFlagTestCase{"LongForm", "--help"},
-            HelpFlagTestCase{"ShortForm", "-h"},
+            HelpFlagTestCase{.name = "LongForm", .flag = "--help"},
+            HelpFlagTestCase{.name = "ShortForm", .flag = "-h"},
         };
     }
 }  // namespace
@@ -206,11 +206,11 @@ namespace {
      */
     std::vector<AssignFrequencyHzRejectionTestCase> makeAssignFrequencyHzRejectionTestCases() {
         return {
-            AssignFrequencyHzRejectionTestCase{"Empty", ""},
-            AssignFrequencyHzRejectionTestCase{"Negative", "-1"},
-            AssignFrequencyHzRejectionTestCase{"Zero", "0"},
-            AssignFrequencyHzRejectionTestCase{"TrailingGarbage", "100Hz"},
-            AssignFrequencyHzRejectionTestCase{"NonNumeric", "abc"},
+            AssignFrequencyHzRejectionTestCase{.name = "Empty", .input = ""},
+            AssignFrequencyHzRejectionTestCase{.name = "Negative", .input = "-1"},
+            AssignFrequencyHzRejectionTestCase{.name = "Zero", .input = "0"},
+            AssignFrequencyHzRejectionTestCase{.name = "TrailingGarbage", .input = "100Hz"},
+            AssignFrequencyHzRejectionTestCase{.name = "NonNumeric", .input = "abc"},
         };
     }
 }  // namespace

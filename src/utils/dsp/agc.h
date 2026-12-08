@@ -25,17 +25,17 @@ namespace rpitx::dsp {
      * All fields must be explicitly provided - no domain-specific defaults.
      *
      * @code
-     * Agc agc{{.target = 0.8f, .attack = 0.1f, .decay = 0.001f,
-     *          .initialEnvelope = 1e-4f, .maxGain = 10.0f, .gate = 0.003f}};
+     * Agc agc{{.target = 0.8F, .attack = 0.1F, .decay = 0.001F,
+     *          .initialEnvelope = 1e-4F, .maxGain = 10.0F, .gate = 0.003F}};
      * @endcode
      */
     struct AgcConfig {
-        float target;           ///< Target output amplitude.
-        float attack;           ///< Envelope attack coefficient (fast response to level increase).
-        float decay;            ///< Envelope decay coefficient (slow response to level decrease).
-        float initialEnvelope;  ///< Initial envelope estimate.
-        float maxGain;          ///< Upper bound of the gain (>= 1).
-        float gate;             ///< Magnitude below which the envelope holds instead of decaying (>= 0).
+        float target{};           ///< Target output amplitude.
+        float attack{};           ///< Envelope attack coefficient (fast response to level increase).
+        float decay{};            ///< Envelope decay coefficient (slow response to level decrease).
+        float initialEnvelope{};  ///< Initial envelope estimate.
+        float maxGain{};          ///< Upper bound of the gain (>= 1).
+        float gate{};             ///< Magnitude below which the envelope holds instead of decaying (>= 0).
     };
 
     /**
@@ -50,8 +50,8 @@ namespace rpitx::dsp {
      * to be used for one signal domain at a time.
      *
      * @code
-     * Agc agc{{.target = 0.8f, .attack = 0.1f, .decay = 0.001f,
-     *          .initialEnvelope = 1e-4f, .maxGain = 10.0f, .gate = 0.003f}};
+     * Agc agc{{.target = 0.8F, .attack = 0.1F, .decay = 0.001F,
+     *          .initialEnvelope = 1e-4F, .maxGain = 10.0F, .gate = 0.003F}};
      * auto normalized{agc.process(iq)};
      * @endcode
      */
@@ -76,7 +76,7 @@ namespace rpitx::dsp {
               gate_{config.gate},
               env_{config.initialEnvelope} {
             // Negated comparisons, so that a NaN is rejected as well.
-            if (!(config.maxGain >= 1.0f) || !(config.gate >= 0.0f)) {
+            if (!(config.maxGain >= 1.0F) || !(config.gate >= 0.0F)) {
                 throw std::invalid_argument{
                     "Agc: maxGain must be at least 1 and the gate must not be negative, got maxGain " +
                     std::to_string(config.maxGain) + ", gate " + std::to_string(config.gate)};
@@ -132,7 +132,7 @@ namespace rpitx::dsp {
             if (env_ > ENVELOPE_FLOOR) {
                 return std::min(target_ / env_, maxGain_);
             }
-            return 1.0f;
+            return 1.0F;
         }
 
     private:

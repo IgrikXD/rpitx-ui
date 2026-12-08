@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
@@ -23,7 +24,7 @@ namespace rpitx::audio {
     /**
      * @brief Result of pulling one audio block through a shared pipeline stage.
      */
-    enum class AudioPipelineStatus {
+    enum class AudioPipelineStatus : uint8_t {
         Ok,     ///< A full output block is available.
         End,    ///< Clean end-of-stream before any new samples were read.
         Error,  ///< I/O, rewind, or format-contract failure.
@@ -55,7 +56,7 @@ namespace rpitx::audio {
     /**
      * @brief Channel-adaptation mode for AudioPipeline.
      */
-    enum class AudioChannelMode {
+    enum class AudioChannelMode : uint8_t {
         Preserve,  ///< Keep source channels and resample each independently.
         Mono,      ///< Downmix all source channels to one mono channel.
     };
@@ -64,10 +65,10 @@ namespace rpitx::audio {
      * @brief Configuration for AudioPipeline.
      */
     struct AudioPipelineConfig {
-        bool loop;
-        int targetSampleRate;
-        std::size_t targetOutputFrames;
-        AudioChannelMode channelMode;
+        bool loop{};
+        int targetSampleRate{};
+        std::size_t targetOutputFrames{};
+        AudioChannelMode channelMode{};
         bool loopCrossfade{true};     ///< Smooth the loop seam; false replays the source sample for sample.
         bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
     };
@@ -172,6 +173,22 @@ namespace rpitx::audio {
              */
             [[nodiscard]] std::size_t readSource(std::span<float> dst);
 
+            /**
+             * @brief Throw std::logic_error unless samples is a whole number of frames.
+             */
+            void requireWholeFrames(std::size_t samples) const;
+
+            /**
+             * @brief Read up to samples of the rewound source into the crossfade buffer.
+             * @return Samples read: fewer at the end of the source or after a read error.
+             */
+            [[nodiscard]] std::size_t readCrossfadeHead(std::size_t samples);
+
+            /**
+             * @brief Blend the head in the crossfade buffer linearly into tail, the samples in front of the seam.
+             */
+            void blendTail(std::span<float> tail) const;
+
             AudioSource& source_;
             int channels_;
             bool loop_;
@@ -190,6 +207,16 @@ namespace rpitx::audio {
          * samples, End once all converters are fully drained.
          */
         [[nodiscard]] AudioPipelineStatus drainBlock(std::span<float> out);
+
+        /**
+         * @brief Downmix the interleaved input block of frames to mono, or split it into one buffer per channel.
+         */
+        void splitInput(std::size_t frames);
+
+        /**
+         * @brief Interleave the output buffers of the channels into out.
+         */
+        void interleaveOutput(std::span<float> out) const;
 
         AudioFormat sourceFormat_;
         AudioPipelineConfig config_;

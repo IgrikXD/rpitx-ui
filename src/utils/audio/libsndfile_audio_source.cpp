@@ -51,7 +51,7 @@ namespace rpitx::audio {
          * @brief SF_INFO to open an input with: empty for libsndfile to fill from the header, the stated
          *        format for raw samples.
          */
-        [[nodiscard]] SF_INFO openInfo(const std::optional<RawAudioFormat>& rawFormat) noexcept {
+        [[nodiscard]] SF_INFO openInfo(const std::optional<RawAudioFormat>& rawFormat) {
             SF_INFO info{};
             if (rawFormat != std::nullopt) {
                 info.samplerate = rawFormat.value().format.sampleRate;
@@ -98,6 +98,11 @@ namespace rpitx::audio {
         }
 
         /**
+         * @brief Open libsndfile handle that sf_close closes.
+         */
+        using OwnedSndfile = std::unique_ptr<SNDFILE, decltype(&sf_close)>;
+
+        /**
          * @brief AudioSource backed by libsndfile.
          *
          * Hidden implementation returned through the AudioSource interface by
@@ -116,23 +121,12 @@ namespace rpitx::audio {
              * @param seekable    Whether the source can seek back to the start.
              * @param description Human-readable format description.
              */
-            LibsndfileAudioSource(SNDFILE* handle, const SF_INFO& info, bool seekable, std::string description)
-                : handle_{handle},
+            LibsndfileAudioSource(OwnedSndfile handle, const SF_INFO& info, bool seekable, std::string description)
+                : handle_{std::move(handle)},
                   format_{.channels = info.channels, .sampleRate = info.samplerate},
                   seekable_{seekable},
                   description_{std::move(description)} {
-                // makeFileAudioSource is the only construction site and rejects a
-                // null handle before reaching this point, so no defensive runtime
-                // check is needed here.
-            }
-
-            /**
-             * @brief Close the owned backend handle.
-             */
-            ~LibsndfileAudioSource() override {
-                if (handle_ != nullptr) {
-                    sf_close(handle_);
-                }
+                // The factories reject a null handle.
             }
 
             /**
@@ -179,7 +173,7 @@ namespace rpitx::audio {
                 }
 
                 const auto framesRequested{static_cast<sf_count_t>(dst.size() / channels)};
-                const sf_count_t framesRead{sf_readf_float(handle_, dst.data(), framesRequested)};
+                const sf_count_t framesRead{sf_readf_float(handle_.get(), dst.data(), framesRequested)};
                 if (framesRead < 0) {
                     error_ = true;
                     return 0;
@@ -188,7 +182,7 @@ namespace rpitx::audio {
                 // Short read at clean EOF is normal; only flag I/O errors. sf_error
                 // returns SF_ERR_NO_ERROR (0) on a clean end-of-stream, non-zero on
                 // an actual decoder / read failure.
-                if (framesRead < framesRequested && sf_error(handle_) != SF_ERR_NO_ERROR) {
+                if (framesRead < framesRequested && sf_error(handle_.get()) != SF_ERR_NO_ERROR) {
                     error_ = true;
                 }
 
@@ -208,7 +202,7 @@ namespace rpitx::audio {
                 if (seekable_ == false) {
                     return false;
                 }
-                if (sf_seek(handle_, 0, SEEK_SET) < 0) {
+                if (sf_seek(handle_.get(), 0, SEEK_SET) < 0) {
                     error_ = true;
                     return false;
                 }
@@ -230,7 +224,7 @@ namespace rpitx::audio {
             }
 
         private:
-            SNDFILE* handle_;
+            OwnedSndfile handle_;
             AudioFormat format_;
             bool seekable_;
             bool error_{false};
@@ -241,16 +235,14 @@ namespace rpitx::audio {
     std::unique_ptr<AudioSource> makeFileAudioSource(const std::string& path,
                                                      const std::optional<RawAudioFormat>& rawFormat) {
         SF_INFO info{openInfo(rawFormat)};
-        std::unique_ptr<SNDFILE, decltype(&sf_close)> handle{sf_open(path.c_str(), SFM_READ, &info), sf_close};
+        OwnedSndfile handle{sf_open(path.c_str(), SFM_READ, &info), sf_close};
         if (handle == nullptr) {
             std::cerr << "[ERROR] Failed to open audio file '" << path << "': " << sf_strerror(nullptr) << std::endl;
             return nullptr;
         }
 
-        auto source{
-            std::make_unique<LibsndfileAudioSource>(handle.get(), info, info.seekable != 0, formatDescription(info))};
-        handle.release();
-        return source;
+        return std::make_unique<LibsndfileAudioSource>(
+            std::move(handle), info, info.seekable != 0, formatDescription(info));
     }
 
     std::unique_ptr<AudioSource> makeStdinAudioSource(const std::optional<RawAudioFormat>& rawFormat) {
@@ -258,8 +250,7 @@ namespace rpitx::audio {
         // close_desc = SF_FALSE: stdin is owned by the runtime, libsndfile must
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
-        std::unique_ptr<SNDFILE, decltype(&sf_close)> handle{sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE),
-                                                             sf_close};
+        OwnedSndfile handle{sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE), sf_close};
         if (handle == nullptr) {
             std::cerr << "[ERROR] Failed to open stdin as audio source: " << sf_strerror(nullptr) << std::endl;
             return nullptr;
@@ -271,10 +262,8 @@ namespace rpitx::audio {
         // stream lets validateLoopSupport() reject --loop with a single,
         // consistent diagnostic instead of one that depends on how stdin was
         // wired up at the shell.
-        auto source{
-            std::make_unique<LibsndfileAudioSource>(handle.get(), info, false, "stdin / " + formatDescription(info))};
-        handle.release();
-        return source;
+        return std::make_unique<LibsndfileAudioSource>(
+            std::move(handle), info, false, "stdin / " + formatDescription(info));
     }
 
     std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path,

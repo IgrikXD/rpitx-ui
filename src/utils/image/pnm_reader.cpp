@@ -11,6 +11,7 @@
 
 #include "pnm_reader.h"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <filesystem>
@@ -38,6 +39,13 @@ namespace rpitx::image {
         [[nodiscard]] bool isPnmWhitespace(int character) noexcept {
             return character == ' ' || character == '\t' || character == '\n' || character == '\r' ||
                    character == '\v' || character == '\f';
+        }
+
+        /**
+         * @brief Value of a raster byte, 0 - 255.
+         */
+        [[nodiscard]] int byteValue(char byte) noexcept {
+            return static_cast<unsigned char>(byte);
         }
     }  // namespace
 
@@ -87,7 +95,7 @@ namespace rpitx::image {
             ++digits;
             // Stop accumulating once the limit is exceeded so long fields cannot overflow.
             if (parsed <= maxValue) {
-                parsed = parsed * 10 + (next - '0');
+                parsed = (parsed * 10) + (next - '0');
             } else {
                 overflowed = true;
             }
@@ -177,7 +185,7 @@ namespace rpitx::image {
                                         " samples of an image row"};
         }
 
-        stream_->read(reinterpret_cast<char*>(rawRow_.data()), static_cast<std::streamsize>(rawRow_.size()));
+        stream_->read(rawRow_.data(), static_cast<std::streamsize>(rawRow_.size()));
         if (static_cast<std::size_t>(stream_->gcount()) != rawRow_.size()) {
             return fail("truncated " + formatName_ + " raster");
         }
@@ -186,13 +194,12 @@ namespace rpitx::image {
         const int maxValue{header_.maxValue};
         const bool twoBytes{maxValue > ONE_BYTE_MAX_VALUE};
         for (std::size_t i{0}; i < row.size(); ++i) {
-            int value{twoBytes ? (rawRow_[2 * i] << 8) | rawRow_[2 * i + 1] : rawRow_[i]};
-            if (value > maxValue) {
-                value = maxValue;
-            }
+            const int sample{twoBytes ? (byteValue(rawRow_[2 * i]) << 8) | byteValue(rawRow_[(2 * i) + 1])
+                                      : byteValue(rawRow_[i])};
+            const int value{std::min(sample, maxValue)};
             // Rescale to 8 bits with rounding; the common maxValue 255 maps 1:1.
             row[i] = static_cast<std::uint8_t>(
-                maxValue == ONE_BYTE_MAX_VALUE ? value : (value * ONE_BYTE_MAX_VALUE + maxValue / 2) / maxValue);
+                maxValue == ONE_BYTE_MAX_VALUE ? value : ((value * ONE_BYTE_MAX_VALUE) + (maxValue / 2)) / maxValue);
         }
         return PnmReadStatus::Ok;
     }

@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -21,8 +22,8 @@ namespace rpitx::audio {
      * @brief Result of a single resampling step.
      */
     struct SoxrProcessResult {
-        std::size_t inputConsumed;   ///< Frames accepted from the input span.
-        std::size_t outputProduced;  ///< Frames written into the output span.
+        std::size_t inputConsumed{};   ///< Frames accepted from the input span.
+        std::size_t outputProduced{};  ///< Frames written into the output span.
     };
 
     /**
@@ -40,7 +41,7 @@ namespace rpitx::audio {
          * Mirrors libsoxr's quality recipes; see the libsoxr documentation for
          * SNR / passband details.
          */
-        enum class Quality {
+        enum class Quality : uint8_t {
             Quick,     ///< Cheapest, ~13 dB SNR (rarely useful).
             Low,       ///< ~67 dB SNR.
             Medium,    ///< ~96 dB SNR; default for audio paths.

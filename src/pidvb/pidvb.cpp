@@ -122,10 +122,10 @@ namespace pidvb {
          */
         void paceFrequencySamples(ngfmdmasync& dma) {
             constexpr uint32_t PACED_BY_FIFO{BCM2708_DMA_D_DREQ | BCM2708_DMA_PER_MAP(DREQ_PCM_TX)};
-            for (uint32_t sample{0}; sample < dma.buffersize; ++sample) {
+            for (std::size_t sample{0}; sample < dma.buffersize; ++sample) {
                 // Control blocks of a sample: the write of the PLL fraction and the word for the pacing FIFO.
                 dma.cbarray[2 * sample].info |= PACED_BY_FIFO;
-                dma.cbarray[2 * sample + 1].info &= ~PACED_BY_FIFO;
+                dma.cbarray[(2 * sample) + 1].info &= ~PACED_BY_FIFO;
             }
         }
     }  // namespace
@@ -256,7 +256,7 @@ namespace pidvb {
                 deviations.clear();
                 modulator.modulate(symbols, deviations);
                 const std::size_t blockSize{fifoSize / DMA_FIFO_BLOCKS};
-                for (std::size_t offset{0}; offset < deviations.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < deviations.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += blockSize) {
                     // SetFrequencySamples blocks until the block is in the DMA FIFO (see
                     // ngfmdmasync.cpp upstream), so no manual pacing is needed here.
@@ -265,17 +265,18 @@ namespace pidvb {
                 }
             }};
 
-            // Fill a number of symbols with null packets, until a stop is requested.
+            // Fill at least a number of symbols with whole null packets, until a stop is requested.
             const auto transmitNullPackets{[&](double symbolCount) {
                 const double packetSymbols{8.0 * TS_PACKET_SIZE / encoder->bitsPerSymbol()};
-                for (double sent{0.0}; sent < symbolCount && running.load(std::memory_order_relaxed);
-                     sent += packetSymbols) {
+                const auto packets{static_cast<std::size_t>(std::ceil(symbolCount / packetSymbols))};
+                for (std::size_t packet{0}; packet < packets && running.load(std::memory_order_relaxed) != 0;
+                     ++packet) {
                     transmit(NULL_PACKET);
                 }
             }};
 
             transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 if (status == TsReadStatus::End && params.loop && source->rewind()) {
                     status = source->read(packet);
                 }

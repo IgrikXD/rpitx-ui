@@ -1,0 +1,70 @@
+name: Static analysis
+
+on:
+  pull_request:
+    branches: [ "**" ]
+    paths:
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
+      - 'cmake/**'
+      - '**/CMakeLists.txt'
+      - '.clang-tidy'
+      - '.github/workflows/static-analysis.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-analysis:
+    name: Static analysis with Clang-Tidy and Cppcheck
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcli11-dev libsndfile1-dev libsoxr-dev
+
+      - name: Install Clang-Tidy and Cppcheck
+        run: |
+          # The cppcheck wheel 1.5.3 holds Cppcheck 2.22.0
+          python -m pip install clang-tidy==23.1.6 cppcheck==1.5.3
+
+      - name: Verify Clang-Tidy configuration
+        run: clang-tidy --verify-config
+
+      - name: Generate compilation database
+        run: |
+          cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DENABLE_TESTING=ON
+          # The build of librpitx installs its headers
+          cmake --build build --target librpitx
+
+      - name: Check that the compilation database holds every source file
+        run: |
+          if ! diff <(git ls-files 'src/*.cpp' | sort) \
+            <(jq -r '.[].file' build/compile_commands.json | sed -n "s|^${PWD}/src/|src/|p" | sort -u); then
+            echo "FAIL: the compilation database and the source files of the repository differ"
+            exit 1
+          fi
+
+      - name: Run Clang-Tidy
+        id: clang-tidy
+        run: run-clang-tidy.py -p build -quiet -header-filter="^${PWD}/src/" "^${PWD}/src/"
+
+      - name: Run Cppcheck
+        # Also after a failed Clang-Tidy run, so that one run reports the findings of both
+        if: ${{ !cancelled() && steps.clang-tidy.outcome != 'skipped' }}
+        run: |
+          cppcheck --project=build/compile_commands.json -i build \
+            --enable=warning,performance,portability --check-level=exhaustive --error-exitcode=1

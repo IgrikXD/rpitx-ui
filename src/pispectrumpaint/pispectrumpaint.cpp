@@ -39,6 +39,8 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
+#include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -72,6 +74,47 @@ namespace pispectrumpaint {
             return static_cast<double>(width) * 1000.0 / static_cast<double>(sampleRate);
         }
 
+        /**
+         * @brief Rewind the input and read the header of its first picture.
+         * @return Status of that header; std::nullopt after a diagnostic when the input cannot be rewound or holds
+         *         no picture.
+         */
+        [[nodiscard]] std::optional<rpitx::image::PnmReadStatus> rewindInput(rpitx::image::PnmReader& reader) {
+            if (reader.rewind() == false) {
+                std::cerr << "[ERROR] pispectrumpaint: " << reader.lastError() << std::endl;
+                return std::nullopt;
+            }
+            const auto status{reader.readHeader()};
+            if (status == rpitx::image::PnmReadStatus::End) {
+                std::cerr << "[ERROR] pispectrumpaint: no PGM image found after rewinding the input." << std::endl;
+                return std::nullopt;
+            }
+            return status;
+        }
+
+        /**
+         * @brief Paint the rows of the current picture that are left, until a stop is requested.
+         * @return false when a row cannot be read.
+         */
+        [[nodiscard]] bool paintRows(iqdmasync& dma, rpitx::image::PnmReader& reader, float bandwidth,
+                                     std::span<std::uint8_t> row, std::span<std::complex<float>> rowSamples) {
+            // SetIQSamples blocks until the block is in the DMA FIFO (see
+            // iqdmasync.cpp upstream), so no manual pacing is needed here.
+            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
+                if (reader.readRow(row) != rpitx::image::PnmReadStatus::Ok) {
+                    // A stop request may have ended a read that waited for its producer.
+                    return running.load(std::memory_order_relaxed) == 0;
+                }
+                paintRow(row, bandwidth, rowSamples);
+                for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed) != 0;
+                     offset += DMA_BLOCK_SAMPLES) {
+                    dma.SetIQSamples(rowSamples.data() + offset,
+                                     std::min(DMA_BLOCK_SAMPLES, rowSamples.size() - offset),
+                                     DEFAULT_HARMONIC);
+                }
+            }
+            return true;
+        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -214,23 +257,17 @@ namespace pispectrumpaint {
             std::vector<std::complex<float>> rowSamples;
             auto status{rpitx::image::PnmReadStatus::Ok};
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 if (status == rpitx::image::PnmReadStatus::End) {
                     if (params.loop == false) {
                         break;
                     }
-                    if (reader->rewind() == false) {
-                        std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
+                    const auto rewound{rewindInput(*reader)};
+                    if (rewound == std::nullopt) {
                         dma.stop();
                         return 1;
                     }
-                    status = reader->readHeader();
-                    if (status == rpitx::image::PnmReadStatus::End) {
-                        std::cerr << "[ERROR] pispectrumpaint: no PGM image found after rewinding the input."
-                                  << std::endl;
-                        dma.stop();
-                        return 1;
-                    }
+                    status = *rewound;
                     continue;
                 }
                 if (status == rpitx::image::PnmReadStatus::Error) {
@@ -248,28 +285,13 @@ namespace pispectrumpaint {
                 row.resize(static_cast<std::size_t>(header.width));
                 rowSamples.resize(static_cast<std::size_t>(header.width));
 
-                // SetIQSamples blocks until the block is in the DMA FIFO (see
-                // iqdmasync.cpp upstream), so no manual pacing is needed here.
-                while (reader->rowsRemaining() > 0 && running.load(std::memory_order_relaxed)) {
-                    if (reader->readRow(row) != rpitx::image::PnmReadStatus::Ok) {
-                        // A stop request may have ended a read that waited for its producer.
-                        if (running.load(std::memory_order_relaxed) == 0) {
-                            break;
-                        }
-                        std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
-                        dma.stop();
-                        return 1;
-                    }
-                    paintRow(row, params.bandwidth, rowSamples);
-                    for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed);
-                         offset += DMA_BLOCK_SAMPLES) {
-                        dma.SetIQSamples(rowSamples.data() + offset,
-                                         std::min(DMA_BLOCK_SAMPLES, rowSamples.size() - offset),
-                                         DEFAULT_HARMONIC);
-                    }
+                if (paintRows(dma, *reader, params.bandwidth, row, rowSamples) == false) {
+                    std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
+                    dma.stop();
+                    return 1;
                 }
                 // Stop before the next header: skipping the rest of a picture could block on stdin.
-                if (running.load(std::memory_order_relaxed) == false) {
+                if (running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
                 status = reader->readHeader();

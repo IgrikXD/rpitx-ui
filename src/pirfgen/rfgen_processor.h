@@ -29,7 +29,7 @@ enum class RfGenMode : uint8_t {
 /**
  * @brief Configuration parameters for the RfGenProcessor.
  *
- * @attention All fields must be set explicitly - no in-class initializers.
+ * @attention All fields must be set explicitly: a field left to its {} initializer is zero.
  *
  * @code
  * RfGenProcessor rfgen{{.mode = RfGenMode::Multitone, .bandwidth = 50'000.0F,
@@ -37,10 +37,10 @@ enum class RfGenMode : uint8_t {
  * @endcode
  */
 struct RfGenConfig {
-    RfGenMode mode;   ///< Active RF generator mode.
-    float bandwidth;  ///< Generated bandwidth in Hz (full width, symmetric around center).
-    int sampleRate;   ///< DMA sample rate in Hz.
-    int toneCount;    ///< Number of tones for multitone mode (ignored otherwise).
+    RfGenMode mode{};   ///< Active RF generator mode.
+    float bandwidth{};  ///< Generated bandwidth in Hz (full width, symmetric around center).
+    int sampleRate{};   ///< DMA sample rate in Hz.
+    int toneCount{};    ///< Number of tones for multitone mode (ignored otherwise).
 };
 
 /**

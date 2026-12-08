@@ -211,8 +211,8 @@ namespace pifsq {
                 if (running.load(std::memory_order_relaxed) == 0) {
                     break;
                 }
-                const float toneFrequency{BASE_TONE_HZ + static_cast<float>(tone) * TONE_SPACING_HZ};
-                for (std::size_t queued{0}; queued < mode.symbolSamples && running.load(std::memory_order_relaxed);
+                const float toneFrequency{BASE_TONE_HZ + (static_cast<float>(tone) * TONE_SPACING_HZ)};
+                for (std::size_t queued{0}; queued < mode.symbolSamples && running.load(std::memory_order_relaxed) != 0;
                      queued += block.size()) {
                     std::ranges::fill(block, toneFrequency);
                     stepFeedback.apply(block);

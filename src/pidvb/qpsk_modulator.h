@@ -44,7 +44,7 @@ namespace pidvb {
          * @brief Largest frequency deviation from the carrier in Hz.
          */
         [[nodiscard]] float maxDeviation() const noexcept {
-            return quarterTurnHz_ * HALF_TURN * (1.0F + 2.0F * NEIGHBOUR_PART + 2.0F * NEIGHBOUR_PART);
+            return quarterTurnHz_ * HALF_TURN * (1.0F + (2.0F * NEIGHBOUR_PART) + (2.0F * NEIGHBOUR_PART));
         }
 
         /**
@@ -67,8 +67,8 @@ namespace pidvb {
                 lastSymbol_ = symbol;
 
                 const float next{static_cast<float>(turns)};
-                deviations.push_back(quarterTurnHz_ *
-                                     ((1.0F + 2.0F * NEIGHBOUR_PART) * current_ - NEIGHBOUR_PART * (previous_ + next)));
+                deviations.push_back(quarterTurnHz_ * (((1.0F + (2.0F * NEIGHBOUR_PART)) * current_) -
+                                                       (NEIGHBOUR_PART * (previous_ + next))));
                 previous_ = current_;
                 current_  = next;
             }

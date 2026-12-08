@@ -81,7 +81,7 @@ namespace piopera {
          */
         constexpr int CODEWORDS{FRAME_BITS / DATA_BITS};
 
-        static_assert(1 + 2 * CODEWORDS * CODEWORD_BITS == SYMBOL_COUNT,
+        static_assert(1 + (2 * CODEWORDS * CODEWORD_BITS) == SYMBOL_COUNT,
                       "a transmission must be a carrier-on symbol and a Manchester pair per codeword bit");
 
         /**
@@ -140,10 +140,10 @@ namespace piopera {
          */
         [[nodiscard]] constexpr uint32_t packCallsign(const std::array<char, CALLSIGN_POSITIONS>& positions) noexcept {
             uint32_t packed{characterCode(positions[0])};
-            packed = packed * 36 + characterCode(positions[1]) - characterCode('A');
-            packed = packed * 10 + characterCode(positions[2]) - characterCode('0');
+            packed = (packed * 36) + characterCode(positions[1]) - characterCode('A');
+            packed = (packed * 10) + characterCode(positions[2]) - characterCode('0');
             for (std::size_t position{DIGIT_POSITION + 1}; position < CALLSIGN_POSITIONS; ++position) {
-                packed = packed * 27 + characterCode(positions[position]);
+                packed = (packed * 27) + characterCode(positions[position]);
             }
             return packed;
         }
@@ -152,15 +152,15 @@ namespace piopera {
                       "every callsign must pack into CALLSIGN_BITS bits");
 
         /**
-         * @brief Check value of the lowest count bits of bits, sent from the highest one on.
+         * @brief Check value of the lowest bitCount bits of data, sent from the highest one on.
          *
          * The CRC-16 runs over the bits written out as the ASCII characters '0' and '1'. Its low
          * byte, 27 when it is zero, is followed by its high byte, 43 when it is zero.
          */
-        [[nodiscard]] constexpr uint16_t checkValue(uint64_t bits, int count) noexcept {
+        [[nodiscard]] constexpr uint16_t checkValue(uint64_t data, int bitCount) noexcept {
             uint16_t crc{0};
-            for (int position{count - 1}; position >= 0; --position) {
-                const unsigned character{'0' + static_cast<unsigned>((bits >> position) & 1U)};
+            for (int position{bitCount - 1}; position >= 0; --position) {
+                const unsigned character{'0' + static_cast<unsigned>((data >> position) & 1U)};
                 for (int bit{0}; bit < 8; ++bit) {
                     const bool feedback{(((character >> bit) ^ crc) & 1U) != 0};
                     crc = static_cast<uint16_t>(crc >> 1);
@@ -194,10 +194,11 @@ namespace piopera {
         // Codeword bits column by column: bit n of a codeword is the parity of the 3 frame bits that n + 1 selects.
         std::array<bool, SYMBOL_COUNT> symbols{};
         symbols.front() = true;
-        auto symbol{symbols.begin() + 1};
+        auto* symbol{symbols.begin() + 1};
         for (unsigned column{1}; column <= CODEWORD_BITS; ++column) {
             for (int codeword{0}; codeword < CODEWORDS; ++codeword) {
-                const auto data{static_cast<unsigned>(scrambled >> (FRAME_BITS - DATA_BITS * (codeword + 1))) & 0b111U};
+                const auto data{static_cast<unsigned>(scrambled >> (FRAME_BITS - (DATA_BITS * (codeword + 1)))) &
+                                0b111U};
                 const bool bit{(std::popcount(data & column) & 1) != 0};
                 *symbol++ = bit == false;
                 *symbol++ = bit;

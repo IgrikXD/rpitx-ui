@@ -24,8 +24,8 @@ namespace rpitx::dsp {
      * are pre-normalized by a0 during construction.
      *
      * @code
-     * auto hpf{Biquad::highPass(300.0f, 48'000.0f)};                       // 2nd-order Butterworth
-     * auto lpf{Biquad::lowPass(3'000.0f, 48'000.0f, 0.5412f)};             // section of a 4th-order cascade
+     * auto hpf{Biquad::highPass(300.0F, 48'000.0F)};                       // 2nd-order Butterworth
+     * auto lpf{Biquad::lowPass(3'000.0F, 48'000.0F, 0.5412F)};             // section of a 4th-order cascade
      * float filtered{hpf.process(sample)};
      * @endcode
      */
@@ -38,7 +38,7 @@ namespace rpitx::dsp {
          * when constructing custom-Q cascades (e.g. "my section 1 Q vs. the
          * nominal Butterworth Q") without hard-coding 0.7071 at the call site.
          */
-        static constexpr float BUTTERWORTH_Q{1.0f / std::numbers::sqrt2_v<float>};
+        static constexpr float BUTTERWORTH_Q{1.0F / std::numbers::sqrt2_v<float>};
 
         /**
          * @brief Create a high-pass biquad section.
@@ -93,7 +93,7 @@ namespace rpitx::dsp {
          * @param boost      Linear high-frequency plateau gain; must be > 1.
          * @return Configured pre-emphasis Biquad instance.
          */
-        [[nodiscard]] static Biquad preEmphasis(float tauSeconds, float sampleRate, float boost = 16.0f) noexcept;
+        [[nodiscard]] static Biquad preEmphasis(float tauSeconds, float sampleRate, float boost = 16.0F) noexcept;
 
         /**
          * @brief Process a single input sample through the filter.
@@ -101,7 +101,7 @@ namespace rpitx::dsp {
          * @return Filtered output sample.
          */
         [[nodiscard]] float process(float in) noexcept {
-            const float out{b0_ * in + b1_ * x1_ + b2_ * x2_ - a1_ * y1_ - a2_ * y2_};
+            const float out{(b0_ * in) + (b1_ * x1_) + (b2_ * x2_) - (a1_ * y1_) - (a2_ * y2_)};
 
             x2_ = x1_;
             x1_ = in;

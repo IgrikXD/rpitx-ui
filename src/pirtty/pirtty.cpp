@@ -188,7 +188,7 @@ namespace pirtty {
                 }
                 samples.clear();
                 appendCharacter(code, bitSamples, samples);
-                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed);
+                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     const auto block{
                         std::span{samples}.subspan(offset, std::min(DMA_BLOCK_SAMPLES, samples.size() - offset))};

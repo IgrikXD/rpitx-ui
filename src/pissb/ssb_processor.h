@@ -68,17 +68,17 @@ private:
     /**
      * @brief Output sample rate in Hz.
      */
-    static constexpr float SAMPLE_RATE{48'000.0f};
+    static constexpr float SAMPLE_RATE{48'000.0F};
 
     /**
      * @brief High-pass cutoff frequency in Hz.
      */
-    static constexpr float HPF_CUTOFF{300.0f};
+    static constexpr float HPF_CUTOFF{300.0F};
 
     /**
      * @brief Low-pass cutoff frequency in Hz.
      */
-    static constexpr float LPF_CUTOFF{3000.0f};
+    static constexpr float LPF_CUTOFF{3000.0F};
     /**
      * @brief AGC configuration tuned for SSB voice transmission.
      *
@@ -87,12 +87,12 @@ private:
      * +20 dB.
      */
     static constexpr rpitx::dsp::AgcConfig SSB_AGC_CONFIG{
-        .target          = 0.8f,
-        .attack          = 0.1f,
-        .decay           = 0.001f,
-        .initialEnvelope = 1e-4f,
-        .maxGain         = 10.0f,
-        .gate            = 0.003f,
+        .target          = 0.8F,
+        .attack          = 0.1F,
+        .decay           = 0.001F,
+        .initialEnvelope = 1e-4F,
+        .maxGain         = 10.0F,
+        .gate            = 0.003F,
     };
     /// High-pass filter (removes DC and sub-voice frequencies).
     rpitx::dsp::Biquad hpf_{rpitx::dsp::Biquad::highPass(HPF_CUTOFF, SAMPLE_RATE)};

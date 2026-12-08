@@ -34,7 +34,7 @@ namespace rpitx::image {
     /**
      * @brief Binary netpbm image type a PnmReader accepts.
      */
-    enum class PnmFormat {
+    enum class PnmFormat : uint8_t {
         Graymap,  ///< PGM (P5): one gray sample per pixel.
         Pixmap,   ///< PPM (P6): red, green and blue samples per pixel.
     };
@@ -43,15 +43,15 @@ namespace rpitx::image {
      * @brief Dimensions and sample depth of one PGM / PPM image.
      */
     struct PnmHeader {
-        int width;     ///< Pixels per row.
-        int height;    ///< Rows per image.
-        int maxValue;  ///< Largest sample value: one byte per sample up to 255, two bytes above.
+        int width{};     ///< Pixels per row.
+        int height{};    ///< Rows per image.
+        int maxValue{};  ///< Largest sample value: one byte per sample up to 255, two bytes above.
     };
 
     /**
      * @brief Outcome of one PnmReader step.
      */
-    enum class PnmReadStatus {
+    enum class PnmReadStatus : uint8_t {
         Ok,     ///< The requested header or row was read.
         End,    ///< Clean end of the stream between two images.
         Error,  ///< Malformed header, truncated raster, or I/O failure (see PnmReader::lastError()).
@@ -191,7 +191,7 @@ namespace rpitx::image {
         std::string descriptionPrefix_;
         PnmHeader header_{};
         int rowsRemaining_{0};
-        std::vector<std::uint8_t> rawRow_;  ///< Raster bytes of one row (one or two bytes per sample).
+        std::vector<char> rawRow_;  ///< Raster bytes of one row (one or two bytes per sample).
         std::string lastError_;
     };
 

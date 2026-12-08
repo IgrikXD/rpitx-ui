@@ -90,8 +90,8 @@ namespace piook {
          * @brief Run of the DMA chain: the carrier keyed on or off for a number of samples.
          */
         struct KeyingRun {
-            bool carrierOn;
-            uint32_t samples;
+            bool carrierOn{};
+            uint32_t samples{};
         };
 
         /**
@@ -114,10 +114,10 @@ namespace piook {
                 const uint32_t otherPins{Originfsel & ~(0b111U << CARRIER_FUNCTION_SHIFT)};
                 const auto setRun{[&](std::size_t index, const KeyingRun& run) {
                     const uint32_t carrierFunction{run.carrierOn ? fsel_alt0 : fsel_input};
-                    sampletab[index]              = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
-                    cbarray[2 * index + 2].length = sizeof(uint32_t) * run.samples;
+                    sampletab[index]                = otherPins | (carrierFunction << CARRIER_FUNCTION_SHIFT);
+                    cbarray[(2 * index) + 2].length = sizeof(uint32_t) * run.samples;
                 }};
-                setRun(0, {false, LEAD_SAMPLES});
+                setRun(0, {.carrierOn = false, .samples = LEAD_SAMPLES});
                 for (std::size_t index{0}; index < runs.size(); ++index) {
                     setRun(index + 1, runs[index]);
                 }
@@ -163,7 +163,7 @@ namespace piook {
                         if (runs.size() == MAX_CHAIN_RUNS) {
                             refuse();
                         }
-                        runs.push_back({carrierOn, 0});
+                        runs.push_back({.carrierOn = carrierOn, .samples = 0});
                     }
                     const auto added{std::min<uint64_t>(samples, MAX_RUN_SAMPLES - runs.back().samples)};
                     runs.back().samples += static_cast<uint32_t>(added);
@@ -344,7 +344,7 @@ namespace piook {
             if (running.load(std::memory_order_relaxed) != 0) {
                 burst.start();
             }
-            while (burst.isrunning() && running.load(std::memory_order_relaxed)) {
+            while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
             // A stop request ends the chain where it is: the carrier GPIO may be keyed there.

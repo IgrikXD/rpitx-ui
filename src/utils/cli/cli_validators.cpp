@@ -30,12 +30,13 @@ namespace rpitx::cli::validators {
     const CLI::Validator PositiveFiniteFloat{
         [](const std::string& text) -> std::string {
             float value{};
-            const auto first{text.data()};
-            const auto last{first + text.size()};
-            if (const auto [ptr, ec]{std::from_chars(first, last, value)};
-                ptr != last || ec == std::errc::invalid_argument) {
+            const auto* const first{text.data()};
+            const auto* const last{first + text.size()};
+            const auto [ptr, ec]{std::from_chars(first, last, value)};
+            if (ptr != last || ec == std::errc::invalid_argument) {
                 return "must be a numeric value";
-            } else if (ec == std::errc::result_out_of_range || std::isfinite(value) == false || value <= 0.0F) {
+            }
+            if (ec == std::errc::result_out_of_range || std::isfinite(value) == false || value <= 0.0F) {
                 return "must be a positive finite float";
             }
             return {};

@@ -41,9 +41,9 @@ namespace {
      * @return Pole-pair Q for the given section.
      */
     [[nodiscard]] float butterworthCascadeQ(int order, int section) {
-        const float theta{std::numbers::pi_v<float> * static_cast<float>(2 * section - 1) /
+        const float theta{std::numbers::pi_v<float> * static_cast<float>((2 * section) - 1) /
                           static_cast<float>(2 * order)};
-        return 1.0f / (2.0f * std::cos(theta));
+        return 1.0F / (2.0F * std::cos(theta));
     }
 }  // namespace
 
@@ -75,6 +75,6 @@ float NfmProcessor::process(float sample) {
     // radiate as over-deviation, i.e. adjacent-channel splatter. Clamping in
     // normalised units lets peakDeviation_ be the single source of truth for
     // the output bound.
-    const float clamped{std::clamp(agcd, -1.0f, 1.0f)};
+    const float clamped{std::clamp(agcd, -1.0F, 1.0F)};
     return clamped * peakDeviation_;
 }

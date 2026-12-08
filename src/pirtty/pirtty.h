@@ -12,6 +12,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -68,23 +69,23 @@ namespace pirtty {
      */
     struct RttyMode {
         std::string_view name;  ///< --mode value.
-        double baudRate;        ///< Bits per second.
+        double baudRate{};      ///< Bits per second.
     };
 
     /**
      * @brief RTTY modes of the amateur bands, as fldigi sends RTTY-45, RTTY-50 and RTTY-75N.
      */
     inline constexpr std::array<RttyMode, 3> RTTY_MODES{{
-        {"45", 45.45},
-        {"50", 50.0},
-        {"75", 75.0},
+        {.name = "45", .baudRate = 45.45},
+        {.name = "50", .baudRate = 50.0},
+        {.name = "75", .baudRate = 75.0},
     }};
 
     /**
      * @brief Number of samples of one bit of mode, rounded to a whole sample (22 ms at 45.45 baud).
      */
-    [[nodiscard]] constexpr std::size_t samplesPerBit(const RttyMode& mode) noexcept {
-        return static_cast<std::size_t>(SAMPLE_RATE / mode.baudRate + 0.5);
+    [[nodiscard]] inline std::size_t samplesPerBit(const RttyMode& mode) noexcept {
+        return static_cast<std::size_t>(std::lround(SAMPLE_RATE / mode.baudRate));
     }
 
     /**

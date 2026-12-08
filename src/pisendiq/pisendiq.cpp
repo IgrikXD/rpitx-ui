@@ -253,7 +253,7 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
-            while (running.load(std::memory_order_relaxed)) {
+            while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{iq.read(iqBuf)};
                 // A stop request may have ended a read that waited for its producer.
                 if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
@@ -267,7 +267,7 @@ namespace pisendiq {
 
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
                     const PolarSample polar{converter.convert(
-                        {iqBuf[IQ_CHANNELS * i] + zeroOffset, iqBuf[IQ_CHANNELS * i + 1] + zeroOffset})};
+                        {iqBuf[IQ_CHANNELS * i] + zeroOffset, iqBuf[(IQ_CHANNELS * i) + 1] + zeroOffset})};
                     deviations[i] = polar.deviation;
                     polarBuf[i].imag(polar.level);
                 }

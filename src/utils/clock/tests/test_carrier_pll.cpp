@@ -31,11 +31,11 @@ namespace {
 
     struct PllDividerChoiceTestCase {
         std::string_view name;
-        bool pi4;
-        uint64_t frequency;
-        int guardBand;
-        int result;
-        int divider;
+        bool pi4{};
+        uint64_t frequency{};
+        int guardBand{};
+        int result{};
+        int divider{};
         std::string_view expectedError;  ///< Part of the diagnostic; empty when the setting is accepted.
     };
 
@@ -60,60 +60,84 @@ namespace {
      */
     std::vector<PllDividerChoiceTestCase> makePllDividerChoiceTestCases() {
         return {
-            PllDividerChoiceTestCase{"AcceptedWithThePredividerOnBcm2711", true, 434'000'000, 0, 0, 1, ""},
-            PllDividerChoiceTestCase{"AcceptedWithADividerOnBcm2835", false, 434'000'000, 48'000, 0, 3, ""},
-            PllDividerChoiceTestCase{"AcceptedAtTheMinimumRate", true, 100'000, 0, 0, 3000, ""},
-            PllDividerChoiceTestCase{"RefusedAboveTheLimitOfAnyBoard",
-                                     true,
-                                     2'000'000'001,
-                                     0,
-                                     0,
-                                     1,
-                                     "generates a 2000000001 Hz carrier on any board (the limit is 2000000000 Hz)"},
-            PllDividerChoiceTestCase{"RefusedWithoutASetting",
-                                     true,
-                                     1'296'000'000,
-                                     10'000,
-                                     -1,
-                                     8,
-                                     "generates a 1296000000 Hz carrier on this board"},
-            PllDividerChoiceTestCase{"RefusedBelowTheMinimumRate",
-                                     true,
-                                     50'000,
-                                     0,
-                                     0,
-                                     4095,
-                                     "the PLL would run at 409500000 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{"RefusedWithAGuardBandAsWideAsTheSteps",
-                                     true,
-                                     2'500'000,
-                                     225'000,
-                                     0,
-                                     103,
-                                     "the PLL would run at 515000000 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{"RefusedWithAGuardBandThatFitsBelowTheMinimumRateOnly",
-                                     true,
-                                     2'510'460,
-                                     226'000,
-                                     0,
-                                     103,
-                                     "the PLL would run at 517154760 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{"RefusedWithAGuardBandWiderThanTheStepsOnBcm2835",
-                                     false,
-                                     7'000'000,
-                                     200'000,
-                                     0,
-                                     37,
-                                     "the PLL would run at 259000000 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{"RefusedWithAGuardBandNarrowerThanTheSteps",
-                                     true,
-                                     2'500'000,
-                                     224'999,
-                                     0,
-                                     103,
-                                     "the carrier lies next to an integer step of the PLL multiplier for every "
-                                     "divider that runs the PLL at 600000000 Hz or above); use another carrier "
-                                     "frequency"},
+            PllDividerChoiceTestCase{.name          = "AcceptedWithThePredividerOnBcm2711",
+                                     .pi4           = true,
+                                     .frequency     = 434'000'000,
+                                     .guardBand     = 0,
+                                     .result        = 0,
+                                     .divider       = 1,
+                                     .expectedError = ""},
+            PllDividerChoiceTestCase{.name          = "AcceptedWithADividerOnBcm2835",
+                                     .pi4           = false,
+                                     .frequency     = 434'000'000,
+                                     .guardBand     = 48'000,
+                                     .result        = 0,
+                                     .divider       = 3,
+                                     .expectedError = ""},
+            PllDividerChoiceTestCase{.name          = "AcceptedAtTheMinimumRate",
+                                     .pi4           = true,
+                                     .frequency     = 100'000,
+                                     .guardBand     = 0,
+                                     .result        = 0,
+                                     .divider       = 3000,
+                                     .expectedError = ""},
+            PllDividerChoiceTestCase{
+                .name          = "RefusedAboveTheLimitOfAnyBoard",
+                .pi4           = true,
+                .frequency     = 2'000'000'001,
+                .guardBand     = 0,
+                .result        = 0,
+                .divider       = 1,
+                .expectedError = "generates a 2000000001 Hz carrier on any board (the limit is 2000000000 Hz)"},
+            PllDividerChoiceTestCase{.name          = "RefusedWithoutASetting",
+                                     .pi4           = true,
+                                     .frequency     = 1'296'000'000,
+                                     .guardBand     = 10'000,
+                                     .result        = -1,
+                                     .divider       = 8,
+                                     .expectedError = "generates a 1296000000 Hz carrier on this board"},
+            PllDividerChoiceTestCase{
+                .name          = "RefusedBelowTheMinimumRate",
+                .pi4           = true,
+                .frequency     = 50'000,
+                .guardBand     = 0,
+                .result        = 0,
+                .divider       = 4095,
+                .expectedError = "the PLL would run at 409500000 Hz, below its 600000000 Hz minimum"},
+            PllDividerChoiceTestCase{
+                .name          = "RefusedWithAGuardBandAsWideAsTheSteps",
+                .pi4           = true,
+                .frequency     = 2'500'000,
+                .guardBand     = 225'000,
+                .result        = 0,
+                .divider       = 103,
+                .expectedError = "the PLL would run at 515000000 Hz, below its 600000000 Hz minimum"},
+            PllDividerChoiceTestCase{
+                .name          = "RefusedWithAGuardBandThatFitsBelowTheMinimumRateOnly",
+                .pi4           = true,
+                .frequency     = 2'510'460,
+                .guardBand     = 226'000,
+                .result        = 0,
+                .divider       = 103,
+                .expectedError = "the PLL would run at 517154760 Hz, below its 600000000 Hz minimum"},
+            PllDividerChoiceTestCase{
+                .name          = "RefusedWithAGuardBandWiderThanTheStepsOnBcm2835",
+                .pi4           = false,
+                .frequency     = 7'000'000,
+                .guardBand     = 200'000,
+                .result        = 0,
+                .divider       = 37,
+                .expectedError = "the PLL would run at 259000000 Hz, below its 600000000 Hz minimum"},
+            PllDividerChoiceTestCase{.name      = "RefusedWithAGuardBandNarrowerThanTheSteps",
+                                     .pi4       = true,
+                                     .frequency = 2'500'000,
+                                     .guardBand = 224'999,
+                                     .result    = 0,
+                                     .divider   = 103,
+                                     .expectedError =
+                                         "the carrier lies next to an integer step of the PLL multiplier for every "
+                                         "divider that runs the PLL at 600000000 Hz or above); use another carrier "
+                                         "frequency"},
         };
     }
 }  // namespace
@@ -148,7 +172,8 @@ TEST_P(PllDividerChoiceTest, PassesThePllFrequencyAndTheGuardBand) {
 
     try {
         choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
-    } catch (const std::runtime_error&) {
+    } catch (const std::runtime_error& error) {
+        EXPECT_FALSE(testCase.expectedError.empty()) << error.what();
     }
 
     if (testCase.frequency > MAX_CARRIER_FREQUENCY_HZ) {
@@ -184,9 +209,9 @@ TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
 namespace {
     struct PllRateTestCase {
         std::string_view name;
-        uint64_t pllFrequency;
-        int divider;
-        uint64_t expectedRateHz;
+        uint64_t pllFrequency{};
+        int divider{};
+        uint64_t expectedRateHz{};
     };
 
     /**
@@ -203,13 +228,25 @@ namespace {
     std::vector<PllRateTestCase> makePllRateTestCases() {
         return {
             // 434 MHz on BCM2711: the pre-divider doubles the rate of the PLL.
-            PllRateTestCase{"PredividerDoublesTheRate", 868'000'000, 1, 1'736'000'000},
+            PllRateTestCase{.name           = "PredividerDoublesTheRate",
+                            .pllFrequency   = 868'000'000,
+                            .divider        = 1,
+                            .expectedRateHz = 1'736'000'000},
             // 434 MHz on BCM2835: the PLL runs at the carrier times the divider.
-            PllRateTestCase{"DividerMultipliesTheCarrier", 434'000'000, 3, 1'302'000'000},
+            PllRateTestCase{.name           = "DividerMultipliesTheCarrier",
+                            .pllFrequency   = 434'000'000,
+                            .divider        = 3,
+                            .expectedRateHz = 1'302'000'000},
             // 100 kHz on BCM2711: the largest divider still keeps the PLL above its minimum.
-            PllRateTestCase{"LargestDividerAtLowCarrier", 200'000, 4095, 819'000'000},
+            PllRateTestCase{.name           = "LargestDividerAtLowCarrier",
+                            .pllFrequency   = 200'000,
+                            .divider        = 4095,
+                            .expectedRateHz = 819'000'000},
             // 50 kHz on BCM2711: even the largest divider runs the PLL below its minimum.
-            PllRateTestCase{"BelowMinimumAtLowCarrier", 100'000, 4095, 409'500'000},
+            PllRateTestCase{.name           = "BelowMinimumAtLowCarrier",
+                            .pllFrequency   = 100'000,
+                            .divider        = 4095,
+                            .expectedRateHz = 409'500'000},
         };
     }
 }  // namespace
@@ -233,9 +270,9 @@ INSTANTIATE_TEST_SUITE_P(CarrierSettings, PllRateTest, ::testing::ValuesIn(makeP
 namespace {
     struct CarrierStepTestCase {
         std::string_view name;
-        bool pi4;
-        int divider;
-        double expectedStepHz;
+        bool pi4{};
+        int divider{};
+        double expectedStepHz{};
     };
 
     /**
@@ -255,13 +292,19 @@ namespace {
     std::vector<CarrierStepTestCase> makeCarrierStepTestCases() {
         return {
             // 434 MHz on BCM2711: multiplier = 2 * carrier / crystal.
-            CarrierStepTestCase{"PredividerOnBcm2711", true, 1, 54.0e6 / 2.0 / 1'048'576.0},
+            CarrierStepTestCase{
+                .name = "PredividerOnBcm2711", .pi4 = true, .divider = 1, .expectedStepHz = 54.0e6 / 2.0 / 1'048'576.0},
             // 144.5 MHz on BCM2711: multiplier = 2 * 5 * carrier / crystal.
-            CarrierStepTestCase{"DividerOnBcm2711", true, 5, 54.0e6 / 10.0 / 1'048'576.0},
+            CarrierStepTestCase{
+                .name = "DividerOnBcm2711", .pi4 = true, .divider = 5, .expectedStepHz = 54.0e6 / 10.0 / 1'048'576.0},
             // 868 MHz on BCM2835: multiplier = carrier / (2 * crystal).
-            CarrierStepTestCase{"PredividerOnBcm2835", false, 1, 19.2e6 * 2.0 / 1'048'576.0},
+            CarrierStepTestCase{.name           = "PredividerOnBcm2835",
+                                .pi4            = false,
+                                .divider        = 1,
+                                .expectedStepHz = 19.2e6 * 2.0 / 1'048'576.0},
             // 434 MHz on BCM2835: multiplier = 3 * carrier / crystal.
-            CarrierStepTestCase{"DividerOnBcm2835", false, 3, 19.2e6 / 3.0 / 1'048'576.0},
+            CarrierStepTestCase{
+                .name = "DividerOnBcm2835", .pi4 = false, .divider = 3, .expectedStepHz = 19.2e6 / 3.0 / 1'048'576.0},
         };
     }
 }  // namespace
@@ -287,12 +330,12 @@ INSTANTIATE_TEST_SUITE_P(PllSettings, CarrierStepTest, ::testing::ValuesIn(makeC
 namespace {
     struct IntegerStepCrossingTestCase {
         std::string_view name;
-        bool pi4;
-        int divider;
-        double carrier;
-        double lowestDeviation;
-        double highestDeviation;
-        bool expectedCrossing;
+        bool pi4{};
+        int divider{};
+        double carrier{};
+        double lowestDeviation{};
+        double highestDeviation{};
+        bool expectedCrossing{};
     };
 
     /**
@@ -312,24 +355,86 @@ namespace {
      */
     std::vector<IntegerStepCrossingTestCase> makeIntegerStepCrossingTestCases() {
         return {
-            IntegerStepCrossingTestCase{"BandBelowTheStep", true, 1, 431'994'000.0, -5'000.0, 5'000.0, false},
-            IntegerStepCrossingTestCase{"BandAcrossTheStep", true, 1, 431'996'000.0, -5'000.0, 5'000.0, true},
-            IntegerStepCrossingTestCase{"BandAboveTheStep", true, 1, 432'006'000.0, -5'000.0, 5'000.0, false},
-            IntegerStepCrossingTestCase{"CarrierOnTheStep", true, 1, 432'000'000.0, -5'000.0, 5'000.0, true},
+            IntegerStepCrossingTestCase{.name             = "BandBelowTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 431'994'000.0,
+                                        .lowestDeviation  = -5'000.0,
+                                        .highestDeviation = 5'000.0,
+                                        .expectedCrossing = false},
+            IntegerStepCrossingTestCase{.name             = "BandAcrossTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 431'996'000.0,
+                                        .lowestDeviation  = -5'000.0,
+                                        .highestDeviation = 5'000.0,
+                                        .expectedCrossing = true},
+            IntegerStepCrossingTestCase{.name             = "BandAboveTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 432'006'000.0,
+                                        .lowestDeviation  = -5'000.0,
+                                        .highestDeviation = 5'000.0,
+                                        .expectedCrossing = false},
+            IntegerStepCrossingTestCase{.name             = "CarrierOnTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 432'000'000.0,
+                                        .lowestDeviation  = -5'000.0,
+                                        .highestDeviation = 5'000.0,
+                                        .expectedCrossing = true},
             // The sample on the step itself belongs to the next integer.
-            IntegerStepCrossingTestCase{"HighestDeviationOnTheStep", true, 1, 431'995'000.0, -5'000.0, 5'000.0, true},
-            IntegerStepCrossingTestCase{"RangeUpFromTheStep", true, 1, 432'000'000.0, 0.0, 2'300.0, false},
+            IntegerStepCrossingTestCase{.name             = "HighestDeviationOnTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 431'995'000.0,
+                                        .lowestDeviation  = -5'000.0,
+                                        .highestDeviation = 5'000.0,
+                                        .expectedCrossing = true},
+            IntegerStepCrossingTestCase{.name             = "RangeUpFromTheStep",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 432'000'000.0,
+                                        .lowestDeviation  = 0.0,
+                                        .highestDeviation = 2'300.0,
+                                        .expectedCrossing = false},
             // An unmodulated carrier crosses no step, not even the one it sits on.
-            IntegerStepCrossingTestCase{"RangeOfNoWidth", true, 1, 432'000'000.0, 0.0, 0.0, false},
+            IntegerStepCrossingTestCase{.name             = "RangeOfNoWidth",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 432'000'000.0,
+                                        .lowestDeviation  = 0.0,
+                                        .highestDeviation = 0.0,
+                                        .expectedCrossing = false},
             // From one integer step to the next the fraction comes back to its start without a wrap.
-            IntegerStepCrossingTestCase{
-                "RangeAsWideAsTheStepsOnBcm2711", true, 1, 445'500'000.0, -13'500'000.0, 13'500'000.0, true},
-            IntegerStepCrossingTestCase{
-                "RangeNarrowerThanTheStepsOnBcm2711", true, 1, 445'500'000.0, -13'400'000.0, 13'400'000.0, false},
-            IntegerStepCrossingTestCase{
-                "RangeAsWideAsTheStepsOnBcm2835", false, 2, 312'000'000.0, -4'800'000.0, 4'800'000.0, true},
-            IntegerStepCrossingTestCase{
-                "RangeNarrowerThanTheStepsOnBcm2835", false, 2, 312'000'000.0, -4'700'000.0, 4'700'000.0, false},
+            IntegerStepCrossingTestCase{.name             = "RangeAsWideAsTheStepsOnBcm2711",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 445'500'000.0,
+                                        .lowestDeviation  = -13'500'000.0,
+                                        .highestDeviation = 13'500'000.0,
+                                        .expectedCrossing = true},
+            IntegerStepCrossingTestCase{.name             = "RangeNarrowerThanTheStepsOnBcm2711",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 445'500'000.0,
+                                        .lowestDeviation  = -13'400'000.0,
+                                        .highestDeviation = 13'400'000.0,
+                                        .expectedCrossing = false},
+            IntegerStepCrossingTestCase{.name             = "RangeAsWideAsTheStepsOnBcm2835",
+                                        .pi4              = false,
+                                        .divider          = 2,
+                                        .carrier          = 312'000'000.0,
+                                        .lowestDeviation  = -4'800'000.0,
+                                        .highestDeviation = 4'800'000.0,
+                                        .expectedCrossing = true},
+            IntegerStepCrossingTestCase{.name             = "RangeNarrowerThanTheStepsOnBcm2835",
+                                        .pi4              = false,
+                                        .divider          = 2,
+                                        .carrier          = 312'000'000.0,
+                                        .lowestDeviation  = -4'700'000.0,
+                                        .highestDeviation = 4'700'000.0,
+                                        .expectedCrossing = false},
         };
     }
 }  // namespace

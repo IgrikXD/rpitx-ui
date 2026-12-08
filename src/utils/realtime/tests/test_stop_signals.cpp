@@ -61,9 +61,9 @@ namespace {
 
     struct StopSignalTestCase {
         std::string_view name;
-        int signal;
-        bool ignoredAtStart;
-        bool caught;
+        int signal{};
+        bool ignoredAtStart{};
+        bool caught{};
     };
 
     /**
@@ -80,16 +80,16 @@ namespace {
      */
     std::vector<StopSignalTestCase> makeStopSignalTestCases() {
         return {
-            StopSignalTestCase{"Terminate", SIGTERM, false, true},
-            StopSignalTestCase{"Interrupt", SIGINT, false, true},
-            StopSignalTestCase{"Quit", SIGQUIT, false, true},
-            StopSignalTestCase{"BrokenPipe", SIGPIPE, false, true},
-            StopSignalTestCase{"Hangup", SIGHUP, false, true},
-            StopSignalTestCase{"IgnoredTerminate", SIGTERM, true, true},
-            StopSignalTestCase{"IgnoredInterrupt", SIGINT, true, true},
-            StopSignalTestCase{"IgnoredQuit", SIGQUIT, true, true},
-            StopSignalTestCase{"IgnoredBrokenPipe", SIGPIPE, true, true},
-            StopSignalTestCase{"IgnoredHangup", SIGHUP, true, false},
+            StopSignalTestCase{.name = "Terminate", .signal = SIGTERM, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "Interrupt", .signal = SIGINT, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "Quit", .signal = SIGQUIT, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "BrokenPipe", .signal = SIGPIPE, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "Hangup", .signal = SIGHUP, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "IgnoredTerminate", .signal = SIGTERM, .ignoredAtStart = true, .caught = true},
+            StopSignalTestCase{.name = "IgnoredInterrupt", .signal = SIGINT, .ignoredAtStart = true, .caught = true},
+            StopSignalTestCase{.name = "IgnoredQuit", .signal = SIGQUIT, .ignoredAtStart = true, .caught = true},
+            StopSignalTestCase{.name = "IgnoredBrokenPipe", .signal = SIGPIPE, .ignoredAtStart = true, .caught = true},
+            StopSignalTestCase{.name = "IgnoredHangup", .signal = SIGHUP, .ignoredAtStart = true, .caught = false},
         };
     }
 }  // namespace

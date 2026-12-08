@@ -11,10 +11,12 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <ostream>
 #include <random>
@@ -81,7 +83,7 @@ namespace {
             if (reader.readRow(row) != PnmReadStatus::Ok) {
                 throw std::runtime_error{"readAllRows: " + std::string{reader.lastError()}};
             }
-            pixels.insert(pixels.end(), row.begin(), row.end());
+            std::ranges::copy(row, std::back_inserter(pixels));
         }
         return pixels;
     }
@@ -205,7 +207,7 @@ TEST(PnmReaderTest, ReadsTwoBytesForEachSampleOfSixteenBitPixmap) {
 TEST(PnmReaderTest, SkipsCommentsAndWhitespaceInHeader) {
     std::string pgm{"P5\n# created by a test\n\t2 # width\r\n1\n255# maxval\n"};
     pgm.append({'\x7F', '\x80'});
-    pgm += "\n";
+    pgm += '\n';
     const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
 
     ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
@@ -238,7 +240,7 @@ TEST(PnmReaderTest, ReadsLineFeedAfterCarriageReturnAsRasterData) {
 namespace {
     struct SampleRescalingTestCase {
         std::string_view name;
-        int maxValue;
+        int maxValue{};
         std::vector<std::uint8_t> raster;
         std::vector<std::uint8_t> expectedPixels;
         std::string_view expectedDescription;
@@ -260,11 +262,21 @@ namespace {
      */
     std::vector<SampleRescalingTestCase> makeSampleRescalingTestCases() {
         return {
-            SampleRescalingTestCase{
-                "SixteenBit", 65535, {0x00, 0x00, 0x80, 0x00, 0xFF, 0xFF}, {0, 128, 255}, "PGM 3x1, 16-bit"},
-            SampleRescalingTestCase{
-                "TwelveBit", 4095, {0x00, 0x00, 0x08, 0x00, 0x10, 0x00}, {0, 128, 255}, "PGM 3x1, 16-bit"},
-            SampleRescalingTestCase{"FourBit", 15, {0, 7, 20}, {0, 119, 255}, "PGM 3x1, 8-bit"},
+            SampleRescalingTestCase{.name                = "SixteenBit",
+                                    .maxValue            = 65535,
+                                    .raster              = {0x00, 0x00, 0x80, 0x00, 0xFF, 0xFF},
+                                    .expectedPixels      = {0, 128, 255},
+                                    .expectedDescription = "PGM 3x1, 16-bit"},
+            SampleRescalingTestCase{.name                = "TwelveBit",
+                                    .maxValue            = 4095,
+                                    .raster              = {0x00, 0x00, 0x08, 0x00, 0x10, 0x00},
+                                    .expectedPixels      = {0, 128, 255},
+                                    .expectedDescription = "PGM 3x1, 16-bit"},
+            SampleRescalingTestCase{.name                = "FourBit",
+                                    .maxValue            = 15,
+                                    .raster              = {0, 7, 20},
+                                    .expectedPixels      = {0, 119, 255},
+                                    .expectedDescription = "PGM 3x1, 8-bit"},
         };
     }
 }  // namespace
@@ -432,7 +444,7 @@ TEST(PnmReaderTest, RewindRestartsSeekableStreamOnly) {
 namespace {
     struct MalformedHeaderTestCase {
         std::string_view name;
-        PnmFormat format;
+        PnmFormat format{};
         std::string_view header;
         std::string_view expectedErrorFragment;
     };
@@ -455,27 +467,54 @@ namespace {
      */
     std::vector<MalformedHeaderTestCase> makeMalformedHeaderTestCases() {
         return {
-            MalformedHeaderTestCase{"AsciiPgm", PnmFormat::Graymap, "P2\n1 1\n255\n0", "only binary PGM (P5)"},
-            MalformedHeaderTestCase{
-                "BinaryPpm", PnmFormat::Graymap, "P6\n1 1\n255\nabc", "unsupported image format P6"},
-            MalformedHeaderTestCase{"NotPnm", PnmFormat::Graymap, "GIF89a", "magic number P5 not found"},
-            MalformedHeaderTestCase{"MissingHeight", PnmFormat::Graymap, "P5\n1\n", "missing height"},
-            MalformedHeaderTestCase{
-                "ZeroWidth", PnmFormat::Graymap, "P5\n0 1\n255\n", "width must be in [1, 65535], got 0"},
-            MalformedHeaderTestCase{
-                "WidthTooLarge", PnmFormat::Graymap, "P5\n65536 1\n255\n", "width must be in [1, 65535], got 65536"},
-            MalformedHeaderTestCase{"HeightOverflowsInt",
-                                    PnmFormat::Graymap,
-                                    "P5\n1 99999999999999999999\n255\n",
-                                    "height must be in [1, 65535], got a larger value"},
-            MalformedHeaderTestCase{
-                "MaxValueTooLarge", PnmFormat::Graymap, "P5\n1 1\n65536\n", "maximum sample value must be in"},
-            MalformedHeaderTestCase{
-                "NoRasterSeparator", PnmFormat::Graymap, "P5\n1 1\n255", "single whitespace character"},
-            MalformedHeaderTestCase{"BinaryPgmForPixmap", PnmFormat::Pixmap, "P5\n1 1\n255\n0", "only binary PPM (P6)"},
-            MalformedHeaderTestCase{"NotPnmForPixmap", PnmFormat::Pixmap, "GIF89a", "PPM header: magic number P6"},
-            MalformedHeaderTestCase{
-                "MissingHeightOfPixmap", PnmFormat::Pixmap, "P6\n1\n", "invalid PPM header: missing height"},
+            MalformedHeaderTestCase{.name                  = "AsciiPgm",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P2\n1 1\n255\n0",
+                                    .expectedErrorFragment = "only binary PGM (P5)"},
+            MalformedHeaderTestCase{.name                  = "BinaryPpm",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P6\n1 1\n255\nabc",
+                                    .expectedErrorFragment = "unsupported image format P6"},
+            MalformedHeaderTestCase{.name                  = "NotPnm",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "GIF89a",
+                                    .expectedErrorFragment = "magic number P5 not found"},
+            MalformedHeaderTestCase{.name                  = "MissingHeight",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n1\n",
+                                    .expectedErrorFragment = "missing height"},
+            MalformedHeaderTestCase{.name                  = "ZeroWidth",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n0 1\n255\n",
+                                    .expectedErrorFragment = "width must be in [1, 65535], got 0"},
+            MalformedHeaderTestCase{.name                  = "WidthTooLarge",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n65536 1\n255\n",
+                                    .expectedErrorFragment = "width must be in [1, 65535], got 65536"},
+            MalformedHeaderTestCase{.name                  = "HeightOverflowsInt",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n1 99999999999999999999\n255\n",
+                                    .expectedErrorFragment = "height must be in [1, 65535], got a larger value"},
+            MalformedHeaderTestCase{.name                  = "MaxValueTooLarge",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n1 1\n65536\n",
+                                    .expectedErrorFragment = "maximum sample value must be in"},
+            MalformedHeaderTestCase{.name                  = "NoRasterSeparator",
+                                    .format                = PnmFormat::Graymap,
+                                    .header                = "P5\n1 1\n255",
+                                    .expectedErrorFragment = "single whitespace character"},
+            MalformedHeaderTestCase{.name                  = "BinaryPgmForPixmap",
+                                    .format                = PnmFormat::Pixmap,
+                                    .header                = "P5\n1 1\n255\n0",
+                                    .expectedErrorFragment = "only binary PPM (P6)"},
+            MalformedHeaderTestCase{.name                  = "NotPnmForPixmap",
+                                    .format                = PnmFormat::Pixmap,
+                                    .header                = "GIF89a",
+                                    .expectedErrorFragment = "PPM header: magic number P6"},
+            MalformedHeaderTestCase{.name                  = "MissingHeightOfPixmap",
+                                    .format                = PnmFormat::Pixmap,
+                                    .header                = "P6\n1\n",
+                                    .expectedErrorFragment = "invalid PPM header: missing height"},
         };
     }
 }  // namespace

@@ -34,7 +34,7 @@
     constexpr double kAmplitude{0.25};
     constexpr double kToneHz{1'000.0};
     const double phase{2.0 * std::numbers::pi * kToneHz * static_cast<double>(index) / sampleRateHz};
-    return static_cast<float>(kOffset + kAmplitude * std::sin(phase));
+    return static_cast<float>(kOffset + (kAmplitude * std::sin(phase)));
 }
 
 /**
