@@ -98,6 +98,14 @@ namespace pifmrds {
         }
 
         /**
+         * @brief Printable ASCII characters refused in RDS text.
+         *
+         * Figure E.1 of EN 50067:1998 annex E shows $ ^ ` ~ as other
+         * characters and marks [ ] { } as missing from the EBU repertoire.
+         */
+        constexpr std::string_view RDS_REFUSED_CHARACTERS{"$[]^`{}~"};
+
+        /**
          * @brief Build a CLI11 validator for RDS PS / RT text fields.
          *
          * RDS PS/RT use the 8-bit code tables of EN 50067:1998 annex E (by
@@ -117,9 +125,9 @@ namespace pifmrds {
                 }
                 for (const char ch: text) {
                     const auto byte{static_cast<unsigned char>(ch)};
-                    if (byte < 0x20 || byte > 0x7E) {
-                        return "must contain only printable ASCII (0x20-0x7E); "
-                               "RDS does not carry non-ASCII text";
+                    if (byte < 0x20 || byte > 0x7E || RDS_REFUSED_CHARACTERS.find(ch) != std::string_view::npos) {
+                        return "must contain only printable ASCII (0x20-0x7E) without $ [ ] ^ ` { } ~, "
+                               "which RDS receivers show as other characters or not at all";
                     }
                 }
                 return {};
