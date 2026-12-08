@@ -109,6 +109,9 @@ FmRdsProcessor::FmRdsProcessor(const FmRdsConfig& config)
                   "requires appending matching butterworthCascadeQ(order, k) calls "
                   "in makeChannelFilters() and updating this static_assert.");
 
+    // DI bit d0 of the RDS stream tells receivers that the MPX is stereo
+    rdsModulator_.encoder().setStereo(channels_ == 2);
+
     // Pre-compute the 19 kHz pilot and 38 kHz subcarrier sine tables.
     // 228 / 19 = 12 and 228 / 38 = 6 are exact integer ratios, so a small
     // LUT plus a phase counter replaces a per-sample sin/cos NCO.
