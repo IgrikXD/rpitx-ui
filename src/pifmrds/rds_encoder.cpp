@@ -229,7 +229,8 @@ namespace {
         }
 
         const auto halfHours{local.tm_gmtoff / CT_LOCAL_OFFSET_UNIT_SECONDS};
-        if (local.tm_gmtoff % CT_LOCAL_OFFSET_UNIT_SECONDS != 0 || std::abs(halfHours) > CT_LOCAL_OFFSET_MAX_HALF_HOURS) {
+        if (local.tm_gmtoff % CT_LOCAL_OFFSET_UNIT_SECONDS != 0 ||
+            std::abs(halfHours) > CT_LOCAL_OFFSET_MAX_HALF_HOURS) {
             return std::nullopt;
         }
         return static_cast<int>(halfHours);
