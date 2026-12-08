@@ -9,9 +9,8 @@
  * power away from the 57 kHz subcarrier, and the filter limits the data
  * spectrum to 2 / td on either side of it.
  *
- * The computation follows generate_waveforms.py (Christophe Jacquet,
- * GPL-3.0): the division by 2.5 is the script's, the step of 1 / 228001 s
- * that of the Pydemod filter it calls.
+ * The length of three bit periods follows generate_waveforms.py
+ * (Christophe Jacquet, GPL-3.0).
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 25.04.2026
@@ -26,19 +25,30 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <numbers>
 
 namespace {
+    /**
+     * @brief Samples per symbol period of the data-shaping filter: td / 2 at 228 kHz.
+     */
+    constexpr int SAMPLES_PER_SYMBOL_PERIOD{static_cast<int>(RDS_SAMPLES_PER_BIT / 2)};
+
     /**
      * @brief Impulse response of the EN 50067:1998 1.7 data-shaping filter.
      *
      * HT(f) is a root-raised-cosine filter with roll-off 1 and symbol period
      * td / 2.
      *
-     * @param symbolPeriods Time from the centre of the impulse response, in symbol periods.
+     * @param samplesFromCentre Time from the centre of the impulse response, in 228 kHz samples.
      * @return Impulse response, 4 / pi at the centre.
      */
-    double rootRaisedCosine(double symbolPeriods) {
+    double rootRaisedCosine(int samplesFromCentre) {
+        // A quarter symbol period from the centre the formula is 0 / 0, and its limit is 1
+        if (4 * std::abs(samplesFromCentre) == SAMPLES_PER_SYMBOL_PERIOD) {
+            return 1.0;
+        }
+        const double symbolPeriods{static_cast<double>(samplesFromCentre) / SAMPLES_PER_SYMBOL_PERIOD};
         return 4 * std::cos(2 * std::numbers::pi * symbolPeriods) /
                (std::numbers::pi * (1 - (16 * symbolPeriods * symbolPeriods)));
     }
@@ -52,17 +62,14 @@ namespace {
      * @return The pulse.
      */
     std::array<float, RDS_PULSE_SAMPLES> computeRdsBiphasePulse() {
-        // At 1 / 228000 s two samples of each lobe would fall on the 0 / 0 point of rootRaisedCosine()
-        constexpr double SYMBOL_PERIODS_PER_SAMPLE{2 * 1187.5 / 228'001.0};
-        constexpr double QUARTER_BIT_SAMPLES{RDS_SAMPLES_PER_BIT / 4.0};
-        constexpr double CENTRE_SAMPLE{RDS_PULSE_SAMPLES / 2.0};
+        constexpr int QUARTER_BIT_SAMPLES{static_cast<int>(RDS_SAMPLES_PER_BIT / 4)};
+        constexpr int CENTRE_SAMPLE{static_cast<int>(RDS_PULSE_SAMPLES / 2)};
 
         std::array<float, RDS_PULSE_SAMPLES> pulse{};
         for (std::size_t k{0}; k < pulse.size(); ++k) {
-            const double fromCentre{static_cast<double>(k) - CENTRE_SAMPLE};
-            const double positive{rootRaisedCosine((fromCentre + QUARTER_BIT_SAMPLES) * SYMBOL_PERIODS_PER_SAMPLE)};
-            const double negative{rootRaisedCosine((fromCentre - QUARTER_BIT_SAMPLES) * SYMBOL_PERIODS_PER_SAMPLE)};
-            pulse[k] = static_cast<float>((positive - negative) / 2.5);
+            const int fromCentre{static_cast<int>(k) - CENTRE_SAMPLE};
+            pulse[k] = static_cast<float>(rootRaisedCosine(fromCentre + QUARTER_BIT_SAMPLES) -
+                                          rootRaisedCosine(fromCentre - QUARTER_BIT_SAMPLES));
         }
         return pulse;
     }
