@@ -132,7 +132,8 @@ namespace pifmrds {
                 }
                 return {};
             }};
-            auto description{"RDS " + fieldName + ", 1-" + std::to_string(maxBytes) + " ASCII chars"};
+            auto description{"RDS " + fieldName + ", 1-" + std::to_string(maxBytes) +
+                             " ASCII chars without $ [ ] ^ ` { } ~"};
             auto name{std::move(fieldName) + "_ASCII"};
             return CLI::Validator{std::move(check), std::move(description), std::move(name)};
         }

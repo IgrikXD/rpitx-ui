@@ -104,7 +104,7 @@ private:
      *
      * @return RDS baseband sample at 228 kHz, in [-1, +1].
      */
-    float produceSample();
+    inline float produceSample();
 
     /**
      * @brief Apply differential encoding to a raw RDS bit.

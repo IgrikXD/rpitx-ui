@@ -27,10 +27,10 @@ namespace {
     /**
      * @brief Reciprocal of the worst-case overlap-add peak, cached once.
      *
-     * nextSample() runs at 228 kHz, so we precompute 1/peak at first use
-     * and multiply on the hot path - one fewer function call and one fewer
-     * division per sample versus calling rdsBiphasePulseOverlapPeak()
-     * directly.
+     * nextSample() runs at 228 kHz, so 1/peak is computed once during static
+     * initialisation and multiplied on the hot path - one fewer function call
+     * and one fewer division per sample versus calling
+     * rdsBiphasePulseOverlapPeak() directly.
      */
     const float INV_RDS_BIPHASE_PULSE_OVERLAP_PEAK{1.0F / rdsBiphasePulseOverlapPeak()};
 }  // namespace
