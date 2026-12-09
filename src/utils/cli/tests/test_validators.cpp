@@ -426,7 +426,8 @@ TEST_P(DecimalDigitsValidatorTest, DropsLeadingZeros) {
     const auto& testCase{GetParam()};
     std::string text{testCase.input};
 
-    const std::string diagnostic{decimalDigits()(text)};
+    const CLI::Validator validator{decimalDigits()};
+    const std::string diagnostic{validator(text)};
 
     EXPECT_EQ(diagnostic, "");
     EXPECT_EQ(text, testCase.expected);
