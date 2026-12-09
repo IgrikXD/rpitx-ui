@@ -27,10 +27,10 @@ namespace {
     /**
      * @brief Reciprocal of the worst-case overlap-add peak, cached once.
      *
-     * nextSample() runs at 228 kHz, so we precompute 1/peak at first use
-     * and multiply on the hot path - one fewer function call and one fewer
-     * division per sample versus calling rdsBiphasePulseOverlapPeak()
-     * directly.
+     * nextSample() runs at 228 kHz, so 1/peak is computed once during static
+     * initialisation and multiplied on the hot path - one fewer function call
+     * and one fewer division per sample versus calling
+     * rdsBiphasePulseOverlapPeak() directly.
      */
     const float INV_RDS_BIPHASE_PULSE_OVERLAP_PEAK{1.0F / rdsBiphasePulseOverlapPeak()};
 }  // namespace
@@ -45,16 +45,9 @@ int RdsModulator::nextBit() {
 }
 
 void RdsModulator::prime() {
-    // Stamp the first two pulses without emitting output. Together with the
-    // third pulse stamped by the upcoming nextSample() call, this puts the
-    // buffer into the steady-state 3-pulse overlap before the first read,
-    // eliminating the cold-start RRC edge transient.
-    for (int i{0}; i < 2; ++i) {
-        stampPulse(differentialEncode(nextBit()) == 1);
+    for (std::size_t sample{0}; sample < 2 * RDS_SAMPLES_PER_BIT; ++sample) {
+        produceSample();
     }
-
-    // First slot of the 3-pulse overlap region.
-    readIndex_ = 2 * static_cast<int>(RDS_SAMPLES_PER_BIT);
 }
 
 void RdsModulator::stampPulse(bool invert) {
@@ -84,15 +77,19 @@ float RdsModulator::nextSample() {
         prime();
         primed_ = true;
     }
+    return produceSample();
+}
 
-    if (samplesToNextBit_ >= RDS_SAMPLES_PER_BIT) {
+float RdsModulator::produceSample() {
+    if (samplesSinceBit_ >= RDS_SAMPLES_PER_BIT) {
         // At each RDS bit boundary, fetch and differentially encode one bit,
-        // then stamp its shaped pulse one bit period ahead of the read head.
+        // then stamp its shaped pulse at the read head.
         const int raw{nextBit()};
         const int enc{differentialEncode(raw)};
 
-        stampPulse(enc == 1);
-        samplesToNextBit_ = 0;
+        // EN 50067:1998 1.7 equation (1): an encoded 1 is the pulse itself
+        stampPulse(enc == 0);
+        samplesSinceBit_ = 0;
     }
 
     // Modulate onto the 57 kHz subcarrier as a 4-phase walk. With Fs = 228
@@ -113,13 +110,13 @@ float RdsModulator::nextSample() {
                        SUBCARRIER_GAIN[static_cast<std::size_t>(subcarrierPhase_)]};
     overlapBuffer_[bufferIndex] = 0.0F;
 
-    // The read head stays one bit period behind the write head.
+    // The write head leads the read head by at most one bit period.
     if (++readIndex_ >= OVERLAP_BUFFER_SIZE) {
         readIndex_ = 0;
     }
 
     subcarrierPhase_ = (subcarrierPhase_ + 1) % static_cast<int>(SUBCARRIER_GAIN.size());
-    ++samplesToNextBit_;
+    ++samplesSinceBit_;
 
     return sample;
 }

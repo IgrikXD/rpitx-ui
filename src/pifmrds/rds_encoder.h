@@ -43,6 +43,10 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
 /**
  * @brief Streaming RDS group encoder.
  *
+ * TP is 0 in every group and TA in every 0A group: the programme carries
+ * no traffic announcements and refers to none via EON (EN 50067:1998
+ * 3.2.1.3, table 8).
+ *
  * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
  * 2A (RT) groups with the 4A (CT) group inserted whenever the UTC minute
  * rolls over. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
@@ -88,7 +92,7 @@ public:
     /**
      * @brief Construct an encoder with placeholder values.
      *
-     * Defaults: PI = 0x0000, PS = 8 spaces, RT = 64 spaces, TA = off.
+     * Defaults: PI = 0x0000, PS = 8 spaces, RT = 64 spaces, mono.
      * These produce a valid (if uninformative) RDS stream; callers are
      * expected to override them with setPi() / setPs() / setRt() before
      * the first nextGroupBits() call.
@@ -138,11 +142,11 @@ public:
     void setRt(std::string_view rt);
 
     /**
-     * @brief Set the Traffic Announcement (TA) flag.
-     * @param ta true to assert TA in 0A groups, false to clear it.
+     * @brief Mark the transmission as stereo in DI bit d0 (EN 50067:1998 3.2.1.5).
+     * @param stereo true when the multiplex signal carries the stereo pilot.
      */
-    void setTa(bool ta) {
-        ta_ = ta;
+    void setStereo(bool stereo) {
+        stereo_ = stereo;
     }
 
     /**
@@ -154,7 +158,7 @@ public:
      *   2. Otherwise advance the 5-step state machine: four 0A (PS)
      *      groups followed by one 2A (RT) group.
      *
-     * Configuration setters (setPi / setPs / setRt / setTa) may be called
+     * Configuration setters (setPi / setPs / setRt / setStereo) may be called
      * at any time, including between groups, and updates take effect on
      * the next call to nextGroupBits(). The encoder owns no synchronisation,
      * so concurrent calls from another thread require external locking.
@@ -192,9 +196,9 @@ private:
     /**
      * @brief Populate the four blocks with a PS-carrying 0A group.
      *
-     * Block 2 carries the TA bit and PS segment index; block 3 is the AF
-     * code (we transmit 0xCDCD, two filler codes of EN 50067:1998 3.2.1.6: no AF);
-     * block 4 is the two PS characters for this segment.
+     * Block 2 carries the M/S bit, one DI bit and the PS segment index;
+     * block 3 is the AF code (we transmit 0xE0CD: no AF, EN 50067:1998
+     * 3.2.1.6); block 4 is the two PS characters for this segment.
      *
      * @param blocks Output - blocks[1..3] populated.
      */
@@ -233,7 +237,7 @@ private:
     static constexpr std::array<uint16_t, RDS_BLOCKS_PER_GROUP> OFFSET_WORDS{0x0FC, 0x198, 0x168, 0x1B4};
 
     uint16_t pi_{0x0000};               ///< PI code (block 1).
-    bool ta_{false};                    ///< Traffic-announcement flag.
+    bool stereo_{false};                ///< Stereo flag for DI bit d0.
     std::array<char, PS_LENGTH> ps_{};  ///< 8-char PS, space-padded.
     std::array<char, RT_LENGTH> rt_{};  ///< 64-char RT, space-padded.
 

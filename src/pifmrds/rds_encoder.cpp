@@ -15,6 +15,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <ctime>
+#include <optional>
 
 namespace {
     /**
@@ -51,25 +52,18 @@ namespace {
     /**
      * @brief AF (Alternative Frequencies) field without an AF list.
      *
-     * Two filler codes (205 = 0xCD in table 11 of EN 50067:1998 3.2.1.6): block 3
-     * of the 0A group carries no alternative frequency.
+     * AF method A (EN 50067:1998 3.2.1.6.3) starts a list with its length
+     * code: 224 (0xE0, "No AF exists" in table 11), followed by the filler
+     * code 205 (0xCD).
      */
-    constexpr uint16_t AF_NO_LIST{0xCDCD};
-
-    /**
-     * @brief TP (Traffic Programme) flag in block B.
-     *
-     * Kept enabled to preserve the previous stream semantics; unlike TA,
-     * TP is a station capability bit and is common to all group types here.
-     */
-    constexpr uint16_t TP_BIT{0x0400};
+    constexpr uint16_t AF_NO_LIST{0xE0CD};
 
     /**
      * @brief Group type / version code for 0A groups (PS).
      *
      * Block B layout (high 5 bits = type/version): 0A = group type 0,
-     * version A (i.e. 0b00000xxxxxxxxxxx). TP is applied separately via
-     * TP_BIT; bits below carry PTY/TA/MS/DI flags and PS segment index.
+     * version A (i.e. 0b00000xxxxxxxxxxx). TP and TA stay 0; the bits
+     * below carry PTY, the M/S and DI flags and the PS segment index.
      */
     constexpr uint16_t GROUP_0A_TYPE_VERSION{0x0000};
 
@@ -77,8 +71,8 @@ namespace {
      * @brief Group type / version code for 2A groups (RT).
      *
      * Block B layout: 2A = group type 2, version A (0b00100xxxxxxxxxxx).
-     * TP is applied separately via TP_BIT; low bits carry PTY, A_B flag,
-     * and RT segment index (bits 0..3).
+     * TP stays 0; low bits carry PTY, A_B flag, and RT segment index
+     * (bits 0..3).
      */
     constexpr uint16_t GROUP_2A_TYPE_VERSION{0x2000};
 
@@ -86,15 +80,30 @@ namespace {
      * @brief Group type / version code for 4A groups (CT).
      *
      * Block B layout: 4A = group type 4, version A (0b01000xxxxxxxxxxx).
-     * TP is applied separately via TP_BIT; block B's low 2 bits carry the
-     * high 2 bits of the Modified Julian Date.
+     * TP stays 0; block B's low 2 bits carry the high 2 bits of the
+     * Modified Julian Date.
      */
     constexpr uint16_t GROUP_4A_TYPE_VERSION{0x4000};
 
     /**
-     * @brief Bit position of the TA (Traffic Announcement) flag in 0A block 2.
+     * @brief M/S (music / speech) flag in 0A block 2, set: EN 50067:1998
+     *        3.2.1.4 asks for 1 when the switch is not used.
      */
-    constexpr uint16_t TA_BIT{0x0010};
+    constexpr uint16_t MS_BIT{0x0008};
+
+    /**
+     * @brief DI (decoder identification) bit in 0A block 2.
+     *
+     * EN 50067:1998 3.1.5.1 (figure 12, note 5): the four DI bits travel one
+     * per type 0 group, d3 with PS segment 0 down to d0 with segment 3;
+     * d0 = 1 marks stereo (3.2.1.5, table 9), the other bits stay 0.
+     */
+    constexpr uint16_t DI_BIT{0x0004};
+
+    /**
+     * @brief PS segment that carries DI bit d0.
+     */
+    constexpr int DI_STEREO_SEGMENT{3};
 
     /**
      * @brief RadioText end-of-message marker (EN 50067:1998 3.1.5.3).
@@ -142,20 +151,16 @@ namespace {
     constexpr int CT_LOCAL_OFFSET_UNIT_SECONDS{1800};
 
     /**
-     * @brief Sign bit position for the local-time offset (bit 5 of block 3).
+     * @brief Sign bit position for the local-time offset (bit 5 of block 4).
      */
     constexpr uint16_t CT_LOCAL_OFFSET_SIGN_BIT{0x20};
 
     /**
-     * @brief Mask for the 5-bit local-time offset magnitude (bits 0..4 of block 3).
+     * @brief Largest local-time offset magnitude, in half-hours (bits 0..4 of block 4).
      *
-     * EN 50067:1998 3.1.5.6 reserves five bits for the magnitude, so the largest
-     * representable offset is 31 half-hours (15.5 h). We mask defensively to
-     * keep the value from leaking into the minute-of-hour field above.
-     * Stored as int because every use site combines it with int magnitude
-     * arithmetic; the final OR into block D casts to uint16_t once.
+     * EN 50067:1998 3.1.5.6 note 2 limits the offset to -12 h .. +12 h.
      */
-    constexpr int CT_LOCAL_OFFSET_MAGNITUDE_MASK{0x1F};
+    constexpr int CT_LOCAL_OFFSET_MAX_HALF_HOURS{24};
 
     /**
      * @brief Current UTC minute decomposed for CT group encoding.
@@ -212,16 +217,23 @@ namespace {
      * in the libstdc++ versions shipped on Debian/RPi.
      *
      * @param now Current system-clock time point.
-     * @return Local UTC offset in 30-minute steps, or 0 if localtime_r fails.
+     * @return Local UTC offset in 30-minute steps, or std::nullopt when
+     *         localtime_r fails or the offset is not a whole number of half
+     *         hours within -12 h .. +12 h (EN 50067:1998 3.1.5.6 note 2).
      */
-    [[nodiscard]] int localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
+    [[nodiscard]] std::optional<int> localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
         const std::time_t localTime{std::chrono::system_clock::to_time_t(now)};
         std::tm local{};
         if (localtime_r(&localTime, &local) == nullptr) {
-            return 0;
+            return std::nullopt;
         }
 
-        return static_cast<int>(local.tm_gmtoff / CT_LOCAL_OFFSET_UNIT_SECONDS);
+        const auto halfHours{local.tm_gmtoff / CT_LOCAL_OFFSET_UNIT_SECONDS};
+        if (local.tm_gmtoff % CT_LOCAL_OFFSET_UNIT_SECONDS != 0 ||
+            std::abs(halfHours) > CT_LOCAL_OFFSET_MAX_HALF_HOURS) {
+            return std::nullopt;
+        }
+        return static_cast<int>(halfHours);
     }
 
     /**
@@ -297,29 +309,33 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     }
     lastCtUtcMinute_ = utc.minutePoint;
 
+    // CT that cannot carry the local time exactly goes out with every CT code zero (EN 50067:1998 3.1.5.6)
+    const std::optional<int> offset{localUtcOffsetHalfHours(utc.now)};
+    if (offset.has_value() == false) {
+        blocks[BLOCK_B] = GROUP_4A_TYPE_VERSION;
+        blocks[BLOCK_C] = 0;
+        blocks[BLOCK_D] = 0;
+        return true;
+    }
+
     const int mjd{computeMjd(utc.day)};
 
-    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_4A_TYPE_VERSION | TP_BIT | (mjd >> 15));
+    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_4A_TYPE_VERSION | (mjd >> 15));
     blocks[BLOCK_C] = static_cast<uint16_t>((mjd << 1) | (utc.hourOfDay >> 4));
     blocks[BLOCK_D] = static_cast<uint16_t>(((utc.hourOfDay & 0xF) << 12) | (utc.minuteOfHour << 6));
 
-    // Local-offset half-hours are encoded as magnitude plus a separate sign bit.
-    // The magnitude field is only 5 bits wide (max 31 half-hours), so we clamp
-    // and mask to keep stray bits out of the minute-of-hour field above.
-    const int offset{localUtcOffsetHalfHours(utc.now)};
-    const int offsetMagnitude{std::min(std::abs(offset), CT_LOCAL_OFFSET_MAGNITUDE_MASK)};
-    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] |
-                                            static_cast<uint16_t>(offsetMagnitude & CT_LOCAL_OFFSET_MAGNITUDE_MASK));
-    if (offset < 0) {
+    // Local-offset half-hours are encoded as magnitude plus a separate sign bit
+    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | static_cast<uint16_t>(std::abs(*offset)));
+    if (*offset < 0) {
         blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | CT_LOCAL_OFFSET_SIGN_BIT);
     }
     return true;
 }
 
 void RdsEncoder::fillPsGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
-    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_0A_TYPE_VERSION | TP_BIT | psSegment_);
-    if (ta_) {
-        blocks[BLOCK_B] = static_cast<uint16_t>(blocks[BLOCK_B] | TA_BIT);
+    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_0A_TYPE_VERSION | MS_BIT | psSegment_);
+    if (stereo_ && psSegment_ == DI_STEREO_SEGMENT) {
+        blocks[BLOCK_B] = static_cast<uint16_t>(blocks[BLOCK_B] | DI_BIT);
     }
     blocks[BLOCK_C] = AF_NO_LIST;
     // Two consecutive PS chars per segment, MSB byte first.
@@ -331,7 +347,7 @@ void RdsEncoder::fillPsGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks)
 }
 
 void RdsEncoder::fillRtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
-    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_2A_TYPE_VERSION | TP_BIT | rtSegment_);
+    blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_2A_TYPE_VERSION | rtSegment_);
     // Four consecutive RT chars per segment.
     const auto c0{static_cast<uint8_t>(rt_[(static_cast<std::size_t>(rtSegment_) * 4) + 0])};
     const auto c1{static_cast<uint8_t>(rt_[(static_cast<std::size_t>(rtSegment_) * 4) + 1])};

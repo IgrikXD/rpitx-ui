@@ -100,7 +100,7 @@ public:
     FmRdsProcessor& operator=(FmRdsProcessor&&)      = delete;
 
     /**
-     * @brief Access the underlying RDS encoder (PI/PS/RT/TA setters).
+     * @brief Access the underlying RDS encoder (PI / PS / RT setters).
      *
      * The processor owns the RdsModulator which in turn owns the
      * RdsEncoder; this two-step accessor lets main() reach the encoder
