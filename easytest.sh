@@ -381,7 +381,7 @@ else
 	return
 fi
 
-# PS name (Programme Service): 1-8 ASCII chars that RDS receivers show as typed
+# PS name (Programme Service): 1-8 ASCII chars that the default RDS code table shows as typed
 if RDS_PS=$(whiptail --inputbox "Enter RDS Programme Service name (1-8 ASCII chars):" 8 78 "$DEFAULT_RDS_PS" --title "RDS Programme Service (PS)" 3>&1 1>&2 2>&3); then
 	abort_action=0
 	if [ -z "$RDS_PS" ]; then
@@ -402,7 +402,7 @@ else
 	return
 fi
 
-# RT (RadioText): 1-64 ASCII chars that RDS receivers show as typed
+# RT (RadioText): 1-64 ASCII chars that the default RDS code table shows as typed
 if RDS_RT=$(whiptail --inputbox "Enter RDS RadioText (1-64 ASCII chars):" 8 78 "$DEFAULT_RDS_RT" --title "RDS RadioText (RT)" 3>&1 1>&2 2>&3); then
 	abort_action=0
 	if [ -z "$RDS_RT" ]; then

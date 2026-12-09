@@ -217,9 +217,9 @@ namespace {
      * in the libstdc++ versions shipped on Debian/RPi.
      *
      * @param now Current system-clock time point.
-     * @return Local UTC offset in 30-minute steps, or std::nullopt when CT
-     *         cannot carry it: localtime_r fails, or the offset is not a whole
-     *         number of half hours within -12 h .. +12 h.
+     * @return Local UTC offset in 30-minute steps, or std::nullopt when
+     *         localtime_r fails or the offset is not a whole number of half
+     *         hours within -12 h .. +12 h (EN 50067:1998 3.1.5.6 note 2).
      */
     [[nodiscard]] std::optional<int> localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
         const std::time_t localTime{std::chrono::system_clock::to_time_t(now)};
@@ -309,8 +309,7 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     }
     lastCtUtcMinute_ = utc.minutePoint;
 
-    // A local time that CT cannot carry exactly goes out with every CT code
-    // zero (EN 50067:1998 3.1.5.6); receivers do not set their clocks from MJD 0 (4.2).
+    // CT that cannot carry the local time exactly goes out with every CT code zero (EN 50067:1998 3.1.5.6)
     const std::optional<int> offset{localUtcOffsetHalfHours(utc.now)};
     if (offset.has_value() == false) {
         blocks[BLOCK_B] = GROUP_4A_TYPE_VERSION;
