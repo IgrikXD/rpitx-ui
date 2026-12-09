@@ -60,7 +60,7 @@ namespace pitune {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

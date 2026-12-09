@@ -75,12 +75,12 @@ namespace {
     }
 }  // namespace
 
-std::span<const float> rdsPulse() {
+std::span<const float> rdsPulse() noexcept {
     static const std::array<float, RDS_PULSE_SAMPLES> PULSE{computeRdsBiphasePulse()};
     return std::span<const float>{PULSE};
 }
 
-float rdsBiphasePulseOverlapPeak() {
+float rdsBiphasePulseOverlapPeak() noexcept {
     // Lambda evaluated exactly once on first call (function-local static is
     // thread-safe initialised); cached float lookup thereafter.
     static const float kPeak{[] {

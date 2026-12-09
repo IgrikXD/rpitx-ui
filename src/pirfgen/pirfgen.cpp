@@ -80,12 +80,12 @@ namespace pirfgen {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (must be below --sample-rate)")
             ->required()
-            ->check(rpitx::cli::validators::PositiveFiniteFloat);
+            ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sample-rate", params.sampleRate, "DMA sample rate in Hz (default 500000)")
-            ->transform(rpitx::cli::validators::DecimalDigits)
+            ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::PositiveNumber);
 
         const std::map<std::string, RfGenMode> modeMap{
@@ -106,7 +106,7 @@ namespace pirfgen {
         std::optional<int> toneCountOpt;
         app.add_option(
                "--tone-count", toneCountOpt, "Number of equidistant tones for --mode multitone (range [2, 1024])")
-            ->transform(rpitx::cli::validators::DecimalDigits)
+            ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(2, MAX_TONE_COUNT));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

@@ -161,7 +161,7 @@ namespace pisstv {
                        transmissionFrequencyText,
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // --image and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -171,7 +171,7 @@ namespace pisstv {
         inputGroup
             ->add_option(
                 "--image", params.imagePath, "Input picture path (binary PPM, P6, of the picture size of the mode)")
-            ->check(rpitx::cli::validators::RegularFile);
+            ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);

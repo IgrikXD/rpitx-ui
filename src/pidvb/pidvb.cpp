@@ -140,7 +140,7 @@ namespace pidvb {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the signal")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // --ts and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -148,7 +148,7 @@ namespace pidvb {
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Transport stream input source (exactly one is required)")};
         inputGroup->add_option("--ts", params.tsPath, "Input MPEG transport stream path (188-byte packets)")
-            ->check(rpitx::cli::validators::RegularFile);
+            ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the transport stream from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -167,7 +167,7 @@ namespace pidvb {
         app.add_option("--symbol-rate",
                        params.symbolRate,
                        "Symbol rate in symbols per second, " + std::to_string(DEFAULT_SYMBOL_RATE) + " by default")
-            ->transform(rpitx::cli::validators::DecimalDigits)
+            ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SYMBOL_RATE, MAX_SYMBOL_RATE));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

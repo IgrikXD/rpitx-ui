@@ -80,10 +80,10 @@ namespace pimorse {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--wpm", params.wpm, "Speed in words per minute")
             ->required()
-            ->check(rpitx::cli::validators::PositiveFiniteFloat)
+            ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_WPM, MAX_WPM));
         app.add_option("--message",
                        params.message,

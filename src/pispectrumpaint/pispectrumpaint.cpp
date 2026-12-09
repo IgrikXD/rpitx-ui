@@ -128,16 +128,16 @@ namespace pispectrumpaint {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option(
                "--bandwidth", params.bandwidth, "Painted RF bandwidth in Hz (the picture width is spread over it)")
             ->required()
-            ->check(rpitx::cli::validators::PositiveFiniteFloat);
+            ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sample-rate",
                        params.sampleRate,
                        "DMA sample rate in Hz, one picture pixel per sample (default " +
                            std::to_string(DEFAULT_SAMPLE_RATE) + ")")
-            ->transform(rpitx::cli::validators::DecimalDigits)
+            ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
         // --image and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
@@ -146,7 +146,7 @@ namespace pispectrumpaint {
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Picture input source (exactly one is required)")};
         inputGroup->add_option("--image", params.imagePath, "Input picture path (binary PGM, P5)")
-            ->check(rpitx::cli::validators::RegularFile);
+            ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);

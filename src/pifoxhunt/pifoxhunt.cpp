@@ -194,7 +194,7 @@ namespace pifoxhunt {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
 
         // The --code values and the operating period of every transmitter come from the transmitter table.
         std::vector<std::string> codes;
@@ -233,7 +233,7 @@ namespace pifoxhunt {
         app.add_option("--wpm",
                        params.wpm,
                        "Keying speed in words per minute, " + std::to_string(std::lround(params.wpm)) + " by default")
-            ->check(rpitx::cli::validators::PositiveFiniteFloat)
+            ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_WPM, MAX_WPM));
 
         const auto* callsignOption{app.add_option(

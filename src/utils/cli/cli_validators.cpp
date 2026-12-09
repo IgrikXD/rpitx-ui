@@ -27,8 +27,8 @@ namespace rpitx::cli::validators {
     // desc and name are deliberately empty so help reads "--freq TEXT REQUIRED"
     // rather than "--freq TEXT:... REQUIRED" - the option's own description
     // already explains the value.
-    const CLI::Validator PositiveFiniteFloat{
-        [](const std::string& text) -> std::string {
+    CLI::Validator positiveFiniteFloat() {
+        const auto validate{[](const std::string& text) -> std::string {
             float value{};
             const auto* const first{text.data()};
             const auto* const last{first + text.size()};
@@ -40,37 +40,41 @@ namespace rpitx::cli::validators {
                 return "must be a positive finite float";
             }
             return {};
-        },
-        ""};
+        }};
+        return CLI::Validator{validate, ""};
+    }
 
-    const CLI::Validator FrequencyHz{
-        [](const std::string& text) -> std::string {
+    CLI::Validator frequencyHz() {
+        const auto validate{[](const std::string& text) -> std::string {
             if (parseFrequencyHz(text) == std::nullopt) {
                 return "must be a positive integer Hz value (decimal or scientific notation, e.g. 100000000 or 100e6)";
             }
             return {};
-        },
-        ""};
+        }};
+        return CLI::Validator{validate, ""};
+    }
 
-    const CLI::Validator RegularFile{
-        [](const std::string& path) -> std::string {
+    CLI::Validator regularFile() {
+        const auto validate{[](const std::string& path) -> std::string {
             std::error_code statusError;
             const auto pathStatus{std::filesystem::status(path, statusError)};
             if (statusError == std::error_code{} && std::filesystem::is_regular_file(pathStatus) == false) {
                 return "must be a regular file; a pipe or a device is read through --stdin";
             }
             return {};
-        },
-        ""};
+        }};
+        return CLI::Validator{validate, ""};
+    }
 
-    const CLI::Validator DecimalDigits{
-        [](std::string& text) -> std::string {
+    CLI::Validator decimalDigits() {
+        const auto validate{[](std::string& text) -> std::string {
             if (text.empty() || text.find_first_not_of("0123456789") != std::string::npos) {
                 return "must be an integer in decimal digits";
             }
             // The last digit stays, so a run of zeros reads as 0.
             text.erase(0, std::min(text.find_first_not_of('0'), text.size() - 1));
             return {};
-        },
-        ""};
+        }};
+        return CLI::Validator{validate, ""};
+    }
 }  // namespace rpitx::cli::validators

@@ -38,7 +38,7 @@ inline constexpr std::size_t RDS_SAMPLES_PER_BIT{192};
  *
  * @return Span over the 576-sample pulse.
  */
-[[nodiscard]] std::span<const float> rdsPulse();
+[[nodiscard]] std::span<const float> rdsPulse() noexcept;
 
 /**
  * @brief Worst-case peak amplitude of the differentially-encoded RDS biphase
@@ -65,4 +65,4 @@ inline constexpr std::size_t RDS_SAMPLES_PER_BIT{192};
  * @return Worst-case peak amplitude of the RDS biphase baseband before
  *         57 kHz subcarrier mixing.
  */
-[[nodiscard]] float rdsBiphasePulseOverlapPeak();
+[[nodiscard]] float rdsBiphasePulseOverlapPeak() noexcept;

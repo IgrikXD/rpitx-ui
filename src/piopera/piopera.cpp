@@ -72,7 +72,7 @@ namespace piopera {
                        transmissionFrequencyText,
                        "Carrier frequency in Hz, 1500 Hz above the dial frequency of a USB receiver")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--callsign",
                        params.callsign,
                        "Callsign to transmit: one or two letters or digits, a digit and one to three letters (e.g. "

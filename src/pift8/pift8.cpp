@@ -200,7 +200,7 @@ namespace pift8 {
                        transmissionFrequencyText,
                        "Frequency in Hz a receiver is tuned to in USB mode: the dial frequency, e.g. 14074000")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         std::string message;
         app.add_option(
                "--message",
@@ -221,7 +221,7 @@ namespace pift8 {
                        "Audio frequency in Hz of the lowest tone, at which a receiver in USB mode hears the signal: " +
                            std::to_string(MIN_OFFSET_HZ) + " - " + std::to_string(MAX_OFFSET_HZ) + ", " +
                            std::to_string(params.offset) + " by default")
-            ->transform(rpitx::cli::validators::DecimalDigits)
+            ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_OFFSET_HZ, MAX_OFFSET_HZ));
 
         // The --slot values and the starts of their periods come from the slot table.
