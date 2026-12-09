@@ -94,7 +94,7 @@ namespace pirtty {
                        transmissionFrequencyText,
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--message",
                        params.message,
                        "Message to transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in the ITA2 "

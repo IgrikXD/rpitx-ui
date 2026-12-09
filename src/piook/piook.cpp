@@ -194,7 +194,7 @@ namespace piook {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--message",
                        params.message,
                        "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "

@@ -98,7 +98,7 @@ namespace pinfm {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // --audio and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -106,7 +106,7 @@ namespace pinfm {
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
         inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
-            ->check(rpitx::cli::validators::RegularFile);
+            ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

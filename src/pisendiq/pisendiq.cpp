@@ -88,14 +88,15 @@ namespace pisendiq {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the 0 Hz of the IQ samples")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // --iq and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
         auto* inputGroup{app.add_option_group("input", "IQ input source (exactly one is required)")};
-        inputGroup->add_option("--iq", params.iqPath, "Input IQ file path")->check(rpitx::cli::validators::RegularFile);
+        inputGroup->add_option("--iq", params.iqPath, "Input IQ file path")
+            ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
@@ -120,7 +121,7 @@ namespace pisendiq {
             app.add_option("--sample-rate",
                            params.sampleRate,
                            "Sample rate of raw IQ samples in Hz, required with them (a sound file states its own)")
-                ->transform(rpitx::cli::validators::DecimalDigits)
+                ->transform(rpitx::cli::validators::decimalDigits())
                 ->check(CLI::Range(MIN_INPUT_RATE, MAX_INPUT_RATE))};
         app.add_option("--gain",
                        params.gain,

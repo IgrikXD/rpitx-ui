@@ -108,7 +108,7 @@ namespace pipocsag {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the two tones")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // Addresses a pager can have, as --help and the diagnostic name them.
         const auto frameAddresses{[](uint32_t first) {
             return std::to_string(first) + " - " + std::to_string(first | ((1U << FRAME_BITS) - 1U));

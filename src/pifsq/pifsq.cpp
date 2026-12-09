@@ -86,7 +86,7 @@ namespace pifsq {
                        transmissionFrequencyText,
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         // Callsigns the encoder accepts, as --help and the diagnostics name them.
         const std::string callsignRule{"1 - " + std::to_string(MAX_CALLSIGN_LENGTH) + " letters, digits or /"};
         app.add_option("--callsign",

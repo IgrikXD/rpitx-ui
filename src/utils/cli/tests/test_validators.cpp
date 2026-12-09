@@ -25,10 +25,10 @@
 #include "cli_validators.h"
 
 namespace {
-    using rpitx::cli::validators::DecimalDigits;
-    using rpitx::cli::validators::FrequencyHz;
-    using rpitx::cli::validators::PositiveFiniteFloat;
-    using rpitx::cli::validators::RegularFile;
+    using rpitx::cli::validators::decimalDigits;
+    using rpitx::cli::validators::frequencyHz;
+    using rpitx::cli::validators::positiveFiniteFloat;
+    using rpitx::cli::validators::regularFile;
 
     /**
      * @brief Invoke a CLI11 Validator on a candidate string.
@@ -91,7 +91,7 @@ class PositiveFiniteFloatTest : public ::testing::TestWithParam<ValidPositiveFin
  */
 TEST_P(PositiveFiniteFloatTest, ReturnsEmptyDiagnostic) {
     const auto& testCase{GetParam()};
-    EXPECT_EQ(runValidator(PositiveFiniteFloat, std::string{testCase.input}), "");
+    EXPECT_EQ(runValidator(positiveFiniteFloat(), std::string{testCase.input}), "");
 }
 
 INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, PositiveFiniteFloatTest,
@@ -153,7 +153,7 @@ class PositiveFiniteFloatRejectionTest : public ::testing::TestWithParam<Invalid
  */
 TEST_P(PositiveFiniteFloatRejectionTest, ReturnsDiagnostic) {
     const auto& testCase{GetParam()};
-    EXPECT_NE(runValidator(PositiveFiniteFloat, std::string{testCase.input}), "");
+    EXPECT_NE(runValidator(positiveFiniteFloat(), std::string{testCase.input}), "");
 }
 
 INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, PositiveFiniteFloatRejectionTest,
@@ -198,7 +198,7 @@ class FrequencyHzValidatorTest : public ::testing::TestWithParam<ValidFrequencyH
 /**
  * @brief Valid frequency text resolves to an empty diagnostic.
  *
- * The FrequencyHz validator delegates to parseFrequencyHz, so the input matrix here is
+ * The frequencyHz() validator delegates to parseFrequencyHz, so the input matrix here is
  * a representative subset of the parser's accept axis - exhaustive parser-level
  * coverage lives in test_parse_frequency.cpp. The cases span integer notation,
  * scientific notation, and decimal-mantissa scientific resolving to integer Hz,
@@ -207,7 +207,7 @@ class FrequencyHzValidatorTest : public ::testing::TestWithParam<ValidFrequencyH
  */
 TEST_P(FrequencyHzValidatorTest, ReturnsEmptyDiagnostic) {
     const auto& testCase{GetParam()};
-    EXPECT_EQ(runValidator(FrequencyHz, std::string{testCase.input}), "");
+    EXPECT_EQ(runValidator(frequencyHz(), std::string{testCase.input}), "");
 }
 
 INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, FrequencyHzValidatorTest,
@@ -260,14 +260,14 @@ class FrequencyHzValidatorRejectionTest : public ::testing::TestWithParam<Invali
 /**
  * @brief Inputs the parser rejects round-trip through the wrapper to a diagnostic.
  *
- * The FrequencyHz wrapper collapses every parseFrequencyHz nullopt return into a single
+ * The frequencyHz() wrapper collapses every parseFrequencyHz nullopt return into a single
  * diagnostic, so the matrix carries one named case per distinct parser rejection class.
  * Exhaustive coverage with multiple cases per gate lives in test_parse_frequency.cpp;
  * here this fan-out suffices because the wrapper has a single nullopt-branch.
  */
 TEST_P(FrequencyHzValidatorRejectionTest, ReturnsDiagnostic) {
     const auto& testCase{GetParam()};
-    EXPECT_NE(runValidator(FrequencyHz, std::string{testCase.input}), "");
+    EXPECT_NE(runValidator(frequencyHz(), std::string{testCase.input}), "");
 }
 
 INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, FrequencyHzValidatorRejectionTest,
@@ -278,7 +278,7 @@ INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, FrequencyHzValidatorRejectionTest
 
 namespace {
     /**
-     * @brief Kind of directory entry a path of a RegularFile case names.
+     * @brief Kind of directory entry a path of a regularFile() case names.
      */
     enum class EntryKind : uint8_t {
         RegularFile,
@@ -372,7 +372,7 @@ TEST_P(RegularFileValidatorTest, AcceptsOnlyARegularFileOrAMissingPath) {
     const std::string path{entryPath(testCase.entryKind)};
     ASSERT_FALSE(path.empty());
 
-    const std::string diagnostic{runValidator(RegularFile, path)};
+    const std::string diagnostic{runValidator(regularFile(), path)};
 
     EXPECT_EQ(diagnostic.empty(), testCase.expectedAccepted) << diagnostic;
 }
@@ -426,7 +426,7 @@ TEST_P(DecimalDigitsValidatorTest, DropsLeadingZeros) {
     const auto& testCase{GetParam()};
     std::string text{testCase.input};
 
-    const std::string diagnostic{DecimalDigits(text)};
+    const std::string diagnostic{decimalDigits()(text)};
 
     EXPECT_EQ(diagnostic, "");
     EXPECT_EQ(text, testCase.expected);
@@ -483,7 +483,7 @@ class DecimalDigitsValidatorRejectionTest : public ::testing::TestWithParam<Inva
  */
 TEST_P(DecimalDigitsValidatorRejectionTest, ReturnsDiagnostic) {
     const auto& testCase{GetParam()};
-    EXPECT_NE(runValidator(DecimalDigits, std::string{testCase.input}), "");
+    EXPECT_NE(runValidator(decimalDigits(), std::string{testCase.input}), "");
 }
 
 INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, DecimalDigitsValidatorRejectionTest,
@@ -501,7 +501,7 @@ INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, DecimalDigitsValidatorRejectionTe
 TEST(DecimalDigitsOptionTest, RangeCheckReadsTheDecimalValue) {
     CLI::App app;
     uint32_t value{0};
-    app.add_option("--value", value)->transform(DecimalDigits)->check(CLI::Range(200U, 3000U));
+    app.add_option("--value", value)->transform(decimalDigits())->check(CLI::Range(200U, 3000U));
 
     app.parse("--value 0200", false);
 

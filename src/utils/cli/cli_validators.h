@@ -22,41 +22,50 @@
 
 namespace rpitx::cli::validators {
     /**
-     * @brief Validator that accepts only positive finite float values.
+     * @brief Builds the validator that accepts only positive finite float values.
      *
      * Rejects zero, negatives, NaN, +-infinity, and values that cannot be
      * represented as a positive finite float. Intended for options such as
      * --bandwidth, --sweep-time, and --wpm where the downstream algorithm
      * stores the parsed value as float.
+     *
+     * @return The validator, for check() of an option.
      */
-    extern const CLI::Validator PositiveFiniteFloat;
+    [[nodiscard]] CLI::Validator positiveFiniteFloat();
 
     /**
-     * @brief Validator that accepts only textual frequency values that
-     *        resolve to integer Hz.
+     * @brief Builds the validator that accepts only textual frequency values
+     *        that resolve to integer Hz.
      *
      * Backs --freq across all migrated transmitter binaries. Defers to
      * parseFrequencyHz so the accepted/rejected set stays in lock-step
      * with the post-parse conversion.
+     *
+     * @return The validator, for check() of an option.
      */
-    extern const CLI::Validator FrequencyHz;
+    [[nodiscard]] CLI::Validator frequencyHz();
 
     /**
-     * @brief Validator that refuses a path naming anything but a regular file: a pipe, a device or a directory.
+     * @brief Builds the validator that refuses a path naming anything but a regular file: a pipe, a device or a
+     *        directory.
      *
      * A read from a pipe or a device can wait for a producer that delivers nothing, and only a read of stdin
      * ends on a stop signal, so such an input is read through --stdin. A path that does not exist is left to the
      * code that opens it. Backs --audio, --image, --iq and --ts.
+     *
+     * @return The validator, for check() of an option.
      */
-    extern const CLI::Validator RegularFile;
+    [[nodiscard]] CLI::Validator regularFile();
 
     /**
-     * @brief Transform that admits an integer written in decimal digits only and drops its leading zeros.
+     * @brief Builds the transform that admits an integer written in decimal digits only and drops its leading zeros.
      *
      * CLI11 reads an integer with a leading 0 as an octal number and one with 0x, 0o or 0b as a hexadecimal,
      * octal or binary one, so "0200" would arrive as 128. Added with transform(), as it rewrites the value, it
      * runs before the checks of the option, CLI::Range included. Backs --offset, --sample-rate, --symbol-rate
      * and --tone-count.
+     *
+     * @return The transform, for transform() of an option.
      */
-    extern const CLI::Validator DecimalDigits;
+    [[nodiscard]] CLI::Validator decimalDigits();
 }  // namespace rpitx::cli::validators

@@ -66,13 +66,13 @@ namespace pichirp {
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
-            ->check(rpitx::cli::validators::FrequencyHz);
+            ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (peak deviation = bandwidth / 2)")
             ->required()
-            ->check(rpitx::cli::validators::PositiveFiniteFloat);
+            ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sweep-time", params.sweepTime, "Sweep time in seconds")
             ->required()
-            ->check(rpitx::cli::validators::PositiveFiniteFloat);
+            ->check(rpitx::cli::validators::positiveFiniteFloat());
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
