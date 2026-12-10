@@ -91,31 +91,31 @@ INSTANTIATE_TEST_SUITE_P(RingSizes, DrainTailTest, ::testing::ValuesIn(makeDrain
 
 namespace {
     /**
-     * @brief IQ sample whose zero magnitude switches the carrier off.
+     * @brief IQ sample that keeps the carrier on, unmodulated.
      */
-    constexpr std::complex<float> CARRIER_OFF_SAMPLE{0.0F, 0.0F};
+    constexpr std::complex<float> CARRIER_ON_SAMPLE{0.0F, 4.0F};
 }  // namespace
 
 /**
- * @brief The tail carries the idle sample of any sample type, here the carrier-off IQ sample.
+ * @brief The tail carries the idle sample of any sample type, here a carrier-on IQ sample.
  *
- * {0, 0} keeps the carrier off in both modes of iqdmasync.
+ * Not {0, 0}: a tail of default-constructed samples holds that value too.
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
     constexpr std::size_t expectedPushes{2};
     std::size_t pushes{0};
-    bool allCarrierOff{true};
+    bool allCarrierOn{true};
 
-    queueDrainTail(ringSize, CARRIER_OFF_SAMPLE, [&pushes, &allCarrierOff](std::vector<std::complex<float>>& tail) {
+    queueDrainTail(ringSize, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
         ++pushes;
-        allCarrierOff = allCarrierOff && std::ranges::all_of(tail, [](std::complex<float> sample) {
-                            return sample == CARRIER_OFF_SAMPLE;
-                        });
+        allCarrierOn = allCarrierOn && std::ranges::all_of(tail, [](std::complex<float> sample) {
+                           return sample == CARRIER_ON_SAMPLE;
+                       });
     });
 
     EXPECT_EQ(pushes, expectedPushes);
-    EXPECT_TRUE(allCarrierOff);
+    EXPECT_TRUE(allCarrierOn);
 }
 
 namespace {
