@@ -99,9 +99,7 @@ namespace {
 /**
  * @brief The tail carries the idle sample of any sample type, here the carrier-off IQ sample.
  *
- * iqdmasync switches the carrier off for a magnitude below 1/8 and on for anything above, so
- * the IQ drain must fill its tail with exactly {0, 0}; a tail sample of magnitude 1/8 or more
- * would key the carrier for the duration of the tail.
+ * {0, 0} keeps the carrier off in both modes of iqdmasync.
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
