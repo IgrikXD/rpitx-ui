@@ -62,12 +62,12 @@ namespace rpitx::dma {
      * librpitx allocates the sample table of an engine without initialising it and
      * fills a slot only when a sample is set into it, so an engine that runs ahead of
      * its input in the first lap of the ring plays what the memory held - typically
-     * the samples of an earlier transmission, for iqdmasync and amdmasync with the
-     * GPIO functions in them. A slot is registerbysample words of sampletab, as the
-     * Set*Sample() methods of librpitx write it.
+     * the samples of an earlier transmission, for iqdmasync with the GPIO functions
+     * in them. A slot is registerbysample words of sampletab, as the Set*Sample()
+     * methods of librpitx write it.
      *
-     * @tparam Engine iqdmasync, ngfmdmasync or amdmasync, or any type with their
-     *                sampletab, registerbysample and buffersize.
+     * @tparam Engine iqdmasync or ngfmdmasync, or any type with their sampletab,
+     *                registerbysample and buffersize.
      * @param dma     Engine before its start, slot 0 written.
      */
     template <typename Engine>
@@ -120,17 +120,6 @@ namespace rpitx::dma {
     void startTransmission(ngfmdmasync& dma, uint32_t sampleRate, float idleSample);
 
     /**
-     * @brief Prepare an AM transmission so that its first sample is the first one on the air.
-     *
-     * Slot 0, the ring, the start-up burst and the carrier are handled as for iqdmasync.
-     *
-     * @param dma        amdmasync engine before its first sample.
-     * @param sampleRate Sample rate the engine was constructed with, in Hz.
-     * @param idleSample Envelope of the lead (the unmodulated carrier level for AM).
-     */
-    void startTransmission(amdmasync& dma, uint32_t sampleRate, float idleSample);
-
-    /**
      * @brief Queue one DMA ring of idle samples, in two halves, through push.
      *
      * The librpitx Set*Samples() methods return as soon as their samples are in
@@ -178,16 +167,4 @@ namespace rpitx::dma {
      * @param inputEnded True when the input ended by itself, false on a stop request.
      */
     void stopTransmission(ngfmdmasync& dma, float idleSample, bool inputEnded);
-
-    /**
-     * @brief Stop the DMA engine of an AM transmission.
-     *
-     * When the input ended by itself, the samples still queued in the ring are
-     * transmitted first; on a stop request they are discarded so the stop is immediate.
-     *
-     * @param dma        amdmasync engine, started or not.
-     * @param idleSample Envelope of the drain tail (the unmodulated carrier level for AM).
-     * @param inputEnded True when the input ended by itself, false on a stop request.
-     */
-    void stopTransmission(amdmasync& dma, float idleSample, bool inputEnded);
 }  // namespace rpitx::dma

@@ -145,13 +145,12 @@ namespace {
     }
 
     /**
-     * @brief The slot layouts of the three engines - ngfmdmasync writes one word per sample, amdmasync two and
-     *        iqdmasync three - with ring sizes the transmitters are built with.
+     * @brief The slot layouts of the two engines - ngfmdmasync writes one word per sample and iqdmasync three -
+     *        with ring sizes the transmitters are built with.
      */
     std::vector<RingFillTestCase> makeRingFillTestCases() {
         return {
             RingFillTestCase{.name = "FmEngine", .buffersize = 8192, .registerbysample = 1},
-            RingFillTestCase{.name = "AmEngine", .buffersize = 8192, .registerbysample = 2},
             RingFillTestCase{.name = "IqEngine", .buffersize = 1024, .registerbysample = 3},
         };
     }
