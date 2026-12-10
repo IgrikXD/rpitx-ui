@@ -61,7 +61,7 @@ namespace {
     }
 
     /**
-     * @brief The ring sizes the transmitters are built with.
+     * @brief The ring sizes the transmitters are built with, also an odd one: a ring derived from the sample rate.
      */
     std::vector<DrainTailTestCase> makeDrainTailTestCases() {
         return {
@@ -70,34 +70,46 @@ namespace {
             DrainTailTestCase{.name = "Ring4096", .fifoSize = 4096},
             DrainTailTestCase{.name = "Ring8192", .fifoSize = 8192},
             DrainTailTestCase{.name = "Ring16384", .fifoSize = 16384},
+            DrainTailTestCase{.name = "Ring31251", .fifoSize = 31251},
         };
+    }
+
+    /**
+     * @brief Free slots an engine reports while it plays the first idle sample behind the half-ring tail.
+     */
+    [[nodiscard]] int firstIdleFree(uint32_t fifoSize) {
+        return static_cast<int>(fifoSize - (fifoSize / 2)) + 1;
     }
 }  // namespace
 
 class DrainTailTest : public ::testing::TestWithParam<DrainTailTestCase> {};
 
 /**
- * @brief The tail arrives as one push of half a ring, every sample equal to the idle one.
+ * @brief The tail arrives as one push of half a ring, every sample equal to the idle one, before the play position is
+ *        read; the reading of the first idle sample goes on, the next one ends the wait.
  *
  * Half a ring exceeds the quarter that starts the engine and fits the three quarters that Set*Samples() waits
- * for, so one push both starts an engine and puts the whole tail in the ring. The engine is inside the tail at the
- * first reading, so the play position is read once.
+ * for, so one push both starts an engine and puts the whole tail in the ring. Read before the push, the position
+ * would show the free slots behind the last input block and end the wait at once.
  */
 TEST_P(DrainTailTest, QueuesHalfARingOfIdleSamplesInOnePush) {
     const auto& testCase{GetParam()};
     const std::size_t halfRing{testCase.fifoSize / 2};
-    FakePlayingEngine engine{.buffersize = testCase.fifoSize, .freeSlotReadings = {static_cast<int>(halfRing) + 1}};
+    const int firstIdle{firstIdleFree(testCase.fifoSize)};
+    constexpr std::size_t expectedReadings{2};
+    FakePlayingEngine engine{.buffersize = testCase.fifoSize, .freeSlotReadings = {firstIdle, firstIdle + 1}};
     std::vector<std::size_t> pushedSizes;
     std::size_t idleSamples{0};
 
-    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [&pushedSizes, &idleSamples](std::vector<float>& tail) {
+    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [&engine, &pushedSizes, &idleSamples](std::vector<float>& tail) {
+        EXPECT_EQ(engine.readings, 0U);
         pushedSizes.push_back(tail.size());
         idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
     });
 
     EXPECT_EQ(pushedSizes, (std::vector<std::size_t>{halfRing}));
     EXPECT_EQ(idleSamples, halfRing);
-    EXPECT_EQ(engine.readings, 1U);
+    EXPECT_EQ(engine.readings, expectedReadings);
 }
 
 INSTANTIATE_TEST_SUITE_P(RingSizes, DrainTailTest, ::testing::ValuesIn(makeDrainTailTestCases()),
@@ -119,7 +131,8 @@ namespace {
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
-    FakePlayingEngine engine{.buffersize = ringSize, .freeSlotReadings = {static_cast<int>(ringSize / 2) + 1}};
+    constexpr std::size_t expectedPushes{1};
+    FakePlayingEngine engine{.buffersize = ringSize, .freeSlotReadings = {firstIdleFree(ringSize) + 1}};
     std::size_t pushes{0};
     bool allCarrierOn{true};
 
@@ -130,7 +143,7 @@ TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
                        });
     });
 
-    EXPECT_EQ(pushes, 1U);
+    EXPECT_EQ(pushes, expectedPushes);
     EXPECT_TRUE(allCarrierOn);
 }
 
@@ -151,17 +164,19 @@ namespace {
     }
 
     /**
-     * @brief Play positions in a ring of 4096 slots with a tail of 2048, as free slots: they grow from the quarter of
-     *        the ring left queued, 2048 is the last queued sample, 2049 - 4095 and 0 the tail, 1 - 1023 past it.
+     * @brief Ring the readings of the cases below are taken in: 4096 slots, a tail of 2048.
+     */
+    constexpr uint32_t WAIT_RING_SIZE{4096};
+
+    /**
+     * @brief Play positions as free slots: they grow from 1024, with a quarter of the ring of input and the tail
+     *        queued; 2048 while the last queued sample plays, 2049 while the first idle one plays.
      */
     std::vector<DrainWaitTestCase> makeDrainWaitTestCases() {
         return {
             DrainWaitTestCase{
-                .name = "EntersTheTail", .freeSlotReadings = {1024, 1500, 2048, 2049}, .expectedReadings = 4},
+                .name = "EntersTheTail", .freeSlotReadings = {1024, 1500, 2048, 2049, 2050}, .expectedReadings = 5},
             DrainWaitTestCase{.name = "InsideTheTailAtOnce", .freeSlotReadings = {3000}, .expectedReadings = 1},
-            DrainWaitTestCase{
-                .name = "AtTheLastSlotOfTheTail", .freeSlotReadings = {1024, 2000, 0}, .expectedReadings = 3},
-            DrainWaitTestCase{.name = "PastTheTail", .freeSlotReadings = {1024, 2000, 3}, .expectedReadings = 3},
         };
     }
 }  // namespace
@@ -169,14 +184,14 @@ namespace {
 class DrainWaitTest : public ::testing::TestWithParam<DrainWaitTestCase> {};
 
 /**
- * @brief The play position is read until the engine has played the last queued sample, and not once more.
+ * @brief The play position is read until it has passed the first idle sample, and not once more.
  *
- * A reading inside the tail ends the wait, and so does one below the first reading: the engine has run past the end
- * of the tail and is stopped at once.
+ * An engine whose position runs one sample ahead of the air reports 2049 while the last queued sample still plays,
+ * so the wait ends at 2050 only: the first idle sample plays there, or the second one.
  */
-TEST_P(DrainWaitTest, ReadsThePlayPositionUntilTheEngineHasLeftTheQueuedSamples) {
+TEST_P(DrainWaitTest, StopsWaitingOnceTheLastQueuedSampleIsPlayed) {
     const auto& testCase{GetParam()};
-    FakePlayingEngine engine{.buffersize = 4096, .freeSlotReadings = testCase.freeSlotReadings};
+    FakePlayingEngine engine{.buffersize = WAIT_RING_SIZE, .freeSlotReadings = testCase.freeSlotReadings};
 
     drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [](const std::vector<float>&) {});
 

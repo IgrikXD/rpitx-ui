@@ -134,8 +134,9 @@ namespace rpitx::dma {
      * the engine plays whatever the ring holds behind them. Half a ring of idle
      * samples goes behind the queued ones through push - more than the quarter
      * that starts an engine, less than the three quarters free when Set*Samples()
-     * writes - and the play position is read until the engine has entered them:
-     * the last queued sample has then been played, and the engine can be stopped.
+     * writes - and the play position is read until it has passed the first of
+     * them: the last queued sample has then been played, also by an engine whose
+     * position runs one sample ahead of the air, and the engine can be stopped.
      *
      * @tparam Engine    iqdmasync or ngfmdmasync, or any type with their buffersize and GetBufferAvailable().
      * @param dma        Engine, started or not.
@@ -146,11 +147,9 @@ namespace rpitx::dma {
     void drainQueuedSamples(Engine& dma, const Sample& idleSample, Push&& push) {
         std::vector<Sample> tail(dma.buffersize / 2, idleSample);
         push(tail);
-        // Free slots grow as the engine plays: above tailStart it plays the tail, below the first reading it passed it.
-        const int tailStart{static_cast<int>(dma.buffersize - tail.size())};
-        const int firstFree{dma.GetBufferAvailable()};
-        for (int freeSlots{firstFree}; freeSlots >= firstFree && freeSlots <= tailStart;
-             freeSlots = dma.GetBufferAvailable()) {
+        // Free slots the engine reports while it plays the first idle sample.
+        const int firstIdleFree{static_cast<int>(dma.buffersize - tail.size()) + 1};
+        while (dma.GetBufferAvailable() <= firstIdleFree) {
             std::this_thread::sleep_for(DRAIN_POLL_PERIOD);
         }
     }
