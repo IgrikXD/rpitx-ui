@@ -147,7 +147,7 @@ namespace rpitx::dma {
     void drainQueuedSamples(Engine& dma, const Sample& idleSample, Push&& push) {
         std::vector<Sample> tail(dma.buffersize / 2, idleSample);
         push(tail);
-        // Free slots the engine reports while it plays the first idle sample.
+        // Free slots while the play position is on the first idle sample.
         const int firstIdleFree{static_cast<int>(dma.buffersize - tail.size()) + 1};
         while (dma.GetBufferAvailable() <= firstIdleFree) {
             std::this_thread::sleep_for(DRAIN_POLL_PERIOD);

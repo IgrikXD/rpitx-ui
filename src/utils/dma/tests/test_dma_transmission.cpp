@@ -75,7 +75,7 @@ namespace {
     }
 
     /**
-     * @brief Free slots an engine reports while it plays the first idle sample behind the half-ring tail.
+     * @brief Free slots while the play position is on the first idle sample of the half-ring tail.
      */
     [[nodiscard]] int firstIdleFree(uint32_t fifoSize) {
         return static_cast<int>(fifoSize - (fifoSize / 2)) + 1;
