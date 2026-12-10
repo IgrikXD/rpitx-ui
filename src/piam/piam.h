@@ -32,7 +32,7 @@ namespace piam {
      * @brief Internal AM processing rate in Hz (also the DMA rate).
      *
      * 48 kHz is the rate the AM processor's HPF / LPF / AGC are designed
-     * around and the rate at which the DMA engine consumes envelope samples.
+     * around and the sample rate of the DMA engine.
      * Source rate matching is handled by the audio rate converter stage.
      */
     inline constexpr int TARGET_SAMPLE_RATE{48'000};
@@ -50,8 +50,8 @@ namespace piam {
     /**
      * @brief Number of amplitude levels of the carrier: the drive strengths of the GPIO pads.
      *
-     * The envelope 0 .. 1 is sent as the amplitude 0 .. AMPLITUDE_LEVELS of an iqdmasync MODE_FREQ_A sample, which
-     * librpitx rounds onto carrier off and the eight drive strengths.
+     * The envelope in [0, 1] is sent as the amplitude in [0, AMPLITUDE_LEVELS] of an iqdmasync MODE_FREQ_A sample,
+     * which librpitx rounds to carrier off or one of the eight drive strengths.
      */
     inline constexpr float AMPLITUDE_LEVELS{8.0F};
 

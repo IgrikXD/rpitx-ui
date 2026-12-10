@@ -156,21 +156,20 @@ namespace piam {
             rpitx::realtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
-            // Frequency and amplitude samples: no frequency offset, the envelope sets the pad drive.
             iqdmasync dma{params.transmissionFrequency,
                           static_cast<uint32_t>(TARGET_SAMPLE_RATE),
                           DMA_CHANNEL,
                           DMA_FIFO_SIZE,
                           MODE_FREQ_A};
-            // The unmodulated carrier: the envelope of digital silence.
+            // Idle sample: the unmodulated carrier.
             constexpr std::complex<float> CARRIER_SAMPLE{0.0F, AmProcessor::CARRIER_ENVELOPE * AMPLITUDE_LEVELS};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
                 dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_SAMPLE, DEFAULT_HARMONIC);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
-            // EOF handling, and source -> 48 kHz rate conversion; the AM envelope of
-            // every block goes to the engine as frequency and amplitude samples.
+            // EOF handling, and source -> 48 kHz rate conversion. The AM envelope of
+            // each mono sample is handed to DMA as one frequency / amplitude sample.
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
             std::vector<std::complex<float>> samples(outputBuf.size());
 

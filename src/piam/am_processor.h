@@ -17,8 +17,8 @@
 /**
  * @brief Streaming DSB-FC AM envelope processor producing a normalized envelope stream.
  *
- * Processes normalized float audio into an amplitude envelope suitable for
- * the pad-drive amplitude of the librpitx DMA engine. The output is the
+ * Processes normalized float audio into an amplitude envelope for the GPIO
+ * pad drive that the librpitx DMA engine sets. The output is the
  * canonical AM envelope s = 0.5 * (1 + m * a(t)) with modulation depth m fixed
  * at MODULATION_DEPTH; the DC-shifted form keeps the signal in [0, 1] so the
  * pad-drive quantizer receives only non-negative amplitudes.
