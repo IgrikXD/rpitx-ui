@@ -29,9 +29,9 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <algorithm>
 #include <atomic>
 #include <complex>
+#include <cstddef>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -162,10 +162,11 @@ namespace piam {
                           DMA_CHANNEL,
                           DMA_FIFO_SIZE,
                           MODE_FREQ_A};
-            const std::complex<float> carrierSample{0.0F, AmProcessor::CARRIER_ENVELOPE * FULL_SCALE_AMPLITUDE};
+            // The unmodulated carrier: the envelope of digital silence.
+            constexpr std::complex<float> CARRIER_SAMPLE{0.0F, AmProcessor::CARRIER_ENVELOPE * AMPLITUDE_LEVELS};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
-                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), carrierSample, DEFAULT_HARMONIC);
+                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_SAMPLE, DEFAULT_HARMONIC);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion; the AM envelope of
@@ -185,15 +186,15 @@ namespace piam {
                     return 1;
                 }
 
-                std::ranges::transform(outputBuf, samples.begin(), [&am](float sample) {
-                    return std::complex<float>{0.0F, am.process(sample) * FULL_SCALE_AMPLITUDE};
-                });
+                for (std::size_t i{0}; i < samples.size(); ++i) {
+                    samples[i] = std::complex<float>{0.0F, am.process(outputBuf[i]) * AMPLITUDE_LEVELS};
+                }
                 dma.SetIQSamples(samples.data(), samples.size(), DEFAULT_HARMONIC);
             }
 
             // The queued blocks are transmitted when the audio ended by itself, discarded on a stop request.
             const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
-            rpitx::dma::stopTransmission(dma, carrierSample, DEFAULT_HARMONIC, inputEnded);
+            rpitx::dma::stopTransmission(dma, CARRIER_SAMPLE, DEFAULT_HARMONIC, inputEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] piam: " << e.what() << std::endl;
             return 1;

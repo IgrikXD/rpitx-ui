@@ -48,12 +48,12 @@ namespace piam {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief Amplitude of an iqdmasync MODE_FREQ_A sample at the strongest pad drive.
+     * @brief Number of amplitude levels of the carrier: the drive strengths of the GPIO pads.
      *
-     * The envelope 0 .. 1 is sent as the amplitude 0 .. 8, which librpitx rounds onto carrier off and the
-     * eight pad drive strengths.
+     * The envelope 0 .. 1 is sent as the amplitude 0 .. AMPLITUDE_LEVELS of an iqdmasync MODE_FREQ_A sample, which
+     * librpitx rounds onto carrier off and the eight drive strengths.
      */
-    inline constexpr float FULL_SCALE_AMPLITUDE{8.0F};
+    inline constexpr float AMPLITUDE_LEVELS{8.0F};
 
     /**
      * @brief Minimum accepted input sample rate in Hz.
