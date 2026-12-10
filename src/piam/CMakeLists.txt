@@ -5,7 +5,7 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# AM audio via librpitx amdmasync
+# AM audio via librpitx iqdmasync
 # ----------------------------------------------------------
 set(MODULE_NAME piam)
 
