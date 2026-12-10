@@ -32,8 +32,7 @@ namespace piam {
      * @brief Internal AM processing rate in Hz (also the DMA rate).
      *
      * 48 kHz is the rate the AM processor's HPF / LPF / AGC are designed
-     * around and the sample rate of the DMA engine.
-     * Source rate matching is handled by the audio rate converter stage.
+     * around. Source rate matching is handled by the audio rate converter stage.
      */
     inline constexpr int TARGET_SAMPLE_RATE{48'000};
 
