@@ -23,14 +23,29 @@
 #include "dma_transmission.h"
 
 namespace {
+    using rpitx::dma::drainQueuedSamples;
     using rpitx::dma::fillRingWithSlotZero;
     using rpitx::dma::leadSamples;
-    using rpitx::dma::queueDrainTail;
 
     /**
      * @brief Frequency deviation that keeps an FM carrier unmodulated.
      */
     constexpr float IDLE_DEVIATION_HZ{0.0F};
+
+    /**
+     * @brief Ring of a DMA engine whose play position GetBufferAvailable() reports from a list of readings.
+     *
+     * A reading is the number of free slots as librpitx counts them; a reading past the end of the list throws.
+     */
+    struct FakePlayingEngine {
+        uint32_t buffersize{};
+        std::vector<int> freeSlotReadings;
+        std::size_t readings{0};
+
+        [[nodiscard]] int GetBufferAvailable() {
+            return freeSlotReadings.at(readings++);
+        }
+    };
 
     struct DrainTailTestCase {
         std::string_view name;
@@ -62,26 +77,27 @@ namespace {
 class DrainTailTest : public ::testing::TestWithParam<DrainTailTestCase> {};
 
 /**
- * @brief The tail arrives as two pushes of half a ring each, every sample equal to the idle one.
+ * @brief The tail arrives as one push of half a ring, every sample equal to the idle one.
  *
- * Two pushes of fifoSize / 2 samples are the contract the drain relies on: the first half
- * exceeds the quarter ring that starts the engine without wrapping onto a short input, and
- * the two halves together cover one full ring, so every earlier sample has been played
- * when the second push returns.
+ * Half a ring exceeds the quarter that starts the engine and fits the three quarters that Set*Samples() waits
+ * for, so one push both starts an engine and puts the whole tail in the ring. The engine is inside the tail at the
+ * first reading, so the play position is read once.
  */
-TEST_P(DrainTailTest, QueuesOneRingOfIdleSamplesInTwoHalves) {
+TEST_P(DrainTailTest, QueuesHalfARingOfIdleSamplesInOnePush) {
     const auto& testCase{GetParam()};
+    const std::size_t halfRing{testCase.fifoSize / 2};
+    FakePlayingEngine engine{.buffersize = testCase.fifoSize, .freeSlotReadings = {static_cast<int>(halfRing) + 1}};
     std::vector<std::size_t> pushedSizes;
     std::size_t idleSamples{0};
 
-    queueDrainTail(testCase.fifoSize, IDLE_DEVIATION_HZ, [&pushedSizes, &idleSamples](std::vector<float>& tail) {
+    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [&pushedSizes, &idleSamples](std::vector<float>& tail) {
         pushedSizes.push_back(tail.size());
         idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
     });
 
-    const std::size_t halfRing{testCase.fifoSize / 2};
-    EXPECT_EQ(pushedSizes, (std::vector<std::size_t>{halfRing, halfRing}));
-    EXPECT_EQ(idleSamples, 2 * halfRing);
+    EXPECT_EQ(pushedSizes, (std::vector<std::size_t>{halfRing}));
+    EXPECT_EQ(idleSamples, halfRing);
+    EXPECT_EQ(engine.readings, 1U);
 }
 
 INSTANTIATE_TEST_SUITE_P(RingSizes, DrainTailTest, ::testing::ValuesIn(makeDrainTailTestCases()),
@@ -103,20 +119,74 @@ namespace {
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
-    constexpr std::size_t expectedPushes{2};
+    FakePlayingEngine engine{.buffersize = ringSize, .freeSlotReadings = {static_cast<int>(ringSize / 2) + 1}};
     std::size_t pushes{0};
     bool allCarrierOn{true};
 
-    queueDrainTail(ringSize, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
+    drainQueuedSamples(engine, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
         ++pushes;
         allCarrierOn = allCarrierOn && std::ranges::all_of(tail, [](std::complex<float> sample) {
                            return sample == CARRIER_ON_SAMPLE;
                        });
     });
 
-    EXPECT_EQ(pushes, expectedPushes);
+    EXPECT_EQ(pushes, 1U);
     EXPECT_TRUE(allCarrierOn);
 }
+
+namespace {
+    struct DrainWaitTestCase {
+        std::string_view name;
+        std::vector<int> freeSlotReadings;
+        std::size_t expectedReadings{};
+    };
+
+    /**
+     * @brief Render a DrainWaitTestCase as its name, readings and expected number of readings for gtest listings
+     *        and failure messages.
+     */
+    void PrintTo(const DrainWaitTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {freeSlotReadings=" << ::testing::PrintToString(testCase.freeSlotReadings)
+            << ", expectedReadings=" << testCase.expectedReadings << "}";
+    }
+
+    /**
+     * @brief Play positions in a ring of 4096 slots with a tail of 2048, as free slots: they grow from the quarter of
+     *        the ring left queued, 2048 is the last queued sample, 2049 - 4095 and 0 the tail, 1 - 1023 past it.
+     */
+    std::vector<DrainWaitTestCase> makeDrainWaitTestCases() {
+        return {
+            DrainWaitTestCase{
+                .name = "EntersTheTail", .freeSlotReadings = {1024, 1500, 2048, 2049}, .expectedReadings = 4},
+            DrainWaitTestCase{.name = "InsideTheTailAtOnce", .freeSlotReadings = {3000}, .expectedReadings = 1},
+            DrainWaitTestCase{
+                .name = "AtTheLastSlotOfTheTail", .freeSlotReadings = {1024, 2000, 0}, .expectedReadings = 3},
+            DrainWaitTestCase{.name = "PastTheTail", .freeSlotReadings = {1024, 2000, 3}, .expectedReadings = 3},
+        };
+    }
+}  // namespace
+
+class DrainWaitTest : public ::testing::TestWithParam<DrainWaitTestCase> {};
+
+/**
+ * @brief The play position is read until the engine has played the last queued sample, and not once more.
+ *
+ * A reading inside the tail ends the wait, and so does one below the first reading: the engine has run past the end
+ * of the tail and is stopped at once.
+ */
+TEST_P(DrainWaitTest, ReadsThePlayPositionUntilTheEngineHasLeftTheQueuedSamples) {
+    const auto& testCase{GetParam()};
+    FakePlayingEngine engine{.buffersize = 4096, .freeSlotReadings = testCase.freeSlotReadings};
+
+    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [](const std::vector<float>&) {});
+
+    EXPECT_EQ(engine.readings, testCase.expectedReadings);
+}
+
+INSTANTIATE_TEST_SUITE_P(PlayPositions, DrainWaitTest, ::testing::ValuesIn(makeDrainWaitTestCases()),
+                         [](const ::testing::TestParamInfo<DrainWaitTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
 
 namespace {
     /**

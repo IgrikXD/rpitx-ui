@@ -33,7 +33,7 @@ namespace rpitx::dma {
 
     void stopTransmission(iqdmasync& dma, std::complex<float> idleSample, int harmonic, bool inputEnded) {
         if (inputEnded) {
-            queueDrainTail(dma.buffersize, idleSample, [&dma, harmonic](std::vector<std::complex<float>>& tail) {
+            drainQueuedSamples(dma, idleSample, [&dma, harmonic](std::vector<std::complex<float>>& tail) {
                 dma.SetIQSamples(tail.data(), tail.size(), harmonic);
             });
         }
@@ -42,7 +42,7 @@ namespace rpitx::dma {
 
     void stopTransmission(ngfmdmasync& dma, float idleSample, bool inputEnded) {
         if (inputEnded) {
-            queueDrainTail(dma.buffersize, idleSample, [&dma](std::vector<float>& tail) {
+            drainQueuedSamples(dma, idleSample, [&dma](std::vector<float>& tail) {
                 dma.SetFrequencySamples(tail.data(), tail.size());
             });
         }
