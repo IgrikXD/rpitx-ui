@@ -59,6 +59,29 @@ namespace piam {
         std::atomic<int> running{1};
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
+
+        /**
+         * @brief librpitx amdmasync that changes the function of the carrier GPIO only.
+         *
+         * amdmasync writes the function register of GPIO 0 - 9 with every sample: the field of the carrier
+         * GPIO from the sample, the other fields from a word that its constructor reads from the pad control
+         * register instead of the function register. Here the word is read from the function register; the
+         * destructor of amdmasync writes it into the pad control register without the password that register
+         * requires, so that write changes nothing.
+         */
+        class FunctionKeepingAmDmaSync : public amdmasync {
+        public:
+            /**
+             * @param frequency  Carrier frequency in Hz.
+             * @param sampleRate Sample rate in Hz.
+             * @param channel    Requested DMA channel.
+             * @param fifoSize   Number of samples in the DMA ring.
+             */
+            FunctionKeepingAmDmaSync(uint64_t frequency, uint32_t sampleRate, int channel, uint32_t fifoSize)
+                : amdmasync{frequency, sampleRate, channel, fifoSize} {
+                Originfsel = clkgpio::gengpio.gpioreg[GPFSEL0];
+            }
+        };
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -154,7 +177,7 @@ namespace piam {
             rpitx::realtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
-            amdmasync dma{
+            FunctionKeepingAmDmaSync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
