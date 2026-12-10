@@ -160,10 +160,10 @@ namespace rpitx::clock {
     /**
      * @brief Refuse a carrier the DMA engines of librpitx would program although the board cannot run it.
      *
-     * The constructors of iqdmasync, ngfmdmasync and amdmasync program the carrier PLL for
-     * the band of the sample rate, and ookburst for the carrier alone, through
-     * clkgpio::SetCenterFrequency, which ignores a failed divider choice; this check runs
-     * the same choice on a clock of its own before the engine is constructed.
+     * The constructors of iqdmasync and ngfmdmasync program the carrier PLL for the band of
+     * the sample rate, and ookburst for the carrier alone, through clkgpio::SetCenterFrequency,
+     * which ignores a failed divider choice; this check runs the same choice on a clock of its
+     * own before the engine is constructed.
      *
      * @param frequency  Carrier frequency in Hz.
      * @param sampleRate Sample rate the engine is constructed with, in Hz (0 for ookburst).

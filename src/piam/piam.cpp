@@ -4,7 +4,7 @@
  *
  * Reads audio from a file (any format libsndfile supports) or from stdin,
  * downmixes to mono, resamples to 48 kHz if needed, forms the canonical
- * DSB-FC AM envelope, and drives librpitx::amdmasync directly at the
+ * DSB-FC AM envelope, and drives librpitx::iqdmasync directly at the
  * requested carrier frequency. Transmission runs until the audio ends (or
  * forever when --loop is set), or until a stop signal (the rpitx-ui
  * launcher stops the process centrally via killall when the user dismisses
@@ -30,6 +30,8 @@
 
 #include <CLI/CLI.hpp>
 #include <atomic>
+#include <complex>
+#include <cstddef>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -67,7 +69,7 @@ namespace piam {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], AmParameters& params) {
-        CLI::App app{"AM transmitter (audio file -> librpitx amdmasync)"};
+        CLI::App app{"AM transmitter (audio file -> librpitx iqdmasync)"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -134,7 +136,7 @@ namespace piam {
         // AudioPipeline (libsoxr handle creation), AmProcessor (AGC
         // configuration check) and checkCarrierPll all surface fatal failures
         // as exceptions. A stray throw escaping main would terminate via
-        // std::terminate without the destructor of amdmasync stopping the DMA
+        // std::terminate without the destructor of iqdmasync stopping the DMA
         // engine and the clock generator.
         try {
             rpitx::audio::AudioPipeline audio{*source,
@@ -154,16 +156,22 @@ namespace piam {
             rpitx::realtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
-            amdmasync dma{
-                params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
+            iqdmasync dma{params.transmissionFrequency,
+                          static_cast<uint32_t>(TARGET_SAMPLE_RATE),
+                          DMA_CHANNEL,
+                          DMA_FIFO_SIZE,
+                          MODE_FREQ_A};
+            // Idle sample: the unmodulated carrier.
+            constexpr std::complex<float> CARRIER_SAMPLE{0.0F, AmProcessor::CARRIER_ENVELOPE * AMPLITUDE_LEVELS};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
-                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), AmProcessor::CARRIER_ENVELOPE);
+                dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_SAMPLE, DEFAULT_HARMONIC);
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
-            // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
-            // for the AM envelope in place before handing the block to DMA.
+            // EOF handling, and source -> 48 kHz rate conversion. The AM envelope of
+            // each mono sample is handed to DMA as one frequency / amplitude sample.
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
+            std::vector<std::complex<float>> samples(outputBuf.size());
 
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(outputBuf)};
@@ -177,15 +185,15 @@ namespace piam {
                     return 1;
                 }
 
-                for (float& sample: outputBuf) {
-                    sample = am.process(sample);
+                for (std::size_t i{0}; i < samples.size(); ++i) {
+                    samples[i] = std::complex<float>{0.0F, am.process(outputBuf[i]) * AMPLITUDE_LEVELS};
                 }
-                dma.SetAmSamples(outputBuf.data(), outputBuf.size());
+                dma.SetIQSamples(samples.data(), samples.size(), DEFAULT_HARMONIC);
             }
 
             // The queued blocks are transmitted when the audio ended by itself, discarded on a stop request.
             const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
-            rpitx::dma::stopTransmission(dma, AmProcessor::CARRIER_ENVELOPE, inputEnded);
+            rpitx::dma::stopTransmission(dma, CARRIER_SAMPLE, DEFAULT_HARMONIC, inputEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] piam: " << e.what() << std::endl;
             return 1;

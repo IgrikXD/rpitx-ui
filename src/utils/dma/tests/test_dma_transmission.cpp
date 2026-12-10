@@ -91,33 +91,31 @@ INSTANTIATE_TEST_SUITE_P(RingSizes, DrainTailTest, ::testing::ValuesIn(makeDrain
 
 namespace {
     /**
-     * @brief IQ sample whose zero magnitude switches the carrier off.
+     * @brief IQ sample that keeps the carrier on, unmodulated.
      */
-    constexpr std::complex<float> CARRIER_OFF_SAMPLE{0.0F, 0.0F};
+    constexpr std::complex<float> CARRIER_ON_SAMPLE{0.0F, 4.0F};
 }  // namespace
 
 /**
- * @brief The tail carries the idle sample of any sample type, here the carrier-off IQ sample.
+ * @brief The tail carries the idle sample of any sample type, here a carrier-on IQ sample.
  *
- * iqdmasync switches the carrier off for a magnitude below 1/8 and on for anything above, so
- * the IQ drain must fill its tail with exactly {0, 0}; a tail sample of magnitude 1/8 or more
- * would key the carrier for the duration of the tail.
+ * Not {0, 0}: a tail of default-constructed samples holds that value too.
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
     constexpr std::size_t expectedPushes{2};
     std::size_t pushes{0};
-    bool allCarrierOff{true};
+    bool allCarrierOn{true};
 
-    queueDrainTail(ringSize, CARRIER_OFF_SAMPLE, [&pushes, &allCarrierOff](std::vector<std::complex<float>>& tail) {
+    queueDrainTail(ringSize, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
         ++pushes;
-        allCarrierOff = allCarrierOff && std::ranges::all_of(tail, [](std::complex<float> sample) {
-                            return sample == CARRIER_OFF_SAMPLE;
-                        });
+        allCarrierOn = allCarrierOn && std::ranges::all_of(tail, [](std::complex<float> sample) {
+                           return sample == CARRIER_ON_SAMPLE;
+                       });
     });
 
     EXPECT_EQ(pushes, expectedPushes);
-    EXPECT_TRUE(allCarrierOff);
+    EXPECT_TRUE(allCarrierOn);
 }
 
 namespace {
@@ -145,13 +143,12 @@ namespace {
     }
 
     /**
-     * @brief The slot layouts of the three engines - ngfmdmasync writes one word per sample, amdmasync two and
-     *        iqdmasync three - with ring sizes the transmitters are built with.
+     * @brief The slot layouts of the two engines - ngfmdmasync writes one word per sample and iqdmasync three -
+     *        with ring sizes the transmitters are built with.
      */
     std::vector<RingFillTestCase> makeRingFillTestCases() {
         return {
             RingFillTestCase{.name = "FmEngine", .buffersize = 8192, .registerbysample = 1},
-            RingFillTestCase{.name = "AmEngine", .buffersize = 8192, .registerbysample = 2},
             RingFillTestCase{.name = "IqEngine", .buffersize = 1024, .registerbysample = 3},
         };
     }

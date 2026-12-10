@@ -32,8 +32,7 @@ namespace piam {
      * @brief Internal AM processing rate in Hz (also the DMA rate).
      *
      * 48 kHz is the rate the AM processor's HPF / LPF / AGC are designed
-     * around and the rate at which amdmasync consumes envelope samples.
-     * Source rate matching is handled by the audio rate converter stage.
+     * around. Source rate matching is handled by the audio rate converter stage.
      */
     inline constexpr int TARGET_SAMPLE_RATE{48'000};
 
@@ -41,6 +40,19 @@ namespace piam {
      * @brief Target output frames per processing block (~21 ms at 48 kHz).
      */
     inline constexpr std::size_t TARGET_OUTPUT_FRAMES{1024};
+
+    /**
+     * @brief Default harmonic passed to iqdmasync.
+     */
+    inline constexpr int DEFAULT_HARMONIC{1};
+
+    /**
+     * @brief Number of amplitude levels of the carrier: the drive strengths of the GPIO pads.
+     *
+     * The envelope in [0, 1] is sent as the amplitude in [0, AMPLITUDE_LEVELS] of an iqdmasync MODE_FREQ_A sample,
+     * which librpitx rounds to carrier off or one of the eight drive strengths.
+     */
+    inline constexpr float AMPLITUDE_LEVELS{8.0F};
 
     /**
      * @brief Minimum accepted input sample rate in Hz.
