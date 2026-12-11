@@ -80,22 +80,6 @@ namespace pift8 {
         constexpr int PERIODS_PER_MINUTE{static_cast<int>(std::chrono::minutes{1} / PERIOD)};
 
         /**
-         * @brief Start of the first transmission of slot at earliest or later: START_DELAY into one of its periods.
-         */
-        [[nodiscard]] std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
-                                                                      std::chrono::system_clock::time_point earliest) {
-            // Periods of the system clock, which counts UTC from 00:00:00 of 1 January 1970.
-            const auto sinceStart{earliest.time_since_epoch() - START_DELAY};
-            auto period{sinceStart / PERIOD};
-            if (period * PERIOD < sinceStart) {
-                ++period;
-            }
-            period += (slot.phase - (period % slot.interval) + slot.interval) % slot.interval;
-            return std::chrono::system_clock::time_point{
-                std::chrono::duration_cast<std::chrono::system_clock::duration>(period * PERIOD + START_DELAY)};
-        }
-
-        /**
          * @brief How queueing carrier-off samples up to the start of a transmission ended.
          */
         enum class Wait : uint8_t {
@@ -190,6 +174,19 @@ namespace pift8 {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+    }
+
+    std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
+                                                    std::chrono::system_clock::time_point earliest) {
+        // Periods of the system clock, which counts UTC from 00:00:00 of 1 January 1970.
+        const auto sinceStart{earliest.time_since_epoch() - START_DELAY};
+        auto period{sinceStart / PERIOD};
+        if (period * PERIOD < sinceStart) {
+            ++period;
+        }
+        period += (slot.phase - (period % slot.interval) + slot.interval) % slot.interval;
+        return std::chrono::system_clock::time_point{
+            std::chrono::duration_cast<std::chrono::system_clock::duration>(period * PERIOD + START_DELAY)};
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], Ft8Parameters& params) {
@@ -354,12 +351,3 @@ namespace pift8 {
         return 0;
     }
 }  // namespace pift8
-
-int main(int argc, char* argv[]) {
-    try {
-        return pift8::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pift8: " << e.what() << std::endl;
-        return 1;
-    }
-}
