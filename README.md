@@ -46,7 +46,7 @@ Install the **rpitx-ui** package:
 ./install.sh
 ```
 
-To run the tests for the [shared utility libraries](#changes-to-core-functionality) during installation, use the `--enable-testing` flag. A failing test aborts the installation before any binaries are installed system-wide or the Raspberry Pi boot configuration is modified:
+To run the tests for the [shared utility libraries](#changes-to-core-functionality) and the transmitter modules during installation, use the `--enable-testing` flag. A failing test aborts the installation before any binaries are installed system-wide or the Raspberry Pi boot configuration is modified:
 ```sh
 ./install.sh --enable-testing
 ```
