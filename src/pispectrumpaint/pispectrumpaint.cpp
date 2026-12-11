@@ -308,12 +308,3 @@ namespace pispectrumpaint {
         return 0;
     }
 }  // namespace pispectrumpaint
-
-int main(int argc, char* argv[]) {
-    try {
-        return pispectrumpaint::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pispectrumpaint: " << e.what() << std::endl;
-        return 1;
-    }
-}
