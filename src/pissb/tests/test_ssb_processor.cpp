@@ -1,0 +1,245 @@
+/**
+ * @file test_ssb_processor.cpp
+ * @brief Unit tests for the single-sideband modulation processor.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 11.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <cstddef>
+#include <numbers>
+#include <ostream>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "iq_sample.h"
+#include "ssb_processor.h"
+
+namespace {
+    using rpitx::dsp::IqSample;
+
+    /**
+     * @brief Sample rate of the audio and of the IQ samples in Hz.
+     */
+    constexpr double SAMPLE_RATE{48'000.0};
+
+    /**
+     * @brief Samples of a tenth of a second: 100 periods of a 1 kHz tone, 10 of a 100 Hz tone.
+     */
+    constexpr std::size_t MEASURED_SAMPLES{4'800};
+
+    /**
+     * @brief Samples after which the filters and the gain control have settled: a second.
+     */
+    constexpr std::size_t SETTLED_SAMPLES{48'000};
+
+    /**
+     * @brief Samples of a tone that starts at phase 0.
+     */
+    std::vector<float> toneSamples(double amplitude, double frequency, std::size_t count) {
+        std::vector<float> samples(count);
+        for (std::size_t n{0}; n < count; ++n) {
+            samples[n] = static_cast<float>(
+                amplitude * std::sin(2.0 * std::numbers::pi * frequency * static_cast<double>(n) / SAMPLE_RATE));
+        }
+        return samples;
+    }
+
+    /**
+     * @brief IQ sample of every sample of audio, processed in order, as I + jQ.
+     */
+    std::vector<std::complex<float>> signalOf(SsbProcessor& processor, const std::vector<float>& audio) {
+        std::vector<std::complex<float>> signal(audio.size());
+        std::ranges::transform(audio, signal.begin(), [&processor](float sample) {
+            const IqSample iq{processor.process(sample)};
+            return std::complex<float>{iq.i, iq.q};
+        });
+        return signal;
+    }
+
+    /**
+     * @brief IQ samples of the last tenth of a second of a tone of 1.1 seconds, the processor settled.
+     */
+    std::vector<std::complex<float>> settledSignalOf(SsbProcessor& processor, double amplitude, double frequency) {
+        const std::vector<std::complex<float>> signal{
+            signalOf(processor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES))};
+        const std::span<const std::complex<float>> end{std::span{signal}.last(MEASURED_SAMPLES)};
+        return {end.begin(), end.end()};
+    }
+
+    /**
+     * @brief Amplitude of the component of signal that turns at frequency: above the carrier for a positive
+     *        frequency, below it for a negative one. The frequency has to fit the signal in whole periods.
+     */
+    double componentOf(const std::vector<std::complex<float>>& signal, double frequency) {
+        std::complex<double> sum{0.0, 0.0};
+        for (std::size_t n{0}; n < signal.size(); ++n) {
+            const double phase{2.0 * std::numbers::pi * frequency * static_cast<double>(n) / SAMPLE_RATE};
+            sum += std::complex<double>{signal[n]} * std::polar(1.0, -phase);
+        }
+        return std::abs(sum) / static_cast<double>(signal.size());
+    }
+
+    struct SidebandTestCase {
+        std::string_view name;
+        SsbMode mode{};
+        double sidebandFrequency{};  ///< Where a 1 kHz tone is sent, relative to the carrier, in Hz.
+    };
+
+    /**
+     * @brief Render a SidebandTestCase as its name and the frequency of the tone for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const SidebandTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {sidebandFrequency=" << testCase.sidebandFrequency << "}";
+    }
+
+    /**
+     * @brief The two sidebands: a 1 kHz tone is sent 1 kHz above the carrier in the upper and 1 kHz below it in
+     *        the lower sideband.
+     */
+    std::vector<SidebandTestCase> makeSidebandTestCases() {
+        return {
+            SidebandTestCase{.name = "UpperSideband", .mode = SsbMode::USB, .sidebandFrequency = 1'000.0},
+            SidebandTestCase{.name = "LowerSideband", .mode = SsbMode::LSB, .sidebandFrequency = -1'000.0},
+        };
+    }
+}  // namespace
+
+/**
+ * @brief Silence keeps the carrier off: no IQ signal at all.
+ */
+TEST(SsbProcessorTest, SendsNothingForSilence) {
+    SsbProcessor processor{SsbMode::USB};
+    const std::vector<float> silence(MEASURED_SAMPLES, 0.0F);
+    const std::vector<std::complex<float>> noSignal(MEASURED_SAMPLES);
+
+    const std::vector<std::complex<float>> signal{signalOf(processor, silence)};
+
+    EXPECT_EQ(signal, noSignal);
+}
+
+class SsbProcessorSidebandTest : public ::testing::TestWithParam<SidebandTestCase> {};
+
+/**
+ * @brief A tone is sent in the sideband of the mode at the target level of the gain control, 0.8.
+ */
+TEST_P(SsbProcessorSidebandTest, SendsAToneInTheSidebandOfTheModeAtTheTargetLevel) {
+    const auto& testCase{GetParam()};
+    SsbProcessor processor{testCase.mode};
+
+    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.5, 1'000.0)};
+
+    EXPECT_NEAR(componentOf(signal, testCase.sidebandFrequency), 0.8, 0.005);
+}
+
+/**
+ * @brief The other sideband of a tone is suppressed by 60 dB at least.
+ *
+ * The Blackman window keeps the 255-tap Hilbert filter within 0.02 % of unity gain from 565 Hz on, which leaves
+ * the other sideband of a 1 kHz tone 80 dB below the wanted one.
+ */
+TEST_P(SsbProcessorSidebandTest, SuppressesTheOtherSideband) {
+    const auto& testCase{GetParam()};
+    SsbProcessor processor{testCase.mode};
+
+    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.5, 1'000.0)};
+
+    const double suppressionDb{20.0 * std::log10(componentOf(signal, testCase.sidebandFrequency) /
+                                                 componentOf(signal, -testCase.sidebandFrequency))};
+    EXPECT_GE(suppressionDb, 60.0);
+}
+
+INSTANTIATE_TEST_SUITE_P(Sidebands, SsbProcessorSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),
+                         [](const ::testing::TestParamInfo<SidebandTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief The lower sideband is the mirror image of the upper one: the same I with the opposite Q for the same
+ *        audio.
+ */
+TEST(SsbProcessorTest, MirrorsTheUpperSidebandForTheLowerOne) {
+    SsbProcessor upperProcessor{SsbMode::USB};
+    SsbProcessor lowerProcessor{SsbMode::LSB};
+    const std::vector<float> audio{toneSamples(0.5, 1'000.0, MEASURED_SAMPLES)};
+
+    const std::vector<std::complex<float>> upperSignal{signalOf(upperProcessor, audio)};
+    const std::vector<std::complex<float>> lowerSignal{signalOf(lowerProcessor, audio)};
+
+    std::vector<std::complex<float>> mirroredUpperSignal(upperSignal.size());
+    std::ranges::transform(
+        upperSignal, mirroredUpperSignal.begin(), [](std::complex<float> sample) { return std::conj(sample); });
+    EXPECT_EQ(lowerSignal, mirroredUpperSignal);
+}
+
+namespace {
+    struct VoiceBandTestCase {
+        std::string_view name;
+        double frequency{};
+        double expectedLevel{};
+    };
+
+    /**
+     * @brief Render a VoiceBandTestCase as its name, the frequency of the tone and the expected level for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const VoiceBandTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {frequency=" << testCase.frequency << ", expectedLevel=" << testCase.expectedLevel
+            << "}";
+    }
+
+    /**
+     * @brief Tones below, inside and above the 300 - 3000 Hz voice band, with the level of their I samples.
+     *
+     * A tone of 0.05 gets the largest gain of 10, so its level is 0.5 times the gain of the band-pass filter: a
+     * second-order Butterworth high-pass section at 300 Hz and a low-pass section at 3 kHz, designed by the
+     * bilinear transform at 48 kHz. With t(f) = tan(pi f / 48000) their gains are
+     * 1 / sqrt(1 + (t(300) / t(f))^4) and 1 / sqrt(1 + (t(f) / t(3000))^4): 0.1104 and 1.0000 at 100 Hz,
+     * 0.9960 and 0.9942 at 1 kHz, 1.0000 and 0.2247 at 6 kHz.
+     */
+    std::vector<VoiceBandTestCase> makeVoiceBandTestCases() {
+        return {
+            VoiceBandTestCase{.name = "BelowTheVoiceBand", .frequency = 100.0, .expectedLevel = 0.0552},
+            VoiceBandTestCase{.name = "InsideTheVoiceBand", .frequency = 1'000.0, .expectedLevel = 0.4951},
+            VoiceBandTestCase{.name = "AboveTheVoiceBand", .frequency = 6'000.0, .expectedLevel = 0.1124},
+        };
+    }
+}  // namespace
+
+class SsbProcessorVoiceBandTest : public ::testing::TestWithParam<VoiceBandTestCase> {};
+
+/**
+ * @brief A tone inside the voice band passes the band-pass filter, one outside it is attenuated as the two
+ *        Butterworth sections of the filter attenuate it.
+ *
+ * The I samples are the filtered audio with the gain applied, so their two sidebands add up to the level of
+ * the tone.
+ */
+TEST_P(SsbProcessorVoiceBandTest, LimitsTheAudioToTheVoiceBand) {
+    const auto& testCase{GetParam()};
+    SsbProcessor processor{SsbMode::USB};
+
+    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.05, testCase.frequency)};
+
+    std::vector<std::complex<float>> inPhaseSignal(signal.size());
+    std::ranges::transform(signal, inPhaseSignal.begin(), [](std::complex<float> sample) {
+        return std::complex<float>{sample.real(), 0.0F};
+    });
+    EXPECT_NEAR(2.0 * componentOf(inPhaseSignal, testCase.frequency), testCase.expectedLevel, 0.001);
+}
+
+INSTANTIATE_TEST_SUITE_P(Tones, SsbProcessorVoiceBandTest, ::testing::ValuesIn(makeVoiceBandTestCases()),
+                         [](const ::testing::TestParamInfo<VoiceBandTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
