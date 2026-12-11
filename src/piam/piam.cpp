@@ -202,12 +202,3 @@ namespace piam {
         return 0;
     }
 }  // namespace piam
-
-int main(int argc, char* argv[]) {
-    try {
-        return piam::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] piam: " << e.what() << std::endl;
-        return 1;
-    }
-}
