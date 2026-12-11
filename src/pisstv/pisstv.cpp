@@ -70,48 +70,6 @@ namespace pisstv {
                       "std::atomic<int> must be lock-free for signal-handler access");
 
         /**
-         * @brief Read the header of the next picture of the input and check its size against mode.
-         * @return Ok when a picture of the picture size of mode follows, End at the end of the
-         *         input, Error after a diagnostic has been printed.
-         */
-        [[nodiscard]] rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader,
-                                                                    const SstvMode& mode) {
-            const auto status{reader.readHeader()};
-            if (status == rpitx::image::PnmReadStatus::Error) {
-                std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
-                return status;
-            }
-
-            const rpitx::image::PnmHeader& header{reader.header()};
-            if (status == rpitx::image::PnmReadStatus::Ok &&
-                (header.width != mode.width || header.height != mode.height)) {
-                std::cerr << "[ERROR] pisstv: the picture is " << header.width << "x" << header.height << ", --mode "
-                          << mode.name << " transmits " << mode.width << "x" << mode.height << " pictures."
-                          << std::endl;
-                return rpitx::image::PnmReadStatus::Error;
-            }
-            return status;
-        }
-
-        /**
-         * @brief Read the header of the next picture as readPictureHeader does; at the end of a looped input,
-         *        rewind it and read the header of its first picture.
-         * @return As readPictureHeader; Error also when the input cannot be rewound, after a diagnostic.
-         */
-        [[nodiscard]] rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader,
-                                                                        const SstvMode& mode, bool loop) {
-            const auto status{readPictureHeader(reader, mode)};
-            if (status != rpitx::image::PnmReadStatus::End || loop == false) {
-                return status;
-            }
-            if (reader.rewind() == false) {
-                std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
-                return rpitx::image::PnmReadStatus::Error;
-            }
-            return readPictureHeader(reader, mode);
-        }
-
-        /**
          * @brief Read the picture rows of one pass of the timing sequence, rowSize bytes each.
          * @return Ok, or the status of the first row that could not be read.
          */
@@ -151,6 +109,35 @@ namespace pisstv {
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
         rpitx::realtime::endStdinInput();
+    }
+
+    rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode) {
+        const auto status{reader.readHeader()};
+        if (status == rpitx::image::PnmReadStatus::Error) {
+            std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
+            return status;
+        }
+
+        const rpitx::image::PnmHeader& header{reader.header()};
+        if (status == rpitx::image::PnmReadStatus::Ok && (header.width != mode.width || header.height != mode.height)) {
+            std::cerr << "[ERROR] pisstv: the picture is " << header.width << "x" << header.height << ", --mode "
+                      << mode.name << " transmits " << mode.width << "x" << mode.height << " pictures." << std::endl;
+            return rpitx::image::PnmReadStatus::Error;
+        }
+        return status;
+    }
+
+    rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode,
+                                                      bool loop) {
+        const auto status{readPictureHeader(reader, mode)};
+        if (status != rpitx::image::PnmReadStatus::End || loop == false) {
+            return status;
+        }
+        if (reader.rewind() == false) {
+            std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
+            return rpitx::image::PnmReadStatus::Error;
+        }
+        return readPictureHeader(reader, mode);
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SstvParameters& params) {
@@ -321,12 +308,3 @@ namespace pisstv {
         return 0;
     }
 }  // namespace pisstv
-
-int main(int argc, char* argv[]) {
-    try {
-        return pisstv::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pisstv: " << e.what() << std::endl;
-        return 1;
-    }
-}
