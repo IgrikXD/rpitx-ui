@@ -50,35 +50,31 @@ namespace {
     struct DrainTailTestCase {
         std::string_view name;
         uint32_t fifoSize{};
+        int firstIdleFree{};
     };
 
     /**
-     * @brief Render a DrainTailTestCase as its name and ring size for gtest listings and
-     *        failure messages.
+     * @brief Render a DrainTailTestCase as its name, ring size and free slots on the first idle sample for gtest
+     *        listings and failure messages.
      */
     void PrintTo(const DrainTailTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {fifoSize=" << testCase.fifoSize << "}";
+        *os << testCase.name << " {fifoSize=" << testCase.fifoSize << ", firstIdleFree=" << testCase.firstIdleFree
+            << "}";
     }
 
     /**
-     * @brief The ring sizes the transmitters are built with, also an odd one: a ring derived from the sample rate.
+     * @brief The ring sizes the transmitters are built with, also an odd one (a ring derived from the sample rate),
+     *        and the free slots while the play position is on the first idle sample of the half-ring tail.
      */
     std::vector<DrainTailTestCase> makeDrainTailTestCases() {
         return {
-            DrainTailTestCase{.name = "Ring1024", .fifoSize = 1024},
-            DrainTailTestCase{.name = "Ring2048", .fifoSize = 2048},
-            DrainTailTestCase{.name = "Ring4096", .fifoSize = 4096},
-            DrainTailTestCase{.name = "Ring8192", .fifoSize = 8192},
-            DrainTailTestCase{.name = "Ring16384", .fifoSize = 16384},
-            DrainTailTestCase{.name = "Ring31251", .fifoSize = 31251},
+            DrainTailTestCase{.name = "Ring1024", .fifoSize = 1024, .firstIdleFree = 513},
+            DrainTailTestCase{.name = "Ring2048", .fifoSize = 2048, .firstIdleFree = 1025},
+            DrainTailTestCase{.name = "Ring4096", .fifoSize = 4096, .firstIdleFree = 2049},
+            DrainTailTestCase{.name = "Ring8192", .fifoSize = 8192, .firstIdleFree = 4097},
+            DrainTailTestCase{.name = "Ring16384", .fifoSize = 16384, .firstIdleFree = 8193},
+            DrainTailTestCase{.name = "Ring31251", .fifoSize = 31251, .firstIdleFree = 15627},
         };
-    }
-
-    /**
-     * @brief Free slots while the play position is on the first idle sample of the half-ring tail.
-     */
-    [[nodiscard]] int firstIdleFree(uint32_t fifoSize) {
-        return static_cast<int>(fifoSize - (fifoSize / 2)) + 1;
     }
 }  // namespace
 
@@ -90,14 +86,14 @@ class DrainTailTest : public ::testing::TestWithParam<DrainTailTestCase> {};
  *
  * Half a ring exceeds the quarter that starts the engine and fits the three quarters that Set*Samples() waits
  * for, so one push both starts an engine and puts the whole tail in the ring. Read before the push, the position
- * would show the free slots behind the last input block and end the wait at once.
+ * would end the wait while the last input block is still queued.
  */
 TEST_P(DrainTailTest, QueuesHalfARingOfIdleSamplesInOnePush) {
     const auto& testCase{GetParam()};
     const std::size_t halfRing{testCase.fifoSize / 2};
-    const int firstIdle{firstIdleFree(testCase.fifoSize)};
+    const int firstIdleFree{testCase.firstIdleFree};
     constexpr std::size_t expectedReadings{2};
-    FakePlayingEngine engine{.buffersize = testCase.fifoSize, .freeSlotReadings = {firstIdle, firstIdle + 1}};
+    FakePlayingEngine engine{.buffersize = testCase.fifoSize, .freeSlotReadings = {firstIdleFree, firstIdleFree + 1}};
     std::vector<std::size_t> pushedSizes;
     std::size_t idleSamples{0};
 
@@ -131,8 +127,9 @@ namespace {
  */
 TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     constexpr uint32_t ringSize{4096};
+    constexpr int secondIdleFree{2050};
     constexpr std::size_t expectedPushes{1};
-    FakePlayingEngine engine{.buffersize = ringSize, .freeSlotReadings = {firstIdleFree(ringSize) + 1}};
+    FakePlayingEngine engine{.buffersize = ringSize, .freeSlotReadings = {secondIdleFree}};
     std::size_t pushes{0};
     bool allCarrierOn{true};
 
