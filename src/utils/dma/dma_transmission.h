@@ -14,9 +14,11 @@
 #include <librpitx/librpitx.h>
 
 #include <algorithm>
+#include <chrono>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <thread>
 #include <vector>
 
 namespace rpitx::dma {
@@ -120,27 +122,36 @@ namespace rpitx::dma {
     void startTransmission(ngfmdmasync& dma, uint32_t sampleRate, float idleSample);
 
     /**
-     * @brief Queue one DMA ring of idle samples, in two halves, through push.
+     * @brief Time between two readings of the play position while an engine plays its last queued samples.
+     */
+    inline constexpr std::chrono::microseconds DRAIN_POLL_PERIOD{100};
+
+    /**
+     * @brief Let a DMA engine play the samples queued in its ring up to the last one.
      *
      * The librpitx Set*Samples() methods return as soon as their samples are in
-     * the ring, not when the engine has played them; they wait until a quarter of
-     * the ring is left to play and then write the next block, so a quarter ring
-     * plus one block stays queued ahead of the engine. Once the engine runs, a
-     * slot can only be rewritten after it has been played, so after a whole ring
-     * of idle samples every earlier sample has been transmitted. The tail goes in
-     * two halves: the engine starts once a quarter of the ring is queued, and
-     * before that the whole ring counts as free, so a single write of a whole
-     * ring would wrap onto an input shorter than that quarter.
+     * the ring, with a quarter of the ring and the last block still to play, and
+     * the engine plays whatever the ring holds behind them. Half a ring of idle
+     * samples goes behind the queued ones through push - more than the quarter
+     * that starts an engine, less than the three quarters free when Set*Samples()
+     * writes - and the play position is read until it has passed the first of
+     * them: the last queued sample has then been played, also by an engine whose
+     * position runs one sample ahead of the air, and the engine can be stopped.
      *
-     * @param fifoSize   Number of samples in the DMA ring.
+     * @tparam Engine    iqdmasync or ngfmdmasync, or any type with their buffersize and GetBufferAvailable().
+     * @param dma        Engine, started or not.
      * @param idleSample Sample that transmits nothing of interest (carrier off or unmodulated).
      * @param push       Callable taking std::vector<Sample>& that blocks like Set*Samples() does.
      */
-    template <typename Sample, typename Push>
-    void queueDrainTail(uint32_t fifoSize, const Sample& idleSample, Push&& push) {
-        std::vector<Sample> tail(fifoSize / 2, idleSample);
+    template <typename Engine, typename Sample, typename Push>
+    void drainQueuedSamples(Engine& dma, const Sample& idleSample, Push&& push) {
+        std::vector<Sample> tail(dma.buffersize / 2, idleSample);
         push(tail);
-        push(tail);
+        // Free slots while the play position is on the first idle sample.
+        const int firstIdleFree{static_cast<int>(dma.buffersize - tail.size()) + 1};
+        while (dma.GetBufferAvailable() <= firstIdleFree) {
+            std::this_thread::sleep_for(DRAIN_POLL_PERIOD);
+        }
     }
 
     /**
