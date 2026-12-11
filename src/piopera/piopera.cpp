@@ -175,12 +175,3 @@ namespace piopera {
         return 0;
     }
 }  // namespace piopera
-
-int main(int argc, char* argv[]) {
-    try {
-        return piopera::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] piopera: " << e.what() << std::endl;
-        return 1;
-    }
-}
