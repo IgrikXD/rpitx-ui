@@ -73,83 +73,11 @@ namespace pifoxhunt {
             "the samples queued ahead of a code may delay it by no more than the 7 silent symbols that end it");
 
         /**
-         * @brief Render the characters of text and the word space behind them as iqdmasync MODE_FREQ_A samples.
-         *
-         * A key-down symbol drives the carrier at the level of the half period of the AF tone, which restarts
-         * with the first half period at every element; a key-up symbol keys the carrier off.
-         */
-        [[nodiscard]] std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
-                                                                  std::size_t symbolSamples) {
-            std::vector<std::complex<float>> samples;
-            std::size_t elementSamples{0};
-            for (const char character: std::string{text} + ' ') {
-                for (const char symbol: rpitx::morse::morseToCw(rpitx::morse::charToMorse(character).value())) {
-                    if (symbol == '0') {
-                        elementSamples = 0;
-                        samples.insert(samples.end(), symbolSamples, CARRIER_OFF_SAMPLE);
-                        continue;
-                    }
-                    for (std::size_t n{0}; n < symbolSamples; ++n) {
-                        const bool firstHalf{elementSamples / TONE_HALF_PERIOD % 2 == 0};
-                        samples.emplace_back(
-                            0.0F, static_cast<float>(firstHalf ? mode.firstHalfLevel : mode.secondHalfLevel));
-                        ++elementSamples;
-                    }
-                }
-            }
-            return samples;
-        }
-
-        /**
          * @brief Time the DMA engine takes to transmit samples.
          */
         [[nodiscard]] std::chrono::system_clock::duration sendingTime(const std::vector<std::complex<float>>& samples) {
             return std::chrono::duration_cast<std::chrono::system_clock::duration>(
                 std::chrono::duration<double>{static_cast<double>(samples.size()) / SAMPLE_RATE});
-        }
-
-        /**
-         * @brief Start of the operating period of transmitter that contains now, or of the next one: the minute of
-         *        the cycle of transmitters 1 - 5, every minute for the finish beacon.
-         */
-        [[nodiscard]] std::chrono::system_clock::time_point operatingPeriodStart(
-            const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now) {
-            if (transmitter.minute == 0) {
-                return now - now.time_since_epoch() % OPERATING_PERIOD;
-            }
-            const auto cycleStart{now - now.time_since_epoch() % CYCLE};
-            const auto periodStart{cycleStart + (transmitter.minute - 1) * OPERATING_PERIOD};
-            return now < periodStart + OPERATING_PERIOD ? periodStart : periodStart + CYCLE;
-        }
-
-        /**
-         * @brief Place of a code that starts now in the operating periods of a transmitter.
-         */
-        struct CodeSlot {
-            /// The code and the identification end within the operating period.
-            bool fits{};
-            /// No further code fits behind this one and the identification.
-            bool last{};
-            /// Start of the next operating period, if the code does not fit.
-            std::chrono::system_clock::time_point nextPeriod;
-        };
-
-        /**
-         * @brief Whether a code that starts now and the identification behind it fit into the operating period of
-         *        transmitter, and whether the code is the last one of the period.
-         */
-        [[nodiscard]] CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
-                                        std::chrono::system_clock::duration codeDuration,
-                                        std::chrono::system_clock::duration idDuration) {
-            const auto periodStart{operatingPeriodStart(transmitter, now)};
-            const auto periodEnd{periodStart + OPERATING_PERIOD};
-            if (now < periodStart) {
-                return {.fits = false, .last = false, .nextPeriod = periodStart};
-            }
-            if (now + codeDuration + idDuration > periodEnd) {
-                return {.fits = false, .last = false, .nextPeriod = operatingPeriodStart(transmitter, periodEnd)};
-            }
-            return {.fits = true, .last = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd};
         }
 
         /**
@@ -185,6 +113,52 @@ namespace pifoxhunt {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+    }
+
+    std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
+                                                std::size_t symbolSamples) {
+        std::vector<std::complex<float>> samples;
+        std::size_t elementSamples{0};
+        for (const char character: std::string{text} + ' ') {
+            for (const char symbol: rpitx::morse::morseToCw(rpitx::morse::charToMorse(character).value())) {
+                if (symbol == '0') {
+                    elementSamples = 0;
+                    samples.insert(samples.end(), symbolSamples, CARRIER_OFF_SAMPLE);
+                    continue;
+                }
+                for (std::size_t n{0}; n < symbolSamples; ++n) {
+                    const bool firstHalf{elementSamples / TONE_HALF_PERIOD % 2 == 0};
+                    samples.emplace_back(0.0F,
+                                         static_cast<float>(firstHalf ? mode.firstHalfLevel : mode.secondHalfLevel));
+                    ++elementSamples;
+                }
+            }
+        }
+        return samples;
+    }
+
+    std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitter& transmitter,
+                                                               std::chrono::system_clock::time_point now) {
+        if (transmitter.minute == 0) {
+            return now - now.time_since_epoch() % OPERATING_PERIOD;
+        }
+        const auto cycleStart{now - now.time_since_epoch() % CYCLE};
+        const auto periodStart{cycleStart + (transmitter.minute - 1) * OPERATING_PERIOD};
+        return now < periodStart + OPERATING_PERIOD ? periodStart : periodStart + CYCLE;
+    }
+
+    CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
+                      std::chrono::system_clock::duration codeDuration,
+                      std::chrono::system_clock::duration idDuration) {
+        const auto periodStart{operatingPeriodStart(transmitter, now)};
+        const auto periodEnd{periodStart + OPERATING_PERIOD};
+        if (now < periodStart) {
+            return {.fits = false, .last = false, .nextPeriod = periodStart};
+        }
+        if (now + codeDuration + idDuration > periodEnd) {
+            return {.fits = false, .last = false, .nextPeriod = operatingPeriodStart(transmitter, periodEnd)};
+        }
+        return {.fits = true, .last = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd};
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FoxhuntParameters& params) {
@@ -361,12 +335,3 @@ namespace pifoxhunt {
         return 0;
     }
 }  // namespace pifoxhunt
-
-int main(int argc, char* argv[]) {
-    try {
-        return pifoxhunt::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pifoxhunt: " << e.what() << std::endl;
-        return 1;
-    }
-}

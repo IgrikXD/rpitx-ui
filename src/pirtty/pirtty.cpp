@@ -61,29 +61,19 @@ namespace pirtty {
         std::atomic<int> running{1};
         static_assert(std::atomic<int>::is_always_lock_free,
                       "std::atomic<int> must be lock-free for signal-handler access");
-
-        /**
-         * @brief Append the frequency samples of a Baudot code to samples.
-         *
-         * The start bit is a space, the data bits follow from bit 0 on (mark for a 1,
-         * space for a 0) and the stop bit is a mark.
-         *
-         * @param code       Five-bit Baudot code.
-         * @param bitSamples Number of samples of one bit.
-         * @param samples    Destination.
-         */
-        void appendCharacter(std::uint8_t code, std::size_t bitSamples, std::vector<float>& samples) {
-            const auto stopSamples{static_cast<std::size_t>(STOP_BITS * static_cast<double>(bitSamples))};
-            samples.insert(samples.end(), bitSamples, SPACE_TONE_HZ);
-            for (int bit{0}; bit < BAUDOT_CODE_BITS; ++bit) {
-                samples.insert(samples.end(), bitSamples, ((code >> bit) & 1U) != 0 ? MARK_TONE_HZ : SPACE_TONE_HZ);
-            }
-            samples.insert(samples.end(), stopSamples, MARK_TONE_HZ);
-        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+    }
+
+    void appendCharacter(uint8_t code, std::size_t bitSamples, std::vector<float>& samples) {
+        const auto stopSamples{static_cast<std::size_t>(STOP_BITS * static_cast<double>(bitSamples))};
+        samples.insert(samples.end(), bitSamples, SPACE_TONE_HZ);
+        for (int bit{0}; bit < BAUDOT_CODE_BITS; ++bit) {
+            samples.insert(samples.end(), bitSamples, ((code >> bit) & 1U) != 0 ? MARK_TONE_HZ : SPACE_TONE_HZ);
+        }
+        samples.insert(samples.end(), stopSamples, MARK_TONE_HZ);
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params) {
@@ -210,12 +200,3 @@ namespace pirtty {
         return 0;
     }
 }  // namespace pirtty
-
-int main(int argc, char* argv[]) {
-    try {
-        return pirtty::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pirtty: " << e.what() << std::endl;
-        return 1;
-    }
-}

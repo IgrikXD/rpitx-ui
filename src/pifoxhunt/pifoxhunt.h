@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "cli_parse_result.h"
 #include "morse_encoder.h"
@@ -183,6 +184,42 @@ namespace pifoxhunt {
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FoxhuntParameters& params);
+
+    /**
+     * @brief Render the characters of text and the word space behind them as iqdmasync MODE_FREQ_A samples.
+     *
+     * A key-down symbol drives the carrier at the level of the half period of the AF tone, which restarts
+     * with the first half period at every element; a key-up symbol keys the carrier off.
+     */
+    [[nodiscard]] std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
+                                                              std::size_t symbolSamples);
+
+    /**
+     * @brief Start of the operating period of transmitter that contains now, or of the next one: the minute of
+     *        the cycle of transmitters 1 - 5, every minute for the finish beacon.
+     */
+    [[nodiscard]] std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitter& transmitter,
+                                                                             std::chrono::system_clock::time_point now);
+
+    /**
+     * @brief Place of a code that starts now in the operating periods of a transmitter.
+     */
+    struct CodeSlot {
+        /// The code and the identification end within the operating period.
+        bool fits{};
+        /// No further code fits behind this one and the identification.
+        bool last{};
+        /// Start of the next operating period, if the code does not fit.
+        std::chrono::system_clock::time_point nextPeriod;
+    };
+
+    /**
+     * @brief Whether a code that starts now and the identification behind it fit into the operating period of
+     *        transmitter, and whether the code is the last one of the period.
+     */
+    [[nodiscard]] CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
+                                    std::chrono::system_clock::duration codeDuration,
+                                    std::chrono::system_clock::duration idDuration);
 
     /**
      * @brief Run the fox hunting transmitter.

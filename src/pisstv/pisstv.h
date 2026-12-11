@@ -16,6 +16,7 @@
 #include <string>
 
 #include "cli_parse_result.h"
+#include "pnm_reader.h"
 #include "sstv_mode.h"
 
 namespace pisstv {
@@ -78,6 +79,21 @@ namespace pisstv {
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SstvParameters& params);
+
+    /**
+     * @brief Read the header of the next picture of the input and check its size against mode.
+     * @return Ok when a picture of the picture size of mode follows, End at the end of the
+     *         input, Error after a diagnostic has been printed.
+     */
+    [[nodiscard]] rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode);
+
+    /**
+     * @brief Read the header of the next picture as readPictureHeader does; at the end of a looped input,
+     *        rewind it and read the header of its first picture.
+     * @return As readPictureHeader; Error also when the input cannot be rewound, after a diagnostic.
+     */
+    [[nodiscard]] rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader,
+                                                                    const SstvMode& mode, bool loop);
 
     /**
      * @brief Run the SSTV transmitter.

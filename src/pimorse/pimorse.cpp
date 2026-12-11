@@ -122,6 +122,17 @@ namespace pimorse {
         return characters;
     }
 
+    void renderCharacter(std::string_view cw, bool followed, std::vector<unsigned char>& samples) {
+        samples.clear();
+        for (const char c: cw) {
+            samples.insert(samples.end(), OOK_UPSAMPLE, static_cast<unsigned char>(c != '0'));
+        }
+        // The chain of the next character starts late, so the gap behind this one is shortened by as much.
+        if (followed) {
+            samples.resize(samples.size() - CHAIN_START_SAMPLES);
+        }
+    }
+
     void sendCwOok(uint64_t transmissionFrequency, float symbolRate, const std::vector<std::string>& characters) {
         std::size_t longestCharacterSymbols{0};
         for (const auto& cw: characters) {
@@ -133,7 +144,7 @@ namespace pimorse {
 
         // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
         rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
-        // ookburst keys every value for one sample (upsample 1); the samples of every character are rendered below.
+        // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.
         const std::size_t maxSamples{longestCharacterSymbols * OOK_UPSAMPLE};
         // librpitx truncates the pacing rate to whole Hz, so it is rounded to the nearest whole Hz first.
         ookburst ook{transmissionFrequency,
@@ -148,14 +159,7 @@ namespace pimorse {
             if (running.load(std::memory_order_relaxed) == 0) {
                 break;
             }
-            samples.clear();
-            for (const char c: characters[index]) {
-                samples.insert(samples.end(), OOK_UPSAMPLE, static_cast<unsigned char>(c != '0'));
-            }
-            // The chain of the next character starts late, so the gap behind this one is shortened by as much.
-            if (index + 1 < characters.size()) {
-                samples.resize(samples.size() - CHAIN_START_SAMPLES);
-            }
+            renderCharacter(characters[index], index + 1 < characters.size(), samples);
             ook.SetSymbols(samples.data(), static_cast<uint32_t>(samples.size()));
         }
     }
@@ -204,12 +208,3 @@ namespace pimorse {
         return 0;
     }
 }  // namespace pimorse
-
-int main(int argc, char* argv[]) {
-    try {
-        return pimorse::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pimorse: " << e.what() << std::endl;
-        return 1;
-    }
-}
