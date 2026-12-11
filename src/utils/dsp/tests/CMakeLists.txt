@@ -24,6 +24,7 @@ target_link_libraries(rpitx_dsp_utils_tests
 # CTest integration: discover each TEST/TEST_P/TEST_F as an individual ctest
 # entry so a failing case is reported by name instead of being lumped under
 # the whole binary.
-gtest_discover_tests(rpitx_dsp_utils_tests
-    PROPERTIES LABELS "unit;dsp"
-)
+gtest_discover_tests(rpitx_dsp_utils_tests)
+
+# Labels of every test of this directory: gtest_discover_tests would keep the first one only
+set_directory_properties(PROPERTIES LABELS "unit;dsp")
