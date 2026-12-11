@@ -27,6 +27,7 @@
 
 #include <CLI/CLI.hpp>
 #include <atomic>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -83,10 +84,11 @@ namespace pichirp {
         }
 
         // Compute the sweep period in double to avoid float overflow / precision loss
-        // for large sweep_time values, and reject anything outside the supported range.
-        // This guards the int cast against UB and rules out degenerate period-of-one-sample
-        // inputs that would produce a silent carrier.
-        const double samplesPerCycle{static_cast<double>(params.sweepTime) * static_cast<double>(SAMPLE_RATE)};
+        // for large sweep_time values, round it to the nearest sample and reject anything
+        // outside the supported range. This guards the int cast against UB and rules out
+        // degenerate period-of-one-sample inputs that would produce a silent carrier.
+        const double samplesPerCycle{
+            std::round(static_cast<double>(params.sweepTime) * static_cast<double>(SAMPLE_RATE))};
         if (samplesPerCycle < static_cast<double>(MIN_PERIOD_SAMPLES) ||
             samplesPerCycle > static_cast<double>(MAX_PERIOD_SAMPLES)) {
             std::cerr << "[ERROR] --sweep-time (" << params.sweepTime << " s) must yield [" << MIN_PERIOD_SAMPLES

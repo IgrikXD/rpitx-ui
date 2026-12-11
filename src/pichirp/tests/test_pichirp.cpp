@@ -73,6 +73,22 @@ TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
     EXPECT_TRUE(capturedStderr().empty());
 }
 
+/**
+ * @brief The cycle of the sweep is the whole number of samples nearest to the sweep time.
+ *
+ * 0.7 ms is 140 samples of the 200 kHz DMA rate. The single-precision number nearest to 0.0007 lies below it and
+ * gives 139.999995 samples, which a cut to whole samples would turn into 139.
+ */
+TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
+    ChirpParameters params;
+
+    const ParseResult result{
+        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.0007"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.periodSamples, 140);
+}
+
 namespace {
     struct MissingOptionTestCase {
         std::string_view name;
