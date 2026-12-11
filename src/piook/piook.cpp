@@ -87,14 +87,6 @@ namespace piook {
         constexpr uint32_t CARRIER_FUNCTION_SHIFT{3 * rpitx::dma::CARRIER_GPIO};
 
         /**
-         * @brief Run of the DMA chain: the carrier keyed on or off for a number of samples.
-         */
-        struct KeyingRun {
-            bool carrierOn{};
-            uint32_t samples{};
-        };
-
-        /**
          * @brief librpitx ookburst whose DMA chain holds every run of equal samples in one control block pair.
          *
          * ookburst paces every sample with a control block of its own. Here the pacing block of a run writes
@@ -123,69 +115,59 @@ namespace piook {
                 }
             }
         };
-
-        /**
-         * @brief Runs of the DMA chain of a transmission: sequence sent repeat times with pause between the
-         *        repetitions.
-         *
-         * Every edge is rounded to the nearest sample of the time line of the whole transmission, so the
-         * rounding does not add up; a pulse or a gap longer than MAX_RUN_SAMPLES takes several runs.
-         *
-         * @throws std::runtime_error when the transmission does not fit into MAX_CHAIN_RUNS runs.
-         */
-        [[nodiscard]] std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat,
-                                                        double pause) {
-            const auto refuse{[] {
-                throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
-                                         " runs of the DMA chain (one per pulse or gap, several for one longer than " +
-                                         std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
-                                         " microseconds); use fewer repetitions, a shorter pause or a shorter "
-                                         "sequence"};
-            }};
-
-            // Nothing longer than the chain is laid out, so the sample positions below stay in range.
-            double transmissionTime{(repeat - 1) * pause};
-            for (const KeyingInterval& interval: sequence) {
-                transmissionTime += repeat * interval.duration;
-            }
-            if (transmissionTime > MAX_TRANSMISSION_TIME_US) {
-                refuse();
-            }
-
-            std::vector<KeyingRun> runs;
-            double time{0.0};      // Microseconds from the start of the first repetition.
-            uint64_t position{0};  // Samples sent up to time.
-            const auto append{[&](bool carrierOn, double duration) {
-                time += duration;
-                const auto end{static_cast<uint64_t>(std::llround(time / SAMPLE_TIME_US))};
-                for (uint64_t samples{end - position}; samples > 0;) {
-                    if (runs.empty() || runs.back().carrierOn != carrierOn || runs.back().samples == MAX_RUN_SAMPLES) {
-                        if (runs.size() == MAX_CHAIN_RUNS) {
-                            refuse();
-                        }
-                        runs.push_back({.carrierOn = carrierOn, .samples = 0});
-                    }
-                    const auto added{std::min<uint64_t>(samples, MAX_RUN_SAMPLES - runs.back().samples)};
-                    runs.back().samples += static_cast<uint32_t>(added);
-                    samples -= added;
-                }
-                position = end;
-            }};
-
-            for (uint32_t repetition{0}; repetition < repeat; ++repetition) {
-                if (repetition > 0) {
-                    append(false, pause);
-                }
-                for (const KeyingInterval& interval: sequence) {
-                    append(interval.carrierOn, interval.duration);
-                }
-            }
-            return runs;
-        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+    }
+
+    std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat, double pause) {
+        const auto refuse{[] {
+            throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
+                                     " runs of the DMA chain (one per pulse or gap, several for one longer than " +
+                                     std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
+                                     " microseconds); use fewer repetitions, a shorter pause or a shorter "
+                                     "sequence"};
+        }};
+
+        // Nothing longer than the chain is laid out, so the sample positions below stay in range.
+        double transmissionTime{(repeat - 1) * pause};
+        for (const KeyingInterval& interval: sequence) {
+            transmissionTime += repeat * interval.duration;
+        }
+        if (transmissionTime > MAX_TRANSMISSION_TIME_US) {
+            refuse();
+        }
+
+        std::vector<KeyingRun> runs;
+        double time{0.0};      // Microseconds from the start of the first repetition.
+        uint64_t position{0};  // Samples sent up to time.
+        const auto append{[&](bool carrierOn, double duration) {
+            time += duration;
+            const auto end{static_cast<uint64_t>(std::llround(time / SAMPLE_TIME_US))};
+            for (uint64_t samples{end - position}; samples > 0;) {
+                if (runs.empty() || runs.back().carrierOn != carrierOn || runs.back().samples == MAX_RUN_SAMPLES) {
+                    if (runs.size() == MAX_CHAIN_RUNS) {
+                        refuse();
+                    }
+                    runs.push_back({.carrierOn = carrierOn, .samples = 0});
+                }
+                const auto added{std::min<uint64_t>(samples, MAX_RUN_SAMPLES - runs.back().samples)};
+                runs.back().samples += static_cast<uint32_t>(added);
+                samples -= added;
+            }
+            position = end;
+        }};
+
+        for (uint32_t repetition{0}; repetition < repeat; ++repetition) {
+            if (repetition > 0) {
+                append(false, pause);
+            }
+            for (const KeyingInterval& interval: sequence) {
+                append(interval.carrierOn, interval.duration);
+            }
+        }
+        return runs;
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OokParameters& params) {
@@ -358,12 +340,3 @@ namespace piook {
         return 0;
     }
 }  // namespace piook
-
-int main(int argc, char* argv[]) {
-    try {
-        return piook::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] piook: " << e.what() << std::endl;
-        return 1;
-    }
-}

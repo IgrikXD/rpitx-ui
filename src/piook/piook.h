@@ -59,6 +59,14 @@ namespace piook {
     inline constexpr std::chrono::milliseconds STOP_CHECK_INTERVAL{1};
 
     /**
+     * @brief Run of the DMA chain: the carrier keyed on or off for a number of samples.
+     */
+    struct KeyingRun {
+        bool carrierOn{};
+        uint32_t samples{};
+    };
+
+    /**
      * @brief --type values, in the order of MessageType.
      */
     inline constexpr std::array<std::string_view, 2> TYPE_NAMES{"symbols", "timings"};
@@ -93,6 +101,22 @@ namespace piook {
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OokParameters& params);
+
+    /**
+     * @brief Runs of the DMA chain of a transmission: sequence sent repeat times with pause between the
+     *        repetitions.
+     *
+     * Every edge is rounded to the nearest sample of the time line of the whole transmission, so the
+     * rounding does not add up; a pulse or a gap longer than MAX_RUN_SAMPLES takes several runs.
+     *
+     * @param sequence Pulses and gaps of the sequence, durations in microseconds.
+     * @param repeat   Number of times the sequence is sent, at least 1.
+     * @param pause    Carrier-off time between two repetitions in microseconds.
+     *
+     * @throws std::runtime_error when the transmission does not fit into MAX_CHAIN_RUNS runs.
+     */
+    [[nodiscard]] std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat,
+                                                    double pause);
 
     /**
      * @brief Run the OOK transmitter.
