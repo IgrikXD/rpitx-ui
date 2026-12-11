@@ -69,6 +69,18 @@ namespace pimorse {
     [[nodiscard]] std::vector<std::string> encodeMessage(std::string_view message);
 
     /**
+     * @brief Render the CW OOK binary stream of a character as keying samples, OOK_UPSAMPLE of them per symbol.
+     *
+     * The DMA chain of a character starts late by the samples the pacing FIFO still holds from the chain before
+     * it, so the silent last symbol of a character that another one follows is shortened by as many samples.
+     *
+     * @param cw       CW OOK binary stream of the character, at least one symbol.
+     * @param followed Whether another character follows this one.
+     * @param samples  Destination, overwritten: 1 keys the carrier for a sample, 0 leaves it off.
+     */
+    void renderCharacter(std::string_view cw, bool followed, std::vector<unsigned char>& samples);
+
+    /**
      * @brief Transmit the CW OOK binary streams of the characters at the given frequency and symbol rate,
      *        one character after the other, until all are sent or a stop is requested.
      */
