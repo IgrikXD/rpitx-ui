@@ -309,27 +309,32 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     }
     lastCtUtcMinute_ = utc.minutePoint;
 
+    fillCtGroup(utc.day, utc.hourOfDay, utc.minuteOfHour, localUtcOffsetHalfHours(utc.now), blocks);
+    return true;
+}
+
+void RdsEncoder::fillCtGroup(std::chrono::sys_days utcDay, int hourOfDay, int minuteOfHour,
+                             std::optional<int> localOffsetHalfHours,
+                             std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
     // CT that cannot carry the local time exactly goes out with every CT code zero (EN 50067:1998 3.1.5.6)
-    const std::optional<int> offset{localUtcOffsetHalfHours(utc.now)};
-    if (offset.has_value() == false) {
+    if (localOffsetHalfHours.has_value() == false) {
         blocks[BLOCK_B] = GROUP_4A_TYPE_VERSION;
         blocks[BLOCK_C] = 0;
         blocks[BLOCK_D] = 0;
-        return true;
+        return;
     }
 
-    const int mjd{computeMjd(utc.day)};
+    const int mjd{computeMjd(utcDay)};
 
     blocks[BLOCK_B] = static_cast<uint16_t>(GROUP_4A_TYPE_VERSION | (mjd >> 15));
-    blocks[BLOCK_C] = static_cast<uint16_t>((mjd << 1) | (utc.hourOfDay >> 4));
-    blocks[BLOCK_D] = static_cast<uint16_t>(((utc.hourOfDay & 0xF) << 12) | (utc.minuteOfHour << 6));
+    blocks[BLOCK_C] = static_cast<uint16_t>((mjd << 1) | (hourOfDay >> 4));
+    blocks[BLOCK_D] = static_cast<uint16_t>(((hourOfDay & 0xF) << 12) | (minuteOfHour << 6));
 
     // Local-offset half-hours are encoded as magnitude plus a separate sign bit
-    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | static_cast<uint16_t>(std::abs(*offset)));
-    if (*offset < 0) {
+    blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | static_cast<uint16_t>(std::abs(*localOffsetHalfHours)));
+    if (*localOffsetHalfHours < 0) {
         blocks[BLOCK_D] = static_cast<uint16_t>(blocks[BLOCK_D] | CT_LOCAL_OFFSET_SIGN_BIT);
     }
-    return true;
 }
 
 void RdsEncoder::fillPsGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {

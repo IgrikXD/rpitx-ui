@@ -341,12 +341,3 @@ namespace pifmrds {
         return 0;
     }
 }  // namespace pifmrds
-
-int main(int argc, char* argv[]) {
-    try {
-        return pifmrds::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pifmrds: " << e.what() << std::endl;
-        return 1;
-    }
-}

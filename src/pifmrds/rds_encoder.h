@@ -168,6 +168,23 @@ public:
      */
     void nextGroupBits(std::array<int, RDS_BITS_PER_GROUP>& bits);
 
+    /**
+     * @brief Populate the four blocks with the CT (clock-time, 4A) group of a UTC minute.
+     *
+     * A local-time offset the group cannot carry exactly sends every CT code
+     * as zero (EN 50067:1998 3.1.5.6).
+     *
+     * @param utcDay               UTC date of the minute.
+     * @param hourOfDay            UTC hour of the minute, 0..23.
+     * @param minuteOfHour         Minute of the hour, 0..59.
+     * @param localOffsetHalfHours Offset of the local time from UTC in half hours, or std::nullopt
+     *                             when it is not a whole number of half hours within -12 h .. +12 h.
+     * @param blocks               Output - blocks[1..3] populated.
+     */
+    static void fillCtGroup(std::chrono::sys_days utcDay, int hourOfDay, int minuteOfHour,
+                            std::optional<int> localOffsetHalfHours,
+                            std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks);
+
 private:
     /**
      * @brief Compute the EN 50067:1998 2.3 checkword of a 16-bit data block, before its offset word.
