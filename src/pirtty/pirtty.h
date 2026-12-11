@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "cli_parse_result.h"
 
@@ -107,6 +108,18 @@ namespace pirtty {
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params);
+
+    /**
+     * @brief Append the frequency samples of a Baudot code to samples.
+     *
+     * The start bit is a space, the data bits follow from bit 0 on (mark for a 1,
+     * space for a 0) and the stop bit is a mark.
+     *
+     * @param code       Five-bit Baudot code.
+     * @param bitSamples Number of samples of one bit.
+     * @param samples    Destination.
+     */
+    void appendCharacter(uint8_t code, std::size_t bitSamples, std::vector<float>& samples);
 
     /**
      * @brief Run the RTTY transmitter.
