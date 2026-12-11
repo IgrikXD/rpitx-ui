@@ -1,0 +1,136 @@
+/**
+ * @file test_tone_sampler.cpp
+ * @brief Unit tests for the conversion of tones into frequency samples.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 11.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <ostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "sstv_mode.h"
+#include "tone_sampler.h"
+
+namespace {
+    using pisstv::Tone;
+    using pisstv::ToneSampler;
+
+    struct SampleRateTestCase {
+        std::string_view name;
+        uint32_t sampleRate{};
+        std::size_t expectedBreakSamples{};
+        std::size_t expectedBitSamples{};
+    };
+
+    /**
+     * @brief Render a SampleRateTestCase as its name and the expected numbers of samples for gtest listings and
+     *        failure messages.
+     */
+    void PrintTo(const SampleRateTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {sampleRate=" << testCase.sampleRate
+            << ", breakSamples=" << testCase.expectedBreakSamples << ", bitSamples=" << testCase.expectedBitSamples
+            << "}";
+    }
+
+    /**
+     * @brief Sample rates at which a tone of 10 ms and one of 30 ms last a whole number of samples: a hundredth
+     *        and three hundredths of the samples of a second.
+     */
+    std::vector<SampleRateTestCase> makeSampleRateTestCases() {
+        return {
+            SampleRateTestCase{
+                .name = "Rate8000", .sampleRate = 8'000, .expectedBreakSamples = 80, .expectedBitSamples = 240},
+            SampleRateTestCase{
+                .name = "Rate44100", .sampleRate = 44'100, .expectedBreakSamples = 441, .expectedBitSamples = 1'323},
+            SampleRateTestCase{
+                .name = "Rate48000", .sampleRate = 48'000, .expectedBreakSamples = 480, .expectedBitSamples = 1'440},
+        };
+    }
+}  // namespace
+
+class ToneSamplerSampleRateTest : public ::testing::TestWithParam<SampleRateTestCase> {};
+
+/**
+ * @brief A tone becomes its frequency repeated for its duration at the sample rate of the sampler, one tone
+ *        after another.
+ */
+TEST_P(ToneSamplerSampleRateTest, HoldsTheFrequencyOfEveryToneForItsDuration) {
+    const auto& testCase{GetParam()};
+    constexpr std::array<Tone, 2> tones{
+        {{.frequency = 1200.0F, .durationMs = 10.0}, {.frequency = 1900.0F, .durationMs = 30.0}}};
+    std::vector<float> expectedSamples(testCase.expectedBreakSamples, 1200.0F);
+    expectedSamples.insert(expectedSamples.end(), testCase.expectedBitSamples, 1900.0F);
+    ToneSampler sampler{testCase.sampleRate};
+    std::vector<float> samples;
+
+    sampler.append(tones, samples);
+
+    EXPECT_EQ(samples, expectedSamples);
+}
+
+INSTANTIATE_TEST_SUITE_P(SampleRates, ToneSamplerSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
+                         [](const ::testing::TestParamInfo<SampleRateTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief Every tone of a list ends within half a sample of its position, however many tones precede it.
+ *
+ * A pixel of a Martin M1 scan lasts 0.4576 ms, 21.9648 samples at 48 kHz, so pixel n of a scan ends
+ * 21.9648 * n samples into it; no pixel ends on half a sample, the nearest one is 0.0008 of a sample off. The
+ * frequency of every tone is the number of its pixel, so the samples up to the last one of a pixel are the ones
+ * whose value does not exceed that number. Tones cut down or rounded to whole samples one by one would end the
+ * scan 309 samples early or 11 samples late.
+ */
+TEST(ToneSamplerTest, EndsEveryToneWithinHalfASampleOfItsPosition) {
+    constexpr int pixels{320};
+    constexpr double pixelSamples{21.9648};
+    std::vector<Tone> tones;
+    for (int pixel{0}; pixel < pixels; ++pixel) {
+        tones.push_back({.frequency = static_cast<float>(pixel), .durationMs = 0.4576});
+    }
+    ToneSampler sampler{48'000};
+    std::vector<float> samples;
+
+    sampler.append(tones, samples);
+
+    for (int pixel{0}; pixel < pixels; ++pixel) {
+        SCOPED_TRACE("pixel " + std::to_string(pixel));
+        const auto pixelEnd{std::ranges::upper_bound(samples, static_cast<float>(pixel)) - samples.begin()};
+        EXPECT_NEAR(static_cast<double>(pixelEnd), pixelSamples * (pixel + 1), 0.5);
+    }
+}
+
+/**
+ * @brief The fraction of a sample a tone leaves over is carried into the tone of the next call.
+ *
+ * A tone of 0.03125 ms is one and a half samples at 48 kHz. Four of them, appended one call at a time, end 1.5,
+ * 3, 4.5 and 6 samples into the stream: at samples 2, 3, 5 and 6, a tone of two samples followed by one of one
+ * sample, twice.
+ */
+TEST(ToneSamplerTest, CarriesTheFractionOfASampleIntoTheNextCall) {
+    constexpr std::array<Tone, 1> tone{{{.frequency = 1500.0F, .durationMs = 0.03125}}};
+    const std::vector<std::size_t> expectedSizes{2, 3, 5, 6};
+    ToneSampler sampler{48'000};
+    std::vector<float> samples;
+    std::vector<std::size_t> sizes;
+
+    for (std::size_t call{0}; call < expectedSizes.size(); ++call) {
+        sampler.append(tone, samples);
+        sizes.push_back(samples.size());
+    }
+
+    EXPECT_EQ(sizes, expectedSizes);
+}
