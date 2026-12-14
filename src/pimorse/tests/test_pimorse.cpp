@@ -24,14 +24,6 @@
 #include "command_line.h"
 #include "pimorse.h"
 
-namespace {
-    using pimorse::encodeMessage;
-    using pimorse::OOK_UPSAMPLE;
-    using pimorse::PimorseParameters;
-    using pimorse::renderCharacter;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -39,12 +31,12 @@ class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        without a diagnostic.
  */
 TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
-    PimorseParameters params;
+    pimorse::PimorseParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pimorse::parseArgs, {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.wpm, 20.0F);
     EXPECT_EQ(params.message, "CQ DE Q0CAL");
@@ -99,11 +91,11 @@ class PimorseRefusedCommandLineTest
  */
 TEST_P(PimorseRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    PimorseParameters params;
+    pimorse::PimorseParameters params;
 
-    const ParseResult result{parseCommandLine(pimorse::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pimorse::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -152,14 +144,14 @@ class PimorseSpeedTest : public CapturedStreamsMixin<::testing::TestWithParam<Sp
  */
 TEST_P(PimorseSpeedTest, AcceptsOnlyTheSpeedRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
-    PimorseParameters params;
+    pimorse::PimorseParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pimorse::parseArgs,
                          {"pimorse", "--freq", "434e6", "--wpm", std::string{testCase.wpm}, "--message", "CQ"},
                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
 }
 
@@ -180,7 +172,7 @@ class PimorseEncodeMessageTest : public CapturedStreamsMixin<::testing::Test> {}
 TEST_F(PimorseEncodeMessageTest, EncodesEveryCharacterAsAStreamOfItsOwn) {
     const std::vector<std::string> expectedCharacters{"10101000", "11101110111000", "10101000"};
 
-    EXPECT_EQ(encodeMessage("SOS"), expectedCharacters);
+    EXPECT_EQ(pimorse::encodeMessage("SOS"), expectedCharacters);
 }
 
 /**
@@ -191,7 +183,7 @@ TEST_F(PimorseEncodeMessageTest, EncodesEveryCharacterAsAStreamOfItsOwn) {
 TEST_F(PimorseEncodeMessageTest, SeparatesWordsBySevenSilentSymbols) {
     const std::vector<std::string> expectedCharacters{"1000", "0000", "111000"};
 
-    EXPECT_EQ(encodeMessage("E T"), expectedCharacters);
+    EXPECT_EQ(pimorse::encodeMessage("E T"), expectedCharacters);
 }
 
 /**
@@ -201,7 +193,7 @@ TEST_F(PimorseEncodeMessageTest, SeparatesWordsBySevenSilentSymbols) {
 TEST_F(PimorseEncodeMessageTest, SkipsACharacterWithoutAMorseCode) {
     const std::vector<std::string> expectedCharacters{"1000", "111000"};
 
-    EXPECT_EQ(encodeMessage("E#T"), expectedCharacters);
+    EXPECT_EQ(pimorse::encodeMessage("E#T"), expectedCharacters);
     EXPECT_NE(capturedStdout().find(R"(message[01]="#", skipped)"), std::string::npos);
 }
 
@@ -209,12 +201,12 @@ TEST_F(PimorseEncodeMessageTest, SkipsACharacterWithoutAMorseCode) {
  * @brief Every symbol of a character that ends the message takes OOK_UPSAMPLE samples, a 1 keyed and a 0 not.
  */
 TEST(PimorseRenderCharacterTest, KeysEverySymbolForTheUpsampleFactor) {
-    const auto symbolSamples{static_cast<std::ptrdiff_t>(OOK_UPSAMPLE)};
+    const auto symbolSamples{static_cast<std::ptrdiff_t>(pimorse::OOK_UPSAMPLE)};
     std::vector<unsigned char> samples;
 
-    renderCharacter("10", false, samples);
+    pimorse::renderCharacter("10", false, samples);
 
-    ASSERT_EQ(samples.size(), 2 * OOK_UPSAMPLE);
+    ASSERT_EQ(samples.size(), 2 * pimorse::OOK_UPSAMPLE);
     EXPECT_EQ(std::count(samples.begin(), samples.begin() + symbolSamples, 1), symbolSamples);
     EXPECT_EQ(std::count(samples.begin() + symbolSamples, samples.end(), 0), symbolSamples);
 }
@@ -236,12 +228,12 @@ namespace {
  * symbols comes out exact only when this one ends as many samples early; the keyed symbol keeps its length.
  */
 TEST(PimorseRenderCharacterTest, ShortensTheSilentEndOfAFollowedCharacter) {
-    const auto symbolSamples{static_cast<std::ptrdiff_t>(OOK_UPSAMPLE)};
+    const auto symbolSamples{static_cast<std::ptrdiff_t>(pimorse::OOK_UPSAMPLE)};
     std::vector<unsigned char> samples;
 
-    renderCharacter("1000", true, samples);
+    pimorse::renderCharacter("1000", true, samples);
 
-    ASSERT_EQ(samples.size(), (4 * OOK_UPSAMPLE) - CHAIN_START_SAMPLES);
+    ASSERT_EQ(samples.size(), (4 * pimorse::OOK_UPSAMPLE) - CHAIN_START_SAMPLES);
     EXPECT_EQ(std::count(samples.begin(), samples.begin() + symbolSamples, 1), symbolSamples);
     EXPECT_EQ(std::count(samples.begin() + symbolSamples, samples.end(), 1), 0);
 }
@@ -251,11 +243,11 @@ TEST(PimorseRenderCharacterTest, ShortensTheSilentEndOfAFollowedCharacter) {
  */
 TEST(PimorseRenderCharacterTest, ReplacesTheSamplesOfTheCharacterBefore) {
     std::vector<unsigned char> samples;
-    renderCharacter("11101000", false, samples);
+    pimorse::renderCharacter("11101000", false, samples);
 
-    renderCharacter("0", false, samples);
+    pimorse::renderCharacter("0", false, samples);
 
-    EXPECT_EQ(samples, std::vector<unsigned char>(OOK_UPSAMPLE, 0));
+    EXPECT_EQ(samples, std::vector<unsigned char>(pimorse::OOK_UPSAMPLE, 0));
 }
 
 class PimorseRunTest : public CapturedStreamsMixin<::testing::Test> {};
