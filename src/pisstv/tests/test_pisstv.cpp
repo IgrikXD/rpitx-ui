@@ -22,6 +22,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pisstv.h"
 #include "pnm_reader.h"
 #include "sstv_mode.h"
@@ -37,33 +38,6 @@ namespace {
     using rpitx::image::PnmReader;
     using rpitx::image::PnmReadStatus;
     using sstv_mode_lookup::modeNamed;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, SstvParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pisstv::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -75,7 +49,8 @@ class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
     SstvParameters params;
 
-    const ParseResult result{parseCommandLine({"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
+    const ParseResult result{
+        parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'230'000U);
@@ -90,7 +65,8 @@ TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
 TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
     SstvParameters params;
 
-    const ParseResult result{parseCommandLine({"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
+    const ParseResult result{
+        parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "martin-m1");
@@ -103,7 +79,7 @@ TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
 TEST_F(PisstvParseArgsTest, TakesThePictureFromStdin) {
     SstvParameters params;
 
-    const ParseResult result{parseCommandLine({"pisstv", "--freq", "14.23e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -115,8 +91,8 @@ TEST_F(PisstvParseArgsTest, TakesThePictureFromStdin) {
 TEST_F(PisstvParseArgsTest, StoresTheLoopRequestForAPictureFile) {
     SstvParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--loop"}, params)};
+    const ParseResult result{parseCommandLine(
+        pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -181,7 +157,7 @@ TEST_P(PisstvRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     SstvParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pisstv::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -232,7 +208,9 @@ TEST_P(PisstvModeTest, SelectsTheModeOfTheValue) {
     SstvParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--mode", std::string{testCase.modeValue}}, params)};
+        pisstv::parseArgs,
+        {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--mode", std::string{testCase.modeValue}},
+        params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, &modeNamed(testCase.expectedModeName));
@@ -428,23 +406,13 @@ TEST_F(PisstvNextPictureHeaderTest, RefusesALoopedInputThatCannotBeRewound) {
     EXPECT_EQ(status, PnmReadStatus::Error);
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pisstv::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PisstvRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PisstvRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pisstv", "--help"})};
+    const int status{runCommandLine(pisstv::run, {"pisstv", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -457,7 +425,7 @@ TEST_F(PisstvRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PisstvRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pisstv"})};
+    const int status{runCommandLine(pisstv::run, {"pisstv"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
