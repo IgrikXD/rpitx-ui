@@ -191,17 +191,21 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the message, with an unknown type,
-     *        with a symbol time that is not a number, with a symbol time, a pause or a pulse below the 10 us grid,
-     *        with a pause below zero, with a repeat count that is no whole decimal number from 1 on, with a symbol
-     *        time where the type has none or without one where it needs it, and with a message outside its
-     *        notation or without a pulse.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
+     *        carries a unit, with an unknown type, with a symbol time that is not a number, with a symbol time, a pause
+     *        or a pulse below the 10 us grid, with a pause below zero, with a repeat count that is no whole decimal
+     *        number from 1 on, with a symbol time where the type has none or without one where it needs it, and with a
+     *        message outside its notation or without a pulse.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"piook", "--message", "101", "--symbol-time", "350"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "FrequencyWithAUnit",
+                .arguments          = {"piook", "--freq", "433.92MHz", "--message", "101", "--symbol-time", "350"},
+                .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"piook", "--freq", "433.92e6", "--symbol-time", "350"},
                                        .expectedDiagnostic = "--message"},
