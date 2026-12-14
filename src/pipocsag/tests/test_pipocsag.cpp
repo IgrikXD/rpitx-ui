@@ -24,47 +24,38 @@
 #include "command_line.h"
 #include "pipocsag.h"
 
-namespace {
-    using pipocsag::deviationOfOne;
-    using pipocsag::Function;
-    using pipocsag::MessageType;
-    using pipocsag::modulateWord;
-    using pipocsag::PocsagParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PipocsagParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief Every option of a complete command line is stored as given, without a diagnostic.
  */
 TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
-                                              {"pipocsag",
-                                               "--freq",
-                                               "434e6",
-                                               "--address",
-                                               "1234567",
-                                               "--message",
-                                               "12-34",
-                                               "--mode",
-                                               "2400",
-                                               "--type",
-                                               "numeric",
-                                               "--function",
-                                               "c",
-                                               "--invert"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                                          {"pipocsag",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--address",
+                                                           "1234567",
+                                                           "--message",
+                                                           "12-34",
+                                                           "--mode",
+                                                           "2400",
+                                                           "--type",
+                                                           "numeric",
+                                                           "--function",
+                                                           "c",
+                                                           "--invert"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.address, 1'234'567U);
     EXPECT_EQ(params.message, "12-34");
     EXPECT_EQ(params.bitRate, 2'400U);
-    EXPECT_EQ(params.type, MessageType::Numeric);
-    EXPECT_EQ(params.function, Function::C);
+    EXPECT_EQ(params.type, pipocsag::MessageType::Numeric);
+    EXPECT_EQ(params.function, pipocsag::Function::C);
     EXPECT_TRUE(params.invert);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -74,15 +65,15 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
  *        512 bit/s with the tones not swapped.
  */
 TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.bitRate, 512U);
-    EXPECT_EQ(params.type, MessageType::Alphanumeric);
-    EXPECT_EQ(params.function, Function::D);
+    EXPECT_EQ(params.type, pipocsag::MessageType::Alphanumeric);
+    EXPECT_EQ(params.function, pipocsag::Function::D);
     EXPECT_FALSE(params.invert);
 }
 
@@ -92,12 +83,12 @@ TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
  * Pager addresses are written with seven digits; 0704472 as an octal number would be 231 738.
  */
 TEST_F(PipocsagParseArgsTest, ReadsAnAddressWithLeadingZerosAsDecimal) {
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "0704472", "--type", "tone-only"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.address, 704'472U);
 }
 
@@ -200,11 +191,11 @@ class PipocsagRefusedCommandLineTest
  */
 TEST_P(PipocsagRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(pipocsag::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -248,21 +239,21 @@ class PipocsagBitRateTest : public ::testing::TestWithParam<BitRateTestCase> {};
  */
 TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
     const auto& testCase{GetParam()};
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
-                                              {"pipocsag",
-                                               "--freq",
-                                               "434e6",
-                                               "--address",
-                                               "1234567",
-                                               "--message",
-                                               "Hello",
-                                               "--mode",
-                                               std::string{testCase.modeValue}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                                          {"pipocsag",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--address",
+                                                           "1234567",
+                                                           "--message",
+                                                           "Hello",
+                                                           "--mode",
+                                                           std::string{testCase.modeValue}},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.bitRate, testCase.expectedBitRate);
 }
 
@@ -275,8 +266,8 @@ namespace {
     struct MessageTypeTestCase {
         std::string_view name;
         std::vector<std::string> typeArguments;  ///< --type with its value and, where the type has one, a message.
-        MessageType expectedType{};
-        Function expectedFunction{};
+        pipocsag::MessageType expectedType{};
+        pipocsag::Function expectedFunction{};
     };
 
     /**
@@ -297,20 +288,20 @@ namespace {
         return {
             MessageTypeTestCase{.name             = "Alphanumeric",
                                 .typeArguments    = {"--type", "alphanumeric", "--message", "Hello"},
-                                .expectedType     = MessageType::Alphanumeric,
-                                .expectedFunction = Function::D},
+                                .expectedType     = pipocsag::MessageType::Alphanumeric,
+                                .expectedFunction = pipocsag::Function::D},
             MessageTypeTestCase{.name             = "Numeric",
                                 .typeArguments    = {"--type", "numeric", "--message", "12-34"},
-                                .expectedType     = MessageType::Numeric,
-                                .expectedFunction = Function::A},
+                                .expectedType     = pipocsag::MessageType::Numeric,
+                                .expectedFunction = pipocsag::Function::A},
             MessageTypeTestCase{.name             = "UpperCase",
                                 .typeArguments    = {"--type", "NUMERIC", "--message", "12-34"},
-                                .expectedType     = MessageType::Numeric,
-                                .expectedFunction = Function::A},
+                                .expectedType     = pipocsag::MessageType::Numeric,
+                                .expectedFunction = pipocsag::Function::A},
             MessageTypeTestCase{.name             = "ToneOnly",
                                 .typeArguments    = {"--type", "tone-only"},
-                                .expectedType     = MessageType::ToneOnly,
-                                .expectedFunction = Function::A},
+                                .expectedType     = pipocsag::MessageType::ToneOnly,
+                                .expectedFunction = pipocsag::Function::A},
         };
     }
 }  // namespace
@@ -324,11 +315,11 @@ TEST_P(PipocsagMessageTypeTest, SelectsTheTypeAndItsFunction) {
     const auto& testCase{GetParam()};
     std::vector<std::string> arguments{"pipocsag", "--freq", "434e6", "--address", "1234567"};
     arguments.insert(arguments.end(), testCase.typeArguments.begin(), testCase.typeArguments.end());
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(pipocsag::parseArgs, arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs, arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.type, testCase.expectedType);
     EXPECT_EQ(params.function, testCase.expectedFunction);
 }
@@ -342,7 +333,7 @@ namespace {
     struct FunctionTestCase {
         std::string_view name;
         std::string_view functionValue;
-        Function expectedFunction{};
+        pipocsag::Function expectedFunction{};
     };
 
     /**
@@ -358,11 +349,11 @@ namespace {
      */
     std::vector<FunctionTestCase> makeFunctionTestCases() {
         return {
-            FunctionTestCase{.name = "A", .functionValue = "a", .expectedFunction = Function::A},
-            FunctionTestCase{.name = "B", .functionValue = "b", .expectedFunction = Function::B},
-            FunctionTestCase{.name = "C", .functionValue = "c", .expectedFunction = Function::C},
-            FunctionTestCase{.name = "D", .functionValue = "d", .expectedFunction = Function::D},
-            FunctionTestCase{.name = "UpperCase", .functionValue = "B", .expectedFunction = Function::B},
+            FunctionTestCase{.name = "A", .functionValue = "a", .expectedFunction = pipocsag::Function::A},
+            FunctionTestCase{.name = "B", .functionValue = "b", .expectedFunction = pipocsag::Function::B},
+            FunctionTestCase{.name = "C", .functionValue = "c", .expectedFunction = pipocsag::Function::C},
+            FunctionTestCase{.name = "D", .functionValue = "d", .expectedFunction = pipocsag::Function::D},
+            FunctionTestCase{.name = "UpperCase", .functionValue = "B", .expectedFunction = pipocsag::Function::B},
         };
     }
 }  // namespace
@@ -374,21 +365,21 @@ class PipocsagFunctionTest : public ::testing::TestWithParam<FunctionTestCase> {
  */
 TEST_P(PipocsagFunctionTest, SelectsTheFunctionOfTheCall) {
     const auto& testCase{GetParam()};
-    PocsagParameters params;
+    pipocsag::PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
-                                              {"pipocsag",
-                                               "--freq",
-                                               "434e6",
-                                               "--address",
-                                               "1234567",
-                                               "--message",
-                                               "Hello",
-                                               "--function",
-                                               std::string{testCase.functionValue}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                                          {"pipocsag",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--address",
+                                                           "1234567",
+                                                           "--message",
+                                                           "Hello",
+                                                           "--function",
+                                                           std::string{testCase.functionValue}},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.function, testCase.expectedFunction);
 }
 
@@ -409,8 +400,8 @@ namespace {
  *        tones are swapped.
  */
 TEST(PipocsagPolarityTest, SendsAOneBelowTheCarrierUnlessInverted) {
-    EXPECT_FLOAT_EQ(deviationOfOne(false), -TONE_DEVIATION_HZ);
-    EXPECT_FLOAT_EQ(deviationOfOne(true), TONE_DEVIATION_HZ);
+    EXPECT_FLOAT_EQ(pipocsag::deviationOfOne(false), -TONE_DEVIATION_HZ);
+    EXPECT_FLOAT_EQ(pipocsag::deviationOfOne(true), TONE_DEVIATION_HZ);
 }
 
 /**
@@ -429,7 +420,7 @@ TEST(PipocsagModulateWordTest, KeysTheBitsFromTheMostSignificantOneOn) {
     std::fill_n(expectedSamples.rbegin(), bitSamples, -TONE_DEVIATION_HZ);
     std::vector<float> samples(32 * bitSamples);
 
-    modulateWord(word, -TONE_DEVIATION_HZ, samples);
+    pipocsag::modulateWord(word, -TONE_DEVIATION_HZ, samples);
 
     EXPECT_EQ(samples, expectedSamples);
 }

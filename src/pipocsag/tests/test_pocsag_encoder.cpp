@@ -26,12 +26,6 @@
 #include "pocsag_encoder.h"
 
 namespace {
-    using pipocsag::encodeTransmission;
-    using pipocsag::Function;
-    using pipocsag::isEncodable;
-    using pipocsag::isPagerAddress;
-    using pipocsag::MessageType;
-
     /**
      * @brief Word of the preamble: the reversals 1010... of 1.1 of the Recommendation.
      */
@@ -121,7 +115,8 @@ namespace {
  * @brief A transmission starts with 576 bits of reversals, followed by the synchronization codeword.
  */
 TEST(PocsagTransmissionTest, StartsWithThePreambleAndTheSynchronizationCodeword) {
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS, Function::A, MessageType::ToneOnly, "")};
+    const auto words{
+        pipocsag::encodeTransmission(FRAME_ZERO_ADDRESS, pipocsag::Function::A, pipocsag::MessageType::ToneOnly, "")};
 
     ASSERT_GT(words.size(), PREAMBLE_WORDS);
     EXPECT_TRUE(std::all_of(words.begin(),
@@ -141,7 +136,8 @@ TEST(PocsagTransmissionTest, StartsWithThePreambleAndTheSynchronizationCodeword)
 TEST(PocsagTransmissionTest, KeepsTheSynchronizationCodewordAtTheStartOfEveryBatch) {
     const std::string message(40, 'A');
 
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS + 7, Function::D, MessageType::Alphanumeric, message)};
+    const auto words{pipocsag::encodeTransmission(
+        FRAME_ZERO_ADDRESS + 7, pipocsag::Function::D, pipocsag::MessageType::Alphanumeric, message)};
     const auto batches{batchesOf(words)};
 
     ASSERT_EQ(batches.size(), 2 * BATCH_WORDS);
@@ -162,7 +158,8 @@ TEST(PocsagTransmissionTest, KeepsTheSynchronizationCodewordAtTheStartOfEveryBat
 TEST(PocsagTransmissionTest, SendsOnlyCodewordsOfTheCode) {
     const std::string message{"The quick brown fox jumps over the lazy dog"};
 
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS + 3, Function::D, MessageType::Alphanumeric, message)};
+    const auto words{pipocsag::encodeTransmission(
+        FRAME_ZERO_ADDRESS + 3, pipocsag::Function::D, pipocsag::MessageType::Alphanumeric, message)};
 
     EXPECT_TRUE(std::ranges::all_of(batchesOf(words), isCodeword));
 }
@@ -176,7 +173,8 @@ TEST(PocsagTransmissionTest, SendsOnlyCodewordsOfTheCode) {
  * codeword of frame 0.
  */
 TEST(PocsagTransmissionTest, EndsTheMessageAndCompletesTheBatchWithIdleCodewords) {
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS, Function::D, MessageType::Alphanumeric, "A")};
+    const auto words{pipocsag::encodeTransmission(
+        FRAME_ZERO_ADDRESS, pipocsag::Function::D, pipocsag::MessageType::Alphanumeric, "A")};
     const auto codewords{codewordsOf(words)};
 
     ASSERT_EQ(codewords.size(), 16U);
@@ -192,7 +190,8 @@ TEST(PocsagTransmissionTest, EndsTheMessageAndCompletesTheBatchWithIdleCodewords
  * tone-only call the sixteenth.
  */
 TEST(PocsagTransmissionTest, AddsNoBatchBehindACallThatFillsItsBatch) {
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS + 7, Function::A, MessageType::ToneOnly, "")};
+    const auto words{pipocsag::encodeTransmission(
+        FRAME_ZERO_ADDRESS + 7, pipocsag::Function::A, pipocsag::MessageType::ToneOnly, "")};
 
     EXPECT_EQ(words.size(), PREAMBLE_WORDS + BATCH_WORDS);
 }
@@ -205,7 +204,8 @@ TEST(PocsagTransmissionTest, AddsNoBatchBehindACallThatFillsItsBatch) {
  * which idle codewords complete.
  */
 TEST(PocsagTransmissionTest, EndsAMessageThatFillsItsBatchInTheNextBatch) {
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS + 7, Function::D, MessageType::Alphanumeric, "A")};
+    const auto words{pipocsag::encodeTransmission(
+        FRAME_ZERO_ADDRESS + 7, pipocsag::Function::D, pipocsag::MessageType::Alphanumeric, "A")};
 
     ASSERT_EQ(words.size(), PREAMBLE_WORDS + (2 * BATCH_WORDS));
     const auto secondBatch{batchesOf(words).subspan(BATCH_WORDS)};
@@ -221,8 +221,8 @@ TEST(PocsagTransmissionTest, RefusesAnAddressNoPagerCanHave) {
 
     EXPECT_THROW(
         {
-            [[maybe_unused]] const auto words{
-                encodeTransmission(idleCodewordAddress, Function::A, MessageType::ToneOnly, "")};
+            [[maybe_unused]] const auto words{pipocsag::encodeTransmission(
+                idleCodewordAddress, pipocsag::Function::A, pipocsag::MessageType::ToneOnly, "")};
         },
         std::invalid_argument);
 }
@@ -233,8 +233,8 @@ TEST(PocsagTransmissionTest, RefusesAnAddressNoPagerCanHave) {
 TEST(PocsagTransmissionTest, RefusesAMessageOutsideItsFormat) {
     EXPECT_THROW(
         {
-            [[maybe_unused]] const auto words{
-                encodeTransmission(FRAME_ZERO_ADDRESS, Function::A, MessageType::Numeric, "12A")};
+            [[maybe_unused]] const auto words{pipocsag::encodeTransmission(
+                FRAME_ZERO_ADDRESS, pipocsag::Function::A, pipocsag::MessageType::Numeric, "12A")};
         },
         std::invalid_argument);
 }
@@ -288,7 +288,8 @@ TEST_P(PocsagFrameTest, SendsTheAddressCodewordInTheFrameOfThePager) {
     constexpr uint32_t expectedInformationBits{125'000U << 2U};
     const auto frameStart{static_cast<std::ptrdiff_t>(testCase.expectedCodewordIndex)};
 
-    const auto words{encodeTransmission(testCase.address, Function::A, MessageType::ToneOnly, "")};
+    const auto words{
+        pipocsag::encodeTransmission(testCase.address, pipocsag::Function::A, pipocsag::MessageType::ToneOnly, "")};
     const auto codewords{codewordsOf(words)};
 
     ASSERT_GT(codewords.size(), testCase.expectedCodewordIndex);
@@ -306,7 +307,7 @@ INSTANTIATE_TEST_SUITE_P(LowestThreeBits, PocsagFrameTest, ::testing::ValuesIn(m
 namespace {
     struct FunctionTestCase {
         std::string_view name;
-        Function function{};
+        pipocsag::Function function{};
         uint32_t expectedFunctionBits{};
     };
 
@@ -323,10 +324,10 @@ namespace {
      */
     std::vector<FunctionTestCase> makeFunctionTestCases() {
         return {
-            FunctionTestCase{.name = "A", .function = Function::A, .expectedFunctionBits = 0b00},
-            FunctionTestCase{.name = "B", .function = Function::B, .expectedFunctionBits = 0b01},
-            FunctionTestCase{.name = "C", .function = Function::C, .expectedFunctionBits = 0b10},
-            FunctionTestCase{.name = "D", .function = Function::D, .expectedFunctionBits = 0b11},
+            FunctionTestCase{.name = "A", .function = pipocsag::Function::A, .expectedFunctionBits = 0b00},
+            FunctionTestCase{.name = "B", .function = pipocsag::Function::B, .expectedFunctionBits = 0b01},
+            FunctionTestCase{.name = "C", .function = pipocsag::Function::C, .expectedFunctionBits = 0b10},
+            FunctionTestCase{.name = "D", .function = pipocsag::Function::D, .expectedFunctionBits = 0b11},
         };
     }
 }  // namespace
@@ -339,7 +340,8 @@ class PocsagFunctionTest : public ::testing::TestWithParam<FunctionTestCase> {};
 TEST_P(PocsagFunctionTest, PutsTheFunctionBitsBehindTheAddressBits) {
     const auto& testCase{GetParam()};
 
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS, testCase.function, MessageType::ToneOnly, "")};
+    const auto words{
+        pipocsag::encodeTransmission(FRAME_ZERO_ADDRESS, testCase.function, pipocsag::MessageType::ToneOnly, "")};
     const uint32_t addressCodeword{codewordsOf(words).front()};
 
     EXPECT_EQ(informationBits(addressCodeword) & 0b11U, testCase.expectedFunctionBits);
@@ -353,7 +355,7 @@ INSTANTIATE_TEST_SUITE_P(AllFour, PocsagFunctionTest, ::testing::ValuesIn(makeFu
 namespace {
     struct MessageTestCase {
         std::string_view name;
-        MessageType type{};
+        pipocsag::MessageType type{};
         std::string_view message;
         std::vector<uint32_t> expectedInformationBits;  ///< Flag bit and message bits of every message codeword.
     };
@@ -374,47 +376,47 @@ namespace {
     std::vector<MessageTestCase> makeNumericMessageTestCases() {
         return {
             MessageTestCase{.name                    = "ThreeDigitsFilledWithSpaces",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "123",
                             .expectedInformationBits = {0b1'1000'0100'1100'0011'0011}},
             MessageTestCase{.name                    = "FiveDigitsFillACodeword",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "12345",
                             .expectedInformationBits = {0b1'1000'0100'1100'0010'1010}},
             MessageTestCase{.name                    = "SixthDigitOpensASecondCodeword",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "123456",
                             .expectedInformationBits = {0b1'1000'0100'1100'0010'1010, 0b1'0110'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "ZeroAndTheLastThreeDigits",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "0789",
                             .expectedInformationBits = {0b1'0000'1110'0001'1001'0011}},
             MessageTestCase{.name                    = "UrgencyIndicator",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "U",
                             .expectedInformationBits = {0b1'1101'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "Space",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = " ",
                             .expectedInformationBits = {0b1'0011'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "Hyphen",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "-",
                             .expectedInformationBits = {0b1'1011'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "ClosingSquareBracket",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "]",
                             .expectedInformationBits = {0b1'0111'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "ClosingRoundBracket",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = ")",
                             .expectedInformationBits = {0b1'0111'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "OpeningSquareBracket",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "[",
                             .expectedInformationBits = {0b1'1111'0011'0011'0011'0011}},
             MessageTestCase{.name                    = "OpeningRoundBracket",
-                            .type                    = MessageType::Numeric,
+                            .type                    = pipocsag::MessageType::Numeric,
                             .message                 = "(",
                             .expectedInformationBits = {0b1'1111'0011'0011'0011'0011}},
         };
@@ -430,19 +432,19 @@ namespace {
     std::vector<MessageTestCase> makeAlphanumericMessageTestCases() {
         return {
             MessageTestCase{.name                    = "TwoCharacters",
-                            .type                    = MessageType::Alphanumeric,
+                            .type                    = pipocsag::MessageType::Alphanumeric,
                             .message                 = "AB",
                             .expectedInformationBits = {0b1'1000001'0100001'000000}},
             MessageTestCase{.name                    = "ThirdCharacterSplitBetweenTwoCodewords",
-                            .type                    = MessageType::Alphanumeric,
+                            .type                    = pipocsag::MessageType::Alphanumeric,
                             .message                 = "ABC",
                             .expectedInformationBits = {0b1'1000001'0100001'110000, 0b1'1'0000000'0000000'00000}},
             MessageTestCase{.name                    = "CharacterWithItsSixHighestBitsSet",
-                            .type                    = MessageType::Alphanumeric,
+                            .type                    = pipocsag::MessageType::Alphanumeric,
                             .message                 = "~",
                             .expectedInformationBits = {0b1'0111111'0000000'000000}},
             MessageTestCase{.name                    = "TwentyCharactersFillSevenCodewordsExactly",
-                            .type                    = MessageType::Alphanumeric,
+                            .type                    = pipocsag::MessageType::Alphanumeric,
                             .message                 = "AAAAAAAAAAAAAAAAAAAA",
                             .expectedInformationBits = {0b1'1000001'1000001'100000,
                                                         0b1'1'1000001'1000001'10000,
@@ -465,7 +467,8 @@ class PocsagMessageTest : public ::testing::TestWithParam<MessageTestCase> {};
 TEST_P(PocsagMessageTest, PacksTheCharactersIntoMessageCodewords) {
     const auto& testCase{GetParam()};
 
-    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS, Function::A, testCase.type, testCase.message)};
+    const auto words{
+        pipocsag::encodeTransmission(FRAME_ZERO_ADDRESS, pipocsag::Function::A, testCase.type, testCase.message)};
     const auto codewords{codewordsOf(words)};
 
     const std::size_t messageCodewords{testCase.expectedInformationBits.size()};
@@ -536,7 +539,7 @@ class PocsagPagerAddressTest : public ::testing::TestWithParam<PagerAddressTestC
 TEST_P(PocsagPagerAddressTest, TellsAPagerAddressFromAReservedOne) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(isPagerAddress(testCase.address), testCase.expectedPagerAddress);
+    EXPECT_EQ(pipocsag::isPagerAddress(testCase.address), testCase.expectedPagerAddress);
 }
 
 INSTANTIATE_TEST_SUITE_P(Boundaries, PocsagPagerAddressTest, ::testing::ValuesIn(makePagerAddressTestCases()),
@@ -547,7 +550,7 @@ INSTANTIATE_TEST_SUITE_P(Boundaries, PocsagPagerAddressTest, ::testing::ValuesIn
 namespace {
     struct EncodableTestCase {
         std::string_view name;
-        MessageType type{};
+        pipocsag::MessageType type{};
         std::string_view message;
         bool expectedEncodable{};
     };
@@ -569,31 +572,31 @@ namespace {
     std::vector<EncodableTestCase> makeEncodableTestCases() {
         return {
             EncodableTestCase{.name              = "NumericCharacterSet",
-                              .type              = MessageType::Numeric,
+                              .type              = pipocsag::MessageType::Numeric,
                               .message           = "0123456789U -[]()",
                               .expectedEncodable = true},
             EncodableTestCase{.name              = "NumericWithALetter",
-                              .type              = MessageType::Numeric,
+                              .type              = pipocsag::MessageType::Numeric,
                               .message           = "12A",
                               .expectedEncodable = false},
             EncodableTestCase{.name              = "NumericWithALowerCaseUrgencyIndicator",
-                              .type              = MessageType::Numeric,
+                              .type              = pipocsag::MessageType::Numeric,
                               .message           = "u",
                               .expectedEncodable = false},
             EncodableTestCase{.name              = "AlphanumericSevenBitCharacters",
-                              .type              = MessageType::Alphanumeric,
+                              .type              = pipocsag::MessageType::Alphanumeric,
                               .message           = "Hello, World! \x7F",
                               .expectedEncodable = true},
             EncodableTestCase{.name              = "AlphanumericWithAnEightBitCharacter",
-                              .type              = MessageType::Alphanumeric,
+                              .type              = pipocsag::MessageType::Alphanumeric,
                               .message           = "caf\xE9",
                               .expectedEncodable = false},
             EncodableTestCase{.name              = "ToneOnlyWithoutAMessage",
-                              .type              = MessageType::ToneOnly,
+                              .type              = pipocsag::MessageType::ToneOnly,
                               .message           = "",
                               .expectedEncodable = true},
             EncodableTestCase{.name              = "ToneOnlyWithAMessage",
-                              .type              = MessageType::ToneOnly,
+                              .type              = pipocsag::MessageType::ToneOnly,
                               .message           = "1",
                               .expectedEncodable = false},
         };
@@ -608,7 +611,7 @@ class PocsagEncodableTest : public ::testing::TestWithParam<EncodableTestCase> {
 TEST_P(PocsagEncodableTest, TellsWhetherTheFormatHasEveryCharacter) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(isEncodable(testCase.type, testCase.message), testCase.expectedEncodable);
+    EXPECT_EQ(pipocsag::isEncodable(testCase.type, testCase.message), testCase.expectedEncodable);
 }
 
 INSTANTIATE_TEST_SUITE_P(CharacterSets, PocsagEncodableTest, ::testing::ValuesIn(makeEncodableTestCases()),
