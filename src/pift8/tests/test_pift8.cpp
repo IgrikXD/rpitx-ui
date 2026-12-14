@@ -150,15 +150,18 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a message of
-     *        spaces, with a message of which receivers print nothing, with a text or a telemetry value receivers
-     *        would print cut to 13 characters, with a text receivers would print with a blank in place of its
-     *        comma, and with a slot the transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
+     *        carries a unit, with a message of spaces, with a message of which receivers print nothing, with a text or
+     *        a telemetry value receivers would print cut to 13 characters, with a text receivers would print with a
+     *        blank in place of its comma, and with a slot the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pift8", "--message", "CQ Q0CAL JO01"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name      = "FrequencyWithAUnit",
+                                       .arguments = {"pift8", "--freq", "14.074MHz", "--message", "CQ Q0CAL JO01"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"pift8", "--freq", "14.074e6"},
