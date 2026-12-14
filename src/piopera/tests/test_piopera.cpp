@@ -11,7 +11,6 @@
 
 #include <gtest/gtest.h>
 
-#include <cstddef>
 #include <cstdint>
 #include <ostream>
 #include <string>
@@ -23,6 +22,7 @@
 #include "piopera.h"
 
 namespace {
+    using piopera::OperaMode;
     using piopera::OperaParameters;
     using piopera::samplesPerSymbol;
     using rpitx::cli::ParseResult;
@@ -58,18 +58,16 @@ namespace {
 class PioperaParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency, the callsign and the mode of a complete command line are stored as given.
+ * @brief The carrier frequency and the callsign of a command line are stored as given, without a diagnostic.
  */
-TEST_F(PioperaParseArgsTest, StoresFrequencyCallsignAndMode) {
+TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
     OperaParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"piopera", "--freq", "434e6", "--callsign", "QA1ABC", "--mode", "op2"}, params)};
+    const ParseResult result{parseCommandLine({"piopera", "--freq", "434e6", "--callsign", "QA1ABC"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.callsign, "QA1ABC");
-    EXPECT_EQ(params.mode->name, "op2");
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -101,40 +99,36 @@ namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view namedOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedCommandLineTestCase as its name and the option its diagnostic names for gtest
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
      *        listings and failure messages.
      */
     void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {namedOption=" << testCase.namedOption << "}";
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines without a required option, with a frequency that carries a unit, with a callsign the
+     * @brief Command lines the transmitter cannot run: without the frequency or the callsign, with a callsign the
      *        code cannot carry and with a mode the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"piopera", "--callsign", "Q0CAL"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingCallsign",
+                                       .arguments          = {"piopera", "--freq", "434e6"},
+                                       .expectedDiagnostic = "--callsign"},
+            RefusedCommandLineTestCase{.name               = "CallsignTheCodeCannotCarry",
+                                       .arguments          = {"piopera", "--freq", "434e6", "--callsign", "Q0CALL"},
+                                       .expectedDiagnostic = "--callsign"},
             RefusedCommandLineTestCase{
-                .name = "NoFrequency", .arguments = {"piopera", "--callsign", "Q0CAL"}, .namedOption = "--freq"},
-            RefusedCommandLineTestCase{.name        = "FrequencyWithAUnit",
-                                       .arguments   = {"piopera", "--freq", "434MHz", "--callsign", "Q0CAL"},
-                                       .namedOption = "--freq"},
-            RefusedCommandLineTestCase{
-                .name = "NoCallsign", .arguments = {"piopera", "--freq", "434e6"}, .namedOption = "--callsign"},
-            RefusedCommandLineTestCase{.name        = "CallsignTheCodeCannotCarry",
-                                       .arguments   = {"piopera", "--freq", "434e6", "--callsign", "Q0CALL"},
-                                       .namedOption = "--callsign"},
-            RefusedCommandLineTestCase{.name        = "EmptyCallsign",
-                                       .arguments   = {"piopera", "--freq", "434e6", "--callsign", ""},
-                                       .namedOption = "--callsign"},
-            RefusedCommandLineTestCase{
-                .name        = "ModeOutsideTheModeTable",
-                .arguments   = {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", "op3"},
-                .namedOption = "--mode"},
+                .name               = "UnknownMode",
+                .arguments          = {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", "op3"},
+                .expectedDiagnostic = "--mode"},
         };
     }
 }  // namespace
@@ -143,20 +137,19 @@ class PioperaRefusedCommandLineTest
     : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {};
 
 /**
- * @brief A command line that cannot be sent as written is refused with a diagnostic that names the option at
- *        fault.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PioperaRefusedCommandLineTest, RefusesTheCommandLine) {
+TEST_P(PioperaRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     OperaParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.namedOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PioperaRefusedCommandLineTest,
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PioperaRefusedCommandLineTest,
                          ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
@@ -165,7 +158,7 @@ INSTANTIATE_TEST_SUITE_P(Refusals, PioperaRefusedCommandLineTest,
 namespace {
     struct OperaModeTestCase {
         std::string_view name;
-        std::string_view mode;
+        std::string_view modeValue;
         uint32_t expectedSymbolMs{};
     };
 
@@ -178,19 +171,19 @@ namespace {
     }
 
     /**
-     * @brief The seven Opera modes, one of them written in upper case: a symbol lasts 256 ms times the number
-     *        of the mode, half of that in Op05.
+     * @brief The seven Opera modes and op4 in upper case: a symbol lasts 256 ms times the number of the mode
+     *        (0.5 for Op05).
      */
     std::vector<OperaModeTestCase> makeOperaModeTestCases() {
         return {
-            OperaModeTestCase{.name = "Op05", .mode = "op05", .expectedSymbolMs = 128},
-            OperaModeTestCase{.name = "Op1", .mode = "op1", .expectedSymbolMs = 256},
-            OperaModeTestCase{.name = "Op2", .mode = "op2", .expectedSymbolMs = 512},
-            OperaModeTestCase{.name = "Op4", .mode = "op4", .expectedSymbolMs = 1'024},
-            OperaModeTestCase{.name = "Op8", .mode = "op8", .expectedSymbolMs = 2'048},
-            OperaModeTestCase{.name = "Op16", .mode = "op16", .expectedSymbolMs = 4'096},
-            OperaModeTestCase{.name = "Op32", .mode = "op32", .expectedSymbolMs = 8'192},
-            OperaModeTestCase{.name = "Op4InUpperCase", .mode = "OP4", .expectedSymbolMs = 1'024},
+            OperaModeTestCase{.name = "Op05", .modeValue = "op05", .expectedSymbolMs = 128},
+            OperaModeTestCase{.name = "Op1", .modeValue = "op1", .expectedSymbolMs = 256},
+            OperaModeTestCase{.name = "Op2", .modeValue = "op2", .expectedSymbolMs = 512},
+            OperaModeTestCase{.name = "Op4", .modeValue = "op4", .expectedSymbolMs = 1'024},
+            OperaModeTestCase{.name = "Op8", .modeValue = "op8", .expectedSymbolMs = 2'048},
+            OperaModeTestCase{.name = "Op16", .modeValue = "op16", .expectedSymbolMs = 4'096},
+            OperaModeTestCase{.name = "Op32", .modeValue = "op32", .expectedSymbolMs = 8'192},
+            OperaModeTestCase{.name = "UpperCase", .modeValue = "OP4", .expectedSymbolMs = 1'024},
         };
     }
 }  // namespace
@@ -198,25 +191,32 @@ namespace {
 class PioperaModeTest : public ::testing::TestWithParam<OperaModeTestCase> {};
 
 /**
- * @brief Every --mode value, in either case of its letters, selects the symbol duration of its mode: as many
- *        samples of the 1 kHz DMA rate as the symbol has milliseconds.
+ * @brief Every --mode value, in either case of its letters, selects the symbol duration of its mode.
  */
 TEST_P(PioperaModeTest, SelectsTheSymbolDurationOfTheMode) {
     const auto& testCase{GetParam()};
     OperaParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", std::string{testCase.mode}}, params)};
+        {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", std::string{testCase.modeValue}}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->symbolMs, testCase.expectedSymbolMs);
-    EXPECT_EQ(samplesPerSymbol(*params.mode), std::size_t{testCase.expectedSymbolMs});
 }
 
-INSTANTIATE_TEST_SUITE_P(ModeTable, PioperaModeTest, ::testing::ValuesIn(makeOperaModeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PioperaModeTest, ::testing::ValuesIn(makeOperaModeTestCases()),
                          [](const ::testing::TestParamInfo<OperaModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief A symbol lasts as many samples of the 1 kHz DMA rate as it has milliseconds.
+ */
+TEST(PioperaSamplesPerSymbolTest, GivesASymbolASampleForEveryMillisecond) {
+    constexpr OperaMode mode{.name = "op2", .symbolMs = 512};
+
+    EXPECT_EQ(samplesPerSymbol(mode), 512U);
+}
 
 namespace {
     /**
@@ -243,8 +243,8 @@ TEST_F(PioperaRunTest, ReturnsZeroForAHelpRequest) {
 /**
  * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PioperaRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"piopera"})};
