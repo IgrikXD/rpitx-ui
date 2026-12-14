@@ -20,6 +20,7 @@
 #include "captured_streams_mixin.h"
 #include "cli_common.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 
 namespace {
     using rpitx::cli::ParseResult;
@@ -33,11 +34,7 @@ namespace {
      * projection, static_cast<int> for argc).
      */
     ParseResult parseArgs(CLI::App& app, std::vector<std::string> argStorage) {
-        std::vector<char*> argv;
-        argv.reserve(argStorage.size());
-        for (auto& arg: argStorage) {
-            argv.push_back(arg.data());
-        }
+        auto argv{toArgv(argStorage)};
         return rpitx::cli::parseCliApp(app, static_cast<int>(argv.size()), argv.data());
     }
 }  // namespace
