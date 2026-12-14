@@ -19,11 +19,6 @@
 #include "command_line.h"
 #include "pitune.h"
 
-namespace {
-    using pitune::TuneParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -33,11 +28,11 @@ class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  * the decimal point (434) or drops the exponent.
  */
 TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
-    TuneParameters params;
+    pitune::TuneParameters params;
 
-    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6"}, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'500'000U);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -46,11 +41,11 @@ TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
  * @brief A command line without --freq is refused with a diagnostic that names the option.
  */
 TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
-    TuneParameters params;
+    pitune::TuneParameters params;
 
-    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune"}, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
 
@@ -59,11 +54,12 @@ TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
  *        the carrier frequency stays as it was.
  */
 TEST_F(PituneParseArgsTest, RefusesAFrequencyOfFractionalHertz) {
-    TuneParameters params{.transmissionFrequency = 144'000'000U};
+    pitune::TuneParameters params{.transmissionFrequency = 144'000'000U};
 
-    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434000000.5"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434000000.5"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_EQ(params.transmissionFrequency, 144'000'000U);
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
