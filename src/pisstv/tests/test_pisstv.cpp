@@ -138,14 +138,17 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with no picture source or with
-     *        both, with a picture that is no regular file, with a loop over stdin and with a mode outside the mode
-     *        table.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
+     *        picture source or with both, with a picture that is no regular file, with a loop over stdin and with a
+     *        mode outside the mode table.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pisstv", "--image", "picture.ppm"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pisstv", "--freq", "14.23MHz", "--image", "picture.ppm"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "NoPictureSource",
                                        .arguments          = {"pisstv", "--freq", "14.23e6"},
