@@ -21,6 +21,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "ft8_message.h"
 #include "pift8.h"
 
@@ -33,33 +34,6 @@ namespace {
     using pift8::typeName;
     using rpitx::cli::ParseResult;
     using std::chrono::milliseconds;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, Ft8Parameters& params) {
-        auto argv{toArgv(arguments)};
-        return pift8::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 
     /**
      * @brief Time slot of the slot table with the given --slot value; throws when the table does not hold it.
@@ -82,7 +56,8 @@ class Pift8ParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
     Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "cq  q0cal jo01"}, params)};
+    const ParseResult result{
+        parseCommandLine(pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "cq  q0cal jo01"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'074'000U);
@@ -98,7 +73,8 @@ TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
 TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) {
     Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01"}, params)};
+    const ParseResult result{
+        parseCommandLine(pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.offset, 1'500U);
@@ -112,8 +88,8 @@ TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) 
 TEST_F(Pift8ParseArgsTest, StoresTheLoopRequest) {
     Ft8Parameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--loop"}, params)};
+    const ParseResult result{parseCommandLine(
+        pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -127,8 +103,8 @@ TEST_F(Pift8ParseArgsTest, StoresTheLoopRequest) {
 TEST_F(Pift8ParseArgsTest, ReadsTheOffsetAsADecimalNumber) {
     Ft8Parameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", "01000"}, params)};
+    const ParseResult result{parseCommandLine(
+        pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", "01000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.offset, 1'000U);
@@ -202,7 +178,7 @@ TEST_P(Pift8RefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pift8::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -254,6 +230,7 @@ TEST_P(Pift8OffsetTest, AcceptsOnlyTheOffsetsAReceiverPasses) {
     Ft8Parameters params;
 
     const ParseResult result{parseCommandLine(
+        pift8::parseArgs,
         {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", std::string{testCase.offset}},
         params)};
 
@@ -305,6 +282,7 @@ TEST_P(Pift8SlotTest, SelectsTheSlotOfTheValue) {
     Ft8Parameters params;
 
     const ParseResult result{parseCommandLine(
+        pift8::parseArgs,
         {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--slot", std::string{testCase.slotValue}},
         params)};
 
@@ -458,23 +436,13 @@ INSTANTIATE_TEST_SUITE_P(AllFour, Pift8TypeNameTest, ::testing::ValuesIn(makeTyp
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pift8::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class Pift8RunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(Pift8RunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pift8", "--help"})};
+    const int status{runCommandLine(pift8::run, {"pift8", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -487,7 +455,7 @@ TEST_F(Pift8RunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(Pift8RunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pift8"})};
+    const int status{runCommandLine(pift8::run, {"pift8"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
