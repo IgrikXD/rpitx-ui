@@ -111,13 +111,16 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the callsign, with a callsign the
-     *        code cannot carry and with a mode the transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency or the callsign, with a frequency that
+     *        carries a unit, with a callsign the code cannot carry and with a mode the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"piopera", "--callsign", "Q0CAL"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"piopera", "--freq", "434MHz", "--callsign", "Q0CAL"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingCallsign",
                                        .arguments          = {"piopera", "--freq", "434e6"},
