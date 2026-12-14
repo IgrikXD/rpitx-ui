@@ -232,7 +232,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 1000 - 250000 Hz range of the transmitter and the sample rates just outside it.
+     * @brief Both ends of the 1000 - 250000 Hz range of the transmitter, the sample rates just outside it and one
+     *        that is not a whole number of hertz.
      */
     std::vector<SampleRateTestCase> makeSampleRateTestCases() {
         return {
@@ -240,6 +241,7 @@ namespace {
             SampleRateTestCase{.name = "Maximum", .sampleRate = "250000", .expectedAccepted = true},
             SampleRateTestCase{.name = "BelowTheMinimum", .sampleRate = "999", .expectedAccepted = false},
             SampleRateTestCase{.name = "AboveTheMaximum", .sampleRate = "250001", .expectedAccepted = false},
+            SampleRateTestCase{.name = "Fractional", .sampleRate = "10000.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -247,7 +249,7 @@ namespace {
 class PispectrumpaintSampleRateTest : public CapturedStreamsMixin<::testing::TestWithParam<SampleRateTestCase>> {};
 
 /**
- * @brief A sample rate of 1000 - 250000 Hz is accepted; one outside is refused with a diagnostic that names
+ * @brief A whole sample rate of 1000 - 250000 Hz is accepted; any other is refused with a diagnostic that names
  *        --sample-rate.
  */
 TEST_P(PispectrumpaintSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
