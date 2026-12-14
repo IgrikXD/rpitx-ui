@@ -22,14 +22,9 @@
 #include "fsq_encoder.h"
 
 namespace {
-    using pifsq::encodeTransmission;
-    using pifsq::isCallsign;
-    using pifsq::isEncodable;
-    using pifsq::MessageType;
-
     struct SentenceTestCase {
         std::string_view name;
-        MessageType type{};
+        pifsq::MessageType type{};
         std::string_view callsign;
         std::string_view destination;
         std::string_view message;
@@ -56,20 +51,20 @@ namespace {
         return {
             SentenceTestCase{
                 .name          = "DirectedToOneStation",
-                .type          = MessageType::Directed,
+                .type          = pifsq::MessageType::Directed,
                 .callsign      = "q0cal",
                 .destination   = "q1rpi",
                 .message       = "Test 73!",
                 .expectedTones = {1,  2,  31, 16, 27, 25, 29, 31, 11, 3,  1,  5,  11, 29, 31, 29, 15, 32, 9,
                                   10, 31, 28, 1,  21, 9,  10, 18, 16, 20, 18, 30, 28, 29, 30, 25, 24, 25, 26}},
             SentenceTestCase{.name          = "Undirected",
-                             .type          = MessageType::Undirected,
+                             .type          = pifsq::MessageType::Undirected,
                              .callsign      = "q0cal",
                              .destination   = "",
                              .message       = "cq cq",
                              .expectedTones = {1, 2, 31, 16, 27, 25, 29, 31, 11, 3, 1, 5, 23, 24, 28, 13, 9, 10}},
             SentenceTestCase{.name          = "UpperCaseCallsign",
-                             .type          = MessageType::Directed,
+                             .type          = pifsq::MessageType::Directed,
                              .callsign      = "Q0CAL",
                              .destination   = "allcall",
                              .message       = "hi",
@@ -87,7 +82,7 @@ class FsqSentenceTest : public ::testing::TestWithParam<SentenceTestCase> {};
 TEST_P(FsqSentenceTest, SendsTheTonesOfTheReferenceTransmitter) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(encodeTransmission(testCase.type, testCase.callsign, testCase.destination, testCase.message),
+    EXPECT_EQ(pifsq::encodeTransmission(testCase.type, testCase.callsign, testCase.destination, testCase.message),
               testCase.expectedTones);
 }
 
@@ -171,7 +166,8 @@ TEST_P(FsqVaricodeTest, SendsTheSymbolsOfTheCharacter) {
     expectedSymbols.insert(expectedSymbols.end(), testCase.expectedSymbols.begin(), testCase.expectedSymbols.end());
     expectedSymbols.insert(expectedSymbols.end(), {28, 0});
 
-    const auto tones{encodeTransmission(MessageType::Undirected, "a", "", std::string{testCase.character})};
+    const auto tones{
+        pifsq::encodeTransmission(pifsq::MessageType::Undirected, "a", "", std::string{testCase.character})};
 
     EXPECT_EQ(tones, tonesOf(expectedSymbols));
 }
@@ -229,7 +225,7 @@ class FsqCallsignTest : public ::testing::TestWithParam<CallsignTestCase> {};
 TEST_P(FsqCallsignTest, TellsACallsignFromOtherText) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(isCallsign(testCase.callsign), testCase.expectedCallsign);
+    EXPECT_EQ(pifsq::isCallsign(testCase.callsign), testCase.expectedCallsign);
 }
 
 INSTANTIATE_TEST_SUITE_P(LengthsAndCharacters, FsqCallsignTest, ::testing::ValuesIn(makeCallsignTestCases()),
@@ -275,7 +271,7 @@ class FsqEncodableTest : public ::testing::TestWithParam<EncodableTestCase> {};
 TEST_P(FsqEncodableTest, TellsWhetherEveryCharacterIsPrintableAscii) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(isEncodable(testCase.message), testCase.expectedEncodable);
+    EXPECT_EQ(pifsq::isEncodable(testCase.message), testCase.expectedEncodable);
 }
 
 INSTANTIATE_TEST_SUITE_P(CharacterSet, FsqEncodableTest, ::testing::ValuesIn(makeEncodableTestCases()),
@@ -286,7 +282,7 @@ INSTANTIATE_TEST_SUITE_P(CharacterSet, FsqEncodableTest, ::testing::ValuesIn(mak
 namespace {
     struct RefusedTransmissionTestCase {
         std::string_view name;
-        MessageType type{};
+        pifsq::MessageType type{};
         std::string_view callsign;
         std::string_view destination;
         std::string_view message;
@@ -306,17 +302,17 @@ namespace {
     std::vector<RefusedTransmissionTestCase> makeRefusedTransmissionTestCases() {
         return {
             RefusedTransmissionTestCase{.name        = "SenderIsNoCallsign",
-                                        .type        = MessageType::Undirected,
+                                        .type        = pifsq::MessageType::Undirected,
                                         .callsign    = "q0 cal",
                                         .destination = "",
                                         .message     = "cq"},
             RefusedTransmissionTestCase{.name        = "DestinationIsNoCallsign",
-                                        .type        = MessageType::Directed,
+                                        .type        = pifsq::MessageType::Directed,
                                         .callsign    = "q0cal",
                                         .destination = "all stations",
                                         .message     = "cq"},
             RefusedTransmissionTestCase{.name        = "MessageOutsideTheVaricode",
-                                        .type        = MessageType::Undirected,
+                                        .type        = pifsq::MessageType::Undirected,
                                         .callsign    = "q0cal",
                                         .destination = "",
                                         .message     = "caf\xE9"},
@@ -335,7 +331,7 @@ TEST_P(FsqRefusedTransmissionTest, ThrowsInvalidArgument) {
     EXPECT_THROW(
         {
             [[maybe_unused]] const auto tones{
-                encodeTransmission(testCase.type, testCase.callsign, testCase.destination, testCase.message)};
+                pifsq::encodeTransmission(testCase.type, testCase.callsign, testCase.destination, testCase.message)};
         },
         std::invalid_argument);
 }

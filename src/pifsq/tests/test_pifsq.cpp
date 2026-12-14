@@ -22,12 +22,6 @@
 #include "command_line.h"
 #include "pifsq.h"
 
-namespace {
-    using pifsq::FsqParameters;
-    using pifsq::MessageType;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PifsqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -35,23 +29,23 @@ class PifsqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        they are written in.
  */
 TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
-    FsqParameters params;
+    pifsq::FsqParameters params;
 
-    const ParseResult result{parseCommandLine(pifsq::parseArgs,
-                                              {"pifsq",
-                                               "--freq",
-                                               "7.105e6",
-                                               "--callsign",
-                                               "q0cal",
-                                               "--message",
-                                               "Hello 73",
-                                               "--mode",
-                                               "4.5",
-                                               "--to",
-                                               "Q1RPI"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifsq::parseArgs,
+                                                          {"pifsq",
+                                                           "--freq",
+                                                           "7.105e6",
+                                                           "--callsign",
+                                                           "q0cal",
+                                                           "--message",
+                                                           "Hello 73",
+                                                           "--mode",
+                                                           "4.5",
+                                                           "--to",
+                                                           "Q1RPI"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 7'105'000U);
     EXPECT_EQ(params.callsign, "q0cal");
     EXPECT_EQ(params.message, "Hello 73");
@@ -64,14 +58,14 @@ TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
  * @brief Without --mode, --type and --to the message is a directed one for all stations in the FSQ 2 mode.
  */
 TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
-    FsqParameters params;
+    pifsq::FsqParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifsq::parseArgs, {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "2");
-    EXPECT_EQ(params.type, MessageType::Directed);
+    EXPECT_EQ(params.type, pifsq::MessageType::Directed);
     EXPECT_EQ(params.destination, "allcall");
 }
 
@@ -79,15 +73,15 @@ TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
  * @brief --type Undirected, written with a capital, selects the sentence without a destination.
  */
 TEST_F(PifsqParseArgsTest, SelectsTheUndirectedSentence) {
-    FsqParameters params;
+    pifsq::FsqParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifsq::parseArgs,
         {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--type", "Undirected"},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.type, MessageType::Undirected);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.type, pifsq::MessageType::Undirected);
 }
 
 namespace {
@@ -177,11 +171,11 @@ class PifsqRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PifsqRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    FsqParameters params;
+    pifsq::FsqParameters params;
 
-    const ParseResult result{parseCommandLine(pifsq::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifsq::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -227,21 +221,21 @@ class PifsqModeTest : public ::testing::TestWithParam<FsqModeTestCase> {};
  */
 TEST_P(PifsqModeTest, SelectsTheSymbolLengthOfTheMode) {
     const auto& testCase{GetParam()};
-    FsqParameters params;
+    pifsq::FsqParameters params;
 
-    const ParseResult result{parseCommandLine(pifsq::parseArgs,
-                                              {"pifsq",
-                                               "--freq",
-                                               "7.105e6",
-                                               "--callsign",
-                                               "q0cal",
-                                               "--message",
-                                               "hello",
-                                               "--mode",
-                                               std::string{testCase.modeValue}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifsq::parseArgs,
+                                                          {"pifsq",
+                                                           "--freq",
+                                                           "7.105e6",
+                                                           "--callsign",
+                                                           "q0cal",
+                                                           "--message",
+                                                           "hello",
+                                                           "--mode",
+                                                           std::string{testCase.modeValue}},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->symbolSamples, testCase.expectedSymbolSamples);
 }
 
