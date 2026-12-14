@@ -7,18 +7,18 @@
 # ----------------------------------------------------------
 # Unit tests for the Morse code CW OOK transmitter
 # ----------------------------------------------------------
-add_executable(pimorse_tests
+add_executable(${MODULE_NAME}_tests
     test_pimorse.cpp
 )
 
-target_link_libraries(pimorse_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pimorse_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pimorse_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pimorse")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
