@@ -111,13 +111,16 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with no audio source or with both,
-     *        with audio that is no regular file and with a loop over stdin.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
+     *        audio source or with both, with audio that is no regular file and with a loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"piam", "--audio", "voice.wav"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"piam", "--freq", "7.1MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"piam", "--freq", "7.1e6"}, .expectedDiagnostic = "--stdin"},
