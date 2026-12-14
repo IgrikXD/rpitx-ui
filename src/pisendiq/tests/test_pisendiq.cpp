@@ -19,6 +19,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "libsndfile_audio_source.h"
 #include "pisendiq.h"
 
@@ -26,33 +27,6 @@ namespace {
     using pisendiq::SendIqParameters;
     using rpitx::audio::RawSampleFormat;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, SendIqParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pisendiq::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PisendiqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -64,7 +38,8 @@ class PisendiqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine({"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -79,7 +54,8 @@ TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
 TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine({"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.format->name, "wav");
@@ -93,7 +69,7 @@ TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
 TEST_F(PisendiqParseArgsTest, TakesTheSamplesFromStdin) {
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine({"pisendiq", "--freq", "434e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -105,8 +81,8 @@ TEST_F(PisendiqParseArgsTest, TakesTheSamplesFromStdin) {
 TEST_F(PisendiqParseArgsTest, StoresTheLoopRequestForAnIqFile) {
     SendIqParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--loop"}, params)};
+    const ParseResult result{parseCommandLine(
+        pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -122,7 +98,9 @@ TEST_F(PisendiqParseArgsTest, StoresTheSampleRateOfRawSamplesAsADecimalNumber) {
     SendIqParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s16", "--sample-rate", "0100000"}, params)};
+        pisendiq::parseArgs,
+        {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s16", "--sample-rate", "0100000"},
+        params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 100'000);
@@ -134,8 +112,8 @@ TEST_F(PisendiqParseArgsTest, StoresTheSampleRateOfRawSamplesAsADecimalNumber) {
 TEST_F(PisendiqParseArgsTest, StoresAnAttenuationAsANegativeGain) {
     SendIqParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", "-6.5"}, params)};
+    const ParseResult result{parseCommandLine(
+        pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", "-6.5"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.gain, -6.5);
@@ -207,7 +185,7 @@ TEST_P(PisendiqRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pisendiq::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -293,7 +271,7 @@ TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheValue) {
     arguments.insert(arguments.end(), testCase.formatArguments.begin(), testCase.formatArguments.end());
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(arguments, params)};
+    const ParseResult result{parseCommandLine(pisendiq::parseArgs, arguments, params)};
 
     ASSERT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.format->name, testCase.expectedFormatName);
@@ -345,7 +323,8 @@ TEST_P(PisendiqSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine({"pisendiq",
+    const ParseResult result{parseCommandLine(pisendiq::parseArgs,
+                                              {"pisendiq",
                                                "--freq",
                                                "434e6",
                                                "--iq",
@@ -406,8 +385,10 @@ TEST_P(PisendiqGainTest, AcceptsOnlyTheGainRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
     SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", std::string{testCase.gain}}, params)};
+    const ParseResult result{
+        parseCommandLine(pisendiq::parseArgs,
+                         {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", std::string{testCase.gain}},
+                         params)};
 
     EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--gain") == std::string_view::npos, testCase.expectedAccepted);
@@ -418,23 +399,13 @@ INSTANTIATE_TEST_SUITE_P(Boundaries, PisendiqGainTest, ::testing::ValuesIn(makeG
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pisendiq::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PisendiqRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PisendiqRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pisendiq", "--help"})};
+    const int status{runCommandLine(pisendiq::run, {"pisendiq", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -447,7 +418,7 @@ TEST_F(PisendiqRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PisendiqRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pisendiq"})};
+    const int status{runCommandLine(pisendiq::run, {"pisendiq"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
