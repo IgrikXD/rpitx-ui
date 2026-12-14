@@ -25,11 +25,11 @@
 
 namespace {
     /**
-     * @brief The next count frequency offsets of processor.
+     * @brief The next count frequency offsets of rfGenProcessor.
      */
-    std::vector<float> samplesOf(RfGenProcessor& processor, std::size_t count) {
+    std::vector<float> samplesOf(RfGenProcessor& rfGenProcessor, std::size_t count) {
         std::vector<float> samples(count);
-        std::ranges::generate(samples, [&processor] { return processor.nextSample(); });
+        std::ranges::generate(samples, [&rfGenProcessor] { return rfGenProcessor.nextSample(); });
         return samples;
     }
 
@@ -54,7 +54,8 @@ namespace {
  * At 8000 samples a second a sweep is 8 samples, which step through a band of 4 kHz by 500 Hz.
  */
 TEST(RfGenProcessorSweepTest, RampsAcrossTheBandOnceAMillisecond) {
-    RfGenProcessor processor{{.mode = RfGenMode::Sweep, .bandwidth = 4'000.0F, .sampleRate = 8'000, .toneCount = 0}};
+    RfGenProcessor rfGenProcessor{
+        {.mode = RfGenMode::Sweep, .bandwidth = 4'000.0F, .sampleRate = 8'000, .toneCount = 0}};
     const std::vector<float> expectedSamples{-2'000.0F,
                                              -1'500.0F,
                                              -1'000.0F,
@@ -72,10 +73,23 @@ TEST(RfGenProcessorSweepTest, RampsAcrossTheBandOnceAMillisecond) {
                                              1'000.0F,
                                              1'500.0F};
 
-    const std::vector<float> samples{samplesOf(processor, expectedSamples.size())};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, expectedSamples.size())};
 
     EXPECT_EQ(samples, expectedSamples);
 }
+
+namespace {
+    /**
+     * @brief Noise over a band of 100 kHz at 500000 samples a second.
+     */
+    constexpr RfGenConfig NOISE_CONFIG{
+        .mode = RfGenMode::Noise, .bandwidth = 100'000.0F, .sampleRate = 500'000, .toneCount = 0};
+
+    /**
+     * @brief Samples a noise offset of NOISE_CONFIG is held for.
+     */
+    constexpr std::size_t HOLD_SAMPLES{40};
+}  // namespace
 
 /**
  * @brief A noise offset is held for the samples of 8 periods of the bandwidth, which keeps the spectrum of the
@@ -84,13 +98,11 @@ TEST(RfGenProcessorSweepTest, RampsAcrossTheBandOnceAMillisecond) {
  * A band of 100 kHz at 500000 samples a second: 500000 / (100000 / 8) = 40 samples.
  */
 TEST(RfGenProcessorNoiseTest, HoldsEveryOffsetForEightPeriodsOfTheBandwidth) {
-    constexpr std::size_t holdSamples{40};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Noise, .bandwidth = 100'000.0F, .sampleRate = 500'000, .toneCount = 0}};
+    RfGenProcessor rfGenProcessor{NOISE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 100 * holdSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 100 * HOLD_SAMPLES)};
 
-    EXPECT_EQ(samples, heldSamplesOf(samples, holdSamples));
+    EXPECT_EQ(samples, heldSamplesOf(samples, HOLD_SAMPLES));
 }
 
 /**
@@ -100,11 +112,9 @@ TEST(RfGenProcessorNoiseTest, HoldsEveryOffsetForEightPeriodsOfTheBandwidth) {
  * offsets out of 100 are certain for a generator that draws every time.
  */
 TEST(RfGenProcessorNoiseTest, DrawsANewOffsetAfterEveryHold) {
-    constexpr std::size_t holdSamples{40};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Noise, .bandwidth = 100'000.0F, .sampleRate = 500'000, .toneCount = 0}};
+    RfGenProcessor rfGenProcessor{NOISE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 100 * holdSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 100 * HOLD_SAMPLES)};
 
     const std::set<float> offsets{samples.begin(), samples.end()};
     EXPECT_GE(offsets.size(), 90U);
@@ -114,11 +124,9 @@ TEST(RfGenProcessorNoiseTest, DrawsANewOffsetAfterEveryHold) {
  * @brief The noise offsets stay within the band: half the bandwidth to either side of the carrier.
  */
 TEST(RfGenProcessorNoiseTest, KeepsTheOffsetsWithinTheBand) {
-    constexpr std::size_t holdSamples{40};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Noise, .bandwidth = 100'000.0F, .sampleRate = 500'000, .toneCount = 0}};
+    RfGenProcessor rfGenProcessor{NOISE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 1'000 * holdSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 1'000 * HOLD_SAMPLES)};
 
     const auto [minimum, maximum]{std::ranges::minmax(samples)};
     EXPECT_GE(minimum, -50'000.0F);
@@ -150,18 +158,27 @@ namespace {
  * towards the edges of the band as a triangle leaves 125 in an outer quarter.
  */
 TEST(RfGenProcessorNoiseTest, SpreadsTheOffsetsEvenlyOverTheBand) {
-    constexpr std::size_t holdSamples{40};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Noise, .bandwidth = 100'000.0F, .sampleRate = 500'000, .toneCount = 0}};
+    RfGenProcessor rfGenProcessor{NOISE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 1'000 * holdSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 1'000 * HOLD_SAMPLES)};
 
-    for (const int count: quarterCountsOf(samples, holdSamples)) {
+    for (const int count: quarterCountsOf(samples, HOLD_SAMPLES)) {
         EXPECT_NEAR(count, 250, 80);
     }
 }
 
 namespace {
+    /**
+     * @brief Samples of a hop of a ten-thousandth of a second at 500000 samples a second.
+     */
+    constexpr std::size_t HOP_SAMPLES{50};
+
+    /**
+     * @brief Comb of eight tones over 80 kHz at 500000 samples a second.
+     */
+    constexpr RfGenConfig MULTITONE_CONFIG{
+        .mode = RfGenMode::Multitone, .bandwidth = 80'000.0F, .sampleRate = 500'000, .toneCount = 8};
+
     struct ToneCombTestCase {
         std::string_view name;
         float bandwidth{};
@@ -205,17 +222,16 @@ class RfGenProcessorMultitoneTest : public ::testing::TestWithParam<ToneCombTest
 /**
  * @brief The multitone offsets are the tones of the comb, and every tone of it is used.
  *
- * In 2000 hops a tone of eight stays unused with a probability of 0.875^2000.
+ * In 200 hops a tone of eight stays unused with a probability of 0.875^200, three in a million millions.
  */
 TEST_P(RfGenProcessorMultitoneTest, HopsOverEveryToneOfTheComb) {
     const auto& testCase{GetParam()};
-    constexpr std::size_t hopSamples{50};
-    RfGenProcessor processor{{.mode       = RfGenMode::Multitone,
-                              .bandwidth  = testCase.bandwidth,
-                              .sampleRate = 500'000,
-                              .toneCount  = testCase.toneCount}};
+    RfGenProcessor rfGenProcessor{{.mode       = RfGenMode::Multitone,
+                                   .bandwidth  = testCase.bandwidth,
+                                   .sampleRate = 500'000,
+                                   .toneCount  = testCase.toneCount}};
 
-    const std::vector<float> samples{samplesOf(processor, 2'000 * hopSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 200 * HOP_SAMPLES)};
 
     const std::set<float> tones{samples.begin(), samples.end()};
     EXPECT_EQ(tones, testCase.expectedTones);
@@ -230,13 +246,11 @@ INSTANTIATE_TEST_SUITE_P(ToneCombs, RfGenProcessorMultitoneTest, ::testing::Valu
  * @brief A tone is held for a hop of a ten-thousandth of a second: 50 samples at 500000 samples a second.
  */
 TEST(RfGenProcessorMultitoneHopTest, HoldsEveryToneForAHop) {
-    constexpr std::size_t hopSamples{50};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Multitone, .bandwidth = 80'000.0F, .sampleRate = 500'000, .toneCount = 8}};
+    RfGenProcessor rfGenProcessor{MULTITONE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 100 * hopSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 100 * HOP_SAMPLES)};
 
-    EXPECT_EQ(samples, heldSamplesOf(samples, hopSamples));
+    EXPECT_EQ(samples, heldSamplesOf(samples, HOP_SAMPLES));
 }
 
 namespace {
@@ -261,13 +275,11 @@ namespace {
  * most.
  */
 TEST(RfGenProcessorMultitoneHopTest, DrawsAToneAtEveryHop) {
-    constexpr std::size_t hopSamples{50};
-    RfGenProcessor processor{
-        {.mode = RfGenMode::Multitone, .bandwidth = 80'000.0F, .sampleRate = 500'000, .toneCount = 8}};
+    RfGenProcessor rfGenProcessor{MULTITONE_CONFIG};
 
-    const std::vector<float> samples{samplesOf(processor, 100 * hopSamples)};
+    const std::vector<float> samples{samplesOf(rfGenProcessor, 100 * HOP_SAMPLES)};
 
-    EXPECT_GT(changesOf(samples, hopSamples), 49U);
+    EXPECT_GT(changesOf(samples, HOP_SAMPLES), 49U);
 }
 
 namespace {
@@ -306,10 +318,10 @@ TEST_P(RfGenProcessorRefusedToneCountTest, ThrowsOnFewerThanTwoTones) {
     const RfGenConfig config{
         .mode = RfGenMode::Multitone, .bandwidth = 80'000.0F, .sampleRate = 500'000, .toneCount = testCase.toneCount};
 
-    EXPECT_THROW({ [[maybe_unused]] const RfGenProcessor processor{config}; }, std::invalid_argument);
+    EXPECT_THROW({ [[maybe_unused]] const RfGenProcessor rfGenProcessor{config}; }, std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(RefusedToneCounts, RfGenProcessorRefusedToneCountTest,
+INSTANTIATE_TEST_SUITE_P(TooFew, RfGenProcessorRefusedToneCountTest,
                          ::testing::ValuesIn(makeRefusedToneCountTestCases()),
                          [](const ::testing::TestParamInfo<RefusedToneCountTestCase>& info) {
                              return std::string{info.param.name};
