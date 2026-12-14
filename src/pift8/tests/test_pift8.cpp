@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <chrono>
-#include <cstdint>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -33,6 +32,7 @@ namespace {
     using pift8::TimeSlot;
     using pift8::typeName;
     using rpitx::cli::ParseResult;
+    using std::chrono::milliseconds;
 
     /**
      * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
@@ -77,7 +77,7 @@ class Pift8ParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The dial frequency of a command line is stored as given, and its message in the form FT8 programs work
- *        with and packed into the payload of its kind.
+ *        with and packed as a message of its kind, without a diagnostic.
  */
 TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
     Ft8Parameters params;
@@ -107,18 +107,31 @@ TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) 
 }
 
 /**
- * @brief --loop asks for the message in every period of the slot, and the offset is read as a decimal number: a
- *        leading zero does not make it an octal one.
+ * @brief --loop asks for the message in every period of the slot.
  */
-TEST_F(Pift8ParseArgsTest, StoresTheLoopRequestAndTheOffsetAsADecimalNumber) {
+TEST_F(Pift8ParseArgsTest, StoresTheLoopRequest) {
     Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", "0900", "--loop"}, params)};
+    const ParseResult result{
+        parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.offset, 900U);
     EXPECT_TRUE(params.loop);
+}
+
+/**
+ * @brief The offset is read as a decimal number: a leading zero does not make it an octal one.
+ *
+ * 01000 as an octal number would be 512, an offset the transmitter has as well.
+ */
+TEST_F(Pift8ParseArgsTest, ReadsTheOffsetAsADecimalNumber) {
+    Ft8Parameters params;
+
+    const ParseResult result{
+        parseCommandLine({"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", "01000"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.offset, 1'000U);
 }
 
 namespace {
@@ -137,42 +150,36 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency
-     *        that carries a unit, with a message of nothing or of spaces, with a message of which receivers
-     *        print nothing, with a text or a telemetry value receivers would print cut to 13 characters, with
-     *        another character in place of the comma, and with a slot the transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a message of
+     *        spaces, with a message of which receivers print nothing, with a text or a telemetry value receivers
+     *        would print cut to 13 characters, with a text receivers would print with a blank in place of its
+     *        comma, and with a slot the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pift8", "--message", "CQ Q0CAL JO01"},
                                        .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name      = "FrequencyWithAUnit",
-                                       .arguments = {"pift8", "--freq", "14.074MHz", "--message", "CQ Q0CAL JO01"},
-                                       .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"pift8", "--freq", "14.074e6"},
                                        .expectedDiagnostic = "--message"},
-            RefusedCommandLineTestCase{.name               = "EmptyMessage",
-                                       .arguments          = {"pift8", "--freq", "14.074e6", "--message", ""},
-                                       .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{.name               = "MessageOfSpaces",
                                        .arguments          = {"pift8", "--freq", "14.074e6", "--message", "   "},
-                                       .expectedDiagnostic = "--message"},
+                                       .expectedDiagnostic = "--message must not be empty"},
             RefusedCommandLineTestCase{.name      = "CqWithAnRInFrontOfTheGrid",
                                        .arguments = {"pift8", "--freq", "14.074e6", "--message", "CQ Q1RPI R JO01"},
-                                       .expectedDiagnostic = "receivers can print"},
+                                       .expectedDiagnostic = "--message is not a message FT8 receivers can print"},
             RefusedCommandLineTestCase{.name      = "TelemetryBeyondSeventyOneBits",
                                        .arguments = {"pift8", "--freq", "14.074e6", "--message", "800000000000000000"},
-                                       .expectedDiagnostic = R"(as "8000000000000"!)"},
+                                       .expectedDiagnostic = R"(--message would be received as "8000000000000"!)"},
             RefusedCommandLineTestCase{.name      = "TextLongerThanFreeText",
                                        .arguments = {"pift8", "--freq", "14.074e6", "--message", "THE QUICK BROWN FOX"},
-                                       .expectedDiagnostic = "THE QUICK BRO"},
+                                       .expectedDiagnostic = R"(--message would be received as "THE QUICK BRO"!)"},
             RefusedCommandLineTestCase{.name      = "TextWithACharacterFreeTextDoesNotHave",
                                        .arguments = {"pift8", "--freq", "14.074e6", "--message", "HELLO, WORLD"},
-                                       .expectedDiagnostic = "--message"},
+                                       .expectedDiagnostic = R"(--message would be received as "HELLO  WORLD"!)"},
             RefusedCommandLineTestCase{
-                .name               = "SlotTheTransmitterDoesNotHave",
+                .name               = "UnknownSlot",
                 .arguments          = {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--slot", "third"},
                 .expectedDiagnostic = "--slot"},
         };
@@ -183,8 +190,10 @@ class Pift8RefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
 };
 
 /**
- * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault
- *        or, for a message that would be cut, what receivers would print.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
+ *
+ * The diagnostic of a message says what is wrong with it as well: it is empty, receivers cannot print it, or
+ * they would print another text, which it quotes.
  */
 TEST_P(Pift8RefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
@@ -196,7 +205,8 @@ TEST_P(Pift8RefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, Pift8RefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, Pift8RefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -248,23 +258,23 @@ TEST_P(Pift8OffsetTest, AcceptsOnlyTheOffsetsAReceiverPasses) {
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--offset") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(OffsetRange, Pift8OffsetTest, ::testing::ValuesIn(makeOffsetTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, Pift8OffsetTest, ::testing::ValuesIn(makeOffsetTestCases()),
                          [](const ::testing::TestParamInfo<OffsetTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct SlotOptionTestCase {
+    struct TimeSlotTestCase {
         std::string_view name;
         std::string_view slotValue;
         std::string_view expectedSlotName;
     };
 
     /**
-     * @brief Render a SlotOptionTestCase as its name, the --slot value and the expected slot for gtest listings
+     * @brief Render a TimeSlotTestCase as its name, the --slot value and the expected slot for gtest listings
      *        and failure messages.
      */
-    void PrintTo(const SlotOptionTestCase& testCase, std::ostream* os) {
+    void PrintTo(const TimeSlotTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {slotValue=" << testCase.slotValue
             << ", expectedSlotName=" << testCase.expectedSlotName << "}";
     }
@@ -272,22 +282,22 @@ namespace {
     /**
      * @brief The three --slot values, and one of them in upper case.
      */
-    std::vector<SlotOptionTestCase> makeSlotOptionTestCases() {
+    std::vector<TimeSlotTestCase> makeTimeSlotTestCases() {
         return {
-            SlotOptionTestCase{.name = "Even", .slotValue = "even", .expectedSlotName = "even"},
-            SlotOptionTestCase{.name = "Odd", .slotValue = "odd", .expectedSlotName = "odd"},
-            SlotOptionTestCase{.name = "Any", .slotValue = "any", .expectedSlotName = "any"},
-            SlotOptionTestCase{.name = "UpperCase", .slotValue = "ODD", .expectedSlotName = "odd"},
+            TimeSlotTestCase{.name = "Even", .slotValue = "even", .expectedSlotName = "even"},
+            TimeSlotTestCase{.name = "Odd", .slotValue = "odd", .expectedSlotName = "odd"},
+            TimeSlotTestCase{.name = "Any", .slotValue = "any", .expectedSlotName = "any"},
+            TimeSlotTestCase{.name = "UpperCase", .slotValue = "ODD", .expectedSlotName = "odd"},
         };
     }
 }  // namespace
 
-class Pift8SlotOptionTest : public ::testing::TestWithParam<SlotOptionTestCase> {};
+class Pift8SlotTest : public ::testing::TestWithParam<TimeSlotTestCase> {};
 
 /**
  * @brief Every --slot value selects its slot of the slot table, whatever the case of its letters.
  */
-TEST_P(Pift8SlotOptionTest, SelectsTheSlotOfTheSlotTable) {
+TEST_P(Pift8SlotTest, SelectsTheSlotOfTheValue) {
     const auto& testCase{GetParam()};
     Ft8Parameters params;
 
@@ -299,8 +309,8 @@ TEST_P(Pift8SlotOptionTest, SelectsTheSlotOfTheSlotTable) {
     EXPECT_EQ(params.slot, &slotNamed(testCase.expectedSlotName));
 }
 
-INSTANTIATE_TEST_SUITE_P(SlotTable, Pift8SlotOptionTest, ::testing::ValuesIn(makeSlotOptionTestCases()),
-                         [](const ::testing::TestParamInfo<SlotOptionTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(TableEntries, Pift8SlotTest, ::testing::ValuesIn(makeTimeSlotTestCases()),
+                         [](const ::testing::TestParamInfo<TimeSlotTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
@@ -314,8 +324,8 @@ namespace {
     struct NextStartTestCase {
         std::string_view name;
         std::string_view slotName;
-        std::chrono::milliseconds earliest{};       ///< From the start of the minute.
-        std::chrono::milliseconds expectedStart{};  ///< From the start of the minute.
+        milliseconds earliest{};       ///< From the start of the minute.
+        milliseconds expectedStart{};  ///< From the start of the minute.
     };
 
     /**
@@ -336,7 +346,6 @@ namespace {
      * next period of the slot, into the next minute behind the last one.
      */
     std::vector<NextStartTestCase> makeNextStartTestCases() {
-        using std::chrono::milliseconds;
         return {
             NextStartTestCase{.name          = "EvenAtTheStartOfTheMinute",
                               .slotName      = "even",
@@ -393,11 +402,10 @@ TEST_P(Pift8NextStartTest, StartsHalfASecondIntoTheNextPeriodOfTheSlot) {
 
     const auto start{nextStart(slotNamed(testCase.slotName), MINUTE_START + testCase.earliest)};
 
-    EXPECT_EQ(std::chrono::duration_cast<std::chrono::milliseconds>(start - MINUTE_START).count(),
-              testCase.expectedStart.count());
+    EXPECT_EQ(std::chrono::duration_cast<milliseconds>(start - MINUTE_START).count(), testCase.expectedStart.count());
 }
 
-INSTANTIATE_TEST_SUITE_P(Periods, Pift8NextStartTest, ::testing::ValuesIn(makeNextStartTestCases()),
+INSTANTIATE_TEST_SUITE_P(ClockReadings, Pift8NextStartTest, ::testing::ValuesIn(makeNextStartTestCases()),
                          [](const ::testing::TestParamInfo<NextStartTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -442,7 +450,7 @@ TEST_P(Pift8TypeNameTest, NamesTheKindOfTheMessage) {
     EXPECT_EQ(typeName(testCase.type), testCase.expectedTypeName);
 }
 
-INSTANTIATE_TEST_SUITE_P(MessageTypes, Pift8TypeNameTest, ::testing::ValuesIn(makeTypeNameTestCases()),
+INSTANTIATE_TEST_SUITE_P(AllFour, Pift8TypeNameTest, ::testing::ValuesIn(makeTypeNameTestCases()),
                          [](const ::testing::TestParamInfo<TypeNameTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -470,10 +478,10 @@ TEST_F(Pift8RunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(Pift8RunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pift8"})};

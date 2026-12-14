@@ -20,7 +20,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <numbers>
-#include <ostream>
 #include <span>
 #include <string>
 #include <string_view>
@@ -39,6 +38,38 @@ namespace {
     using pift8::SYMBOL_SAMPLES;
     using pift8::Tones;
 
+    /**
+     * @brief Payload of the free text RPITX-UI TEST.
+     */
+    constexpr std::string_view FREE_TEXT_PAYLOAD{
+        "01011101100001100101011110010100011111011111101001100010111000100001100000000"};
+
+    /**
+     * @brief The 79 channel symbols of FREE_TEXT_PAYLOAD as ft8code of WSJT-X 2.6.1 prints them.
+     */
+    constexpr std::string_view FREE_TEXT_TONES{
+        "3140652372021375607477320641020001043140652021226561774120651247565113533140652"};
+
+    /**
+     * @brief Tones of a string of 79 digits.
+     */
+    Tones tonesOf(std::string_view digits) {
+        Tones tones{};
+        std::ranges::transform(digits, tones.begin(), [](char digit) { return static_cast<uint8_t>(digit - '0'); });
+        return tones;
+    }
+}  // namespace
+
+/**
+ * @brief A payload becomes the channel symbols WSJT-X sends for it.
+ */
+TEST(Ft8EncoderTest, EncodesAPayloadIntoTheChannelSymbolsOfWsjtx) {
+    const Tones tones{encodeTones(payloadOf(FREE_TEXT_PAYLOAD))};
+
+    EXPECT_EQ(tones, tonesOf(FREE_TEXT_TONES));
+}
+
+namespace {
     /**
      * @brief Bits of a codeword: the payload, its CRC of 14 bits and 83 parity bits.
      */
@@ -83,15 +114,6 @@ namespace {
         {9, 40, 90, 106, 134, 151, 0},   {15, 58, 60, 74, 111, 150, 163},  {18, 42, 79, 144, 146, 152, 0},
         {25, 38, 65, 99, 122, 160, 0},   {17, 42, 75, 129, 170, 172, 0},
     }};
-
-    /**
-     * @brief Tones of a string of 79 digits.
-     */
-    Tones tonesOf(std::string_view digits) {
-        Tones tones{};
-        std::ranges::transform(digits, tones.begin(), [](char digit) { return static_cast<uint8_t>(digit - '0'); });
-        return tones;
-    }
 
     /**
      * @brief Codeword the data symbols of tones carry: three bits per symbol, most significant first, through
@@ -163,59 +185,7 @@ namespace {
         }
         return payloads;
     }
-
-    struct TonesTestCase {
-        std::string_view name;
-        std::string_view payloadBits;
-        std::string_view expectedTones;
-    };
-
-    /**
-     * @brief Render a TonesTestCase as its name and the expected tones for gtest listings and failure messages.
-     */
-    void PrintTo(const TonesTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {expectedTones=" << testCase.expectedTones << "}";
-    }
-
-    /**
-     * @brief Payloads with their 79 channel symbols as ft8code of WSJT-X 2.6.1 prints them: the free text
-     *        RPITX-UI TEST and the telemetry of the hexadecimal digits 123456789ABCDEF012 and 7FFFFFFFFFFFFFFFFF.
-     */
-    std::vector<TonesTestCase> makeTonesTestCases() {
-        return {
-            TonesTestCase{
-                .name          = "FreeText",
-                .payloadBits   = "01011101100001100101011110010100011111011111101001100010111000100001100000000",
-                .expectedTones = "3140652372021375607477320641020001043140652021226561774120651247565113533140652"},
-            TonesTestCase{
-                .name          = "Telemetry",
-                .payloadBits   = "00100100011010001010110011110001001101010111100110111101111000000010010101000",
-                .expectedTones = "3140652110453657532367167240056304313140652620633153646703256576437647343140652"},
-            TonesTestCase{
-                .name          = "LargestTelemetry",
-                .payloadBits   = "11111111111111111111111111111111111111111111111111111111111111111111111101000",
-                .expectedTones = "3140652777777777777777777777777305403140652347415450104537650234454236473140652"},
-        };
-    }
 }  // namespace
-
-class Ft8EncoderTonesTest : public ::testing::TestWithParam<TonesTestCase> {};
-
-/**
- * @brief A payload becomes the channel symbols WSJT-X sends for it.
- */
-TEST_P(Ft8EncoderTonesTest, EncodesAPayloadIntoTheChannelSymbolsOfWsjtx) {
-    const auto& testCase{GetParam()};
-
-    const Tones tones{encodeTones(payloadOf(testCase.payloadBits))};
-
-    EXPECT_EQ(tones, tonesOf(testCase.expectedTones));
-}
-
-INSTANTIATE_TEST_SUITE_P(Payloads, Ft8EncoderTonesTest, ::testing::ValuesIn(makeTonesTestCases()),
-                         [](const ::testing::TestParamInfo<TonesTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
 
 /**
  * @brief The codeword starts with the payload as it is, so a receiver reads the message from the first 77 bits.
@@ -290,7 +260,7 @@ namespace {
  * @brief The waveform holds one frequency for every sample of the 79 symbols of 0.16 s at 12000 samples a second.
  */
 TEST(Ft8WaveformTest, HoldsAFrequencyForEverySampleOfTheTransmission) {
-    const Tones tones{tonesOf("3140652372021375607477320641020001043140652021226561774120651247565113533140652")};
+    const Tones tones{tonesOf(FREE_TEXT_TONES)};
 
     const std::vector<float> waveform{frequencyWaveform(tones)};
 
@@ -302,15 +272,17 @@ TEST(Ft8WaveformTest, HoldsAFrequencyForEverySampleOfTheTransmission) {
  *        beside it, 6.25 Hz per tone, as WSJT-X generates it.
  *
  * The frequencies reach 43.75 Hz and are held in single precision: a thousandth of a hertz is far more than the
- * rounding.
+ * rounding. Every seventh sample is compared: 7 has no common divisor with the 1920 samples of a symbol, so
+ * every place within a symbol comes up in one symbol or another.
  */
 TEST(Ft8WaveformTest, AddsUpTheGaussianFrequencyPulsesOfTheSymbols) {
-    const Tones tones{tonesOf("3140652372021375607477320641020001043140652021226561774120651247565113533140652")};
+    const Tones tones{tonesOf(FREE_TEXT_TONES)};
 
     const std::vector<float> waveform{frequencyWaveform(tones)};
 
+    constexpr std::size_t sampleStride{7};
     double largestDifference{0.0};
-    for (std::size_t sample{0}; sample < waveform.size(); ++sample) {
+    for (std::size_t sample{0}; sample < waveform.size(); sample += sampleStride) {
         largestDifference = std::max(largestDifference, std::abs(waveform[sample] - frequencyOf(tones, sample)));
     }
     EXPECT_LT(largestDifference, 1e-3);

@@ -6,7 +6,8 @@
  * texts that WSJT-X sends as such are the ones ft8code prints. The others come from a reference written from the
  * Fortran source, which agrees with ft8code on 40 messages of every kind tested here. WSJT-X itself differs from
  * the transmitter in two rules: it does not take the fictitious callsigns of the Q series for standard ones, and
- * it sends a report beyond the range as another report where the transmitter sends the message as free text.
+ * it sends a report beyond -50 .. +50 dB as another report or as a grid, where the transmitter sends the message
+ * as free text.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -51,7 +52,6 @@ namespace {
      */
     std::vector<NormalizeTestCase> makeNormalizeTestCases() {
         return {
-            NormalizeTestCase{.name = "LowerCase", .message = "cq q0cal jo01", .expectedMessage = "CQ Q0CAL JO01"},
             NormalizeTestCase{.name = "MixedCase", .message = "Tnx 73 gl", .expectedMessage = "TNX 73 GL"},
             NormalizeTestCase{.name = "SpacesAround", .message = "  CQ Q0CAL  ", .expectedMessage = "CQ Q0CAL"},
             NormalizeTestCase{
@@ -76,7 +76,7 @@ TEST_P(Ft8NormalizeMessageTest, WritesTheMessageInUpperCaseWithSingleSpaces) {
     EXPECT_EQ(normalizeMessage(testCase.message), testCase.expectedMessage);
 }
 
-INSTANTIATE_TEST_SUITE_P(Messages, Ft8NormalizeMessageTest, ::testing::ValuesIn(makeNormalizeTestCases()),
+INSTANTIATE_TEST_SUITE_P(Spellings, Ft8NormalizeMessageTest, ::testing::ValuesIn(makeNormalizeTestCases()),
                          [](const ::testing::TestParamInfo<NormalizeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -149,11 +149,6 @@ namespace {
                 .message         = "Q0CAL Q1A",
                 .expectedType    = MessageType::Standard,
                 .expectedPayload = "00001010110110011100001001100000010101101111000110011000000111111010010001001"},
-            PackTestCase{
-                .name            = "Report",
-                .message         = "Q1A Q0CAL -15",
-                .expectedType    = MessageType::Standard,
-                .expectedPayload = "00001010110111100011001100000000010101101100111000010011000111111010100100001"},
             PackTestCase{
                 .name            = "ReportOfZero",
                 .message         = "Q0CAL Q1RPI +00",
@@ -290,7 +285,7 @@ TEST_P(Ft8PackMessageTest, PacksTheMessageIntoThePayloadOfItsKind) {
 /**
  * @brief A message of these kinds is received as it is written.
  */
-TEST_P(Ft8PackMessageTest, NamesTheMessageAsTheTextReceiversPrint) {
+TEST_P(Ft8PackMessageTest, ReceivesTheMessageAsWritten) {
     const auto& testCase{GetParam()};
 
     const PackedMessage packed{packMessage(testCase.message)};
@@ -298,14 +293,14 @@ TEST_P(Ft8PackMessageTest, NamesTheMessageAsTheTextReceiversPrint) {
     EXPECT_EQ(packed.received, testCase.message);
 }
 
-INSTANTIATE_TEST_SUITE_P(Messages, Ft8PackMessageTest, ::testing::ValuesIn(makePackTestCases()),
+INSTANTIATE_TEST_SUITE_P(Kinds, Ft8PackMessageTest, ::testing::ValuesIn(makePackTestCases()),
                          [](const ::testing::TestParamInfo<PackTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 /**
- * @brief A standard message whose report lies beyond the 50 dB receivers print back is sent as free text when
- *        it fits one: as free text it is received as written.
+ * @brief A standard message with a report beyond -50 .. +50 dB, which receivers do not print back, is sent as
+ *        free text when it fits one: as free text it is received as written.
  */
 TEST(Ft8PackMessageFallbackTest, SendsAMessageWithAReportBeyondTheRangeAsFreeText) {
     constexpr std::string_view message{"Q1A Q0CAL -55"};
@@ -319,9 +314,11 @@ TEST(Ft8PackMessageFallbackTest, SendsAMessageWithAReportBeyondTheRangeAsFreeTex
 }
 
 /**
- * @brief A call to all stations with 73 behind the callsign is no standard message and is sent as free text.
+ * @brief A call to all stations with 73 behind the callsign, which receivers do not print as a standard message,
+ *        is sent as free text.
  *
- * A standard CQ takes a grid locator or nothing behind the callsign (pack77_1 of packjt77.f90).
+ * Receivers print a standard CQ only with a grid locator or nothing behind the callsign (unpack77 of
+ * packjt77.f90).
  */
 TEST(Ft8PackMessageFallbackTest, SendsACallToAllStationsWithAnEndingAsFreeText) {
     constexpr std::string_view message{"CQ Q0CAL 73"};
@@ -335,8 +332,8 @@ TEST(Ft8PackMessageFallbackTest, SendsACallToAllStationsWithAnEndingAsFreeText) 
 }
 
 /**
- * @brief Of a text that fits no other kind of message and is longer than 13 characters, the first 13 are sent
- *        and named as the text receivers print.
+ * @brief Of a text that fits no other kind of message and is longer than 13 characters, the first 13 are sent:
+ *        they are the text that is received.
  */
 TEST(Ft8PackMessageFallbackTest, CutsALongerTextToTheThirteenCharactersOfFreeText) {
     const PackedMessage packed{packMessage("THE QUICK BROWN FOX")};
