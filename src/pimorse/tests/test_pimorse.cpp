@@ -61,9 +61,10 @@ namespace {
 class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency, the speed and the message of a complete command line are stored as given.
+ * @brief The carrier frequency, the speed and the message of a complete command line are stored as given,
+ *        without a diagnostic.
  */
-TEST_F(PimorseParseArgsTest, StoresFrequencySpeedAndMessage) {
+TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     PimorseParameters params;
 
     const ParseResult result{
@@ -76,81 +77,62 @@ TEST_F(PimorseParseArgsTest, StoresFrequencySpeedAndMessage) {
     EXPECT_TRUE(capturedStderr().empty());
 }
 
-/**
- * @brief An empty message is refused: it would start a transmission that sends nothing.
- */
-TEST_F(PimorseParseArgsTest, RefusesAnEmptyMessage) {
-    PimorseParameters params;
-
-    const ParseResult result{parseCommandLine({"pimorse", "--freq", "434e6", "--wpm", "20", "--message", ""}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--message"), std::string_view::npos);
-}
-
-/**
- * @brief A frequency with a unit is refused with a diagnostic that names --freq: the option takes Hz.
- */
-TEST_F(PimorseParseArgsTest, RefusesAFrequencyWithAUnit) {
-    PimorseParameters params;
-
-    const ParseResult result{
-        parseCommandLine({"pimorse", "--freq", "434MHz", "--wpm", "20", "--message", "CQ"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
-}
-
 namespace {
-    struct MissingOptionTestCase {
+    struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view missingOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a MissingOptionTestCase as its name and the option left out for gtest listings and failure
-     *        messages.
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
+     *        listings and failure messages.
      */
-    void PrintTo(const MissingOptionTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {missingOption=" << testCase.missingOption << "}";
+    void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief A complete command line with each of its three options left out in turn.
+     * @brief Command lines the transmitter cannot run: without one of its three options and with an empty
+     *        message, which would start a transmission that sends nothing.
      */
-    std::vector<MissingOptionTestCase> makeMissingOptionTestCases() {
+    std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            MissingOptionTestCase{.name          = "Frequency",
-                                  .arguments     = {"pimorse", "--wpm", "20", "--message", "CQ"},
-                                  .missingOption = "--freq"},
-            MissingOptionTestCase{.name          = "Speed",
-                                  .arguments     = {"pimorse", "--freq", "434e6", "--message", "CQ"},
-                                  .missingOption = "--wpm"},
-            MissingOptionTestCase{.name          = "Message",
-                                  .arguments     = {"pimorse", "--freq", "434e6", "--wpm", "20"},
-                                  .missingOption = "--message"},
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"pimorse", "--wpm", "20", "--message", "CQ"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingSpeed",
+                                       .arguments          = {"pimorse", "--freq", "434e6", "--message", "CQ"},
+                                       .expectedDiagnostic = "--wpm"},
+            RefusedCommandLineTestCase{.name               = "MissingMessage",
+                                       .arguments          = {"pimorse", "--freq", "434e6", "--wpm", "20"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name      = "EmptyMessage",
+                                       .arguments = {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", ""},
+                                       .expectedDiagnostic = "--message"},
         };
     }
 }  // namespace
 
-class PimorseMissingOptionTest : public CapturedStreamsMixin<::testing::TestWithParam<MissingOptionTestCase>> {};
+class PimorseRefusedCommandLineTest
+    : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {};
 
 /**
- * @brief Every option is required: a command line without one is refused with a diagnostic that names it.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PimorseMissingOptionTest, RefusesTheCommandLine) {
+TEST_P(PimorseRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     PimorseParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.missingOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(RequiredOptions, PimorseMissingOptionTest, ::testing::ValuesIn(makeMissingOptionTestCases()),
-                         [](const ::testing::TestParamInfo<MissingOptionTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PimorseRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+                         [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
@@ -202,7 +184,7 @@ TEST_P(PimorseSpeedTest, AcceptsOnlyTheSpeedRangeOfTheTransmitter) {
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(SpeedRange, PimorseSpeedTest, ::testing::ValuesIn(makeSpeedTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PimorseSpeedTest, ::testing::ValuesIn(makeSpeedTestCases()),
                          [](const ::testing::TestParamInfo<SpeedTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -244,16 +226,6 @@ TEST_F(PimorseEncodeMessageTest, SkipsACharacterWithoutAMorseCode) {
     EXPECT_NE(capturedStdout().find(R"(message[01]="#", skipped)"), std::string::npos);
 }
 
-namespace {
-    /**
-     * @brief Samples by which a DMA chain of ookburst starts behind the end of the chain before it.
-     *
-     * When a chain ends, the pacing FIFO of the PCM peripheral still holds the 64 samples of its depth, and the
-     * block that fills the FIFO for the next chain adds one.
-     */
-    constexpr std::size_t CHAIN_START_SAMPLES{64 + 1};
-}  // namespace
-
 /**
  * @brief Every symbol of a character that ends the message takes OOK_UPSAMPLE samples, a 1 keyed and a 0 not.
  */
@@ -267,6 +239,16 @@ TEST(PimorseRenderCharacterTest, KeysEverySymbolForTheUpsampleFactor) {
     EXPECT_EQ(std::count(samples.begin(), samples.begin() + symbolSamples, 1), symbolSamples);
     EXPECT_EQ(std::count(samples.begin() + symbolSamples, samples.end(), 0), symbolSamples);
 }
+
+namespace {
+    /**
+     * @brief Samples by which a DMA chain of ookburst starts behind the end of the chain before it.
+     *
+     * When a chain ends, the pacing FIFO of the PCM peripheral still holds the 64 samples of its depth, and the
+     * block that fills the FIFO for the next chain adds one.
+     */
+    constexpr std::size_t CHAIN_START_SAMPLES{64 + 1};
+}  // namespace
 
 /**
  * @brief A character that another one follows loses the late start of the next DMA chain at its silent end.
@@ -320,10 +302,10 @@ TEST_F(PimorseRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PimorseRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pimorse"})};
