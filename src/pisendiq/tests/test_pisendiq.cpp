@@ -157,14 +157,18 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with no input or with both, with an
-     *        input that is no regular file, with a loop over stdin, with a format outside the format table, with
-     *        raw samples whose rate is not stated and with a rate stated for a sound file, whose header carries it.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
+     *        input or with both, with an input that is no regular file, with a loop over stdin, with a format outside
+     *        the format table, with raw samples whose rate is not stated and with a rate stated for a sound file, whose
+     *        header carries it.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pisendiq", "--iq", "capture.wav"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pisendiq", "--freq", "434MHz", "--iq", "capture.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pisendiq", "--freq", "434e6"}, .expectedDiagnostic = "--stdin"},
