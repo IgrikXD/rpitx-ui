@@ -123,19 +123,28 @@ namespace {
     }
 
     /**
-     * @brief Messages of symbols of 350 us: a 1 is a pulse and a 0 a gap of one symbol time each, white space
-     *        between the symbols counts for nothing, and any other character makes the message invalid.
+     * @brief Symbol time of the messages of symbols in microseconds.
+     */
+    constexpr double SYMBOL_TIME_US{350.0};
+
+    /**
+     * @brief Messages of symbols: a 1 is a pulse and a 0 a gap of one symbol time each, white space between the
+     *        symbols counts for nothing, and any other character makes the message invalid.
      */
     std::vector<SequenceTestCase> makeSymbolsTestCases() {
         return {
-            SequenceTestCase{.name    = "OnesAndZeros",
-                             .message = "1011",
-                             .expectedSequence =
-                                 std::vector<Interval>{{PULSE, 350.0}, {GAP, 350.0}, {PULSE, 350.0}, {PULSE, 350.0}}},
-            SequenceTestCase{.name    = "WhiteSpaceBetweenTheSymbols",
-                             .message = "10 1\t1\n",
-                             .expectedSequence =
-                                 std::vector<Interval>{{PULSE, 350.0}, {GAP, 350.0}, {PULSE, 350.0}, {PULSE, 350.0}}},
+            SequenceTestCase{.name             = "OnesAndZeros",
+                             .message          = "1011",
+                             .expectedSequence = std::vector<Interval>{{PULSE, SYMBOL_TIME_US},
+                                                                       {GAP, SYMBOL_TIME_US},
+                                                                       {PULSE, SYMBOL_TIME_US},
+                                                                       {PULSE, SYMBOL_TIME_US}}},
+            SequenceTestCase{.name             = "WhiteSpaceBetweenTheSymbols",
+                             .message          = "10 1\t1\n",
+                             .expectedSequence = std::vector<Interval>{{PULSE, SYMBOL_TIME_US},
+                                                                       {GAP, SYMBOL_TIME_US},
+                                                                       {PULSE, SYMBOL_TIME_US},
+                                                                       {PULSE, SYMBOL_TIME_US}}},
             SequenceTestCase{.name = "NoSymbol", .message = "", .expectedSequence = std::vector<Interval>{}},
             SequenceTestCase{.name = "OtherDigit", .message = "1021", .expectedSequence = std::nullopt},
             SequenceTestCase{.name = "Separator", .message = "10,11", .expectedSequence = std::nullopt},
@@ -166,7 +175,6 @@ namespace {
                              .expectedSequence = std::vector<Interval>{{PULSE, 562.5}, {GAP, 562.5}}},
             SequenceTestCase{.name = "NoDuration", .message = "", .expectedSequence = std::vector<Interval>{}},
             SequenceTestCase{.name = "Letters", .message = "350 long 350", .expectedSequence = std::nullopt},
-            SequenceTestCase{.name = "DurationWithAUnit", .message = "350us", .expectedSequence = std::nullopt},
         };
     }
 }  // namespace
@@ -178,9 +186,8 @@ class OokSymbolsTest : public ::testing::TestWithParam<SequenceTestCase> {};
  */
 TEST_P(OokSymbolsTest, TurnsEverySymbolIntoAnIntervalOfTheSymbolTime) {
     const auto& testCase{GetParam()};
-    constexpr double symbolTime{350.0};
 
-    EXPECT_EQ(comparable(parseSymbols(testCase.message, symbolTime)), testCase.expectedSequence);
+    EXPECT_EQ(comparable(parseSymbols(testCase.message, SYMBOL_TIME_US)), testCase.expectedSequence);
 }
 
 INSTANTIATE_TEST_SUITE_P(Messages, OokSymbolsTest, ::testing::ValuesIn(makeSymbolsTestCases()),

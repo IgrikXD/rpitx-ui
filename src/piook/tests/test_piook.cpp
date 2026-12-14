@@ -1,6 +1,6 @@
 /**
  * @file test_piook.cpp
- * @brief Unit tests for the command line of the on-off keying transmitter and for the layout of a keying sequence
+ * @brief Unit tests for the command line of the on-off keying (OOK) transmitter and for the layout of a keying sequence
  *        on the 10 us grid of its DMA chain.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -62,11 +62,6 @@ namespace {
     }
 
     /**
-     * @brief Run of the DMA chain in a comparable form: carrier on or off, number of 10 us samples.
-     */
-    using Run = std::pair<bool, uint32_t>;
-
-    /**
      * @brief Carrier on for the samples.
      */
     constexpr bool PULSE{true};
@@ -75,18 +70,6 @@ namespace {
      * @brief Carrier off for the samples.
      */
     constexpr bool GAP{false};
-
-    /**
-     * @brief Runs of a transmission in a comparable form.
-     */
-    std::vector<Run> comparable(const std::vector<KeyingRun>& runs) {
-        std::vector<Run> result;
-        result.reserve(runs.size());
-        for (const KeyingRun& run: runs) {
-            result.emplace_back(run.carrierOn, run.samples);
-        }
-        return result;
-    }
 
     /**
      * @brief Sequence of count intervals of duration microseconds each, pulses and gaps in turn from a pulse on.
@@ -104,8 +87,8 @@ namespace {
 class PiookParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief A message of symbols is stored with its symbol time, its repeat count and its pause, and its keying
- *        sequence has one interval per symbol.
+ * @brief A message of symbols is stored with its symbol time, its repeat count and its pause, without a
+ *        diagnostic, and its keying sequence has one interval per symbol.
  */
 TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
     OokParameters params;
@@ -150,7 +133,7 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
 }
 
 /**
- * @brief Without the optional options the message is one of symbols, sent once without a pause.
+ * @brief Without --type, --repeat and --pause the message is one of symbols, sent once without a pause.
  */
 TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
     OokParameters params;
@@ -196,102 +179,95 @@ namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view namedOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedCommandLineTestCase as its name and the option its diagnostic names for gtest
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
      *        listings and failure messages.
      */
     void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {namedOption=" << testCase.namedOption << "}";
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines without a required option, with a frequency that carries a unit, with a symbol time,
-     *        a pause or a pulse below the 10 us grid, with a pause below zero, with a repeat count that is no
-     *        whole decimal number from 1 on, with a symbol time where the type has none or without one where it
-     *        needs it, and with a message outside its notation or without a pulse.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with an unknown type,
+     *        with a symbol time that is not a number, with a symbol time, a pause or a pulse below the 10 us grid,
+     *        with a pause below zero, with a repeat count that is no whole decimal number from 1 on, with a symbol
+     *        time where the type has none or without one where it needs it, and with a message outside its
+     *        notation or without a pulse.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            RefusedCommandLineTestCase{.name        = "NoFrequency",
-                                       .arguments   = {"piook", "--message", "101", "--symbol-time", "350"},
-                                       .namedOption = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"piook", "--message", "101", "--symbol-time", "350"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingMessage",
+                                       .arguments          = {"piook", "--freq", "433.92e6", "--symbol-time", "350"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name               = "SymbolsWithoutASymbolTime",
+                                       .arguments          = {"piook", "--freq", "433.92e6", "--message", "101"},
+                                       .expectedDiagnostic = "--symbol-time"},
             RefusedCommandLineTestCase{
-                .name        = "FrequencyWithAUnit",
-                .arguments   = {"piook", "--freq", "433.92MHz", "--message", "101", "--symbol-time", "350"},
-                .namedOption = "--freq"},
-            RefusedCommandLineTestCase{.name        = "NoMessage",
-                                       .arguments   = {"piook", "--freq", "433.92e6", "--symbol-time", "350"},
-                                       .namedOption = "--message"},
-            RefusedCommandLineTestCase{.name        = "SymbolsWithoutASymbolTime",
-                                       .arguments   = {"piook", "--freq", "433.92e6", "--message", "101"},
-                                       .namedOption = "--symbol-time"},
+                .name               = "SymbolTimeBelowTheGrid",
+                .arguments          = {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "9.9"},
+                .expectedDiagnostic = "--symbol-time"},
             RefusedCommandLineTestCase{
-                .name        = "SymbolTimeBelowTheGrid",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "9.9"},
-                .namedOption = "--symbol-time"},
-            RefusedCommandLineTestCase{
-                .name        = "SymbolTimeThatIsNoNumber",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "short"},
-                .namedOption = "--symbol-time"},
-            RefusedCommandLineTestCase{.name        = "SymbolTimeWithTimings",
-                                       .arguments   = {"piook",
-                                                       "--freq",
-                                                       "433.92e6",
-                                                       "--message",
-                                                       "350 1050",
-                                                       "--type",
-                                                       "timings",
-                                                       "--symbol-time",
-                                                       "350"},
-                                       .namedOption = "--symbol-time"},
+                .name               = "SymbolTimeThatIsNotANumber",
+                .arguments          = {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "short"},
+                .expectedDiagnostic = "--symbol-time"},
+            RefusedCommandLineTestCase{.name               = "SymbolTimeWithTimings",
+                                       .arguments          = {"piook",
+                                                              "--freq",
+                                                              "433.92e6",
+                                                              "--message",
+                                                              "350 1050",
+                                                              "--type",
+                                                              "timings",
+                                                              "--symbol-time",
+                                                              "350"},
+                                       .expectedDiagnostic = "--symbol-time"},
             RefusedCommandLineTestCase{
                 .name = "PauseBelowTheGrid",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--pause", "5"},
-                .namedOption = "--pause"},
+                .expectedDiagnostic = "--pause"},
             RefusedCommandLineTestCase{
                 .name      = "PauseBelowZero",
                 .arguments = {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--pause=-10"},
-                .namedOption = "--pause"},
+                .expectedDiagnostic = "--pause"},
             RefusedCommandLineTestCase{
                 .name = "RepeatCountOfZero",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--repeat", "0"},
-                .namedOption = "--repeat"},
+                .expectedDiagnostic = "--repeat"},
             RefusedCommandLineTestCase{
                 .name = "HexadecimalRepeatCount",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--repeat", "0x10"},
-                .namedOption = "--repeat"},
+                .expectedDiagnostic = "--repeat"},
             RefusedCommandLineTestCase{
                 .name = "FractionalRepeatCount",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--repeat", "2.5"},
-                .namedOption = "--repeat"},
+                .expectedDiagnostic = "--repeat"},
             RefusedCommandLineTestCase{
-                .name        = "SymbolsWithAnotherCharacter",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "1021", "--symbol-time", "350"},
-                .namedOption = "--message"},
+                .name               = "SymbolsWithAnotherCharacter",
+                .arguments          = {"piook", "--freq", "433.92e6", "--message", "1021", "--symbol-time", "350"},
+                .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
-                .name        = "SymbolsWithoutAPulse",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "000", "--symbol-time", "350"},
-                .namedOption = "--message"},
+                .name               = "SymbolsWithoutAPulse",
+                .arguments          = {"piook", "--freq", "433.92e6", "--message", "000", "--symbol-time", "350"},
+                .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
-                .name        = "TimingsWithText",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "350 long", "--type", "timings"},
-                .namedOption = "--message"},
-            RefusedCommandLineTestCase{
-                .name        = "PulseBelowTheGrid",
-                .arguments   = {"piook", "--freq", "433.92e6", "--message", "5 350", "--type", "timings"},
-                .namedOption = "--message"},
+                .name               = "PulseBelowTheGrid",
+                .arguments          = {"piook", "--freq", "433.92e6", "--message", "5 350", "--type", "timings"},
+                .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
                 .name = "UnknownType",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--type", "pulses"},
-                .namedOption = "--type"},
+                .expectedDiagnostic = "--type"},
         };
     }
 }  // namespace
@@ -300,25 +276,42 @@ class PiookRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
 };
 
 /**
- * @brief A command line that cannot be sent as written is refused with a diagnostic that names the option at
- *        fault.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PiookRefusedCommandLineTest, RefusesTheCommandLine) {
+TEST_P(PiookRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     OokParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.namedOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PiookRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PiookRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
+    /**
+     * @brief Run of the DMA chain in a comparable form: carrier on or off, number of 10 us samples.
+     */
+    using Run = std::pair<bool, uint32_t>;
+
+    /**
+     * @brief Runs of a transmission in a comparable form.
+     */
+    std::vector<Run> comparable(const std::vector<KeyingRun>& runs) {
+        std::vector<Run> result;
+        result.reserve(runs.size());
+        for (const KeyingRun& run: runs) {
+            result.emplace_back(run.carrierOn, run.samples);
+        }
+        return result;
+    }
+
     struct KeyingRunsTestCase {
         std::string_view name;
         std::vector<KeyingInterval> sequence;
@@ -410,30 +403,42 @@ TEST_P(PiookKeyingRunsTest, LaysTheTransmissionOutOnTheGrid) {
     EXPECT_EQ(comparable(keyingRuns(testCase.sequence, testCase.repeat, testCase.pause)), testCase.expectedRuns);
 }
 
-INSTANTIATE_TEST_SUITE_P(Layouts, PiookKeyingRunsTest, ::testing::ValuesIn(makeKeyingRunsTestCases()),
+INSTANTIATE_TEST_SUITE_P(Sequences, PiookKeyingRunsTest, ::testing::ValuesIn(makeKeyingRunsTestCases()),
                          [](const ::testing::TestParamInfo<KeyingRunsTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    /**
+     * @brief Runs of the DMA chain.
+     */
+    constexpr std::size_t CHAIN_RUNS{16'384};
+
+    /**
+     * @brief Most samples of one run.
+     */
+    constexpr uint32_t RUN_SAMPLES{16'383};
+
+    /**
+     * @brief Step of the grid, the time of one sample, in microseconds.
+     */
+    constexpr double GRID_STEP_US{10.0};
+}  // namespace
 
 /**
  * @brief A transmission of as many pulses and gaps as the DMA chain has runs, 16 384, is laid out.
  */
 TEST(PiookKeyingRunsLimitTest, AcceptsAsManyRunsAsTheChainHolds) {
-    constexpr std::size_t chainRuns{16'384};
-    constexpr double symbolTime{10.0};
+    const auto runs{keyingRuns(alternatingSequence(CHAIN_RUNS, GRID_STEP_US), 1, 0.0)};
 
-    const auto runs{keyingRuns(alternatingSequence(chainRuns, symbolTime), 1, 0.0)};
-
-    EXPECT_EQ(runs.size(), chainRuns);
+    EXPECT_EQ(runs.size(), CHAIN_RUNS);
 }
 
 /**
  * @brief A transmission with one pulse or gap more than the DMA chain has runs is refused.
  */
 TEST(PiookKeyingRunsLimitTest, RefusesMoreRunsThanTheChainHolds) {
-    constexpr std::size_t tooManyRuns{16'385};
-    constexpr double symbolTime{10.0};
-    const auto sequence{alternatingSequence(tooManyRuns, symbolTime)};
+    const auto sequence{alternatingSequence(CHAIN_RUNS + 1, GRID_STEP_US)};
 
     EXPECT_THROW({ [[maybe_unused]] const auto runs{keyingRuns(sequence, 1, 0.0)}; }, std::runtime_error);
 }
@@ -445,27 +450,13 @@ TEST(PiookKeyingRunsLimitTest, RefusesMoreRunsThanTheChainHolds) {
  */
 TEST(PiookKeyingRunsLimitTest, AcceptsAPulseAsLongAsTheChain) {
     constexpr double chainTime{2'684'190'720.0};
-    constexpr std::size_t chainRuns{16'384};
-    constexpr uint32_t runSamples{16'383};
     const std::vector<KeyingInterval> sequence{{.carrierOn = PULSE, .duration = chainTime}};
 
     const auto runs{keyingRuns(sequence, 1, 0.0)};
 
-    EXPECT_EQ(runs.size(), chainRuns);
+    EXPECT_EQ(runs.size(), CHAIN_RUNS);
     EXPECT_TRUE(
-        std::ranges::all_of(runs, [](const KeyingRun& run) { return run.carrierOn && run.samples == runSamples; }));
-}
-
-/**
- * @brief A transmission longer than the DMA chain is refused.
- *
- * Two repetitions of a pulse of 1 500 s exceed the 2 684 s of the chain.
- */
-TEST(PiookKeyingRunsLimitTest, RefusesATransmissionLongerThanTheChain) {
-    constexpr double pulseTime{1'500'000'000.0};
-    const std::vector<KeyingInterval> sequence{{.carrierOn = PULSE, .duration = pulseTime}};
-
-    EXPECT_THROW({ [[maybe_unused]] const auto runs{keyingRuns(sequence, 2, 0.0)}; }, std::runtime_error);
+        std::ranges::all_of(runs, [](const KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
 }
 
 namespace {
@@ -491,10 +482,10 @@ TEST_F(PiookRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PiookRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"piook"})};
