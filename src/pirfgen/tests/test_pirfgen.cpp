@@ -139,14 +139,17 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a bandwidth or
-     *        a sample rate of zero, with a mode it does not have, with a tone comb whose number of tones is not
-     *        given and with a number of tones for a mode without a comb.
+     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency that
+     *        carries a unit, with a bandwidth or a sample rate of zero, with a mode it does not have, with a tone comb
+     *        whose number of tones is not given and with a number of tones for a mode without a comb.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pirfgen", "--bandwidth", "100000"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pirfgen", "--freq", "434MHz", "--bandwidth", "100000"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingBandwidth",
                                        .arguments          = {"pirfgen", "--freq", "434e6"},
