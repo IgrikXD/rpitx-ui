@@ -21,10 +21,6 @@
 #include "sstv_mode_lookup.h"
 
 namespace {
-    using pisstv::pictureTimeMs;
-    using pisstv::SstvMode;
-    using sstv_mode_lookup::modeNamed;
-
     struct SstvModeTestCase {
         std::string_view name;
         std::string_view modeName;
@@ -138,7 +134,7 @@ class SstvModeTest : public ::testing::TestWithParam<SstvModeTestCase> {};
 TEST_P(SstvModeTest, HoldsTheVisCodeThePictureSizeAndTheScanTime) {
     const auto& testCase{GetParam()};
 
-    const SstvMode& mode{modeNamed(testCase.modeName)};
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed(testCase.modeName)};
 
     EXPECT_EQ(mode.visCode, testCase.expectedVisCode);
     EXPECT_EQ(mode.width, testCase.expectedWidth);
@@ -153,7 +149,7 @@ TEST_P(SstvModeTest, HoldsTheVisCodeThePictureSizeAndTheScanTime) {
 TEST_P(SstvModeTest, LastsTheTransmissionTimeOfThePaper) {
     const auto& testCase{GetParam()};
 
-    const double pictureSeconds{pictureTimeMs(modeNamed(testCase.modeName)) / 1000.0};
+    const double pictureSeconds{pisstv::pictureTimeMs(sstv_mode_lookup::modeNamed(testCase.modeName)) / 1000.0};
 
     EXPECT_NEAR(pictureSeconds, testCase.expectedPictureSeconds, testCase.printedStepSeconds / 2.0);
 }

@@ -24,9 +24,6 @@
 #include "tone_sampler.h"
 
 namespace {
-    using pisstv::Tone;
-    using pisstv::ToneSampler;
-
     struct SampleRateTestCase {
         std::string_view name;
         uint32_t sampleRate{};
@@ -71,11 +68,11 @@ class ToneSamplerToneLengthTest : public ::testing::TestWithParam<SampleRateTest
  */
 TEST_P(ToneSamplerToneLengthTest, HoldsTheFrequencyOfEveryToneForItsDuration) {
     const auto& testCase{GetParam()};
-    constexpr std::array<Tone, 2> tones{
+    constexpr std::array<pisstv::Tone, 2> tones{
         {{.frequency = 1200.0F, .durationMs = 10.0}, {.frequency = 1900.0F, .durationMs = 30.0}}};
     std::vector<float> expectedSamples(testCase.expectedFirstToneSamples, 1200.0F);
     expectedSamples.insert(expectedSamples.end(), testCase.expectedSecondToneSamples, 1900.0F);
-    ToneSampler toneSampler{testCase.sampleRate};
+    pisstv::ToneSampler toneSampler{testCase.sampleRate};
     std::vector<float> samples;
 
     toneSampler.append(tones, samples);
@@ -100,11 +97,11 @@ INSTANTIATE_TEST_SUITE_P(SampleRates, ToneSamplerToneLengthTest, ::testing::Valu
 TEST(ToneSamplerTest, EndsEveryToneWithinHalfASampleOfItsPosition) {
     constexpr int pixels{320};
     constexpr double pixelSamples{21.9648};
-    std::vector<Tone> tones;
+    std::vector<pisstv::Tone> tones;
     for (int pixel{0}; pixel < pixels; ++pixel) {
         tones.push_back({.frequency = static_cast<float>(pixel), .durationMs = 0.4576});
     }
-    ToneSampler toneSampler{48'000};
+    pisstv::ToneSampler toneSampler{48'000};
     std::vector<float> samples;
 
     toneSampler.append(tones, samples);
@@ -123,9 +120,9 @@ TEST(ToneSamplerTest, EndsEveryToneWithinHalfASampleOfItsPosition) {
  * 5.6 samples into the stream: at samples 1, 3, 4 and 6, the nearest whole ones.
  */
 TEST(ToneSamplerTest, CarriesTheFractionOfASampleIntoTheNextCall) {
-    constexpr std::array<Tone, 1> tone{{{.frequency = 1500.0F, .durationMs = 0.14}}};
+    constexpr std::array<pisstv::Tone, 1> tone{{{.frequency = 1500.0F, .durationMs = 0.14}}};
     const std::vector<std::size_t> expectedSizes{1, 3, 4, 6};
-    ToneSampler toneSampler{10'000};
+    pisstv::ToneSampler toneSampler{10'000};
     std::vector<float> samples;
     std::vector<std::size_t> sizes;
 

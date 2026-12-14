@@ -27,27 +27,21 @@
 #include "sstv_mode_lookup.h"
 
 namespace {
-    using pisstv::appendCalibrationHeader;
-    using pisstv::appendSequence;
-    using pisstv::SstvMode;
-    using pisstv::Tone;
-    using sstv_mode_lookup::modeNamed;
-
     /**
      * @brief Frequencies of tones in Hz, in their order.
      */
-    std::vector<float> frequenciesOf(const std::vector<Tone>& tones) {
+    std::vector<float> frequenciesOf(const std::vector<pisstv::Tone>& tones) {
         std::vector<float> frequencies(tones.size());
-        std::ranges::transform(tones, frequencies.begin(), &Tone::frequency);
+        std::ranges::transform(tones, frequencies.begin(), &pisstv::Tone::frequency);
         return frequencies;
     }
 
     /**
      * @brief Durations of tones in milliseconds, in their order.
      */
-    std::vector<double> durationsOf(const std::vector<Tone>& tones) {
+    std::vector<double> durationsOf(const std::vector<pisstv::Tone>& tones) {
         std::vector<double> durations(tones.size());
-        std::ranges::transform(tones, durations.begin(), &Tone::durationMs);
+        std::ranges::transform(tones, durations.begin(), &pisstv::Tone::durationMs);
         return durations;
     }
 
@@ -143,9 +137,9 @@ class SstvEncoderCalibrationHeaderTest : public ::testing::TestWithParam<Calibra
  */
 TEST_P(SstvEncoderCalibrationHeaderTest, SendsTheVisCodeOfTheModeBehindTheLeader) {
     const auto& testCase{GetParam()};
-    std::vector<Tone> tones;
+    std::vector<pisstv::Tone> tones;
 
-    appendCalibrationHeader(modeNamed(testCase.modeName), tones);
+    pisstv::appendCalibrationHeader(sstv_mode_lookup::modeNamed(testCase.modeName), tones);
 
     EXPECT_EQ(frequenciesOf(tones), headerFrequencies(testCase));
 }
@@ -155,9 +149,9 @@ TEST_P(SstvEncoderCalibrationHeaderTest, SendsTheVisCodeOfTheModeBehindTheLeader
  */
 TEST_P(SstvEncoderCalibrationHeaderTest, GivesEveryToneOfTheHeaderItsDuration) {
     const auto& testCase{GetParam()};
-    std::vector<Tone> tones;
+    std::vector<pisstv::Tone> tones;
 
-    appendCalibrationHeader(modeNamed(testCase.modeName), tones);
+    pisstv::appendCalibrationHeader(sstv_mode_lookup::modeNamed(testCase.modeName), tones);
 
     EXPECT_EQ(durationsOf(tones), headerDurations(testCase));
 }
@@ -227,7 +221,7 @@ namespace {
     /**
      * @brief Picture rows of mode, each filled with one color: the bytes of rowColors.size() rows.
      */
-    std::vector<uint8_t> uniformRows(const SstvMode& mode, const std::vector<Pixel>& rowColors) {
+    std::vector<uint8_t> uniformRows(const pisstv::SstvMode& mode, const std::vector<Pixel>& rowColors) {
         std::vector<uint8_t> rows;
         for (const Pixel& color: rowColors) {
             for (int column{0}; column < mode.width; ++column) {
@@ -249,9 +243,9 @@ namespace {
     /**
      * @brief Join the consecutive tones of one frequency: the scan of a row of one color becomes one run.
      */
-    std::vector<ToneRun> toneRuns(const std::vector<Tone>& tones) {
+    std::vector<ToneRun> toneRuns(const std::vector<pisstv::Tone>& tones) {
         std::vector<ToneRun> runs;
-        for (const Tone& tone: tones) {
+        for (const pisstv::Tone& tone: tones) {
             if (runs.empty() || runs.back().frequency != tone.frequency) {
                 runs.push_back({.frequency = tone.frequency});
             }
@@ -364,10 +358,10 @@ class SstvEncoderSequenceTest : public ::testing::TestWithParam<SequenceTestCase
  */
 TEST_P(SstvEncoderSequenceTest, FollowsTheTimingSequenceOfThePaper) {
     const auto& testCase{GetParam()};
-    const SstvMode& mode{modeNamed(testCase.modeName)};
-    std::vector<Tone> tones;
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed(testCase.modeName)};
+    std::vector<pisstv::Tone> tones;
 
-    appendSequence(mode, uniformRows(mode, testCase.rowColors), tones);
+    pisstv::appendSequence(mode, uniformRows(mode, testCase.rowColors), tones);
 
     const std::vector<ToneRun> runs{toneRuns(tones)};
     ASSERT_EQ(runs.size(), testCase.expectedRuns.size());
@@ -392,15 +386,15 @@ INSTANTIATE_TEST_SUITE_P(ModeFamilies, SstvEncoderSequenceTest, ::testing::Value
  * 320 pixels carry all 256 levels. The green scan follows the sync pulse and the sync porch: tones 2 .. 321.
  */
 TEST(SstvEncoderScanTest, SendsEveryLevelOfAColorByteAtItsFrequency) {
-    const SstvMode& mode{modeNamed("martin-m1")};
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
     constexpr std::size_t greenScanStart{2};
     std::vector<uint8_t> row;
     for (int column{0}; column < mode.width; ++column) {
         row.insert(row.end(), {0, static_cast<uint8_t>(column % 256), 0});
     }
-    std::vector<Tone> tones;
+    std::vector<pisstv::Tone> tones;
 
-    appendSequence(mode, row, tones);
+    pisstv::appendSequence(mode, row, tones);
 
     ASSERT_GE(tones.size(), greenScanStart + static_cast<std::size_t>(mode.width));
     for (int column{0}; column < mode.width; ++column) {
@@ -481,10 +475,10 @@ class SstvEncoderColorTest : public ::testing::TestWithParam<ColorTestCase> {};
  */
 TEST_P(SstvEncoderColorTest, ScalesLumaAndColorDifferencesAsThePaper) {
     const auto& testCase{GetParam()};
-    const SstvMode& mode{modeNamed("robot-72")};
-    std::vector<Tone> tones;
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("robot-72")};
+    std::vector<pisstv::Tone> tones;
 
-    appendSequence(mode, uniformRows(mode, {testCase.color}), tones);
+    pisstv::appendSequence(mode, uniformRows(mode, {testCase.color}), tones);
 
     const std::vector<ToneRun> runs{toneRuns(tones)};
     ASSERT_EQ(runs.size(), 9U);
@@ -537,9 +531,10 @@ class SstvEncoderRowsSizeTest : public ::testing::TestWithParam<RowsSizeTestCase
 TEST_P(SstvEncoderRowsSizeTest, ThrowsOnRowsOfAnotherSize) {
     const auto& testCase{GetParam()};
     const std::vector<uint8_t> rows(testCase.rowsSize);
-    std::vector<Tone> tones;
+    std::vector<pisstv::Tone> tones;
 
-    EXPECT_THROW(appendSequence(modeNamed(testCase.modeName), rows, tones), std::invalid_argument);
+    EXPECT_THROW(pisstv::appendSequence(sstv_mode_lookup::modeNamed(testCase.modeName), rows, tones),
+                 std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(WrongByteCounts, SstvEncoderRowsSizeTest, ::testing::ValuesIn(makeRowsSizeTestCases()),

@@ -28,18 +28,6 @@
 #include "sstv_mode.h"
 #include "sstv_mode_lookup.h"
 
-namespace {
-    using pisstv::readNextPictureHeader;
-    using pisstv::readPictureHeader;
-    using pisstv::SstvMode;
-    using pisstv::SstvParameters;
-    using rpitx::cli::ParseResult;
-    using rpitx::image::PnmFormat;
-    using rpitx::image::PnmReader;
-    using rpitx::image::PnmReadStatus;
-    using sstv_mode_lookup::modeNamed;
-}  // namespace
-
 class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -47,12 +35,12 @@ class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: stdin is not read.
  */
 TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'230'000U);
     EXPECT_EQ(params.imagePath, "picture.ppm");
     EXPECT_FALSE(params.useStdin);
@@ -63,12 +51,12 @@ TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
  * @brief Without --mode and --loop the picture is sent once in the Martin M1 mode.
  */
 TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "martin-m1");
     EXPECT_FALSE(params.loop);
 }
@@ -77,11 +65,12 @@ TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
  * @brief --stdin takes the place of the picture path.
  */
 TEST_F(PisstvParseArgsTest, TakesThePictureFromStdin) {
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -89,12 +78,12 @@ TEST_F(PisstvParseArgsTest, TakesThePictureFromStdin) {
  * @brief --loop asks for the picture of a file to be sent again and again.
  */
 TEST_F(PisstvParseArgsTest, StoresTheLoopRequestForAPictureFile) {
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -155,11 +144,11 @@ class PisstvRefusedCommandLineTest : public CapturedStreamsMixin<::testing::Test
  */
 TEST_P(PisstvRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{parseCommandLine(pisstv::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pisstv::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -205,15 +194,15 @@ class PisstvModeTest : public ::testing::TestWithParam<SstvModeTestCase> {};
  */
 TEST_P(PisstvModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
-    SstvParameters params;
+    pisstv::SstvParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pisstv::parseArgs,
         {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--mode", std::string{testCase.modeValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.mode, &modeNamed(testCase.expectedModeName));
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, &sstv_mode_lookup::modeNamed(testCase.expectedModeName));
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PisstvModeTest, ::testing::ValuesIn(makeSstvModeTestCases()),
@@ -240,8 +229,9 @@ namespace {
     /**
      * @brief Reader of PPM pictures held in memory; seekable tells whether the input can be rewound.
      */
-    PnmReader readerOf(std::string pictures, bool seekable) {
-        return PnmReader{std::make_unique<std::istringstream>(std::move(pictures)), PnmFormat::Pixmap, seekable, ""};
+    rpitx::image::PnmReader readerOf(std::string pictures, bool seekable) {
+        return rpitx::image::PnmReader{
+            std::make_unique<std::istringstream>(std::move(pictures)), rpitx::image::PnmFormat::Pixmap, seekable, ""};
     }
 }  // namespace
 
@@ -252,11 +242,12 @@ class PisstvPictureHeaderTest : public CapturedStreamsMixin<::testing::Test> {};
  */
 TEST_F(PisstvPictureHeaderTest, AcceptsAPictureOfThePictureSizeOfTheMode) {
     constexpr bool seekable{true};
-    PnmReader reader{readerOf(pictureHeader(320, 256), seekable)};
+    rpitx::image::PnmReader reader{readerOf(pictureHeader(320, 256), seekable)};
 
-    const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
+    const rpitx::image::PnmReadStatus status{
+        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
 
-    EXPECT_EQ(status, PnmReadStatus::Ok);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Ok);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -265,11 +256,12 @@ TEST_F(PisstvPictureHeaderTest, AcceptsAPictureOfThePictureSizeOfTheMode) {
  */
 TEST_F(PisstvPictureHeaderTest, ReportsTheEndOfTheInput) {
     constexpr bool seekable{true};
-    PnmReader reader{readerOf("", seekable)};
+    rpitx::image::PnmReader reader{readerOf("", seekable)};
 
-    const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
+    const rpitx::image::PnmReadStatus status{
+        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
 
-    EXPECT_EQ(status, PnmReadStatus::End);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::End);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -279,11 +271,12 @@ TEST_F(PisstvPictureHeaderTest, ReportsTheEndOfTheInput) {
  */
 TEST_F(PisstvPictureHeaderTest, ReportsAHeaderTheReaderRefuses) {
     constexpr bool seekable{true};
-    PnmReader reader{readerOf("P5\n320 256\n255\n", seekable)};
+    rpitx::image::PnmReader reader{readerOf("P5\n320 256\n255\n", seekable)};
 
-    const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
+    const rpitx::image::PnmReadStatus status{
+        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
 
-    EXPECT_EQ(status, PnmReadStatus::Error);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Error);
     EXPECT_EQ(capturedStderr(), "[ERROR] pisstv: " + std::string{reader.lastError()} + "\n");
 }
 
@@ -325,11 +318,12 @@ class PisstvPictureSizeTest : public CapturedStreamsMixin<::testing::TestWithPar
 TEST_P(PisstvPictureSizeTest, RefusesAPictureOfAnotherSize) {
     const auto& testCase{GetParam()};
     constexpr bool seekable{true};
-    PnmReader reader{readerOf(pictureHeader(testCase.width, testCase.height), seekable)};
+    rpitx::image::PnmReader reader{readerOf(pictureHeader(testCase.width, testCase.height), seekable)};
 
-    const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
+    const rpitx::image::PnmReadStatus status{
+        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
 
-    EXPECT_EQ(status, PnmReadStatus::Error);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(capturedStderr().find(testCase.expectedSize), std::string::npos);
     EXPECT_NE(capturedStderr().find("320x256"), std::string::npos);
 }
@@ -347,13 +341,13 @@ class PisstvNextPictureHeaderTest : public CapturedStreamsMixin<::testing::Test>
 TEST_F(PisstvNextPictureHeaderTest, ReadsTheHeaderOfThePictureThatFollows) {
     constexpr bool seekable{false};
     constexpr bool loop{false};
-    const SstvMode& mode{modeNamed("martin-m1")};
-    PnmReader reader{readerOf(blackPicture(320, 256) + blackPicture(320, 256), seekable)};
-    ASSERT_EQ(readPictureHeader(reader, mode), PnmReadStatus::Ok);
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256) + blackPicture(320, 256), seekable)};
+    ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
-    const PnmReadStatus status{readNextPictureHeader(reader, mode, loop)};
+    const rpitx::image::PnmReadStatus status{pisstv::readNextPictureHeader(reader, mode, loop)};
 
-    EXPECT_EQ(status, PnmReadStatus::Ok);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Ok);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -363,13 +357,13 @@ TEST_F(PisstvNextPictureHeaderTest, ReadsTheHeaderOfThePictureThatFollows) {
 TEST_F(PisstvNextPictureHeaderTest, EndsBehindTheLastPictureOfAnInputThatIsNotLooped) {
     constexpr bool seekable{true};
     constexpr bool loop{false};
-    const SstvMode& mode{modeNamed("martin-m1")};
-    PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
-    ASSERT_EQ(readPictureHeader(reader, mode), PnmReadStatus::Ok);
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
+    ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
-    const PnmReadStatus status{readNextPictureHeader(reader, mode, loop)};
+    const rpitx::image::PnmReadStatus status{pisstv::readNextPictureHeader(reader, mode, loop)};
 
-    EXPECT_EQ(status, PnmReadStatus::End);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::End);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -379,13 +373,13 @@ TEST_F(PisstvNextPictureHeaderTest, EndsBehindTheLastPictureOfAnInputThatIsNotLo
 TEST_F(PisstvNextPictureHeaderTest, StartsALoopedInputAgainBehindItsLastPicture) {
     constexpr bool seekable{true};
     constexpr bool loop{true};
-    const SstvMode& mode{modeNamed("martin-m1")};
-    PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
-    ASSERT_EQ(readPictureHeader(reader, mode), PnmReadStatus::Ok);
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
+    ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
-    const PnmReadStatus status{readNextPictureHeader(reader, mode, loop)};
+    const rpitx::image::PnmReadStatus status{pisstv::readNextPictureHeader(reader, mode, loop)};
 
-    EXPECT_EQ(status, PnmReadStatus::Ok);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(reader.rowsRemaining(), 256);
 }
 
@@ -397,13 +391,13 @@ TEST_F(PisstvNextPictureHeaderTest, StartsALoopedInputAgainBehindItsLastPicture)
 TEST_F(PisstvNextPictureHeaderTest, RefusesALoopedInputThatCannotBeRewound) {
     constexpr bool seekable{false};
     constexpr bool loop{true};
-    const SstvMode& mode{modeNamed("martin-m1")};
-    PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
-    ASSERT_EQ(readPictureHeader(reader, mode), PnmReadStatus::Ok);
+    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
+    ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
-    const PnmReadStatus status{readNextPictureHeader(reader, mode, loop)};
+    const rpitx::image::PnmReadStatus status{pisstv::readNextPictureHeader(reader, mode, loop)};
 
-    EXPECT_EQ(status, PnmReadStatus::Error);
+    EXPECT_EQ(status, rpitx::image::PnmReadStatus::Error);
 }
 
 class PisstvRunTest : public CapturedStreamsMixin<::testing::Test> {};
