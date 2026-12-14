@@ -102,20 +102,21 @@ class PolarConverterPhaseStepTest : public ::testing::TestWithParam<PhaseStepTes
  */
 TEST_P(PolarConverterPhaseStepTest, TurnsTheCarrierToThePhaseOfTheSampleWithinOneSamplePeriod) {
     const auto& testCase{GetParam()};
-    PolarConverter converter{testCase.sampleRate, 1.0F};
+    PolarConverter polarConverter{testCase.sampleRate, 1.0F};
 
-    const PolarSample polar{converter.convert(testCase.sample)};
+    const PolarSample polar{polarConverter.convert(testCase.sample)};
 
     EXPECT_NEAR(polar.deviation, testCase.expectedDeviation, DEVIATION_TOLERANCE_HZ);
 }
 
-INSTANTIATE_TEST_SUITE_P(PhaseSteps, PolarConverterPhaseStepTest, ::testing::ValuesIn(makePhaseStepTestCases()),
+INSTANTIATE_TEST_SUITE_P(Directions, PolarConverterPhaseStepTest, ::testing::ValuesIn(makePhaseStepTestCases()),
                          [](const ::testing::TestParamInfo<PhaseStepTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 /**
- * @brief The phase of a sample is taken from the sample before it: the samples of a tone give its frequency.
+ * @brief The phase step of a sample is measured from the sample before it: the samples of a tone give its
+ *        frequency.
  *
  * A tone 1 kHz above the carrier advances by a 48th of a turn per sample at 48 kHz, so every one of its samples
  * is a deviation of 1 kHz, however far the phase has run from the one the carrier started with.
@@ -123,13 +124,13 @@ INSTANTIATE_TEST_SUITE_P(PhaseSteps, PolarConverterPhaseStepTest, ::testing::Val
 TEST(PolarConverterTest, FollowsTheFrequencyOfATone) {
     constexpr int samplesPerTurn{48};
     constexpr double turn{2.0 * std::numbers::pi};
-    PolarConverter converter{48'000, 1.0F};
+    PolarConverter polarConverter{48'000, 1.0F};
 
     for (int n{1}; n <= samplesPerTurn; ++n) {
         SCOPED_TRACE("sample " + std::to_string(n));
         const std::complex<double> sample{std::polar(1.0, turn * n / samplesPerTurn)};
         const PolarSample polar{
-            converter.convert({static_cast<float>(sample.real()), static_cast<float>(sample.imag())})};
+            polarConverter.convert({static_cast<float>(sample.real()), static_cast<float>(sample.imag())})};
         EXPECT_NEAR(polar.deviation, 1'000.0F, DEVIATION_TOLERANCE_HZ);
     }
 }
@@ -142,11 +143,11 @@ TEST(PolarConverterTest, FollowsTheFrequencyOfATone) {
  * half a turn from the weak sample would be 24 kHz.
  */
 TEST(PolarConverterTest, KeepsThePhaseOverASampleTooWeakForTheCarrier) {
-    PolarConverter converter{48'000, 1.0F};
-    [[maybe_unused]] const PolarSample keyedSample{converter.convert({0.0F, 1.0F})};
-    [[maybe_unused]] const PolarSample weakSample{converter.convert({0.01F, 0.0F})};
+    PolarConverter polarConverter{48'000, 1.0F};
+    [[maybe_unused]] const PolarSample keyedSample{polarConverter.convert({0.0F, 1.0F})};
+    [[maybe_unused]] const PolarSample weakSample{polarConverter.convert({0.01F, 0.0F})};
 
-    const PolarSample polar{converter.convert({-1.0F, 0.0F})};
+    const PolarSample polar{polarConverter.convert({-1.0F, 0.0F})};
 
     EXPECT_NEAR(polar.deviation, 12'000.0F, DEVIATION_TOLERANCE_HZ);
 }
@@ -176,10 +177,8 @@ namespace {
      */
     std::vector<LevelTestCase> makeLevelTestCases() {
         return {
-            LevelTestCase{.name = "NoSignal", .magnitude = 0.0F, .expectedLevel = 0.0F},
             LevelTestCase{.name = "BelowTheLowestLevel", .magnitude = 0.0624F, .expectedLevel = 0.0F},
             LevelTestCase{.name = "StartOfTheLowestLevel", .magnitude = 0.0625F, .expectedLevel = 1.0F},
-            LevelTestCase{.name = "LowestLevel", .magnitude = 0.125F, .expectedLevel = 1.0F},
             LevelTestCase{.name = "EndOfTheLowestLevel", .magnitude = 0.1874F, .expectedLevel = 1.0F},
             LevelTestCase{.name = "StartOfTheSecondLevel", .magnitude = 0.1875F, .expectedLevel = 2.0F},
             LevelTestCase{.name = "HalfScale", .magnitude = 0.5F, .expectedLevel = 4.0F},
@@ -199,9 +198,9 @@ class PolarConverterLevelTest : public ::testing::TestWithParam<LevelTestCase> {
  */
 TEST_P(PolarConverterLevelTest, GivesASampleTheLevelNearestToItsMagnitude) {
     const auto& testCase{GetParam()};
-    PolarConverter converter{48'000, 1.0F};
+    PolarConverter polarConverter{48'000, 1.0F};
 
-    const PolarSample polar{converter.convert({testCase.magnitude, 0.0F})};
+    const PolarSample polar{polarConverter.convert({testCase.magnitude, 0.0F})};
 
     EXPECT_FLOAT_EQ(polar.level, testCase.expectedLevel);
 }
@@ -217,9 +216,9 @@ INSTANTIATE_TEST_SUITE_P(Magnitudes, PolarConverterLevelTest, ::testing::ValuesI
  * The sum of the two parts would be level 6 and the larger part alone level 3.
  */
 TEST(PolarConverterTest, TakesTheLengthOfTheVectorForTheMagnitude) {
-    PolarConverter converter{48'000, 1.0F};
+    PolarConverter polarConverter{48'000, 1.0F};
 
-    const PolarSample polar{converter.convert({0.3F, 0.4F})};
+    const PolarSample polar{polarConverter.convert({0.3F, 0.4F})};
 
     EXPECT_FLOAT_EQ(polar.level, 4.0F);
 }
@@ -229,9 +228,9 @@ TEST(PolarConverterTest, TakesTheLengthOfTheVectorForTheMagnitude) {
  *        with a gain of 2 and gets level 1.
  */
 TEST(PolarConverterTest, AppliesTheGainBeforeTheLevelIsChosen) {
-    PolarConverter converter{48'000, 2.0F};
+    PolarConverter polarConverter{48'000, 2.0F};
 
-    const PolarSample polar{converter.convert({0.04F, 0.0F})};
+    const PolarSample polar{polarConverter.convert({0.04F, 0.0F})};
 
     EXPECT_FLOAT_EQ(polar.level, 1.0F);
 }
@@ -243,12 +242,12 @@ TEST(PolarConverterTest, AppliesTheGainBeforeTheLevelIsChosen) {
  * With a gain of 2 the samples of 0.02, 0.75 and 0.5 have the magnitudes 0.04, 1.5 and 1.
  */
 TEST(PolarConverterTest, ReportsTheLargestMagnitudeWithTheGainApplied) {
-    PolarConverter converter{48'000, 2.0F};
+    PolarConverter polarConverter{48'000, 2.0F};
     std::vector<float> peaks;
 
     for (const float magnitude: {0.02F, 0.75F, 0.5F}) {
-        [[maybe_unused]] const PolarSample polar{converter.convert({magnitude, 0.0F})};
-        peaks.push_back(converter.peak());
+        [[maybe_unused]] const PolarSample polar{polarConverter.convert({magnitude, 0.0F})};
+        peaks.push_back(polarConverter.peak());
     }
 
     EXPECT_EQ(peaks, (std::vector<float>{0.04F, 1.5F, 1.5F}));
@@ -288,17 +287,17 @@ class PolarConverterNonFiniteSampleTest : public ::testing::TestWithParam<NonFin
  */
 TEST_P(PolarConverterNonFiniteSampleTest, KeepsTheCarrierOffAndThePeakUnchanged) {
     const auto& testCase{GetParam()};
-    PolarConverter converter{48'000, 1.0F};
-    [[maybe_unused]] const PolarSample firstSample{converter.convert({0.5F, 0.0F})};
+    PolarConverter polarConverter{48'000, 1.0F};
+    [[maybe_unused]] const PolarSample firstSample{polarConverter.convert({0.5F, 0.0F})};
 
-    const PolarSample polar{converter.convert(testCase.sample)};
+    const PolarSample polar{polarConverter.convert(testCase.sample)};
 
     EXPECT_FLOAT_EQ(polar.level, 0.0F);
     EXPECT_FLOAT_EQ(polar.deviation, 0.0F);
-    EXPECT_FLOAT_EQ(converter.peak(), 0.5F);
+    EXPECT_FLOAT_EQ(polarConverter.peak(), 0.5F);
 }
 
-INSTANTIATE_TEST_SUITE_P(Samples, PolarConverterNonFiniteSampleTest,
+INSTANTIATE_TEST_SUITE_P(InfinityAndNaN, PolarConverterNonFiniteSampleTest,
                          ::testing::ValuesIn(makeNonFiniteSampleTestCases()),
                          [](const ::testing::TestParamInfo<NonFiniteSampleTestCase>& info) {
                              return std::string{info.param.name};

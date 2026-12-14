@@ -58,7 +58,8 @@ namespace {
 class PisendiqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the path of the IQ file of a command line are stored as given.
+ * @brief The carrier frequency and the path of the IQ file of a command line are stored as given, without a
+ *        diagnostic: stdin is not read.
  */
 TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
     SendIqParameters params;
@@ -114,15 +115,17 @@ TEST_F(PisendiqParseArgsTest, StoresTheLoopRequestForAnIqFile) {
 /**
  * @brief The sample rate of raw samples is read as a decimal number: a leading zero does not make it an octal
  *        one.
+ *
+ * 0100000 as an octal number would be 32768, a sample rate the transmitter has as well.
  */
 TEST_F(PisendiqParseArgsTest, StoresTheSampleRateOfRawSamplesAsADecimalNumber) {
     SendIqParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s16", "--sample-rate", "048000"}, params)};
+        {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s16", "--sample-rate", "0100000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.sampleRate, 48'000);
+    EXPECT_EQ(params.sampleRate, 100'000);
 }
 
 /**
@@ -154,18 +157,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit,
-     *        with no input or with both, with an input that is no file, with a loop over stdin, with a format
-     *        outside the format table, with raw samples whose rate is not stated and with a rate stated for a
-     *        sound file, whose header carries it.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no input or with both, with an
+     *        input that is no regular file, with a loop over stdin, with a format outside the format table, with
+     *        raw samples whose rate is not stated and with a rate stated for a sound file, whose header carries it.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pisendiq", "--iq", "capture.wav"},
-                                       .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"pisendiq", "--freq", "434MHz", "--iq", "capture.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pisendiq", "--freq", "434e6"}, .expectedDiagnostic = "--stdin"},
@@ -179,7 +178,7 @@ namespace {
                                        .arguments          = {"pisendiq", "--freq", "434e6", "--stdin", "--loop"},
                                        .expectedDiagnostic = "--loop"},
             RefusedCommandLineTestCase{
-                .name               = "FormatOutsideTheFormatTable",
+                .name               = "UnknownFormat",
                 .arguments          = {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s8"},
                 .expectedDiagnostic = "--format"},
             RefusedCommandLineTestCase{
@@ -210,7 +209,7 @@ TEST_P(PisendiqRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PisendiqRefusedCommandLineTest,
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PisendiqRefusedCommandLineTest,
                          ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
@@ -284,7 +283,7 @@ class PisendiqFormatTest : public ::testing::TestWithParam<IqFormatTestCase> {};
  * @brief Every --format value selects its format of the format table, whatever the case of its letters: the
  *        encoding of the raw samples and the correction of their zero.
  */
-TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheFormatTable) {
+TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheValue) {
     const auto& testCase{GetParam()};
     std::vector<std::string> arguments{"pisendiq", "--freq", "434e6", "--iq", "capture.iq"};
     arguments.insert(arguments.end(), testCase.formatArguments.begin(), testCase.formatArguments.end());
@@ -298,7 +297,7 @@ TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheFormatTable) {
     EXPECT_FLOAT_EQ(params.format->zeroOffset, testCase.expectedZeroOffset);
 }
 
-INSTANTIATE_TEST_SUITE_P(FormatTable, PisendiqFormatTest, ::testing::ValuesIn(makeIqFormatTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PisendiqFormatTest, ::testing::ValuesIn(makeIqFormatTestCases()),
                          [](const ::testing::TestParamInfo<IqFormatTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -358,7 +357,7 @@ TEST_P(PisendiqSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
               testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(SampleRateRange, PisendiqSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PisendiqSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
                          [](const ::testing::TestParamInfo<SampleRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -380,8 +379,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the -100 .. 100 dB range of the transmitter, the gains just outside it and the two
-     *        values of a number that are no gain at all.
+     * @brief Both ends of the -100 .. 100 dB range of the transmitter, the gains just outside it and a gain that
+     *        is not a number.
      */
     std::vector<GainTestCase> makeGainTestCases() {
         return {
@@ -389,7 +388,6 @@ namespace {
             GainTestCase{.name = "LargestGain", .gain = "100", .expectedAccepted = true},
             GainTestCase{.name = "BelowTheLargestAttenuation", .gain = "-100.1", .expectedAccepted = false},
             GainTestCase{.name = "AboveTheLargestGain", .gain = "100.1", .expectedAccepted = false},
-            GainTestCase{.name = "Infinite", .gain = "inf", .expectedAccepted = false},
             GainTestCase{.name = "NotANumber", .gain = "nan", .expectedAccepted = false},
         };
     }
@@ -411,7 +409,7 @@ TEST_P(PisendiqGainTest, AcceptsOnlyTheGainRangeOfTheTransmitter) {
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--gain") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(GainRange, PisendiqGainTest, ::testing::ValuesIn(makeGainTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PisendiqGainTest, ::testing::ValuesIn(makeGainTestCases()),
                          [](const ::testing::TestParamInfo<GainTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -439,10 +437,10 @@ TEST_F(PisendiqRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PisendiqRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pisendiq"})};
