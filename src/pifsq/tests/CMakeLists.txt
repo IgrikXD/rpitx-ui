@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the FSQ (Fast Simple QSO) transmitter
 # ----------------------------------------------------------
-add_executable(pifsq_tests
+add_executable(${MODULE_NAME}_tests
     test_fsq_encoder.cpp
     test_pifsq.cpp
 )
 
-target_link_libraries(pifsq_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pifsq_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pifsq_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pifsq")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
