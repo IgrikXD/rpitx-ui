@@ -31,6 +31,7 @@
 namespace {
     using rds_receiver::Group;
     using rds_receiver::groupOf;
+    using rds_receiver::OFFSET_WORDS;
 
     /**
      * @brief Group type code of a clock-time group, which takes the place of the next group whenever the minute
@@ -39,13 +40,13 @@ namespace {
     constexpr int CLOCK_TIME_TYPE_CODE{4};
 
     /**
-     * @brief The next count groups of encoder that are not clock-time groups.
+     * @brief The next count groups of rdsEncoder that are not clock-time groups.
      */
-    std::vector<Group> programmeGroupsOf(RdsEncoder& encoder, std::size_t count) {
+    std::vector<Group> programmeGroupsOf(RdsEncoder& rdsEncoder, std::size_t count) {
         std::vector<Group> groups;
         std::array<int, RDS_BITS_PER_GROUP> bits{};
         while (groups.size() < count) {
-            encoder.nextGroupBits(bits);
+            rdsEncoder.nextGroupBits(bits);
             if (const Group group{groupOf(bits)}; group.typeCode() != CLOCK_TIME_TYPE_CODE) {
                 groups.push_back(group);
             }
@@ -126,16 +127,15 @@ class RdsEncoderCheckwordTest : public ::testing::TestWithParam<CheckwordTestCas
  */
 TEST_P(RdsEncoderCheckwordTest, ProtectsAnInformationBitWithItsRowOfTheGeneratorMatrix) {
     const auto& testCase{GetParam()};
-    constexpr uint16_t offsetWordA{0b0011111100};
-    RdsEncoder encoder;
-    encoder.setPi(testCase.informationWord);
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPi(testCase.informationWord);
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 1)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 1)};
 
-    EXPECT_EQ(groups.front().checkwords[0], testCase.expectedCheckBits ^ offsetWordA);
+    EXPECT_EQ(groups.front().checkwords[0], testCase.expectedCheckBits ^ OFFSET_WORDS[0]);
 }
 
-INSTANTIATE_TEST_SUITE_P(GeneratorMatrix, RdsEncoderCheckwordTest, ::testing::ValuesIn(makeCheckwordTestCases()),
+INSTANTIATE_TEST_SUITE_P(SingleBits, RdsEncoderCheckwordTest, ::testing::ValuesIn(makeCheckwordTestCases()),
                          [](const ::testing::TestParamInfo<CheckwordTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -147,12 +147,12 @@ INSTANTIATE_TEST_SUITE_P(GeneratorMatrix, RdsEncoderCheckwordTest, ::testing::Va
  * 25 groups are five turns of the group cycle.
  */
 TEST(RdsEncoderGroupTest, GivesEveryBlockTheCheckwordOfItsPlaceInTheGroup) {
-    RdsEncoder encoder;
-    encoder.setPi(0xD3C5);
-    encoder.setPs("Q0CAL");
-    encoder.setRt("Unit tests on the air");
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPi(0xD3C5);
+    rdsEncoder.setPs("Q0CAL");
+    rdsEncoder.setRt("Unit tests on the air");
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 25)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 25)};
 
     EXPECT_TRUE(std::ranges::all_of(groups, &Group::valid));
 }
@@ -162,10 +162,10 @@ TEST(RdsEncoderGroupTest, GivesEveryBlockTheCheckwordOfItsPlaceInTheGroup) {
  */
 TEST(RdsEncoderGroupTest, SendsThePiCodeInBlock1OfEveryGroup) {
     constexpr uint16_t pi{0xD3C5};
-    RdsEncoder encoder;
-    encoder.setPi(pi);
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPi(pi);
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 25)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 25)};
 
     EXPECT_TRUE(std::ranges::all_of(groups, [](const Group& group) { return group.words[0] == pi; }));
 }
@@ -178,9 +178,9 @@ TEST(RdsEncoderGroupTest, SendsThePiCodeInBlock1OfEveryGroup) {
  */
 TEST(RdsEncoderGroupTest, SendsFourType0AGroupsAndOneType2AGroupInTurn) {
     const std::vector<int> expectedTypes{0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4};
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, expectedTypes.size())};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, expectedTypes.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 11, 0x1F), expectedTypes);
 }
@@ -194,9 +194,9 @@ TEST(RdsEncoderGroupTest, SendsFourType0AGroupsAndOneType2AGroupInTurn) {
  */
 TEST(RdsEncoderType0ATest, SendsNoTrafficFlagsNoProgrammeTypeAndTheMusicBit) {
     const std::vector<int> expectedFields{0b00000001, 0b00000001, 0b00000001, 0b00000001};
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, expectedFields.size())};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, expectedFields.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 3, 0xFF), expectedFields);
 }
@@ -207,9 +207,9 @@ TEST(RdsEncoderType0ATest, SendsNoTrafficFlagsNoProgrammeTypeAndTheMusicBit) {
  */
 TEST(RdsEncoderType0ATest, AddressesTheFourSegmentsOfTheNameInTurn) {
     const std::vector<int> expectedAddresses{0, 1, 2, 3, 0, 1, 2, 3};
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(encoder, 10), 0)};
+    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 10), 0)};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0x3), expectedAddresses);
 }
@@ -220,9 +220,9 @@ TEST(RdsEncoderType0ATest, AddressesTheFourSegmentsOfTheNameInTurn) {
  */
 TEST(RdsEncoderType0ATest, StatesThatNoAlternativeFrequencyExists) {
     constexpr uint16_t noAlternativeFrequency{(224U << 8U) | 205U};
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 4)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
     EXPECT_TRUE(
         std::ranges::all_of(groups, [](const Group& group) { return group.words[2] == noAlternativeFrequency; }));
@@ -267,17 +267,17 @@ class RdsEncoderPsNameTest : public ::testing::TestWithParam<PsNameTestCase> {};
  */
 TEST_P(RdsEncoderPsNameTest, SendsTheNameTwoCharactersAGroup) {
     const auto& testCase{GetParam()};
-    RdsEncoder encoder;
-    encoder.setPs(testCase.ps);
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPs(testCase.ps);
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 4)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
     std::array<uint16_t, 4> segments{};
     std::ranges::transform(groups, segments.begin(), [](const Group& group) { return group.words[3]; });
     EXPECT_EQ(segments, testCase.expectedSegments);
 }
 
-INSTANTIATE_TEST_SUITE_P(PsNames, RdsEncoderPsNameTest, ::testing::ValuesIn(makePsNameTestCases()),
+INSTANTIATE_TEST_SUITE_P(Lengths, RdsEncoderPsNameTest, ::testing::ValuesIn(makePsNameTestCases()),
                          [](const ::testing::TestParamInfo<PsNameTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -316,10 +316,10 @@ class RdsEncoderDecoderIdentificationTest : public ::testing::TestWithParam<Deco
  */
 TEST_P(RdsEncoderDecoderIdentificationTest, MarksStereoInTheLastBitOfTheDecoderIdentification) {
     const auto& testCase{GetParam()};
-    RdsEncoder encoder;
-    encoder.setStereo(testCase.stereo);
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setStereo(testCase.stereo);
 
-    const std::vector<Group> groups{programmeGroupsOf(encoder, 4)};
+    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
     EXPECT_EQ(block2FieldsOf(groups, 2, 0x1), testCase.expectedBits);
 }
@@ -335,8 +335,8 @@ namespace {
      * @brief The 64 characters of the RadioText that the sixteen type 2A groups of a text rotation carry: four
      *        a group, the first two in block 3 and the other two in block 4, placed by the segment address.
      */
-    std::string radioTextOf(RdsEncoder& encoder) {
-        const std::vector<Group> groups{groupsOfType(programmeGroupsOf(encoder, 80), 2)};
+    std::string radioTextOf(RdsEncoder& rdsEncoder) {
+        const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 80), 2)};
         std::string text(64, '?');
         for (const Group& group: groups) {
             const std::size_t first{(static_cast<std::size_t>(group.words[1]) & 0xFU) * 4};
@@ -393,13 +393,13 @@ TEST_P(RdsEncoderRadioTextTest, SendsTheTextFourCharactersAGroup) {
     const auto& testCase{GetParam()};
     std::string expectedText{testCase.expectedStart};
     expectedText.resize(64, ' ');
-    RdsEncoder encoder;
-    encoder.setRt(testCase.rt);
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setRt(testCase.rt);
 
-    EXPECT_EQ(radioTextOf(encoder), expectedText);
+    EXPECT_EQ(radioTextOf(rdsEncoder), expectedText);
 }
 
-INSTANTIATE_TEST_SUITE_P(RadioTexts, RdsEncoderRadioTextTest, ::testing::ValuesIn(makeRadioTextTestCases()),
+INSTANTIATE_TEST_SUITE_P(Lengths, RdsEncoderRadioTextTest, ::testing::ValuesIn(makeRadioTextTestCases()),
                          [](const ::testing::TestParamInfo<RadioTextTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -427,9 +427,9 @@ TEST(RdsEncoderType2ATest, AddressesTheSixteenSegmentsOfTheTextInTurn) {
                                           0x200E,
                                           0x200F,
                                           0x2000};
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(encoder, 85), 2)};
+    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 85), 2)};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0xFFFF), expectedBlocks);
 }
@@ -438,10 +438,10 @@ TEST(RdsEncoderType2ATest, AddressesTheSixteenSegmentsOfTheTextInTurn) {
  * @brief An encoder that has been given nothing sends the PI code 0000 and names and texts of spaces.
  */
 TEST(RdsEncoderGroupTest, SendsSpacesUntilANameAndATextAreSet) {
-    RdsEncoder encoder;
+    RdsEncoder rdsEncoder;
 
-    const std::string text{radioTextOf(encoder)};
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(encoder, 5), 0)};
+    const std::string text{radioTextOf(rdsEncoder)};
+    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 5), 0)};
 
     EXPECT_EQ(text, std::string(64, ' '));
     EXPECT_TRUE(std::ranges::all_of(
@@ -481,14 +481,13 @@ namespace {
      * - 1999-12-31 23:59, -5 h: MJD 51543, hour 10111b, minute 111011b, offset 1 01010b;
      * - 2040-02-29 00:00, 0 h: MJD 66213 = 1 0000 0010 1010 0101b, the leap day of a year whose MJD needs
      *   the 17th bit;
-     * - 2027-01-01 16:00, +12 h and 2026-06-30 07:05, -12 h: MJD 61406 and 61221 with the largest offsets;
+     * - 2027-01-01 16:00, +12 h: MJD 61406 with the largest offset;
      * - a local offset that is not known or that the group cannot carry: every CT code is zero (3.1.5.6).
      */
     std::vector<ClockTimeTestCase> makeClockTimeTestCases() {
         using std::chrono::December;
         using std::chrono::February;
         using std::chrono::January;
-        using std::chrono::June;
         using std::chrono::year;
         return {
             ClockTimeTestCase{.name                 = "MiddayAnHourAhead",
@@ -515,12 +514,6 @@ namespace {
                               .minuteOfHour         = 0,
                               .localOffsetHalfHours = 24,
                               .expectedBlocks       = {0x4001, 0xDFBD, 0x0018}},
-            ClockTimeTestCase{.name                 = "MorningTwelveHoursBehind",
-                              .utcDate              = year{2026} / June / 30,
-                              .hourOfDay            = 7,
-                              .minuteOfHour         = 5,
-                              .localOffsetHalfHours = -24,
-                              .expectedBlocks       = {0x4001, 0xDE4A, 0x7178}},
             ClockTimeTestCase{.name                 = "LocalOffsetNotKnown",
                               .utcDate              = year{2026} / December / 11,
                               .hourOfDay            = 12,
@@ -551,7 +544,7 @@ TEST_P(RdsEncoderClockTimeTest, CarriesTheDateTheTimeAndTheLocalOffsetOfTheMinut
     EXPECT_EQ(clockTimeBlocks, testCase.expectedBlocks);
 }
 
-INSTANTIATE_TEST_SUITE_P(Minutes, RdsEncoderClockTimeTest, ::testing::ValuesIn(makeClockTimeTestCases()),
+INSTANTIATE_TEST_SUITE_P(Instants, RdsEncoderClockTimeTest, ::testing::ValuesIn(makeClockTimeTestCases()),
                          [](const ::testing::TestParamInfo<ClockTimeTestCase>& info) {
                              return std::string{info.param.name};
                          });

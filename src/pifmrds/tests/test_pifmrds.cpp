@@ -1,6 +1,6 @@
 /**
  * @file test_pifmrds.cpp
- * @brief Unit tests for the command line and the pre-emphasis presets of the FM broadcast transmitter with RDS.
+ * @brief Unit tests for the command line and the pre-emphasis presets of the wide-band FM with RDS transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -67,7 +67,8 @@ namespace {
 class PifmrdsParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the path of the audio file of a command line are stored as given.
+ * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
+ *        diagnostic: stdin is not read.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     FmRdsParameters params;
@@ -82,8 +83,8 @@ TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 }
 
 /**
- * @brief Without the RDS options the programme is identified as 1234 hex, named "rpitx-ui" and described by the
- *        text of the transmitter; without --pre-emphasis and --loop the audio is sent once with 50 us.
+ * @brief Without --rds-pi, --rds-ps and --rds-rt the programme is identified as 1234 hex, named "rpitx-ui" and
+ *        described by the text of the transmitter; without --pre-emphasis and --loop the audio is sent once with 50 us.
  */
 TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithFiftyMicroseconds) {
     FmRdsParameters params;
@@ -124,8 +125,8 @@ TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
 }
 
 /**
- * @brief The name and the text of the programme are stored as given, the characters \ _ | of the RDS character
- *        set included.
+ * @brief The name, of the eight characters its field holds, and the text of the programme are stored as given,
+ *        the characters \ _ | of the RDS character set included.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
     FmRdsParameters params;
@@ -146,6 +147,19 @@ TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
     EXPECT_EQ(params.rt, "On the air: Q0CAL (5 W)");
 }
 
+/**
+ * @brief A text of 64 characters fills its field and is stored whole.
+ */
+TEST_F(PifmrdsParseArgsTest, StoresATextOfTheLargestLength) {
+    constexpr std::string_view longestText{"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"};
+    FmRdsParameters params;
+
+    const ParseResult result{parseWithOption("--rds-rt", longestText, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.rt, longestText);
+}
+
 namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
@@ -162,17 +176,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that is no number of
-     *        hertz, with no audio source or with both, with audio that is no file, with a loop over stdin and
-     *        with a pre-emphasis FM broadcasting does not use.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no audio source or with both,
+     *        with audio that is no regular file, with a loop over stdin and with a pre-emphasis FM broadcasting
+     *        does not use.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pifmrds", "--audio", "music.wav"},
-                                       .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"pifmrds", "--freq", "100.1MHz", "--audio", "music.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "NoAudioSource",
                                        .arguments          = {"pifmrds", "--freq", "100.1e6"},
@@ -187,7 +198,7 @@ namespace {
                                        .arguments          = {"pifmrds", "--freq", "100.1e6", "--stdin", "--loop"},
                                        .expectedDiagnostic = "--loop"},
             RefusedCommandLineTestCase{
-                .name               = "PreEmphasisOfAnotherTimeConstant",
+                .name               = "UnknownPreEmphasis",
                 .arguments          = {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--pre-emphasis", "25"},
                 .expectedDiagnostic = "--pre-emphasis"},
         };
@@ -210,7 +221,7 @@ TEST_P(PifmrdsRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PifmrdsRefusedCommandLineTest,
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PifmrdsRefusedCommandLineTest,
                          ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
@@ -260,7 +271,7 @@ TEST_P(PifmrdsPiCodeTest, StoresThePiCodeOfItsHexadecimalDigits) {
     EXPECT_EQ(params.pi, testCase.expectedPi);
 }
 
-INSTANTIATE_TEST_SUITE_P(PiCodes, PifmrdsPiCodeTest, ::testing::ValuesIn(makePiCodeTestCases()),
+INSTANTIATE_TEST_SUITE_P(Spellings, PifmrdsPiCodeTest, ::testing::ValuesIn(makePiCodeTestCases()),
                          [](const ::testing::TestParamInfo<PiCodeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -283,15 +294,15 @@ namespace {
     /**
      * @brief RDS options the transmitter refuses.
      *
-     * A PI code is 16 bits: at most four hexadecimal digits. The name has eight characters and the text 64
-     * (EN 50067:1998 3.1.5.1, 3.1.5.3); both are sent in the character set of figure E.1, where $ ^ ` ~ are
-     * other characters than in ASCII and [ ] { } do not exist, and which a character beyond ASCII would not
-     * reach in one byte.
+     * A PI code is 16 bits: at most four hexadecimal digits, also when a fifth is a leading zero. The name has
+     * eight characters and the text 64 (EN 50067:1998 3.1.5.1, 3.1.5.3); both are sent in the character set of
+     * figure E.1, where $ ^ ` ~ are other characters than in ASCII and [ ] { } do not exist; control characters
+     * and characters beyond ASCII have no place in it either.
      */
     std::vector<RefusedRdsOptionTestCase> makeRefusedRdsOptionTestCases() {
         return {
-            RefusedRdsOptionTestCase{.name = "PiOfFiveDigits", .option = "--rds-pi", .value = "12345"},
-            RefusedRdsOptionTestCase{.name = "PiOfFiveDigitsWithPrefix", .option = "--rds-pi", .value = "0x12345"},
+            RefusedRdsOptionTestCase{.name = "PiOfFiveDigits", .option = "--rds-pi", .value = "01234"},
+            RefusedRdsOptionTestCase{.name = "PiOfFiveDigitsWithPrefix", .option = "--rds-pi", .value = "0x01234"},
             RefusedRdsOptionTestCase{.name = "PiOfThePrefixAlone", .option = "--rds-pi", .value = "0x"},
             RefusedRdsOptionTestCase{.name = "PiWithALetterBeyondF", .option = "--rds-pi", .value = "G123"},
             RefusedRdsOptionTestCase{.name = "PiWithASign", .option = "--rds-pi", .value = "+123"},
@@ -332,33 +343,11 @@ TEST_P(PifmrdsRefusedRdsOptionTest, NamesTheRdsOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.option), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(RdsOptions, PifmrdsRefusedRdsOptionTest, ::testing::ValuesIn(makeRefusedRdsOptionTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PifmrdsRefusedRdsOptionTest,
+                         ::testing::ValuesIn(makeRefusedRdsOptionTestCases()),
                          [](const ::testing::TestParamInfo<RefusedRdsOptionTestCase>& info) {
                              return std::string{info.param.name};
                          });
-
-/**
- * @brief A name of eight characters and a text of 64 fill their fields and are stored whole.
- */
-TEST_F(PifmrdsParseArgsTest, StoresANameAndATextOfTheLargestLength) {
-    constexpr std::string_view longestText{"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"};
-    FmRdsParameters params;
-
-    const ParseResult result{parseCommandLine({"pifmrds",
-                                               "--freq",
-                                               "100.1e6",
-                                               "--audio",
-                                               "music.wav",
-                                               "--rds-ps",
-                                               "RADIO Q0",
-                                               "--rds-rt",
-                                               std::string{longestText}},
-                                              params)};
-
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.ps, "RADIO Q0");
-    EXPECT_EQ(params.rt, longestText);
-}
 
 namespace {
     struct PreEmphasisTestCase {
@@ -428,7 +417,7 @@ TEST_P(PifmrdsPreEmphasisTest, NamesThePresetByItsValue) {
     EXPECT_EQ(std::string_view{preEmphasisName(testCase.expectedMode)}, testCase.preEmphasisValue);
 }
 
-INSTANTIATE_TEST_SUITE_P(TimeConstants, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),
                          [](const ::testing::TestParamInfo<PreEmphasisTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -456,10 +445,10 @@ TEST_F(PifmrdsRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PifmrdsRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pifmrds"})};

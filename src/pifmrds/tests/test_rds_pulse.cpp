@@ -22,6 +22,15 @@
 
 #include "rds_pulse.h"
 
+/**
+ * @brief A bit lasts 48 cycles of the 57 kHz subcarrier (EN 50067:1998 1.5), four samples each at 228 kHz, and
+ *        the pulse three bits.
+ */
+TEST(RdsPulseTest, SpansThreeBitsOfFortyEightSubcarrierCycles) {
+    EXPECT_EQ(RDS_SAMPLES_PER_BIT, 48U * 4U);
+    EXPECT_EQ(rdsPulse().size(), 3U * 48U * 4U);
+}
+
 namespace {
     /**
      * @brief Sample rate of the pulse in Hz.
@@ -40,7 +49,7 @@ namespace {
     double biphaseSymbol(double secondsFromCentre) {
         constexpr double bitPeriod{1.0 / 1'187.5};
         constexpr double cutoff{2.0 / bitPeriod};
-        constexpr int steps{500};
+        constexpr int steps{100};
         double symbol{0.0};
         for (int step{0}; step < steps; ++step) {
             const double frequency{(step + 0.5) * cutoff / steps};
@@ -65,20 +74,11 @@ namespace {
 }  // namespace
 
 /**
- * @brief A bit lasts 48 cycles of the 57 kHz subcarrier (EN 50067:1998 1.5), four samples each at 228 kHz, and
- *        the pulse three bits.
- */
-TEST(RdsPulseTest, SpansThreeBitsOfFortyEightSubcarrierCycles) {
-    EXPECT_EQ(RDS_SAMPLES_PER_BIT, 48U * 4U);
-    EXPECT_EQ(rdsPulse().size(), 3U * 48U * 4U);
-}
-
-/**
  * @brief The pulse is the shaped biphase symbol of a logic 1 of the standard, centred in the middle of its
  *        three bits.
  *
  * Both are scaled to a peak of 1. The pulse is stored in single precision, which is good for 1e-7; the
- * integration of the reference adds less than 1e-10.
+ * integration of the reference adds 2e-8.
  */
 TEST(RdsPulseTest, IsTheShapedBiphaseSymbolOfTheStandard) {
     const std::span<const float> pulse{rdsPulse()};

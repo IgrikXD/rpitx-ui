@@ -49,7 +49,8 @@ namespace {
     constexpr std::size_t MEASURED_FRAMES{22'800};
 
     /**
-     * @brief Frames after which the gain control has settled: two seconds, ten of its release time constants.
+     * @brief Frames after which the gain control has settled: two seconds, about ten of its release time
+     *        constants.
      */
     constexpr std::size_t SETTLED_FRAMES{456'000};
 
@@ -81,7 +82,8 @@ namespace {
     }
 
     /**
-     * @brief Stereo audio of a tone at the given level in each channel: left and right frames in turn.
+     * @brief Stereo audio of a 1 kHz tone of amplitude 0.5 times the level of each channel: left and right
+     *        samples in turn.
      */
     std::vector<float> stereoTone(double leftLevel, double rightLevel, std::size_t frames) {
         const std::vector<float> tone{toneFrames(0.5, 1'000.0, frames)};
@@ -97,9 +99,10 @@ namespace {
     /**
      * @brief Multiplex signal of audio, one frequency deviation per frame.
      */
-    std::vector<float> multiplexOf(FmRdsProcessor& processor, const std::vector<float>& audio, std::size_t frames) {
+    std::vector<float> multiplexOf(FmRdsProcessor& fmRdsProcessor, const std::vector<float>& audio,
+                                   std::size_t frames) {
         std::vector<float> multiplex(frames);
-        processor.process(audio, multiplex);
+        fmRdsProcessor.process(audio, multiplex);
         return multiplex;
     }
 
@@ -148,13 +151,13 @@ namespace {
 
     /**
      * @brief Configurations no processor can be built for: audio of no channel or of three, and sample rates of
-     *        nothing and below it.
+     *        zero and below it.
      */
     std::vector<ConfigTestCase> makeConfigTestCases() {
         return {
-            ConfigTestCase{.name = "NoChannel", .channels = 0, .mpxSampleRate = SAMPLE_RATE},
+            ConfigTestCase{.name = "ZeroChannels", .channels = 0, .mpxSampleRate = SAMPLE_RATE},
             ConfigTestCase{.name = "ThreeChannels", .channels = 3, .mpxSampleRate = SAMPLE_RATE},
-            ConfigTestCase{.name = "NoSampleRate", .channels = 1, .mpxSampleRate = 0},
+            ConfigTestCase{.name = "ZeroSampleRate", .channels = 1, .mpxSampleRate = 0},
             ConfigTestCase{.name = "NegativeSampleRate", .channels = 2, .mpxSampleRate = -SAMPLE_RATE},
         };
     }
@@ -173,10 +176,10 @@ TEST_P(FmRdsProcessorConfigTest, ThrowsOnAConfigurationItCannotRun) {
                              .peakDeviation  = PEAK_DEVIATION,
                              .preEmphasisTau = 50e-6F};
 
-    EXPECT_THROW({ [[maybe_unused]] const FmRdsProcessor processor{config}; }, std::invalid_argument);
+    EXPECT_THROW({ [[maybe_unused]] const FmRdsProcessor fmRdsProcessor{config}; }, std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(Configurations, FmRdsProcessorConfigTest, ::testing::ValuesIn(makeConfigTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidSettings, FmRdsProcessorConfigTest, ::testing::ValuesIn(makeConfigTestCases()),
                          [](const ::testing::TestParamInfo<ConfigTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -207,7 +210,7 @@ namespace {
             BlockSizeTestCase{
                 .name = "StereoWithOneSampleAFrame", .channels = 2, .audioSamples = 100, .multiplexFrames = 100},
             BlockSizeTestCase{
-                .name = "StereoOneSampleShort", .channels = 2, .audioSamples = 199, .multiplexFrames = 100},
+                .name = "StereoOneSampleLong", .channels = 2, .audioSamples = 201, .multiplexFrames = 100},
         };
     }
 }  // namespace
@@ -219,14 +222,14 @@ class FmRdsProcessorBlockSizeTest : public ::testing::TestWithParam<BlockSizeTes
  */
 TEST_P(FmRdsProcessorBlockSizeTest, ThrowsOnAudioOfAnotherSizeThanTheFrames) {
     const auto& testCase{GetParam()};
-    FmRdsProcessor processor{configOf(testCase.channels)};
+    FmRdsProcessor fmRdsProcessor{configOf(testCase.channels)};
     const std::vector<float> audio(testCase.audioSamples);
     std::vector<float> multiplex(testCase.multiplexFrames);
 
-    EXPECT_THROW(processor.process(audio, multiplex), std::invalid_argument);
+    EXPECT_THROW(fmRdsProcessor.process(audio, multiplex), std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(BlockSizes, FmRdsProcessorBlockSizeTest, ::testing::ValuesIn(makeBlockSizeTestCases()),
+INSTANTIATE_TEST_SUITE_P(WrongSampleCounts, FmRdsProcessorBlockSizeTest, ::testing::ValuesIn(makeBlockSizeTestCases()),
                          [](const ::testing::TestParamInfo<BlockSizeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -234,12 +237,15 @@ INSTANTIATE_TEST_SUITE_P(BlockSizes, FmRdsProcessorBlockSizeTest, ::testing::Val
 /**
  * @brief Mono silence is the RDS subcarrier alone: between the lowest deviation EN 50067:1998 1.3 allows it,
  *        1 kHz, and the 5 % of the peak deviation it is given here, 3.75 kHz, and without a pilot tone.
+ *
+ * A pilot tone would be 7.5 kHz at 19 kHz. The RDS subcarrier, 38 kHz away, leaks less than
+ * 3750 / (pi * 38000 * 0.1) = 0.3 Hz into the tenth of a second measured, far below the 10 Hz allowed.
  */
 TEST(FmRdsProcessorTest, SendsTheRdsSubcarrierAloneForMonoSilence) {
-    FmRdsProcessor processor{configOf(1)};
+    FmRdsProcessor fmRdsProcessor{configOf(1)};
     const std::vector<float> silence(TWELVE_GROUPS_FRAMES, 0.0F);
 
-    const std::vector<float> multiplex{multiplexOf(processor, silence, TWELVE_GROUPS_FRAMES)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, silence, TWELVE_GROUPS_FRAMES)};
 
     const auto [minimum, maximum]{std::ranges::minmax(multiplex)};
     EXPECT_GE(maximum, 1'000.0F);
@@ -255,10 +261,10 @@ TEST(FmRdsProcessorTest, SendsTheRdsSubcarrierAloneForMonoSilence) {
  * The RDS subcarrier next to it leaks less than 0.2 % of the pilot into the measurement.
  */
 TEST(FmRdsProcessorTest, AddsThePilotToneAtATenthOfThePeakDeviationForStereo) {
-    FmRdsProcessor processor{configOf(2)};
+    FmRdsProcessor fmRdsProcessor{configOf(2)};
     const std::vector<float> silence(2 * MEASURED_FRAMES, 0.0F);
 
-    const std::vector<float> multiplex{multiplexOf(processor, silence, MEASURED_FRAMES)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, silence, MEASURED_FRAMES)};
 
     EXPECT_NEAR(componentOf(multiplex, 19'000.0), 7'500.0, 15.0);
 }
@@ -272,10 +278,10 @@ TEST(FmRdsProcessorTest, AddsThePilotToneAtATenthOfThePeakDeviationForStereo) {
  * peak of a tone for more than it is.
  */
 TEST(FmRdsProcessorTest, SendsMonoAudioBetweenTheTargetAndFullScale) {
-    FmRdsProcessor processor{configOf(1)};
+    FmRdsProcessor fmRdsProcessor{configOf(1)};
     const std::size_t frames{SETTLED_FRAMES + MEASURED_FRAMES};
 
-    const std::vector<float> multiplex{multiplexOf(processor, toneFrames(0.5, 1'000.0, frames), frames)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, toneFrames(0.5, 1'000.0, frames), frames)};
 
     const double toneDeviation{componentOf(endOf(multiplex), 1'000.0)};
     EXPECT_GE(toneDeviation, 54'000.0);
@@ -305,7 +311,7 @@ namespace {
      * The sum of the channels is sent as it is and their difference on the suppressed 38 kHz subcarrier, both
      * with the same gain. A tone of amplitude a in one channel is a sum of a and a difference of a, which the
      * subcarrier splits into two sidebands of a / 2: each sideband has a quarter of the three components. Equal
-     * channels have no difference, and opposite channels no sum: each sideband has half.
+     * channels have no difference and so no sidebands; opposite channels have no sum, so each sideband has half.
      */
     std::vector<StereoTestCase> makeStereoTestCases() {
         return {
@@ -323,14 +329,16 @@ class FmRdsProcessorStereoTest : public ::testing::TestWithParam<StereoTestCase>
  * @brief The sum of the channels and the two sidebands of their difference share the deviation of the audio as
  *        the channels are alike or not, and together they stay between the target and full scale as mono audio
  *        does.
+ *
+ * A difference sent with 4 % more or less gain than the sum would move a share of a quarter by the 0.005 allowed.
  */
 TEST_P(FmRdsProcessorStereoTest, SplitsTheAudioIntoTheSumAndTheSidebandsOfTheDifference) {
     const auto& testCase{GetParam()};
-    FmRdsProcessor processor{configOf(2)};
+    FmRdsProcessor fmRdsProcessor{configOf(2)};
     const std::size_t frames{SETTLED_FRAMES + MEASURED_FRAMES};
 
     const std::vector<float> multiplex{
-        endOf(multiplexOf(processor, stereoTone(testCase.leftLevel, testCase.rightLevel, frames), frames))};
+        endOf(multiplexOf(fmRdsProcessor, stereoTone(testCase.leftLevel, testCase.rightLevel, frames), frames))};
 
     const double lowerSideband{componentOf(multiplex, 37'000.0)};
     const double upperSideband{componentOf(multiplex, 39'000.0)};
@@ -341,7 +349,7 @@ TEST_P(FmRdsProcessorStereoTest, SplitsTheAudioIntoTheSumAndTheSidebandsOfTheDif
     EXPECT_NEAR(upperSideband / audioDeviation, testCase.expectedSidebandShare, 0.005);
 }
 
-INSTANTIATE_TEST_SUITE_P(Channels, FmRdsProcessorStereoTest, ::testing::ValuesIn(makeStereoTestCases()),
+INSTANTIATE_TEST_SUITE_P(ChannelLevels, FmRdsProcessorStereoTest, ::testing::ValuesIn(makeStereoTestCases()),
                          [](const ::testing::TestParamInfo<StereoTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -353,13 +361,14 @@ INSTANTIATE_TEST_SUITE_P(Channels, FmRdsProcessorStereoTest, ::testing::ValuesIn
  * With the pilot P sin(p) the subcarrier is sin(2p), and a tone A sin(a) in the left channel gives the upper
  * sideband -(A / 2) cos(2p + a) next to the tone itself. Written as phasors, the upper sideband divided by the
  * square of the pilot and by the tone is a quarter of a turn ahead whatever the phases of pilot and tone are;
- * a subcarrier of the opposite polarity would be a quarter of a turn behind.
+ * a subcarrier of the opposite polarity would be a quarter of a turn behind, and one a sample of the 228 kHz
+ * rate early or late 60 degrees off. The 0.05 rad allowed are 3 degrees.
  */
 TEST(FmRdsProcessorTest, LocksTheStereoSubcarrierToThePilotTone) {
-    FmRdsProcessor processor{configOf(2)};
+    FmRdsProcessor fmRdsProcessor{configOf(2)};
     const std::size_t frames{SETTLED_FRAMES + MEASURED_FRAMES};
 
-    const std::vector<float> multiplex{endOf(multiplexOf(processor, stereoTone(1.0, 0.0, frames), frames))};
+    const std::vector<float> multiplex{endOf(multiplexOf(fmRdsProcessor, stereoTone(1.0, 0.0, frames), frames))};
 
     const std::complex<double> pilot{phasorOf(multiplex, 19'000.0)};
     const std::complex<double> relation{phasorOf(multiplex, 39'000.0) / (pilot * pilot * phasorOf(multiplex, 1'000.0))};
@@ -379,10 +388,10 @@ TEST(FmRdsProcessorTest, LocksTheStereoSubcarrierToThePilotTone) {
 TEST(FmRdsProcessorTest, LocksTheRdsSubcarrierToTheThirdHarmonicOfThePilotTone) {
     constexpr std::size_t pilotPeriod{12};
     constexpr double largestShare{0.031};
-    FmRdsProcessor processor{configOf(2)};
+    FmRdsProcessor fmRdsProcessor{configOf(2)};
     const std::vector<float> silence(2 * MEASURED_FRAMES, 0.0F);
 
-    const std::vector<float> multiplex{multiplexOf(processor, silence, MEASURED_FRAMES)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, silence, MEASURED_FRAMES)};
 
     // The phasor of P sin(p) is P at the angle p - pi / 2
     const std::complex<double> pilot{phasorOf(multiplex, 19'000.0)};
@@ -443,17 +452,17 @@ class FmRdsProcessorPreEmphasisTest : public ::testing::TestWithParam<PreEmphasi
  */
 TEST_P(FmRdsProcessorPreEmphasisTest, RaisesTheHigherOfTwoTonesByThePreEmphasis) {
     const auto& testCase{GetParam()};
-    FmRdsProcessor processor{{.channels       = 1,
-                              .mpxSampleRate  = SAMPLE_RATE,
-                              .peakDeviation  = PEAK_DEVIATION,
-                              .preEmphasisTau = testCase.preEmphasisTau}};
+    FmRdsProcessor fmRdsProcessor{{.channels       = 1,
+                                   .mpxSampleRate  = SAMPLE_RATE,
+                                   .peakDeviation  = PEAK_DEVIATION,
+                                   .preEmphasisTau = testCase.preEmphasisTau}};
     const std::size_t frames{SETTLED_FRAMES + MEASURED_FRAMES};
     const std::vector<float> lowTone{toneFrames(0.3, 1'000.0, frames)};
     const std::vector<float> highTone{toneFrames(0.3, 5'000.0, frames)};
     std::vector<float> audio(frames);
     std::ranges::transform(lowTone, highTone, audio.begin(), std::plus{});
 
-    const std::vector<float> multiplex{endOf(multiplexOf(processor, audio, frames))};
+    const std::vector<float> multiplex{endOf(multiplexOf(fmRdsProcessor, audio, frames))};
 
     const double riseDb{20.0 * std::log10(componentOf(multiplex, 5'000.0) / componentOf(multiplex, 1'000.0))};
     EXPECT_NEAR(riseDb, testCase.expectedRiseDb, 0.25);
@@ -470,13 +479,13 @@ INSTANTIATE_TEST_SUITE_P(TimeConstants, FmRdsProcessorPreEmphasisTest, ::testing
  * Both channels carry a square wave of ten times full scale.
  */
 TEST(FmRdsProcessorTest, KeepsOverdrivenAudioWithinThePeakDeviation) {
-    FmRdsProcessor processor{configOf(2)};
+    FmRdsProcessor fmRdsProcessor{configOf(2)};
     std::vector<float> squareWave(2 * MEASURED_FRAMES);
     for (std::size_t sample{0}; sample < squareWave.size(); ++sample) {
         squareWave[sample] = (sample / 456) % 2 == 0 ? 10.0F : -10.0F;
     }
 
-    const std::vector<float> multiplex{multiplexOf(processor, squareWave, MEASURED_FRAMES)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, squareWave, MEASURED_FRAMES)};
 
     const auto [minimum, maximum]{std::ranges::minmax(multiplex)};
     EXPECT_GE(minimum, -PEAK_DEVIATION);
@@ -517,16 +526,16 @@ class FmRdsProcessorChannelsTest : public ::testing::TestWithParam<ChannelsTestC
  *        tell a receiver whether the multiplex is stereo.
  *
  * Bit d0 of the decoder identification travels in the type 0A group with the segment address 3, the two least
- * significant bits of block 2, as the third bit of that block (EN 50067:1998 figure 12).
+ * significant bits of block 2, as its third least significant bit (EN 50067:1998 figure 12).
  */
 TEST_P(FmRdsProcessorChannelsTest, TellsAReceiverThePiCodeAndWhetherTheMultiplexIsStereo) {
     const auto& testCase{GetParam()};
     constexpr uint16_t pi{0xD3C5};
-    FmRdsProcessor processor{configOf(testCase.channels)};
-    processor.encoder().setPi(pi);
+    FmRdsProcessor fmRdsProcessor{configOf(testCase.channels)};
+    fmRdsProcessor.encoder().setPi(pi);
     const std::vector<float> silence(static_cast<std::size_t>(testCase.channels) * TWELVE_GROUPS_FRAMES, 0.0F);
 
-    const std::vector<float> multiplex{multiplexOf(processor, silence, TWELVE_GROUPS_FRAMES)};
+    const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, silence, TWELVE_GROUPS_FRAMES)};
 
     const std::vector<Group> groups{rds_receiver::groupsOf(rds_receiver::demodulate(multiplex))};
     const auto lastSegment{std::ranges::find_if(
