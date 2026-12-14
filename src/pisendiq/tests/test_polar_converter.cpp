@@ -22,9 +22,6 @@
 #include "polar_converter.h"
 
 namespace {
-    using pisendiq::PolarConverter;
-    using pisendiq::PolarSample;
-
     /**
      * @brief Largest distance of a frequency deviation from its expected value in Hz, at up to 48 kHz.
      *
@@ -102,9 +99,9 @@ class PolarConverterPhaseStepTest : public ::testing::TestWithParam<PhaseStepTes
  */
 TEST_P(PolarConverterPhaseStepTest, TurnsTheCarrierToThePhaseOfTheSampleWithinOneSamplePeriod) {
     const auto& testCase{GetParam()};
-    PolarConverter polarConverter{testCase.sampleRate, 1.0F};
+    pisendiq::PolarConverter polarConverter{testCase.sampleRate, 1.0F};
 
-    const PolarSample polar{polarConverter.convert(testCase.sample)};
+    const pisendiq::PolarSample polar{polarConverter.convert(testCase.sample)};
 
     EXPECT_NEAR(polar.deviation, testCase.expectedDeviation, DEVIATION_TOLERANCE_HZ);
 }
@@ -124,12 +121,12 @@ INSTANTIATE_TEST_SUITE_P(Directions, PolarConverterPhaseStepTest, ::testing::Val
 TEST(PolarConverterTest, FollowsTheFrequencyOfATone) {
     constexpr int samplesPerTurn{48};
     constexpr double turn{2.0 * std::numbers::pi};
-    PolarConverter polarConverter{48'000, 1.0F};
+    pisendiq::PolarConverter polarConverter{48'000, 1.0F};
 
     for (int n{1}; n <= samplesPerTurn; ++n) {
         SCOPED_TRACE("sample " + std::to_string(n));
         const std::complex<double> sample{std::polar(1.0, turn * n / samplesPerTurn)};
-        const PolarSample polar{
+        const pisendiq::PolarSample polar{
             polarConverter.convert({static_cast<float>(sample.real()), static_cast<float>(sample.imag())})};
         EXPECT_NEAR(polar.deviation, 1'000.0F, DEVIATION_TOLERANCE_HZ);
     }
@@ -143,11 +140,11 @@ TEST(PolarConverterTest, FollowsTheFrequencyOfATone) {
  * half a turn from the weak sample would be 24 kHz.
  */
 TEST(PolarConverterTest, KeepsThePhaseOverASampleTooWeakForTheCarrier) {
-    PolarConverter polarConverter{48'000, 1.0F};
-    [[maybe_unused]] const PolarSample keyedSample{polarConverter.convert({0.0F, 1.0F})};
-    [[maybe_unused]] const PolarSample weakSample{polarConverter.convert({0.01F, 0.0F})};
+    pisendiq::PolarConverter polarConverter{48'000, 1.0F};
+    [[maybe_unused]] const pisendiq::PolarSample keyedSample{polarConverter.convert({0.0F, 1.0F})};
+    [[maybe_unused]] const pisendiq::PolarSample weakSample{polarConverter.convert({0.01F, 0.0F})};
 
-    const PolarSample polar{polarConverter.convert({-1.0F, 0.0F})};
+    const pisendiq::PolarSample polar{polarConverter.convert({-1.0F, 0.0F})};
 
     EXPECT_NEAR(polar.deviation, 12'000.0F, DEVIATION_TOLERANCE_HZ);
 }
@@ -198,9 +195,9 @@ class PolarConverterLevelTest : public ::testing::TestWithParam<LevelTestCase> {
  */
 TEST_P(PolarConverterLevelTest, GivesASampleTheLevelNearestToItsMagnitude) {
     const auto& testCase{GetParam()};
-    PolarConverter polarConverter{48'000, 1.0F};
+    pisendiq::PolarConverter polarConverter{48'000, 1.0F};
 
-    const PolarSample polar{polarConverter.convert({testCase.magnitude, 0.0F})};
+    const pisendiq::PolarSample polar{polarConverter.convert({testCase.magnitude, 0.0F})};
 
     EXPECT_FLOAT_EQ(polar.level, testCase.expectedLevel);
 }
@@ -216,9 +213,9 @@ INSTANTIATE_TEST_SUITE_P(Magnitudes, PolarConverterLevelTest, ::testing::ValuesI
  * The sum of the two parts would be level 6 and the larger part alone level 3.
  */
 TEST(PolarConverterTest, TakesTheLengthOfTheVectorForTheMagnitude) {
-    PolarConverter polarConverter{48'000, 1.0F};
+    pisendiq::PolarConverter polarConverter{48'000, 1.0F};
 
-    const PolarSample polar{polarConverter.convert({0.3F, 0.4F})};
+    const pisendiq::PolarSample polar{polarConverter.convert({0.3F, 0.4F})};
 
     EXPECT_FLOAT_EQ(polar.level, 4.0F);
 }
@@ -228,9 +225,9 @@ TEST(PolarConverterTest, TakesTheLengthOfTheVectorForTheMagnitude) {
  *        with a gain of 2 and gets level 1.
  */
 TEST(PolarConverterTest, AppliesTheGainBeforeTheLevelIsChosen) {
-    PolarConverter polarConverter{48'000, 2.0F};
+    pisendiq::PolarConverter polarConverter{48'000, 2.0F};
 
-    const PolarSample polar{polarConverter.convert({0.04F, 0.0F})};
+    const pisendiq::PolarSample polar{polarConverter.convert({0.04F, 0.0F})};
 
     EXPECT_FLOAT_EQ(polar.level, 1.0F);
 }
@@ -242,11 +239,11 @@ TEST(PolarConverterTest, AppliesTheGainBeforeTheLevelIsChosen) {
  * With a gain of 2 the samples of 0.02, 0.75 and 0.5 have the magnitudes 0.04, 1.5 and 1.
  */
 TEST(PolarConverterTest, ReportsTheLargestMagnitudeWithTheGainApplied) {
-    PolarConverter polarConverter{48'000, 2.0F};
+    pisendiq::PolarConverter polarConverter{48'000, 2.0F};
     std::vector<float> peaks;
 
     for (const float magnitude: {0.02F, 0.75F, 0.5F}) {
-        [[maybe_unused]] const PolarSample polar{polarConverter.convert({magnitude, 0.0F})};
+        [[maybe_unused]] const pisendiq::PolarSample polar{polarConverter.convert({magnitude, 0.0F})};
         peaks.push_back(polarConverter.peak());
     }
 
@@ -287,10 +284,10 @@ class PolarConverterNonFiniteSampleTest : public ::testing::TestWithParam<NonFin
  */
 TEST_P(PolarConverterNonFiniteSampleTest, KeepsTheCarrierOffAndThePeakUnchanged) {
     const auto& testCase{GetParam()};
-    PolarConverter polarConverter{48'000, 1.0F};
-    [[maybe_unused]] const PolarSample firstSample{polarConverter.convert({0.5F, 0.0F})};
+    pisendiq::PolarConverter polarConverter{48'000, 1.0F};
+    [[maybe_unused]] const pisendiq::PolarSample firstSample{polarConverter.convert({0.5F, 0.0F})};
 
-    const PolarSample polar{polarConverter.convert(testCase.sample)};
+    const pisendiq::PolarSample polar{polarConverter.convert(testCase.sample)};
 
     EXPECT_FLOAT_EQ(polar.level, 0.0F);
     EXPECT_FLOAT_EQ(polar.deviation, 0.0F);

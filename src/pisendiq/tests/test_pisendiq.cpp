@@ -23,12 +23,6 @@
 #include "libsndfile_audio_source.h"
 #include "pisendiq.h"
 
-namespace {
-    using pisendiq::SendIqParameters;
-    using rpitx::audio::RawSampleFormat;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PisendiqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -36,12 +30,12 @@ class PisendiqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: stdin is not read.
  */
 TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.iqPath, "capture.wav");
     EXPECT_FALSE(params.useStdin);
@@ -52,12 +46,12 @@ TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
  * @brief Without --format, --gain and --loop a sound file is sent once as it is.
  */
 TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.format->name, "wav");
     EXPECT_DOUBLE_EQ(params.gain, 0.0);
     EXPECT_FALSE(params.loop);
@@ -67,11 +61,12 @@ TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
  * @brief --stdin takes the place of the path of the IQ file.
  */
 TEST_F(PisendiqParseArgsTest, TakesTheSamplesFromStdin) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -79,12 +74,12 @@ TEST_F(PisendiqParseArgsTest, TakesTheSamplesFromStdin) {
  * @brief --loop asks for the IQ file to be sent again and again.
  */
 TEST_F(PisendiqParseArgsTest, StoresTheLoopRequestForAnIqFile) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -95,14 +90,14 @@ TEST_F(PisendiqParseArgsTest, StoresTheLoopRequestForAnIqFile) {
  * 0100000 as an octal number would be 32768, a sample rate the transmitter has as well.
  */
 TEST_F(PisendiqParseArgsTest, StoresTheSampleRateOfRawSamplesAsADecimalNumber) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pisendiq::parseArgs,
         {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s16", "--sample-rate", "0100000"},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 100'000);
 }
 
@@ -110,12 +105,12 @@ TEST_F(PisendiqParseArgsTest, StoresTheSampleRateOfRawSamplesAsADecimalNumber) {
  * @brief A gain below 0 dB, an attenuation, is stored with its sign.
  */
 TEST_F(PisendiqParseArgsTest, StoresAnAttenuationAsANegativeGain) {
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", "-6.5"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.gain, -6.5);
 }
 
@@ -183,11 +178,11 @@ class PisendiqRefusedCommandLineTest
  */
 TEST_P(PisendiqRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(pisendiq::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pisendiq::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -202,7 +197,7 @@ namespace {
         std::string_view name;
         std::vector<std::string> formatArguments;
         std::string_view expectedFormatName;
-        std::optional<RawSampleFormat> expectedRawSampleFormat;
+        std::optional<rpitx::audio::RawSampleFormat> expectedRawSampleFormat;
         float expectedZeroOffset{};
     };
 
@@ -233,27 +228,27 @@ namespace {
             IqFormatTestCase{.name                    = "Unsigned8",
                              .formatArguments         = {"--format", "u8", "--sample-rate", "48000"},
                              .expectedFormatName      = "u8",
-                             .expectedRawSampleFormat = RawSampleFormat::Unsigned8,
+                             .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8,
                              .expectedZeroOffset      = 0.00390625F},
             IqFormatTestCase{.name                    = "Signed16",
                              .formatArguments         = {"--format", "s16", "--sample-rate", "48000"},
                              .expectedFormatName      = "s16",
-                             .expectedRawSampleFormat = RawSampleFormat::Signed16,
+                             .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "Float32",
                              .formatArguments         = {"--format", "f32", "--sample-rate", "48000"},
                              .expectedFormatName      = "f32",
-                             .expectedRawSampleFormat = RawSampleFormat::Float32,
+                             .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Float32,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "Float64",
                              .formatArguments         = {"--format", "f64", "--sample-rate", "48000"},
                              .expectedFormatName      = "f64",
-                             .expectedRawSampleFormat = RawSampleFormat::Float64,
+                             .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Float64,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "UpperCase",
                              .formatArguments         = {"--format", "S16", "--sample-rate", "48000"},
                              .expectedFormatName      = "s16",
-                             .expectedRawSampleFormat = RawSampleFormat::Signed16,
+                             .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
                              .expectedZeroOffset      = 0.0F},
         };
     }
@@ -269,11 +264,11 @@ TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheValue) {
     const auto& testCase{GetParam()};
     std::vector<std::string> arguments{"pisendiq", "--freq", "434e6", "--iq", "capture.iq"};
     arguments.insert(arguments.end(), testCase.formatArguments.begin(), testCase.formatArguments.end());
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(pisendiq::parseArgs, arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pisendiq::parseArgs, arguments, params)};
 
-    ASSERT_EQ(result, ParseResult::Ok);
+    ASSERT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.format->name, testCase.expectedFormatName);
     EXPECT_EQ(params.format->rawSampleFormat, testCase.expectedRawSampleFormat);
     EXPECT_FLOAT_EQ(params.format->zeroOffset, testCase.expectedZeroOffset);
@@ -323,21 +318,21 @@ class PisendiqSampleRateTest : public CapturedStreamsMixin<::testing::TestWithPa
  */
 TEST_P(PisendiqSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{parseCommandLine(pisendiq::parseArgs,
-                                              {"pisendiq",
-                                               "--freq",
-                                               "434e6",
-                                               "--iq",
-                                               "capture.iq",
-                                               "--format",
-                                               "s16",
-                                               "--sample-rate",
-                                               std::string{testCase.sampleRate}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pisendiq::parseArgs,
+                                                          {"pisendiq",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--iq",
+                                                           "capture.iq",
+                                                           "--format",
+                                                           "s16",
+                                                           "--sample-rate",
+                                                           std::string{testCase.sampleRate}},
+                                                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--sample-rate") == std::string_view::npos,
               testCase.expectedAccepted);
 }
@@ -385,14 +380,14 @@ class PisendiqGainTest : public CapturedStreamsMixin<::testing::TestWithParam<Ga
  */
 TEST_P(PisendiqGainTest, AcceptsOnlyTheGainRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
-    SendIqParameters params;
+    pisendiq::SendIqParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pisendiq::parseArgs,
                          {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", std::string{testCase.gain}},
                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--gain") == std::string_view::npos, testCase.expectedAccepted);
 }
 
