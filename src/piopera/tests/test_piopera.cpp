@@ -22,25 +22,18 @@
 #include "command_line.h"
 #include "piopera.h"
 
-namespace {
-    using piopera::OperaMode;
-    using piopera::OperaParameters;
-    using piopera::samplesPerSymbol;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PioperaParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the callsign of a command line are stored as given, without a diagnostic.
  */
 TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
-    OperaParameters params;
+    piopera::OperaParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "QA1ABC"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.callsign, "QA1ABC");
     EXPECT_TRUE(capturedStderr().empty());
@@ -50,12 +43,12 @@ TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
  * @brief Without --mode the callsign is sent in the Op05 mode.
  */
 TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
-    OperaParameters params;
+    piopera::OperaParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "Q0CAL"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "op05");
 }
 
@@ -63,12 +56,12 @@ TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
  * @brief The letters of the callsign are stored in upper case, the case they are sent in.
  */
 TEST_F(PioperaParseArgsTest, StoresTheCallsignInUpperCase) {
-    OperaParameters params;
+    piopera::OperaParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "q0cal"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.callsign, "Q0CAL");
 }
 
@@ -121,11 +114,11 @@ class PioperaRefusedCommandLineTest
  */
 TEST_P(PioperaRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    OperaParameters params;
+    piopera::OperaParameters params;
 
-    const ParseResult result{parseCommandLine(piopera::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(piopera::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -175,14 +168,14 @@ class PioperaModeTest : public ::testing::TestWithParam<OperaModeTestCase> {};
  */
 TEST_P(PioperaModeTest, SelectsTheSymbolDurationOfTheMode) {
     const auto& testCase{GetParam()};
-    OperaParameters params;
+    piopera::OperaParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         piopera::parseArgs,
         {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", std::string{testCase.modeValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->symbolMs, testCase.expectedSymbolMs);
 }
 
@@ -195,9 +188,9 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PioperaModeTest, ::testing::ValuesIn(make
  * @brief A symbol lasts as many samples of the 1 kHz DMA rate as it has milliseconds.
  */
 TEST(PioperaSamplesPerSymbolTest, GivesASymbolASampleForEveryMillisecond) {
-    constexpr OperaMode mode{.name = "op2", .symbolMs = 512};
+    constexpr piopera::OperaMode mode{.name = "op2", .symbolMs = 512};
 
-    EXPECT_EQ(samplesPerSymbol(mode), 512U);
+    EXPECT_EQ(piopera::samplesPerSymbol(mode), 512U);
 }
 
 class PioperaRunTest : public CapturedStreamsMixin<::testing::Test> {};

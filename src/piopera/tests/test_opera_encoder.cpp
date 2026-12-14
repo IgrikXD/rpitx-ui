@@ -22,14 +22,10 @@
 #include "opera_encoder.h"
 
 namespace {
-    using piopera::encodeTransmission;
-    using piopera::isEncodable;
-    using piopera::SYMBOL_COUNT;
-
     /**
      * @brief Symbols of a transmission as a string of 1 (carrier on) and 0 (carrier off).
      */
-    std::string symbolString(const std::array<bool, SYMBOL_COUNT>& symbols) {
+    std::string symbolString(const std::array<bool, piopera::SYMBOL_COUNT>& symbols) {
         std::string text;
         text.reserve(symbols.size());
         for (const bool symbol: symbols) {
@@ -129,7 +125,7 @@ class OperaKnownAnswerTest : public ::testing::TestWithParam<KnownAnswerTestCase
 TEST_P(OperaKnownAnswerTest, EncodesTheCallsignAsTheReferenceEncoderDoes) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(symbolString(encodeTransmission(testCase.callsign)), testCase.expectedSymbols);
+    EXPECT_EQ(symbolString(piopera::encodeTransmission(testCase.callsign)), testCase.expectedSymbols);
 }
 
 INSTANTIATE_TEST_SUITE_P(CallsignForms, OperaKnownAnswerTest, ::testing::ValuesIn(makeKnownAnswerTestCases()),
@@ -184,7 +180,7 @@ class OperaEncodableTest : public ::testing::TestWithParam<EncodableTestCase> {}
 TEST_P(OperaEncodableTest, TellsWhetherTheCodeCarriesTheCallsign) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(isEncodable(testCase.callsign), testCase.expectedEncodable);
+    EXPECT_EQ(piopera::isEncodable(testCase.callsign), testCase.expectedEncodable);
 }
 
 INSTANTIATE_TEST_SUITE_P(CallsignForms, OperaEncodableTest, ::testing::ValuesIn(makeEncodableTestCases()),
@@ -196,5 +192,6 @@ INSTANTIATE_TEST_SUITE_P(CallsignForms, OperaEncodableTest, ::testing::ValuesIn(
  * @brief A callsign the code cannot carry is refused with std::invalid_argument instead of sent as another one.
  */
 TEST(OperaEncoderTest, RefusesACallsignTheCodeCannotCarry) {
-    EXPECT_THROW({ [[maybe_unused]] const auto symbols{encodeTransmission("Q0CALL")}; }, std::invalid_argument);
+    EXPECT_THROW(
+        { [[maybe_unused]] const auto symbols{piopera::encodeTransmission("Q0CALL")}; }, std::invalid_argument);
 }
