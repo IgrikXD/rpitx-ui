@@ -21,14 +21,6 @@
 #include "command_line.h"
 #include "pinfm.h"
 
-namespace {
-    using pinfm::modeName;
-    using pinfm::NfmMode;
-    using pinfm::NfmParameters;
-    using pinfm::peakDeviationFor;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PinfmParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -36,12 +28,12 @@ class PinfmParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: stdin is not read.
  */
 TEST_F(PinfmParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 145'500'000U);
     EXPECT_EQ(params.audioPath, "voice.wav");
     EXPECT_FALSE(params.useStdin);
@@ -52,13 +44,13 @@ TEST_F(PinfmParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
  * @brief Without --mode and --loop the audio is sent once in the wide mode.
  */
 TEST_F(PinfmParseArgsTest, DefaultsToASingleTransmissionInTheWideMode) {
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.mode, NfmMode::Wide);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, pinfm::NfmMode::Wide);
     EXPECT_FALSE(params.loop);
 }
 
@@ -66,11 +58,12 @@ TEST_F(PinfmParseArgsTest, DefaultsToASingleTransmissionInTheWideMode) {
  * @brief --stdin takes the place of the path of the audio file.
  */
 TEST_F(PinfmParseArgsTest, TakesTheAudioFromStdin) {
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{parseCommandLine(pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -78,12 +71,12 @@ TEST_F(PinfmParseArgsTest, TakesTheAudioFromStdin) {
  * @brief --loop asks for the audio file to be sent again and again.
  */
 TEST_F(PinfmParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -91,13 +84,13 @@ TEST_F(PinfmParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
  * @brief The --mode value is read in either case of its letters.
  */
 TEST_F(PinfmParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", "NARROW"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.mode, NfmMode::Narrow);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, pinfm::NfmMode::Narrow);
 }
 
 namespace {
@@ -155,11 +148,11 @@ class PinfmRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PinfmRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{parseCommandLine(pinfm::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pinfm::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -173,7 +166,7 @@ namespace {
     struct NfmModeTestCase {
         std::string_view name;
         std::string_view modeValue;
-        NfmMode expectedMode{};
+        pinfm::NfmMode expectedMode{};
         float expectedPeakDeviation{};
         std::string_view expectedModeName;
     };
@@ -196,12 +189,12 @@ namespace {
         return {
             NfmModeTestCase{.name                  = "Narrow",
                             .modeValue             = "narrow",
-                            .expectedMode          = NfmMode::Narrow,
+                            .expectedMode          = pinfm::NfmMode::Narrow,
                             .expectedPeakDeviation = 2'500.0F,
                             .expectedModeName      = "narrow"},
             NfmModeTestCase{.name                  = "Wide",
                             .modeValue             = "wide",
-                            .expectedMode          = NfmMode::Wide,
+                            .expectedMode          = pinfm::NfmMode::Wide,
                             .expectedPeakDeviation = 5'000.0F,
                             .expectedModeName      = "wide"},
         };
@@ -215,14 +208,14 @@ class PinfmModeTest : public ::testing::TestWithParam<NfmModeTestCase> {};
  */
 TEST_P(PinfmModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
-    NfmParameters params;
+    pinfm::NfmParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pinfm::parseArgs,
         {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", std::string{testCase.modeValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
 }
 
@@ -232,7 +225,7 @@ TEST_P(PinfmModeTest, SelectsTheModeOfTheValue) {
 TEST_P(PinfmModeTest, GivesTheModeItsPeakDeviation) {
     const auto& testCase{GetParam()};
 
-    EXPECT_FLOAT_EQ(peakDeviationFor(testCase.expectedMode), testCase.expectedPeakDeviation);
+    EXPECT_FLOAT_EQ(pinfm::peakDeviationFor(testCase.expectedMode), testCase.expectedPeakDeviation);
 }
 
 /**
@@ -241,7 +234,7 @@ TEST_P(PinfmModeTest, GivesTheModeItsPeakDeviation) {
 TEST_P(PinfmModeTest, NamesTheModeByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(std::string_view{pinfm::modeName(testCase.expectedMode)}, testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PinfmModeTest, ::testing::ValuesIn(makeNfmModeTestCases()),
