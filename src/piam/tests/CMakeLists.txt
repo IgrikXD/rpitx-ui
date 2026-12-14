@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the AM transmitter
 # ----------------------------------------------------------
-add_executable(piam_tests
+add_executable(${MODULE_NAME}_tests
     test_am_processor.cpp
     test_piam.cpp
 )
 
-target_link_libraries(piam_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        piam_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(piam_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;piam")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
