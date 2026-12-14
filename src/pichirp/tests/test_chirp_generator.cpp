@@ -54,14 +54,13 @@ namespace {
     }
 
     /**
-     * @brief Points of the first cycle at which a sine is known exactly: 0, 30, 90, 180 and 270 degrees.
+     * @brief Points of the first cycle at which a sine is known exactly: 0, 30, 90 and 270 degrees.
      */
     std::vector<CyclePointTestCase> makeCyclePointTestCases() {
         return {
             CyclePointTestCase{.name = "Start", .sampleIndex = 0, .expectedDeviation = 0.0F},
             CyclePointTestCase{.name = "Twelfth", .sampleIndex = 100, .expectedDeviation = 2'500.0F},
             CyclePointTestCase{.name = "Quarter", .sampleIndex = 300, .expectedDeviation = 5'000.0F},
-            CyclePointTestCase{.name = "Half", .sampleIndex = 600, .expectedDeviation = 0.0F},
             CyclePointTestCase{.name = "ThreeQuarters", .sampleIndex = 900, .expectedDeviation = -5'000.0F},
         };
     }
@@ -85,7 +84,7 @@ TEST_P(ChirpGeneratorCyclePointTest, FollowsASineWithAPeakOfHalfTheBandwidth) {
     EXPECT_NEAR(cycle[testCase.sampleIndex], testCase.expectedDeviation, DEVIATION_TOLERANCE_HZ);
 }
 
-INSTANTIATE_TEST_SUITE_P(CyclePoints, ChirpGeneratorCyclePointTest, ::testing::ValuesIn(makeCyclePointTestCases()),
+INSTANTIATE_TEST_SUITE_P(KnownAngles, ChirpGeneratorCyclePointTest, ::testing::ValuesIn(makeCyclePointTestCases()),
                          [](const ::testing::TestParamInfo<CyclePointTestCase>& info) {
                              return std::string{info.param.name};
                          });

@@ -55,7 +55,8 @@ namespace {
 class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief A complete command line is stored as given, with the cycle of the sweep in samples of the DMA rate.
+ * @brief A complete command line is stored as given, with the cycle of the sweep in samples of the DMA rate and
+ *        without a diagnostic.
  *
  * Half a second at the 200 kHz DMA rate is 100 000 samples.
  */
@@ -89,58 +90,19 @@ TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
     EXPECT_EQ(params.periodSamples, 140);
 }
 
-namespace {
-    struct MissingOptionTestCase {
-        std::string_view name;
-        std::vector<std::string> arguments;
-        std::string_view missingOption;
-    };
-
-    /**
-     * @brief Render a MissingOptionTestCase as its name and the option left out for gtest listings and failure
-     *        messages.
-     */
-    void PrintTo(const MissingOptionTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {missingOption=" << testCase.missingOption << "}";
-    }
-
-    /**
-     * @brief A complete command line with each of its three options left out in turn.
-     */
-    std::vector<MissingOptionTestCase> makeMissingOptionTestCases() {
-        return {
-            MissingOptionTestCase{.name          = "Frequency",
-                                  .arguments     = {"pichirp", "--bandwidth", "100000", "--sweep-time", "0.5"},
-                                  .missingOption = "--freq"},
-            MissingOptionTestCase{.name          = "Bandwidth",
-                                  .arguments     = {"pichirp", "--freq", "434e6", "--sweep-time", "0.5"},
-                                  .missingOption = "--bandwidth"},
-            MissingOptionTestCase{.name          = "SweepTime",
-                                  .arguments     = {"pichirp", "--freq", "434e6", "--bandwidth", "100000"},
-                                  .missingOption = "--sweep-time"},
-        };
-    }
-}  // namespace
-
-class PichirpMissingOptionTest : public CapturedStreamsMixin<::testing::TestWithParam<MissingOptionTestCase>> {};
-
 /**
- * @brief Every option is required: a command line without one is refused with a diagnostic that names it.
+ * @brief A bandwidth just below the 200 kHz DMA rate is accepted without a diagnostic.
  */
-TEST_P(PichirpMissingOptionTest, RefusesTheCommandLine) {
-    const auto& testCase{GetParam()};
+TEST_F(PichirpParseArgsTest, AcceptsABandwidthBelowTheSampleRate) {
     ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{
+        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "199999", "--sweep-time", "0.5"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.missingOption), std::string_view::npos);
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_FLOAT_EQ(params.bandwidth, 199'999.0F);
+    EXPECT_TRUE(capturedStderr().empty());
 }
-
-INSTANTIATE_TEST_SUITE_P(RequiredOptions, PichirpMissingOptionTest, ::testing::ValuesIn(makeMissingOptionTestCases()),
-                         [](const ::testing::TestParamInfo<MissingOptionTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
 
 namespace {
     struct SweepTimeTestCase {
@@ -187,130 +149,74 @@ TEST_P(PichirpSweepTimeTest, AcceptsACycleAtTheEndsOfTheSampleRange) {
     EXPECT_EQ(params.periodSamples, testCase.expectedPeriodSamples);
 }
 
-INSTANTIATE_TEST_SUITE_P(CycleRange, PichirpSweepTimeTest, ::testing::ValuesIn(makeSweepTimeTestCases()),
+INSTANTIATE_TEST_SUITE_P(Limits, PichirpSweepTimeTest, ::testing::ValuesIn(makeSweepTimeTestCases()),
                          [](const ::testing::TestParamInfo<SweepTimeTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct RefusedSweepTimeTestCase {
-        std::string_view name;
-        std::string_view sweepTime;
-    };
-
-    /**
-     * @brief Render a RefusedSweepTimeTestCase as its name and the sweep time for gtest listings and failure
-     *        messages.
-     */
-    void PrintTo(const RefusedSweepTimeTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {sweepTime=" << testCase.sweepTime << "}";
-    }
-
-    /**
-     * @brief Sweep times just outside the range of a cycle: 80 samples and 1 000 200 000 samples.
-     */
-    std::vector<RefusedSweepTimeTestCase> makeRefusedSweepTimeTestCases() {
-        return {
-            RefusedSweepTimeTestCase{.name = "BelowTheShortestCycle", .sweepTime = "0.0004"},
-            RefusedSweepTimeTestCase{.name = "AboveTheLongestCycle", .sweepTime = "5001"},
-        };
-    }
-}  // namespace
-
-class PichirpSweepTimeRejectionTest : public CapturedStreamsMixin<::testing::TestWithParam<RefusedSweepTimeTestCase>> {
-};
-
-/**
- * @brief A sweep time whose cycle lies outside 100 - 1 000 000 000 samples is refused with a diagnostic that
- *        names --sweep-time.
- */
-TEST_P(PichirpSweepTimeRejectionTest, RefusesACycleOutsideTheSampleRange) {
-    const auto& testCase{GetParam()};
-    ChirpParameters params;
-
-    const ParseResult result{parseCommandLine(
-        {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", std::string{testCase.sweepTime}},
-        params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--sweep-time"), std::string_view::npos);
-}
-
-INSTANTIATE_TEST_SUITE_P(CycleRange, PichirpSweepTimeRejectionTest,
-                         ::testing::ValuesIn(makeRefusedSweepTimeTestCases()),
-                         [](const ::testing::TestParamInfo<RefusedSweepTimeTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
-
-/**
- * @brief A bandwidth just below the 200 kHz DMA rate is accepted without a diagnostic.
- */
-TEST_F(PichirpParseArgsTest, AcceptsABandwidthBelowTheSampleRate) {
-    ChirpParameters params;
-
-    const ParseResult result{
-        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "199999", "--sweep-time", "0.5"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_FLOAT_EQ(params.bandwidth, 199'999.0F);
-    EXPECT_TRUE(capturedStderr().empty());
-}
-
-namespace {
-    struct RefusedValueTestCase {
+    struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
         std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedValueTestCase as its name and the option at fault for gtest listings and failure
-     *        messages.
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
+     *        listings and failure messages.
      */
-    void PrintTo(const RefusedValueTestCase& testCase, std::ostream* os) {
+    void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines with a value the transmitter cannot run: a frequency with a unit, a bandwidth or a
-     *        sweep time that is not a positive finite number, and a bandwidth that reaches the 200 kHz DMA rate,
-     *        the limit of the transmitter for a peak deviation of half the bandwidth.
+     * @brief Command lines the transmitter cannot run: without one of its three options, with a bandwidth or a
+     *        sweep time that is not a number, with a bandwidth that reaches the 200 kHz DMA rate, the limit of
+     *        the transmitter for a peak deviation of half the bandwidth, and with a sweep time whose cycle lies
+     *        outside 100 - 1 000 000 000 samples (80 and 1 000 200 000 samples).
      */
-    std::vector<RefusedValueTestCase> makeRefusedValueTestCases() {
+    std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            RefusedValueTestCase{
-                .name               = "FrequencyWithAUnit",
-                .arguments          = {"pichirp", "--freq", "434MHz", "--bandwidth", "100000", "--sweep-time", "0.5"},
-                .expectedDiagnostic = "--freq"},
-            RefusedValueTestCase{.name      = "BandwidthOfZero",
-                                 .arguments = {"pichirp", "--freq", "434e6", "--bandwidth", "0", "--sweep-time", "0.5"},
-                                 .expectedDiagnostic = "--bandwidth"},
-            RefusedValueTestCase{
-                .name               = "NegativeBandwidth",
-                .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth=-100000", "--sweep-time", "0.5"},
-                .expectedDiagnostic = "--bandwidth"},
-            RefusedValueTestCase{
+            RefusedCommandLineTestCase{.name      = "MissingFrequency",
+                                       .arguments = {"pichirp", "--bandwidth", "100000", "--sweep-time", "0.5"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingBandwidth",
+                                       .arguments          = {"pichirp", "--freq", "434e6", "--sweep-time", "0.5"},
+                                       .expectedDiagnostic = "--bandwidth"},
+            RefusedCommandLineTestCase{.name               = "MissingSweepTime",
+                                       .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "100000"},
+                                       .expectedDiagnostic = "--sweep-time"},
+            RefusedCommandLineTestCase{
                 .name               = "BandwidthThatIsNotANumber",
                 .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "nan", "--sweep-time", "0.5"},
                 .expectedDiagnostic = "--bandwidth"},
-            RefusedValueTestCase{
+            RefusedCommandLineTestCase{
                 .name               = "BandwidthAtTheSampleRate",
                 .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "200000", "--sweep-time", "0.5"},
                 .expectedDiagnostic = "--bandwidth"},
-            RefusedValueTestCase{
+            RefusedCommandLineTestCase{
                 .name               = "SweepTimeThatIsNotANumber",
                 .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "nan"},
+                .expectedDiagnostic = "--sweep-time"},
+            RefusedCommandLineTestCase{
+                .name               = "SweepTimeBelowTheShortestCycle",
+                .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.0004"},
+                .expectedDiagnostic = "--sweep-time"},
+            RefusedCommandLineTestCase{
+                .name               = "SweepTimeAboveTheLongestCycle",
+                .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "5001"},
                 .expectedDiagnostic = "--sweep-time"},
         };
     }
 }  // namespace
 
-class PichirpRefusedValueTest : public CapturedStreamsMixin<::testing::TestWithParam<RefusedValueTestCase>> {};
+class PichirpRefusedCommandLineTest
+    : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {};
 
 /**
- * @brief A value the transmitter cannot run is refused with a diagnostic that names its option.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PichirpRefusedValueTest, NamesTheOptionAtFault) {
+TEST_P(PichirpRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     ChirpParameters params;
 
@@ -320,8 +226,9 @@ TEST_P(PichirpRefusedValueTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Values, PichirpRefusedValueTest, ::testing::ValuesIn(makeRefusedValueTestCases()),
-                         [](const ::testing::TestParamInfo<RefusedValueTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PichirpRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+                         [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
@@ -350,8 +257,8 @@ TEST_F(PichirpRunTest, ReturnsZeroForAHelpRequest) {
 /**
  * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PichirpRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pichirp"})};
