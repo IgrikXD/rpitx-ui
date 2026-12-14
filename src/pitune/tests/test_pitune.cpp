@@ -54,6 +54,20 @@ TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
 
+/**
+ * @brief A frequency that is not a whole number of Hz is refused with a diagnostic that names the option, and
+ *        the carrier frequency stays as it was.
+ */
+TEST_F(PituneParseArgsTest, RefusesAFrequencyOfFractionalHertz) {
+    TuneParameters params{.transmissionFrequency = 144'000'000U};
+
+    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434000000.5"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(params.transmissionFrequency, 144'000'000U);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
+}
+
 class PituneRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
