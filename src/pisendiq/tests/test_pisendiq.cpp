@@ -301,7 +301,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 8000 - 3200000 Hz range of the transmitter and the sample rates just outside it.
+     * @brief Both ends of the 8000 - 3200000 Hz range of the transmitter, the sample rates just outside it and one
+     *        that is not a whole number of hertz.
      */
     std::vector<SampleRateTestCase> makeSampleRateTestCases() {
         return {
@@ -309,6 +310,7 @@ namespace {
             SampleRateTestCase{.name = "Maximum", .sampleRate = "3200000", .expectedAccepted = true},
             SampleRateTestCase{.name = "BelowTheMinimum", .sampleRate = "7999", .expectedAccepted = false},
             SampleRateTestCase{.name = "AboveTheMaximum", .sampleRate = "3200001", .expectedAccepted = false},
+            SampleRateTestCase{.name = "Fractional", .sampleRate = "48000.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -316,7 +318,7 @@ namespace {
 class PisendiqSampleRateTest : public CapturedStreamsMixin<::testing::TestWithParam<SampleRateTestCase>> {};
 
 /**
- * @brief A sample rate of 8000 - 3200000 Hz is accepted for raw samples; one outside is refused with a
+ * @brief A whole sample rate of 8000 - 3200000 Hz is accepted for raw samples; any other is refused with a
  *        diagnostic that names --sample-rate.
  */
 TEST_P(PisendiqSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
