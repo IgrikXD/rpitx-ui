@@ -7,7 +7,7 @@
 # ----------------------------------------------------------
 # Unit tests for the digital television (DVB-S / DVB-S2) transmitter
 # ----------------------------------------------------------
-add_executable(pidvb_tests
+add_executable(${MODULE_NAME}_tests
     test_dvb_encoder.cpp
     test_dvbs2_code_rate.cpp
     test_dvbs2_encoder.cpp
@@ -17,14 +17,14 @@ add_executable(pidvb_tests
     test_ts_source.cpp
 )
 
-target_link_libraries(pidvb_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pidvb_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pidvb_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pidvb")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
