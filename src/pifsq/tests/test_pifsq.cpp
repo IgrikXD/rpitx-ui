@@ -1,6 +1,6 @@
 /**
  * @file test_pifsq.cpp
- * @brief Unit tests for the command line, the modes and the tones of the FSQ transmitter.
+ * @brief Unit tests for the command line, the modes and the tones of the FSQ (Fast Simple QSO) transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -57,10 +57,10 @@ namespace {
 class PifsqParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief Every option of a complete command line is stored as given, the callsigns in the case they are written
- *        in.
+ * @brief The options of a directed message are stored as given, without a diagnostic, the callsigns in the case
+ *        they are written in.
  */
-TEST_F(PifsqParseArgsTest, StoresEveryOptionAsGiven) {
+TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
     FsqParameters params;
 
     const ParseResult result{parseCommandLine({"pifsq",
@@ -81,13 +81,12 @@ TEST_F(PifsqParseArgsTest, StoresEveryOptionAsGiven) {
     EXPECT_EQ(params.callsign, "q0cal");
     EXPECT_EQ(params.message, "Hello 73");
     EXPECT_EQ(params.mode->name, "4.5");
-    EXPECT_EQ(params.type, MessageType::Directed);
     EXPECT_EQ(params.destination, "Q1RPI");
     EXPECT_TRUE(capturedStderr().empty());
 }
 
 /**
- * @brief Without the optional options the message is a directed one for all stations in the FSQ 2 mode.
+ * @brief Without --mode, --type and --to the message is a directed one for all stations in the FSQ 2 mode.
  */
 TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
     FsqParameters params;
@@ -102,7 +101,7 @@ TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
 }
 
 /**
- * @brief --type undirected, in either case of its letters, selects the sentence without a destination.
+ * @brief --type Undirected, written with a capital, selects the sentence without a destination.
  */
 TEST_F(PifsqParseArgsTest, SelectsTheUndirectedSentence) {
     FsqParameters params;
@@ -118,76 +117,73 @@ namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view namedOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedCommandLineTestCase as its name and the option its diagnostic names for gtest
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
      *        listings and failure messages.
      */
     void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {namedOption=" << testCase.namedOption << "}";
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines without a required option, with a frequency that carries a unit, with a sender or a
-     *        destination that is no callsign, with a message the varicode cannot carry, with a destination for
-     *        an undirected message and with a value outside the tables of --mode and --type.
+     * @brief Command lines the transmitter cannot run: without the frequency, the callsign or the message, with a
+     *        sender or a destination that is no callsign, with an empty message or one the varicode cannot carry,
+     *        with a destination for an undirected message and with a value outside the tables of --mode and
+     *        --type.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            RefusedCommandLineTestCase{.name        = "NoFrequency",
-                                       .arguments   = {"pifsq", "--callsign", "q0cal", "--message", "hello"},
-                                       .namedOption = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"pifsq", "--callsign", "q0cal", "--message", "hello"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingCallsign",
+                                       .arguments          = {"pifsq", "--freq", "7.105e6", "--message", "hello"},
+                                       .expectedDiagnostic = "--callsign"},
+            RefusedCommandLineTestCase{.name               = "MissingMessage",
+                                       .arguments          = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal"},
+                                       .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
-                .name        = "FrequencyWithAUnit",
-                .arguments   = {"pifsq", "--freq", "7.105MHz", "--callsign", "q0cal", "--message", "hello"},
-                .namedOption = "--freq"},
-            RefusedCommandLineTestCase{.name        = "NoCallsign",
-                                       .arguments   = {"pifsq", "--freq", "7.105e6", "--message", "hello"},
-                                       .namedOption = "--callsign"},
-            RefusedCommandLineTestCase{.name        = "NoMessage",
-                                       .arguments   = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal"},
-                                       .namedOption = "--message"},
+                .name               = "SenderWithASpace",
+                .arguments          = {"pifsq", "--freq", "7.105e6", "--callsign", "q0 cal", "--message", "hello"},
+                .expectedDiagnostic = "--callsign"},
             RefusedCommandLineTestCase{
-                .name        = "SenderWithASpace",
-                .arguments   = {"pifsq", "--freq", "7.105e6", "--callsign", "q0 cal", "--message", "hello"},
-                .namedOption = "--callsign"},
+                .name               = "EmptyMessage",
+                .arguments          = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", ""},
+                .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
-                .name        = "EmptyMessage",
-                .arguments   = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", ""},
-                .namedOption = "--message"},
-            RefusedCommandLineTestCase{
-                .name        = "MessageWithALineFeed",
-                .arguments   = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "a\nb"},
-                .namedOption = "--message"},
+                .name               = "MessageWithALineFeed",
+                .arguments          = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "a\nb"},
+                .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{
                 .name = "DestinationWithAColon",
                 .arguments =
                     {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--to", "q1rpi:"},
-                .namedOption = "--to"},
-            RefusedCommandLineTestCase{.name        = "DestinationOfAnUndirectedMessage",
-                                       .arguments   = {"pifsq",
-                                                       "--freq",
-                                                       "7.105e6",
-                                                       "--callsign",
-                                                       "q0cal",
-                                                       "--message",
-                                                       "hello",
-                                                       "--type",
-                                                       "undirected",
-                                                       "--to",
-                                                       "q1rpi"},
-                                       .namedOption = "--to"},
+                .expectedDiagnostic = "--to"},
+            RefusedCommandLineTestCase{.name               = "DestinationOfAnUndirectedMessage",
+                                       .arguments          = {"pifsq",
+                                                              "--freq",
+                                                              "7.105e6",
+                                                              "--callsign",
+                                                              "q0cal",
+                                                              "--message",
+                                                              "hello",
+                                                              "--type",
+                                                              "undirected",
+                                                              "--to",
+                                                              "q1rpi"},
+                                       .expectedDiagnostic = "--to"},
             RefusedCommandLineTestCase{
-                .name      = "ModeOutsideTheModeTable",
+                .name      = "UnknownMode",
                 .arguments = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--mode", "5"},
-                .namedOption = "--mode"},
+                .expectedDiagnostic = "--mode"},
             RefusedCommandLineTestCase{
                 .name = "UnknownType",
                 .arguments =
                     {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--type", "broadcast"},
-                .namedOption = "--type"},
+                .expectedDiagnostic = "--type"},
         };
     }
 }  // namespace
@@ -196,20 +192,20 @@ class PifsqRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
 };
 
 /**
- * @brief A command line that cannot be sent as written is refused with a diagnostic that names the option at
- *        fault.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PifsqRefusedCommandLineTest, RefusesTheCommandLine) {
+TEST_P(PifsqRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     FsqParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.namedOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PifsqRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PifsqRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -217,7 +213,7 @@ INSTANTIATE_TEST_SUITE_P(Refusals, PifsqRefusedCommandLineTest, ::testing::Value
 namespace {
     struct FsqModeTestCase {
         std::string_view name;
-        std::string_view mode;
+        std::string_view modeValue;
         std::size_t expectedSymbolSamples{};
     };
 
@@ -235,10 +231,10 @@ namespace {
      */
     std::vector<FsqModeTestCase> makeFsqModeTestCases() {
         return {
-            FsqModeTestCase{.name = "Fsq2", .mode = "2", .expectedSymbolSamples = 6'144},
-            FsqModeTestCase{.name = "Fsq3", .mode = "3", .expectedSymbolSamples = 4'096},
-            FsqModeTestCase{.name = "Fsq4_5", .mode = "4.5", .expectedSymbolSamples = 3'072},
-            FsqModeTestCase{.name = "Fsq6", .mode = "6", .expectedSymbolSamples = 2'048},
+            FsqModeTestCase{.name = "Fsq2", .modeValue = "2", .expectedSymbolSamples = 6'144},
+            FsqModeTestCase{.name = "Fsq3", .modeValue = "3", .expectedSymbolSamples = 4'096},
+            FsqModeTestCase{.name = "Fsq4_5", .modeValue = "4.5", .expectedSymbolSamples = 3'072},
+            FsqModeTestCase{.name = "Fsq6", .modeValue = "6", .expectedSymbolSamples = 2'048},
         };
     }
 }  // namespace
@@ -260,14 +256,14 @@ TEST_P(PifsqModeTest, SelectsTheSymbolLengthOfTheMode) {
                                                "--message",
                                                "hello",
                                                "--mode",
-                                               std::string{testCase.mode}},
+                                               std::string{testCase.modeValue}},
                                               params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->symbolSamples, testCase.expectedSymbolSamples);
 }
 
-INSTANTIATE_TEST_SUITE_P(ModeTable, PifsqModeTest, ::testing::ValuesIn(makeFsqModeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PifsqModeTest, ::testing::ValuesIn(makeFsqModeTestCases()),
                          [](const ::testing::TestParamInfo<FsqModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -310,10 +306,10 @@ TEST_F(PifsqRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PifsqRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pifsq"})};

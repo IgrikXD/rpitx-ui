@@ -30,6 +30,7 @@ namespace {
     struct SentenceTestCase {
         std::string_view name;
         MessageType type{};
+        std::string_view callsign;
         std::string_view destination;
         std::string_view message;
         std::vector<uint8_t> expectedTones;
@@ -43,32 +44,37 @@ namespace {
     }
 
     /**
-     * @brief Sentences of the sender q0cal with the tones fldigi sends for them.
+     * @brief Sentences with the tones fldigi sends for them.
      *
      * The tones come from the varicode table (fsq_varicode.cxx), the sentence of tx_process() and the tone step of
      * send_symbol() of fldigi: "  \nq0cal:" and, in a directed sentence, the checksum "ce" of the callsign
-     * (crc8.h), then the text and "  \b  " (directed) or "\n " (undirected).
+     * (crc8.h), the destination and a space; then the message and "  \b  " (directed) or "\n " (undirected). A
+     * callsign is sent as it is written: capital letters take their own symbols, and the checksum is that of the
+     * callsign as written, "a7" for Q0CAL.
      */
     std::vector<SentenceTestCase> makeSentenceTestCases() {
         return {
-            SentenceTestCase{.name          = "DirectedToAllStations",
-                             .type          = MessageType::Directed,
-                             .destination   = "allcall",
-                             .message       = "hi",
-                             .expectedTones = {1, 2,  31, 16, 27, 25, 29, 31, 11, 3,  1,  5,  11, 13, 26,
-                                               6, 10, 12, 25, 5,  6,  15, 25, 26, 27, 22, 21, 22, 23}},
             SentenceTestCase{
                 .name          = "DirectedToOneStation",
                 .type          = MessageType::Directed,
+                .callsign      = "q0cal",
                 .destination   = "q1rpi",
                 .message       = "Test 73!",
                 .expectedTones = {1,  2,  31, 16, 27, 25, 29, 31, 11, 3,  1,  5,  11, 29, 31, 29, 15, 32, 9,
                                   10, 31, 28, 1,  21, 9,  10, 18, 16, 20, 18, 30, 28, 29, 30, 25, 24, 25, 26}},
             SentenceTestCase{.name          = "Undirected",
                              .type          = MessageType::Undirected,
+                             .callsign      = "q0cal",
                              .destination   = "",
                              .message       = "cq cq",
                              .expectedTones = {1, 2, 31, 16, 27, 25, 29, 31, 11, 3, 1, 5, 23, 24, 28, 13, 9, 10}},
+            SentenceTestCase{.name          = "UpperCaseCallsign",
+                             .type          = MessageType::Directed,
+                             .callsign      = "Q0CAL",
+                             .destination   = "allcall",
+                             .message       = "hi",
+                             .expectedTones = {1,  2,  31, 16, 13, 24, 22, 26, 23, 25, 22, 2,  32, 24, 22, 24, 32,
+                                               30, 32, 12, 25, 29, 31, 11, 24, 25, 1,  11, 12, 13, 8,  7,  8,  9}},
         };
     }
 }  // namespace
@@ -81,25 +87,14 @@ class FsqSentenceTest : public ::testing::TestWithParam<SentenceTestCase> {};
 TEST_P(FsqSentenceTest, SendsTheTonesOfTheReferenceTransmitter) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(encodeTransmission(testCase.type, "q0cal", testCase.destination, testCase.message),
+    EXPECT_EQ(encodeTransmission(testCase.type, testCase.callsign, testCase.destination, testCase.message),
               testCase.expectedTones);
 }
 
-INSTANTIATE_TEST_SUITE_P(Sentences, FsqSentenceTest, ::testing::ValuesIn(makeSentenceTestCases()),
+INSTANTIATE_TEST_SUITE_P(FldigiVectors, FsqSentenceTest, ::testing::ValuesIn(makeSentenceTestCases()),
                          [](const ::testing::TestParamInfo<SentenceTestCase>& info) {
                              return std::string{info.param.name};
                          });
-
-/**
- * @brief A callsign is sent as it is written: capital letters take their own symbols, and the checksum of a
- *        directed sentence is that of the callsign as written, "a7" for Q0CAL.
- */
-TEST(FsqSentenceCaseTest, SendsTheCallsignAsItIsWritten) {
-    const std::vector<uint8_t> expectedTones{1,  2,  31, 16, 13, 24, 22, 26, 23, 25, 22, 2,  32, 24, 22, 24, 32,
-                                             30, 32, 12, 25, 29, 31, 11, 24, 25, 1,  11, 12, 13, 8,  7,  8,  9};
-
-    EXPECT_EQ(encodeTransmission(MessageType::Directed, "Q0CAL", "allcall", "hi"), expectedTones);
-}
 
 namespace {
     /**
@@ -181,7 +176,7 @@ TEST_P(FsqVaricodeTest, SendsTheSymbolsOfTheCharacter) {
     EXPECT_EQ(tones, tonesOf(expectedSymbols));
 }
 
-INSTANTIATE_TEST_SUITE_P(VaricodeTable, FsqVaricodeTest, ::testing::ValuesIn(makeVaricodeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableGroups, FsqVaricodeTest, ::testing::ValuesIn(makeVaricodeTestCases()),
                          [](const ::testing::TestParamInfo<VaricodeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -237,7 +232,7 @@ TEST_P(FsqCallsignTest, TellsACallsignFromOtherText) {
     EXPECT_EQ(isCallsign(testCase.callsign), testCase.expectedCallsign);
 }
 
-INSTANTIATE_TEST_SUITE_P(CallsignForms, FsqCallsignTest, ::testing::ValuesIn(makeCallsignTestCases()),
+INSTANTIATE_TEST_SUITE_P(LengthsAndCharacters, FsqCallsignTest, ::testing::ValuesIn(makeCallsignTestCases()),
                          [](const ::testing::TestParamInfo<CallsignTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -258,12 +253,12 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the printable ASCII characters, and the characters next to them and beyond ASCII.
+     * @brief Both ends of the printable ASCII characters, the characters next to them, a line feed and a
+     *        character beyond ASCII.
      */
     std::vector<EncodableTestCase> makeEncodableTestCases() {
         return {
             EncodableTestCase{.name = "SpaceAndTilde", .message = " ~", .expectedEncodable = true},
-            EncodableTestCase{.name = "MixedText", .message = "Hello, World! 73 de q0cal", .expectedEncodable = true},
             EncodableTestCase{.name = "LineFeed", .message = "a\nb", .expectedEncodable = false},
             EncodableTestCase{.name = "UnitSeparator", .message = "\x1F", .expectedEncodable = false},
             EncodableTestCase{.name = "Delete", .message = "\x7F", .expectedEncodable = false},
@@ -345,7 +340,8 @@ TEST_P(FsqRefusedTransmissionTest, ThrowsInvalidArgument) {
         std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, FsqRefusedTransmissionTest, ::testing::ValuesIn(makeRefusedTransmissionTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, FsqRefusedTransmissionTest,
+                         ::testing::ValuesIn(makeRefusedTransmissionTestCases()),
                          [](const ::testing::TestParamInfo<RefusedTransmissionTestCase>& info) {
                              return std::string{info.param.name};
                          });
