@@ -23,10 +23,6 @@
 #include "baudot_encoder.h"
 
 namespace {
-    using pirtty::BaudotCase;
-    using pirtty::charToBaudot;
-    using pirtty::encodeMessage;
-
     /**
      * @brief Code of a combination of Table 1/S.1, given as its units 1 - 5 the way the table prints them: Z for
      *        the stop polarity (binary 1), A for the start polarity (binary 0).
@@ -147,11 +143,11 @@ class BaudotLetterTest : public ::testing::TestWithParam<BaudotCodeTestCase> {};
 TEST_P(BaudotLetterTest, HasTheCodeOfItsCombinationInLetterCase) {
     const auto& testCase{GetParam()};
 
-    const auto baudotCharacter{charToBaudot(testCase.character)};
+    const auto baudotCharacter{pirtty::charToBaudot(testCase.character)};
 
     ASSERT_TRUE(baudotCharacter.has_value());
     EXPECT_EQ(baudotCharacter.value().code, codeOf(testCase.units));
-    EXPECT_EQ(baudotCharacter.value().letterCase, BaudotCase::Letters);
+    EXPECT_EQ(baudotCharacter.value().letterCase, pirtty::BaudotCase::Letters);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableOneOfS1, BaudotLetterTest, ::testing::ValuesIn(makeLetterTestCases()),
@@ -167,11 +163,11 @@ class BaudotFigureTest : public ::testing::TestWithParam<BaudotCodeTestCase> {};
 TEST_P(BaudotFigureTest, HasTheCodeOfItsCombinationInFigureCase) {
     const auto& testCase{GetParam()};
 
-    const auto baudotCharacter{charToBaudot(testCase.character)};
+    const auto baudotCharacter{pirtty::charToBaudot(testCase.character)};
 
     ASSERT_TRUE(baudotCharacter.has_value());
     EXPECT_EQ(baudotCharacter.value().code, codeOf(testCase.units));
-    EXPECT_EQ(baudotCharacter.value().letterCase, BaudotCase::Figures);
+    EXPECT_EQ(baudotCharacter.value().letterCase, pirtty::BaudotCase::Figures);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableOneOfS1, BaudotFigureTest, ::testing::ValuesIn(makeFigureTestCases()),
@@ -187,11 +183,11 @@ class BaudotCaseIndependentTest : public ::testing::TestWithParam<BaudotCodeTest
 TEST_P(BaudotCaseIndependentTest, HasTheCodeOfItsCombinationInBothCases) {
     const auto& testCase{GetParam()};
 
-    const auto baudotCharacter{charToBaudot(testCase.character)};
+    const auto baudotCharacter{pirtty::charToBaudot(testCase.character)};
 
     ASSERT_TRUE(baudotCharacter.has_value());
     EXPECT_EQ(baudotCharacter.value().code, codeOf(testCase.units));
-    EXPECT_EQ(baudotCharacter.value().letterCase, BaudotCase::Both);
+    EXPECT_EQ(baudotCharacter.value().letterCase, pirtty::BaudotCase::Both);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableOneOfS1, BaudotCaseIndependentTest, ::testing::ValuesIn(makeCaseIndependentTestCases()),
@@ -237,7 +233,7 @@ class BaudotMissingCharacterTest : public ::testing::TestWithParam<MissingCharac
 TEST_P(BaudotMissingCharacterTest, HasNoCode) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(charToBaudot(testCase.character), std::nullopt);
+    EXPECT_EQ(pirtty::charToBaudot(testCase.character), std::nullopt);
 }
 
 INSTANTIATE_TEST_SUITE_P(OutsideTheAlphabet, BaudotMissingCharacterTest,
@@ -416,7 +412,7 @@ class BaudotEncodedMessageTest : public ::testing::TestWithParam<EncodedMessageT
 TEST_P(BaudotEncodedMessageTest, FramesTheMessageAndShiftsTheCase) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(encodeMessage(testCase.message), testCase.expectedCodes);
+    EXPECT_EQ(pirtty::encodeMessage(testCase.message), testCase.expectedCodes);
 }
 
 INSTANTIATE_TEST_SUITE_P(TextKinds, BaudotEncodedMessageTest, ::testing::ValuesIn(makeEncodedMessageTestCases()),

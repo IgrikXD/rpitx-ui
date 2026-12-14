@@ -25,27 +25,18 @@
 #include "command_line.h"
 #include "pirtty.h"
 
-namespace {
-    using pirtty::appendCharacter;
-    using pirtty::RTTY_MODES;
-    using pirtty::RttyMode;
-    using pirtty::RttyParameters;
-    using pirtty::samplesPerBit;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PirttyParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the message of a command line are stored as given, without a diagnostic.
  */
 TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
-    RttyParameters params;
+    pirtty::RttyParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'080'000U);
     EXPECT_EQ(params.message, "RYRY Q0CAL 599");
     EXPECT_TRUE(capturedStderr().empty());
@@ -55,12 +46,12 @@ TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
  * @brief Without --mode the message is sent in the RTTY 45 mode.
  */
 TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
-    RttyParameters params;
+    pirtty::RttyParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "45");
 }
 
@@ -117,11 +108,11 @@ class PirttyRefusedCommandLineTest : public CapturedStreamsMixin<::testing::Test
  */
 TEST_P(PirttyRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    RttyParameters params;
+    pirtty::RttyParameters params;
 
-    const ParseResult result{parseCommandLine(pirtty::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pirtty::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -169,14 +160,14 @@ class PirttyModeTest : public ::testing::TestWithParam<RttyModeTestCase> {};
  */
 TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
     const auto& testCase{GetParam()};
-    RttyParameters params;
+    pirtty::RttyParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pirtty::parseArgs,
         {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", std::string{testCase.modeValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.mode->baudRate, testCase.expectedBaudRate);
 }
 
@@ -186,10 +177,10 @@ TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
 TEST_P(PirttyModeTest, GivesABitItsNumberOfSamples) {
     const auto& testCase{GetParam()};
 
-    const auto* const mode{std::ranges::find(RTTY_MODES, testCase.modeValue, &RttyMode::name)};
-    ASSERT_NE(mode, RTTY_MODES.end());
+    const auto* const mode{std::ranges::find(pirtty::RTTY_MODES, testCase.modeValue, &pirtty::RttyMode::name)};
+    ASSERT_NE(mode, pirtty::RTTY_MODES.end());
 
-    EXPECT_EQ(samplesPerBit(*mode), testCase.expectedBitSamples);
+    EXPECT_EQ(pirtty::samplesPerBit(*mode), testCase.expectedBitSamples);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PirttyModeTest, ::testing::ValuesIn(makeRttyModeTestCases()),
@@ -239,7 +230,7 @@ TEST(PirttyAppendCharacterTest, KeysTheStartBitTheUnitsAndTheStopBit) {
                                              MARK_HZ};
     std::vector<float> samples;
 
-    appendCharacter(firstUnitOnly, bitSamples, samples);
+    pirtty::appendCharacter(firstUnitOnly, bitSamples, samples);
 
     EXPECT_EQ(samples, expectedSamples);
 }
@@ -255,7 +246,7 @@ TEST(PirttyAppendCharacterTest, GivesACharacterSevenAndAHalfBits) {
     constexpr std::size_t bitSamples{1'056};
     std::vector<float> samples;
 
-    appendCharacter(noUnit, bitSamples, samples);
+    pirtty::appendCharacter(noUnit, bitSamples, samples);
 
     EXPECT_EQ(samples.size(), 7'920U);
 }
@@ -274,7 +265,7 @@ TEST(PirttyAppendCharacterTest, AppendsBehindTheSamplesTheDestinationHolds) {
     expectedSamples.insert(expectedSamples.end(), 13, MARK_HZ);
     std::vector<float> samples{heldSample};
 
-    appendCharacter(allUnits, bitSamples, samples);
+    pirtty::appendCharacter(allUnits, bitSamples, samples);
 
     EXPECT_EQ(samples, expectedSamples);
 }
