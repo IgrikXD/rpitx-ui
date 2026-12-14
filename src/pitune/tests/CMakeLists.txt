@@ -21,5 +21,4 @@ target_link_libraries(pitune_tests
 
 gtest_discover_tests(pitune_tests)
 
-# Labels of every test of this directory: gtest_discover_tests would keep the first one only
 set_directory_properties(PROPERTIES LABELS "unit;pitune")
