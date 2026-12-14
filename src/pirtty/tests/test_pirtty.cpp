@@ -22,6 +22,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pirtty.h"
 
 namespace {
@@ -31,33 +32,6 @@ namespace {
     using pirtty::RttyParameters;
     using pirtty::samplesPerBit;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, RttyParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pirtty::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PirttyParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -68,7 +42,8 @@ class PirttyParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
     RttyParameters params;
 
-    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599"}, params)};
+    const ParseResult result{
+        parseCommandLine(pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'080'000U);
@@ -82,7 +57,8 @@ TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
 TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
     RttyParameters params;
 
-    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY"}, params)};
+    const ParseResult result{
+        parseCommandLine(pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "45");
@@ -143,7 +119,7 @@ TEST_P(PirttyRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     RttyParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pirtty::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -196,7 +172,9 @@ TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
     RttyParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", std::string{testCase.modeValue}}, params)};
+        pirtty::parseArgs,
+        {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", std::string{testCase.modeValue}},
+        params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.mode->baudRate, testCase.expectedBaudRate);
@@ -301,23 +279,13 @@ TEST(PirttyAppendCharacterTest, AppendsBehindTheSamplesTheDestinationHolds) {
     EXPECT_EQ(samples, expectedSamples);
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pirtty::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PirttyRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PirttyRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pirtty", "--help"})};
+    const int status{runCommandLine(pirtty::run, {"pirtty", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -330,7 +298,7 @@ TEST_F(PirttyRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PirttyRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pirtty"})};
+    const int status{runCommandLine(pirtty::run, {"pirtty"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
