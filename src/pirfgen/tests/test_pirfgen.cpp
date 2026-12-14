@@ -22,24 +22,18 @@
 #include "pirfgen.h"
 #include "rfgen_processor.h"
 
-namespace {
-    using pirfgen::modeName;
-    using pirfgen::RfGenParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PirfgenParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the bandwidth of a command line are stored as given, without a diagnostic.
  */
 TEST_F(PirfgenParseArgsTest, StoresTheFrequencyAndTheBandwidth) {
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.bandwidth, 100'000.0F);
     EXPECT_TRUE(capturedStderr().empty());
@@ -50,12 +44,12 @@ TEST_F(PirfgenParseArgsTest, StoresTheFrequencyAndTheBandwidth) {
  *        tones.
  */
 TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond) {
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, RfGenMode::Noise);
     EXPECT_EQ(params.sampleRate, 500'000);
     EXPECT_FALSE(params.toneCount.has_value());
@@ -66,23 +60,23 @@ TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond)
  *        octal ones.
  */
 TEST_F(PirfgenParseArgsTest, StoresTheSampleRateAndTheNumberOfTonesAsDecimalNumbers) {
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(pirfgen::parseArgs,
-                                              {"pirfgen",
-                                               "--freq",
-                                               "434e6",
-                                               "--bandwidth",
-                                               "100000",
-                                               "--sample-rate",
-                                               "0250000",
-                                               "--mode",
-                                               "multitone",
-                                               "--tone-count",
-                                               "010"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pirfgen::parseArgs,
+                                                          {"pirfgen",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--bandwidth",
+                                                           "100000",
+                                                           "--sample-rate",
+                                                           "0250000",
+                                                           "--mode",
+                                                           "multitone",
+                                                           "--tone-count",
+                                                           "010"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 250'000);
     EXPECT_EQ(params.toneCount, 10);
 }
@@ -91,12 +85,12 @@ TEST_F(PirfgenParseArgsTest, StoresTheSampleRateAndTheNumberOfTonesAsDecimalNumb
  * @brief The --mode value is read in either case of its letters.
  */
 TEST_F(PirfgenParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "SWEEP"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, RfGenMode::Sweep);
 }
 
@@ -172,11 +166,11 @@ class PirfgenRefusedCommandLineTest
  */
 TEST_P(PirfgenRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(pirfgen::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pirfgen::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -232,11 +226,11 @@ TEST_P(PirfgenModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
     std::vector<std::string> arguments{"pirfgen", "--freq", "434e6", "--bandwidth", "100000"};
     arguments.insert(arguments.end(), testCase.modeArguments.begin(), testCase.modeArguments.end());
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(pirfgen::parseArgs, arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pirfgen::parseArgs, arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
 }
 
@@ -246,7 +240,7 @@ TEST_P(PirfgenModeTest, SelectsTheModeOfTheValue) {
 TEST_P(PirfgenModeTest, NamesTheModeByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(std::string_view{pirfgen::modeName(testCase.expectedMode)}, testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PirfgenModeTest, ::testing::ValuesIn(makeRfGenModeTestCases()),
@@ -290,14 +284,14 @@ class PirfgenBandwidthTest : public CapturedStreamsMixin<::testing::TestWithPara
  */
 TEST_P(PirfgenBandwidthTest, AcceptsOnlyABandwidthBelowTheSampleRate) {
     const auto& testCase{GetParam()};
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pirfgen::parseArgs,
         {"pirfgen", "--freq", "434e6", "--bandwidth", std::string{testCase.bandwidth}, "--sample-rate", "500000"},
         params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--bandwidth") == std::string_view::npos, testCase.expectedAccepted);
 }
 
@@ -345,21 +339,21 @@ class PirfgenToneCountTest : public CapturedStreamsMixin<::testing::TestWithPara
  */
 TEST_P(PirfgenToneCountTest, AcceptsOnlyTheToneCountsOfAComb) {
     const auto& testCase{GetParam()};
-    RfGenParameters params;
+    pirfgen::RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(pirfgen::parseArgs,
-                                              {"pirfgen",
-                                               "--freq",
-                                               "434e6",
-                                               "--bandwidth",
-                                               "100000",
-                                               "--mode",
-                                               "multitone",
-                                               "--tone-count",
-                                               std::string{testCase.toneCount}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pirfgen::parseArgs,
+                                                          {"pirfgen",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--bandwidth",
+                                                           "100000",
+                                                           "--mode",
+                                                           "multitone",
+                                                           "--tone-count",
+                                                           std::string{testCase.toneCount}},
+                                                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--tone-count") == std::string_view::npos, testCase.expectedAccepted);
 }
 
