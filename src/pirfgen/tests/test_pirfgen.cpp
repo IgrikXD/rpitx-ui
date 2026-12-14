@@ -18,6 +18,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pirfgen.h"
 #include "rfgen_processor.h"
 
@@ -25,33 +26,6 @@ namespace {
     using pirfgen::modeName;
     using pirfgen::RfGenParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, RfGenParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pirfgen::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PirfgenParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -62,7 +36,8 @@ class PirfgenParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PirfgenParseArgsTest, StoresTheFrequencyAndTheBandwidth) {
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine({"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
+    const ParseResult result{
+        parseCommandLine(pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -77,7 +52,8 @@ TEST_F(PirfgenParseArgsTest, StoresTheFrequencyAndTheBandwidth) {
 TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond) {
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine({"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
+    const ParseResult result{
+        parseCommandLine(pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, RfGenMode::Noise);
@@ -92,7 +68,8 @@ TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond)
 TEST_F(PirfgenParseArgsTest, StoresTheSampleRateAndTheNumberOfTonesAsDecimalNumbers) {
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine({"pirfgen",
+    const ParseResult result{parseCommandLine(pirfgen::parseArgs,
+                                              {"pirfgen",
                                                "--freq",
                                                "434e6",
                                                "--bandwidth",
@@ -116,8 +93,8 @@ TEST_F(PirfgenParseArgsTest, StoresTheSampleRateAndTheNumberOfTonesAsDecimalNumb
 TEST_F(PirfgenParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
     RfGenParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "SWEEP"}, params)};
+    const ParseResult result{parseCommandLine(
+        pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "SWEEP"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, RfGenMode::Sweep);
@@ -192,7 +169,7 @@ TEST_P(PirfgenRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pirfgen::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -252,7 +229,7 @@ TEST_P(PirfgenModeTest, SelectsTheModeOfTheValue) {
     arguments.insert(arguments.end(), testCase.modeArguments.begin(), testCase.modeArguments.end());
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine(arguments, params)};
+    const ParseResult result{parseCommandLine(pirfgen::parseArgs, arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
@@ -311,6 +288,7 @@ TEST_P(PirfgenBandwidthTest, AcceptsOnlyABandwidthBelowTheSampleRate) {
     RfGenParameters params;
 
     const ParseResult result{parseCommandLine(
+        pirfgen::parseArgs,
         {"pirfgen", "--freq", "434e6", "--bandwidth", std::string{testCase.bandwidth}, "--sample-rate", "500000"},
         params)};
 
@@ -362,7 +340,8 @@ TEST_P(PirfgenToneCountTest, AcceptsOnlyTheToneCountsOfAComb) {
     const auto& testCase{GetParam()};
     RfGenParameters params;
 
-    const ParseResult result{parseCommandLine({"pirfgen",
+    const ParseResult result{parseCommandLine(pirfgen::parseArgs,
+                                              {"pirfgen",
                                                "--freq",
                                                "434e6",
                                                "--bandwidth",
@@ -382,23 +361,13 @@ INSTANTIATE_TEST_SUITE_P(Boundaries, PirfgenToneCountTest, ::testing::ValuesIn(m
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pirfgen::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PirfgenRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PirfgenRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pirfgen", "--help"})};
+    const int status{runCommandLine(pirfgen::run, {"pirfgen", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -411,7 +380,7 @@ TEST_F(PirfgenRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PirfgenRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pirfgen"})};
+    const int status{runCommandLine(pirfgen::run, {"pirfgen"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
