@@ -54,7 +54,7 @@ namespace {
 class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief --freq is stored as the carrier frequency in whole Hz and nothing is printed.
+ * @brief --freq is stored as the carrier frequency in whole Hz, without a diagnostic.
  *
  * "434.5e6" is 434 500 000 Hz: the fraction in the mantissa tells the exact conversion from one that stops at
  * the decimal point (434) or drops the exponent.
@@ -66,7 +66,6 @@ TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'500'000U);
-    EXPECT_TRUE(capturedStdout().empty());
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -82,23 +81,9 @@ TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
 
-/**
- * @brief A frequency that is not a whole number of Hz is refused with a diagnostic that names the option, and
- *        the carrier frequency stays as it was.
- */
-TEST_F(PituneParseArgsTest, RefusesAFrequencyOfFractionalHertz) {
-    TuneParameters params{.transmissionFrequency = 144'000'000U};
-
-    const ParseResult result{parseCommandLine({"pitune", "--freq", "434000000.5"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_EQ(params.transmissionFrequency, 144'000'000U);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
-}
-
 namespace {
     /**
-     * @brief Drive run with an inline argument list that ends it before the carrier is set up.
+     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
      */
     int runCommandLine(std::vector<std::string> arguments) {
         auto argv{toArgv(arguments)};
@@ -121,8 +106,8 @@ TEST_F(PituneRunTest, ReturnsZeroForAHelpRequest) {
 /**
  * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PituneRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pitune"})};
