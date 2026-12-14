@@ -170,22 +170,35 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without one of its three options, with a bandwidth or a
-     *        sweep time that is not a number, with a bandwidth that reaches the 200 kHz DMA rate, the limit of
-     *        the transmitter for a peak deviation of half the bandwidth, and with a sweep time whose cycle lies
-     *        outside 100 - 1 000 000 000 samples (80 and 1 000 200 000 samples).
+     * @brief Command lines the transmitter cannot run: without one of its three options, with a frequency that carries
+     *        a unit, with a bandwidth that is zero, negative or not a number, with a sweep time that is not a number,
+     *        with a bandwidth that reaches the 200 kHz DMA rate, the limit of the transmitter for a peak deviation of
+     *        half the bandwidth, and with a sweep time whose cycle lies outside 100 - 1 000 000 000 samples (80 and
+     *        1 000 200 000 samples).
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name      = "MissingFrequency",
                                        .arguments = {"pichirp", "--bandwidth", "100000", "--sweep-time", "0.5"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "FrequencyWithAUnit",
+                .arguments          = {"pichirp", "--freq", "434MHz", "--bandwidth", "100000", "--sweep-time", "0.5"},
+                .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingBandwidth",
                                        .arguments          = {"pichirp", "--freq", "434e6", "--sweep-time", "0.5"},
                                        .expectedDiagnostic = "--bandwidth"},
             RefusedCommandLineTestCase{.name               = "MissingSweepTime",
                                        .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "100000"},
                                        .expectedDiagnostic = "--sweep-time"},
+            RefusedCommandLineTestCase{
+                .name               = "ZeroBandwidth",
+                .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "0", "--sweep-time", "0.5"},
+                .expectedDiagnostic = "--bandwidth"},
+            RefusedCommandLineTestCase{
+                .name               = "NegativeBandwidth",
+                .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth=-100000", "--sweep-time", "0.5"},
+                .expectedDiagnostic = "--bandwidth"},
             RefusedCommandLineTestCase{
                 .name               = "BandwidthThatIsNotANumber",
                 .arguments          = {"pichirp", "--freq", "434e6", "--bandwidth", "nan", "--sweep-time", "0.5"},
