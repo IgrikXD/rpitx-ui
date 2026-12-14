@@ -25,6 +25,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pifoxhunt.h"
 
 namespace {
@@ -49,33 +50,6 @@ namespace {
      * @brief Reading of the system clock.
      */
     using TimePoint = std::chrono::system_clock::time_point;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, FoxhuntParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pifoxhunt::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 
     /**
      * @brief Transmitter of the transmitter table that sends code; throws when the table does not hold it.
@@ -110,6 +84,7 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
     FoxhuntParameters params;
 
     const ParseResult result{parseCommandLine(
+        pifoxhunt::parseArgs,
         {"pifoxhunt", "--freq", "144.5e6", "--code", "MOS", "--mode", "A2A", "--wpm", "12", "--callsign", "q0cal/p"},
         params)};
 
@@ -129,7 +104,7 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
 TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
     FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine({"pifoxhunt", "--freq", "3.55e6"}, params)};
+    const ParseResult result{parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmitter->code, "MO");
@@ -144,8 +119,8 @@ TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
 TEST_F(PifoxhuntParseArgsTest, StoresACallsignOfTheLargestLength) {
     FoxhuntParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0CAL/P/Q1A/Q1B"}, params)};
+    const ParseResult result{parseCommandLine(
+        pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0CAL/P/Q1A/Q1B"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.callsign, "Q0CAL/P/Q1A/Q1B");
@@ -163,8 +138,9 @@ TEST_F(PifoxhuntParseArgsTest, SelectsTheEmissionMode) {
     FoxhuntParameters modulated;
 
     const ParseResult unmodulatedResult{
-        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--mode", "a1a"}, unmodulated)};
-    const ParseResult modulatedResult{parseCommandLine({"pifoxhunt", "--freq", "144.5e6", "--mode", "a2a"}, modulated)};
+        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--mode", "a1a"}, unmodulated)};
+    const ParseResult modulatedResult{
+        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "144.5e6", "--mode", "a2a"}, modulated)};
 
     EXPECT_EQ(unmodulatedResult, ParseResult::Ok);
     EXPECT_EQ(modulatedResult, ParseResult::Ok);
@@ -228,7 +204,7 @@ TEST_P(PifoxhuntRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pifoxhunt::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -282,8 +258,8 @@ TEST_P(PifoxhuntTransmitterTest, SelectsTheOperatingMinuteOfTheCode) {
     const auto& testCase{GetParam()};
     FoxhuntParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--code", std::string{testCase.codeValue}}, params)};
+    const ParseResult result{parseCommandLine(
+        pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--code", std::string{testCase.codeValue}}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmitter->minute, testCase.expectedMinute);
@@ -332,8 +308,8 @@ TEST_P(PifoxhuntSpeedTest, AcceptsOnlyTheSpeedRangeOfTheRules) {
     const auto& testCase{GetParam()};
     FoxhuntParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--wpm", std::string{testCase.wpm}}, params)};
+    const ParseResult result{parseCommandLine(
+        pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--wpm", std::string{testCase.wpm}}, params)};
 
     EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
@@ -724,23 +700,13 @@ INSTANTIATE_TEST_SUITE_P(StartTimes, PifoxhuntCodeSlotTest, ::testing::ValuesIn(
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pifoxhunt::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PifoxhuntRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PifoxhuntRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pifoxhunt", "--help"})};
+    const int status{runCommandLine(pifoxhunt::run, {"pifoxhunt", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -753,7 +719,7 @@ TEST_F(PifoxhuntRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PifoxhuntRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pifoxhunt"})};
+    const int status{runCommandLine(pifoxhunt::run, {"pifoxhunt"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
