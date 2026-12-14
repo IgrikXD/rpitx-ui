@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the on-off keying (OOK) transmitter
 # ----------------------------------------------------------
-add_executable(piook_tests
+add_executable(${MODULE_NAME}_tests
     test_ook_sequence.cpp
     test_piook.cpp
 )
 
-target_link_libraries(piook_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        piook_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(piook_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;piook")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
