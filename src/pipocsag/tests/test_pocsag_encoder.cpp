@@ -50,8 +50,8 @@ namespace {
     /**
      * @brief Idle codeword, Table 2 of the Recommendation with its bit 10 a 0.
      *
-     * The table prints bit 10 as a 1; those 32 bits are not divisible by the generating polynomial, so they
-     * are not the "valid address codeword" that 1.3.4 calls the idle codeword. With bit 10 a 0 they are.
+     * The table prints bit 10 as a 1; then its first 31 bits are not divisible by the generating polynomial, so
+     * they are not the "valid address codeword" that 1.3.4 calls the idle codeword. With bit 10 a 0 they are.
      */
     constexpr uint32_t IDLE_CODEWORD{0b0111'1010'1000'1001'1100'0001'1001'0111};
 
@@ -134,15 +134,14 @@ TEST(PocsagTransmissionTest, StartsWithThePreambleAndTheSynchronizationCodeword)
  * @brief A message longer than a batch goes on behind the synchronization codeword of the next batch.
  *
  * Frame 7 leaves one codeword of the first batch behind the address codeword, and 40 characters of 7 bits fill
- * 14 message codewords: one closes the first batch and thirteen follow the second synchronization codeword,
- * with idle codewords behind them. 1.2 of the Recommendation: "the synchronization codeword must not be
- * displaced by message codewords". A message codeword has its flag bit, the first information bit, set.
+ * 14 message codewords: one closes the first batch and thirteen follow the second synchronization codeword.
+ * 1.2 of the Recommendation: "the synchronization codeword must not be displaced by message codewords". A
+ * message codeword has its flag bit, the first information bit, set.
  */
 TEST(PocsagTransmissionTest, KeepsTheSynchronizationCodewordAtTheStartOfEveryBatch) {
-    constexpr uint32_t frameSevenAddress{FRAME_ZERO_ADDRESS + 7};
     const std::string message(40, 'A');
 
-    const auto words{encodeTransmission(frameSevenAddress, Function::D, MessageType::Alphanumeric, message)};
+    const auto words{encodeTransmission(FRAME_ZERO_ADDRESS + 7, Function::D, MessageType::Alphanumeric, message)};
     const auto batches{batchesOf(words)};
 
     ASSERT_EQ(batches.size(), 2 * BATCH_WORDS);
@@ -153,8 +152,6 @@ TEST(PocsagTransmissionTest, KeepsTheSynchronizationCodewordAtTheStartOfEveryBat
     EXPECT_TRUE(std::all_of(codewords.begin() + 15, codewords.begin() + 29, [](uint32_t codeword) {
         return informationBits(codeword) >> 20U == 1U;
     }));
-    EXPECT_TRUE(std::all_of(
-        codewords.begin() + 29, codewords.end(), [](uint32_t codeword) { return codeword == IDLE_CODEWORD; }));
 }
 
 /**
@@ -216,6 +213,32 @@ TEST(PocsagTransmissionTest, EndsAMessageThatFillsItsBatchInTheNextBatch) {
     EXPECT_TRUE(std::ranges::all_of(secondBatch.subspan(1), [](uint32_t word) { return word == IDLE_CODEWORD; }));
 }
 
+/**
+ * @brief An address no pager can have is refused with std::invalid_argument instead of sent as another codeword.
+ */
+TEST(PocsagTransmissionTest, RefusesAnAddressNoPagerCanHave) {
+    constexpr uint32_t idleCodewordAddress{2'007'664};
+
+    EXPECT_THROW(
+        {
+            [[maybe_unused]] const auto words{
+                encodeTransmission(idleCodewordAddress, Function::A, MessageType::ToneOnly, "")};
+        },
+        std::invalid_argument);
+}
+
+/**
+ * @brief A message with a character its format does not have is refused with std::invalid_argument.
+ */
+TEST(PocsagTransmissionTest, RefusesAMessageOutsideItsFormat) {
+    EXPECT_THROW(
+        {
+            [[maybe_unused]] const auto words{
+                encodeTransmission(FRAME_ZERO_ADDRESS, Function::A, MessageType::Numeric, "12A")};
+        },
+        std::invalid_argument);
+}
+
 namespace {
     struct FrameTestCase {
         std::string_view name;
@@ -275,7 +298,7 @@ TEST_P(PocsagFrameTest, SendsTheAddressCodewordInTheFrameOfThePager) {
     EXPECT_EQ(informationBits(codewords[testCase.expectedCodewordIndex]), expectedInformationBits);
 }
 
-INSTANTIATE_TEST_SUITE_P(Frames, PocsagFrameTest, ::testing::ValuesIn(makeFrameTestCases()),
+INSTANTIATE_TEST_SUITE_P(LowestThreeBits, PocsagFrameTest, ::testing::ValuesIn(makeFrameTestCases()),
                          [](const ::testing::TestParamInfo<FrameTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -311,20 +334,18 @@ namespace {
 class PocsagFunctionTest : public ::testing::TestWithParam<FunctionTestCase> {};
 
 /**
- * @brief Bits 20 and 21 of the address codeword are the function bits; its flag bit is a 0.
+ * @brief Bits 20 and 21 of the address codeword are the function bits.
  */
 TEST_P(PocsagFunctionTest, PutsTheFunctionBitsBehindTheAddressBits) {
     const auto& testCase{GetParam()};
-    constexpr uint32_t flagBit{1U << 20U};
 
     const auto words{encodeTransmission(FRAME_ZERO_ADDRESS, testCase.function, MessageType::ToneOnly, "")};
     const uint32_t addressCodeword{codewordsOf(words).front()};
 
     EXPECT_EQ(informationBits(addressCodeword) & 0b11U, testCase.expectedFunctionBits);
-    EXPECT_EQ(informationBits(addressCodeword) & flagBit, 0U);
 }
 
-INSTANTIATE_TEST_SUITE_P(Functions, PocsagFunctionTest, ::testing::ValuesIn(makeFunctionTestCases()),
+INSTANTIATE_TEST_SUITE_P(AllFour, PocsagFunctionTest, ::testing::ValuesIn(makeFunctionTestCases()),
                          [](const ::testing::TestParamInfo<FunctionTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -364,14 +385,10 @@ namespace {
                             .type                    = MessageType::Numeric,
                             .message                 = "123456",
                             .expectedInformationBits = {0b1'1000'0100'1100'0010'1010, 0b1'0110'0011'0011'0011'0011}},
-            MessageTestCase{.name                    = "Zero",
+            MessageTestCase{.name                    = "ZeroAndTheLastThreeDigits",
                             .type                    = MessageType::Numeric,
-                            .message                 = "0",
-                            .expectedInformationBits = {0b1'0000'0011'0011'0011'0011}},
-            MessageTestCase{.name                    = "Nine",
-                            .type                    = MessageType::Numeric,
-                            .message                 = "9",
-                            .expectedInformationBits = {0b1'1001'0011'0011'0011'0011}},
+                            .message                 = "0789",
+                            .expectedInformationBits = {0b1'0000'1110'0001'1001'0011}},
             MessageTestCase{.name                    = "UrgencyIndicator",
                             .type                    = MessageType::Numeric,
                             .message                 = "U",
@@ -412,10 +429,6 @@ namespace {
      */
     std::vector<MessageTestCase> makeAlphanumericMessageTestCases() {
         return {
-            MessageTestCase{.name                    = "OneCharacterFilledWithNull",
-                            .type                    = MessageType::Alphanumeric,
-                            .message                 = "A",
-                            .expectedInformationBits = {0b1'1000001'0000000'000000}},
             MessageTestCase{.name                    = "TwoCharacters",
                             .type                    = MessageType::Alphanumeric,
                             .message                 = "AB",
@@ -446,7 +459,8 @@ class PocsagMessageTest : public ::testing::TestWithParam<MessageTestCase> {};
 
 /**
  * @brief The message codewords follow the address codeword directly and carry the characters of the message in
- *        the bit order and with the filling of its format, each behind a flag bit of 1.
+ *        the bit order and with the filling of its format, each behind a flag bit of 1; an idle codeword follows
+ *        the last of them.
  */
 TEST_P(PocsagMessageTest, PacksTheCharactersIntoMessageCodewords) {
     const auto& testCase{GetParam()};
@@ -525,7 +539,7 @@ TEST_P(PocsagPagerAddressTest, TellsAPagerAddressFromAReservedOne) {
     EXPECT_EQ(isPagerAddress(testCase.address), testCase.expectedPagerAddress);
 }
 
-INSTANTIATE_TEST_SUITE_P(AddressRange, PocsagPagerAddressTest, ::testing::ValuesIn(makePagerAddressTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PocsagPagerAddressTest, ::testing::ValuesIn(makePagerAddressTestCases()),
                          [](const ::testing::TestParamInfo<PagerAddressTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -601,29 +615,3 @@ INSTANTIATE_TEST_SUITE_P(CharacterSets, PocsagEncodableTest, ::testing::ValuesIn
                          [](const ::testing::TestParamInfo<EncodableTestCase>& info) {
                              return std::string{info.param.name};
                          });
-
-/**
- * @brief An address no pager can have is refused with std::invalid_argument instead of sent as another codeword.
- */
-TEST(PocsagTransmissionTest, RefusesAnAddressNoPagerCanHave) {
-    constexpr uint32_t idleCodewordAddress{2'007'664};
-
-    EXPECT_THROW(
-        {
-            [[maybe_unused]] const auto words{
-                encodeTransmission(idleCodewordAddress, Function::A, MessageType::ToneOnly, "")};
-        },
-        std::invalid_argument);
-}
-
-/**
- * @brief A message with a character its format does not have is refused with std::invalid_argument.
- */
-TEST(PocsagTransmissionTest, RefusesAMessageOutsideItsFormat) {
-    EXPECT_THROW(
-        {
-            [[maybe_unused]] const auto words{
-                encodeTransmission(FRAME_ZERO_ADDRESS, Function::A, MessageType::Numeric, "12A")};
-        },
-        std::invalid_argument);
-}

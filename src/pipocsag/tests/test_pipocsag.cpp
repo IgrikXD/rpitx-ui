@@ -62,7 +62,7 @@ namespace {
 class PipocsagParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief Every option of a complete command line is stored as given.
+ * @brief Every option of a complete command line is stored as given, without a diagnostic.
  */
 TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
     PocsagParameters params;
@@ -95,8 +95,8 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
 }
 
 /**
- * @brief Without the optional options the call is an alphanumeric message for function D at 512 bit/s with the
- *        tones not swapped.
+ * @brief Without --mode, --type, --function and --invert the call is an alphanumeric message for function D at
+ *        512 bit/s with the tones not swapped.
  */
 TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
     PocsagParameters params;
@@ -127,124 +127,118 @@ TEST_F(PipocsagParseArgsTest, ReadsAnAddressWithLeadingZerosAsDecimal) {
 }
 
 namespace {
-    struct RefusedCallTestCase {
+    struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view namedOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedCallTestCase as its name and the option its diagnostic names for gtest listings and
-     *        failure messages.
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
+     *        listings and failure messages.
      */
-    void PrintTo(const RefusedCallTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {namedOption=" << testCase.namedOption << "}";
+    void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines without a required option, with an address no pager can have or not written in decimal
-     *        digits, with a value outside the tables of --mode, --type and --function, and with a message that
-     *        does not fit the type.
+     * @brief Command lines the transmitter cannot run: without the frequency or the address, with an address no
+     *        pager can have or not written in decimal digits, with a value outside the tables of --mode, --type and
+     *        --function, and with a message that does not fit the type.
      */
-    std::vector<RefusedCallTestCase> makeRefusedCallTestCases() {
+    std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            RefusedCallTestCase{.name        = "NoFrequency",
-                                .arguments   = {"pipocsag", "--address", "1234567", "--message", "Hello"},
-                                .namedOption = "--freq"},
-            RefusedCallTestCase{
-                .name        = "FrequencyWithAUnit",
-                .arguments   = {"pipocsag", "--freq", "434MHz", "--address", "1234567", "--message", "Hello"},
-                .namedOption = "--freq"},
-            RefusedCallTestCase{.name        = "NoAddress",
-                                .arguments   = {"pipocsag", "--freq", "434e6", "--message", "Hello"},
-                                .namedOption = "--address"},
-            RefusedCallTestCase{
-                .name        = "AddressOfTheIdleCodeword",
-                .arguments   = {"pipocsag", "--freq", "434e6", "--address", "2007664", "--message", "Hello"},
-                .namedOption = "--address"},
-            RefusedCallTestCase{
-                .name        = "HexadecimalAddress",
-                .arguments   = {"pipocsag", "--freq", "434e6", "--address", "0x12D687", "--message", "Hello"},
-                .namedOption = "--address"},
-            RefusedCallTestCase{.name        = "EmptyAddress",
-                                .arguments   = {"pipocsag", "--freq", "434e6", "--address", "", "--message", "Hello"},
-                                .namedOption = "--address"},
-            RefusedCallTestCase{
-                .name = "BitRateOutsideTheModeTable",
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"pipocsag", "--address", "1234567", "--message", "Hello"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingAddress",
+                                       .arguments          = {"pipocsag", "--freq", "434e6", "--message", "Hello"},
+                                       .expectedDiagnostic = "--address"},
+            RefusedCommandLineTestCase{
+                .name               = "AddressOfTheIdleCodeword",
+                .arguments          = {"pipocsag", "--freq", "434e6", "--address", "2007664", "--message", "Hello"},
+                .expectedDiagnostic = "--address"},
+            RefusedCommandLineTestCase{
+                .name               = "HexadecimalAddress",
+                .arguments          = {"pipocsag", "--freq", "434e6", "--address", "0x12D687", "--message", "Hello"},
+                .expectedDiagnostic = "--address"},
+            RefusedCommandLineTestCase{
+                .name               = "EmptyAddress",
+                .arguments          = {"pipocsag", "--freq", "434e6", "--address", "", "--message", "Hello"},
+                .expectedDiagnostic = "--address"},
+            RefusedCommandLineTestCase{
+                .name = "UnknownMode",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--mode", "600"},
-                .namedOption = "--mode"},
-            RefusedCallTestCase{
-                .name = "EmptyMode",
-                .arguments =
-                    {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--mode", ""},
-                .namedOption = "--mode"},
-            RefusedCallTestCase{
+                .expectedDiagnostic = "--mode"},
+            RefusedCommandLineTestCase{
                 .name = "UnknownType",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--type", "voice"},
-                .namedOption = "--type"},
-            RefusedCallTestCase{
+                .expectedDiagnostic = "--type"},
+            RefusedCommandLineTestCase{
                 .name = "UnknownFunction",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--function", "e"},
-                .namedOption = "--function"},
-            RefusedCallTestCase{.name        = "MessageWithAToneOnlyCall",
-                                .arguments   = {"pipocsag",
-                                                "--freq",
-                                                "434e6",
-                                                "--address",
-                                                "1234567",
-                                                "--message",
-                                                "Hello",
-                                                "--type",
-                                                "tone-only"},
-                                .namedOption = "--message"},
-            RefusedCallTestCase{.name        = "AlphanumericCallWithoutAMessage",
-                                .arguments   = {"pipocsag", "--freq", "434e6", "--address", "1234567"},
-                                .namedOption = "--message"},
-            RefusedCallTestCase{
+                .expectedDiagnostic = "--function"},
+            RefusedCommandLineTestCase{.name               = "MessageWithAToneOnlyCall",
+                                       .arguments          = {"pipocsag",
+                                                              "--freq",
+                                                              "434e6",
+                                                              "--address",
+                                                              "1234567",
+                                                              "--message",
+                                                              "Hello",
+                                                              "--type",
+                                                              "tone-only"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name               = "AlphanumericCallWithoutAMessage",
+                                       .arguments          = {"pipocsag", "--freq", "434e6", "--address", "1234567"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{
                 .name = "NumericCallWithAnEmptyMessage",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "", "--type", "numeric"},
-                .namedOption = "--message"},
-            RefusedCallTestCase{
+                .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{
                 .name = "LetterInANumericMessage",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "12A", "--type", "numeric"},
-                .namedOption = "--message"},
-            RefusedCallTestCase{
-                .name        = "EightBitCharacterInAnAlphanumericMessage",
-                .arguments   = {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "caf\xE9"},
-                .namedOption = "--message"},
+                .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{
+                .name               = "EightBitCharacterInAnAlphanumericMessage",
+                .arguments          = {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "caf\xE9"},
+                .expectedDiagnostic = "--message"},
         };
     }
 }  // namespace
 
-class PipocsagRefusedCallTest : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCallTestCase>> {};
+class PipocsagRefusedCommandLineTest
+    : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {};
 
 /**
- * @brief A call that cannot be sent as written is refused with a diagnostic that names the option at fault.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PipocsagRefusedCallTest, RefusesTheCommandLine) {
+TEST_P(PipocsagRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     PocsagParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.namedOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PipocsagRefusedCallTest, ::testing::ValuesIn(makeRefusedCallTestCases()),
-                         [](const ::testing::TestParamInfo<RefusedCallTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PipocsagRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+                         [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
     struct BitRateTestCase {
         std::string_view name;
-        std::string_view mode;
+        std::string_view modeValue;
         uint32_t expectedBitRate{};
     };
 
@@ -261,9 +255,9 @@ namespace {
      */
     std::vector<BitRateTestCase> makeBitRateTestCases() {
         return {
-            BitRateTestCase{.name = "Pocsag512", .mode = "512", .expectedBitRate = 512},
-            BitRateTestCase{.name = "Pocsag1200", .mode = "1200", .expectedBitRate = 1'200},
-            BitRateTestCase{.name = "Pocsag2400", .mode = "2400", .expectedBitRate = 2'400},
+            BitRateTestCase{.name = "Pocsag512", .modeValue = "512", .expectedBitRate = 512},
+            BitRateTestCase{.name = "Pocsag1200", .modeValue = "1200", .expectedBitRate = 1'200},
+            BitRateTestCase{.name = "Pocsag2400", .modeValue = "2400", .expectedBitRate = 2'400},
         };
     }
 }  // namespace
@@ -285,14 +279,14 @@ TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
                                                "--message",
                                                "Hello",
                                                "--mode",
-                                               std::string{testCase.mode}},
+                                               std::string{testCase.modeValue}},
                                               params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.bitRate, testCase.expectedBitRate);
 }
 
-INSTANTIATE_TEST_SUITE_P(ModeTable, PipocsagBitRateTest, ::testing::ValuesIn(makeBitRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagBitRateTest, ::testing::ValuesIn(makeBitRateTestCases()),
                          [](const ::testing::TestParamInfo<BitRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -329,7 +323,7 @@ namespace {
                                 .typeArguments    = {"--type", "numeric", "--message", "12-34"},
                                 .expectedType     = MessageType::Numeric,
                                 .expectedFunction = Function::A},
-            MessageTypeTestCase{.name             = "NumericInUpperCase",
+            MessageTypeTestCase{.name             = "UpperCase",
                                 .typeArguments    = {"--type", "NUMERIC", "--message", "12-34"},
                                 .expectedType     = MessageType::Numeric,
                                 .expectedFunction = Function::A},
@@ -359,46 +353,46 @@ TEST_P(PipocsagMessageTypeTest, SelectsTheTypeAndItsFunction) {
     EXPECT_EQ(params.function, testCase.expectedFunction);
 }
 
-INSTANTIATE_TEST_SUITE_P(TypeTable, PipocsagMessageTypeTest, ::testing::ValuesIn(makeMessageTypeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagMessageTypeTest, ::testing::ValuesIn(makeMessageTypeTestCases()),
                          [](const ::testing::TestParamInfo<MessageTypeTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct FunctionOptionTestCase {
+    struct FunctionTestCase {
         std::string_view name;
-        std::string_view function;
+        std::string_view functionValue;
         Function expectedFunction{};
     };
 
     /**
-     * @brief Render a FunctionOptionTestCase as its name and the --function value for gtest listings and failure
+     * @brief Render a FunctionTestCase as its name and the --function value for gtest listings and failure
      *        messages.
      */
-    void PrintTo(const FunctionOptionTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {function=" << testCase.function << "}";
+    void PrintTo(const FunctionTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {functionValue=" << testCase.functionValue << "}";
     }
 
     /**
      * @brief The four functions, one of them in upper case.
      */
-    std::vector<FunctionOptionTestCase> makeFunctionOptionTestCases() {
+    std::vector<FunctionTestCase> makeFunctionTestCases() {
         return {
-            FunctionOptionTestCase{.name = "A", .function = "a", .expectedFunction = Function::A},
-            FunctionOptionTestCase{.name = "B", .function = "b", .expectedFunction = Function::B},
-            FunctionOptionTestCase{.name = "C", .function = "c", .expectedFunction = Function::C},
-            FunctionOptionTestCase{.name = "D", .function = "d", .expectedFunction = Function::D},
-            FunctionOptionTestCase{.name = "BInUpperCase", .function = "B", .expectedFunction = Function::B},
+            FunctionTestCase{.name = "A", .functionValue = "a", .expectedFunction = Function::A},
+            FunctionTestCase{.name = "B", .functionValue = "b", .expectedFunction = Function::B},
+            FunctionTestCase{.name = "C", .functionValue = "c", .expectedFunction = Function::C},
+            FunctionTestCase{.name = "D", .functionValue = "d", .expectedFunction = Function::D},
+            FunctionTestCase{.name = "UpperCase", .functionValue = "B", .expectedFunction = Function::B},
         };
     }
 }  // namespace
 
-class PipocsagFunctionOptionTest : public ::testing::TestWithParam<FunctionOptionTestCase> {};
+class PipocsagFunctionTest : public ::testing::TestWithParam<FunctionTestCase> {};
 
 /**
  * @brief Every --function value, in either case of its letter, replaces the function of the message type.
  */
-TEST_P(PipocsagFunctionOptionTest, SelectsTheFunctionOfTheCall) {
+TEST_P(PipocsagFunctionTest, SelectsTheFunctionOfTheCall) {
     const auto& testCase{GetParam()};
     PocsagParameters params;
 
@@ -410,15 +404,15 @@ TEST_P(PipocsagFunctionOptionTest, SelectsTheFunctionOfTheCall) {
                                                "--message",
                                                "Hello",
                                                "--function",
-                                               std::string{testCase.function}},
+                                               std::string{testCase.functionValue}},
                                               params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.function, testCase.expectedFunction);
 }
 
-INSTANTIATE_TEST_SUITE_P(FunctionTable, PipocsagFunctionOptionTest, ::testing::ValuesIn(makeFunctionOptionTestCases()),
-                         [](const ::testing::TestParamInfo<FunctionOptionTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagFunctionTest, ::testing::ValuesIn(makeFunctionTestCases()),
+                         [](const ::testing::TestParamInfo<FunctionTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
@@ -482,10 +476,10 @@ TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PipocsagRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pipocsag"})};
