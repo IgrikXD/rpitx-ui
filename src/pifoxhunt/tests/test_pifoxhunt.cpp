@@ -188,13 +188,16 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with a code or a mode outside the
-     *        tables and with a callsign that is not 1 - 15 letters, digits or slashes.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        code or a mode outside the tables and with a callsign that is not 1 - 15 letters, digits or slashes.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pifoxhunt", "--code", "MOE"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55MHz", "--code", "MOE"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "UnknownCode",
                                        .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--code", "MOX"},
