@@ -138,14 +138,17 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with no audio source or with both,
-     *        with audio that is no regular file, with a loop over stdin and with a sideband the transmitter does
-     *        not send.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
+     *        audio source or with both, with audio that is no regular file, with a loop over stdin and with a sideband
+     *        the transmitter does not send.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pissb", "--audio", "voice.wav"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pissb", "--freq", "14.2MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"pissb", "--freq", "14.2e6"}, .expectedDiagnostic = "--stdin"},
