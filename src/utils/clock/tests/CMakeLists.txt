@@ -7,18 +7,18 @@
 # ----------------------------------------------------------
 # Unit tests for the shared clock utility library
 # ----------------------------------------------------------
-add_executable(rpitx_clock_utils_tests
+add_executable(${LIBRARY_NAME}_tests
     test_carrier_pll.cpp
     test_pll_step_feedback.cpp
 )
 
-target_link_libraries(rpitx_clock_utils_tests
+target_link_libraries(${LIBRARY_NAME}_tests
     PRIVATE
-        rpitx_clock_utils
+        ${LIBRARY_NAME}
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(rpitx_clock_utils_tests)
+gtest_discover_tests(${LIBRARY_NAME}_tests)
 
 set_directory_properties(PROPERTIES LABELS "unit;clock")
