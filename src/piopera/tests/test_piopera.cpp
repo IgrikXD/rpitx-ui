@@ -19,6 +19,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "piopera.h"
 
 namespace {
@@ -26,33 +27,6 @@ namespace {
     using piopera::OperaParameters;
     using piopera::samplesPerSymbol;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, OperaParameters& params) {
-        auto argv{toArgv(arguments)};
-        return piopera::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PioperaParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -63,7 +37,8 @@ class PioperaParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
     OperaParameters params;
 
-    const ParseResult result{parseCommandLine({"piopera", "--freq", "434e6", "--callsign", "QA1ABC"}, params)};
+    const ParseResult result{
+        parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "QA1ABC"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -77,7 +52,8 @@ TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
 TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
     OperaParameters params;
 
-    const ParseResult result{parseCommandLine({"piopera", "--freq", "434e6", "--callsign", "Q0CAL"}, params)};
+    const ParseResult result{
+        parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "Q0CAL"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "op05");
@@ -89,7 +65,8 @@ TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
 TEST_F(PioperaParseArgsTest, StoresTheCallsignInUpperCase) {
     OperaParameters params;
 
-    const ParseResult result{parseCommandLine({"piopera", "--freq", "434e6", "--callsign", "q0cal"}, params)};
+    const ParseResult result{
+        parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "q0cal"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.callsign, "Q0CAL");
@@ -146,7 +123,7 @@ TEST_P(PioperaRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     OperaParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(piopera::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -201,7 +178,9 @@ TEST_P(PioperaModeTest, SelectsTheSymbolDurationOfTheMode) {
     OperaParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", std::string{testCase.modeValue}}, params)};
+        piopera::parseArgs,
+        {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", std::string{testCase.modeValue}},
+        params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode->symbolMs, testCase.expectedSymbolMs);
@@ -221,23 +200,13 @@ TEST(PioperaSamplesPerSymbolTest, GivesASymbolASampleForEveryMillisecond) {
     EXPECT_EQ(samplesPerSymbol(mode), 512U);
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return piopera::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PioperaRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PioperaRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"piopera", "--help"})};
+    const int status{runCommandLine(piopera::run, {"piopera", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -250,7 +219,7 @@ TEST_F(PioperaRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PioperaRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"piopera"})};
+    const int status{runCommandLine(piopera::run, {"piopera"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
