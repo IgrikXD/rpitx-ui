@@ -29,15 +29,6 @@
 #include "ft8_message.h"
 
 namespace {
-    using pift8::encodeTones;
-    using pift8::frequencyWaveform;
-    using pift8::Payload;
-    using pift8::PAYLOAD_BITS;
-    using pift8::payloadOf;
-    using pift8::SYMBOL_COUNT;
-    using pift8::SYMBOL_SAMPLES;
-    using pift8::Tones;
-
     /**
      * @brief Payload of the free text RPITX-UI TEST.
      */
@@ -53,8 +44,8 @@ namespace {
     /**
      * @brief Tones of a string of 79 digits.
      */
-    Tones tonesOf(std::string_view digits) {
-        Tones tones{};
+    pift8::Tones tonesOf(std::string_view digits) {
+        pift8::Tones tones{};
         std::ranges::transform(digits, tones.begin(), [](char digit) { return static_cast<uint8_t>(digit - '0'); });
         return tones;
     }
@@ -64,7 +55,7 @@ namespace {
  * @brief A payload becomes the channel symbols WSJT-X sends for it.
  */
 TEST(Ft8EncoderTest, EncodesAPayloadIntoTheChannelSymbolsOfWsjtx) {
-    const Tones tones{encodeTones(payloadOf(FREE_TEXT_PAYLOAD))};
+    const pift8::Tones tones{pift8::encodeTones(pift8::payloadOf(FREE_TEXT_PAYLOAD))};
 
     EXPECT_EQ(tones, tonesOf(FREE_TEXT_TONES));
 }
@@ -120,7 +111,7 @@ namespace {
      *        the Gray code that maps the values 0 .. 7 to the tones 0, 1, 3, 2, 5, 6, 4, 7. The data symbols are
      *        the 29 behind the first and the 29 behind the second Costas array.
      */
-    Codeword codewordOf(const Tones& tones) {
+    Codeword codewordOf(const pift8::Tones& tones) {
         constexpr std::array<uint8_t, 8> valueOfTone{0, 1, 3, 2, 6, 4, 5, 7};
         Codeword codeword{};
         std::size_t bit{0};
@@ -140,10 +131,10 @@ namespace {
      * @brief CRC of a payload: the remainder of its 77 bits, extended by five zero bits and multiplied by x^14,
      *        after division by the polynomial 0x6757, most significant bit first.
      */
-    std::array<bool, 14> crcOf(const Payload& payload) {
+    std::array<bool, 14> crcOf(const pift8::Payload& payload) {
         constexpr std::array<bool, 15> polynomial{
             true, true, false, false, true, true, true, false, true, false, true, false, true, true, true};
-        std::array<bool, PAYLOAD_BITS + 19> dividend{};
+        std::array<bool, pift8::PAYLOAD_BITS + 19> dividend{};
         std::ranges::copy(payload, dividend.begin());
         for (std::size_t bit{0}; bit + polynomial.size() <= dividend.size(); ++bit) {
             if (dividend[bit]) {
@@ -176,10 +167,10 @@ namespace {
      * @brief Payloads that set every bit of a payload alone and together: all zeros, all ones and the 77
      *        payloads of a single one.
      */
-    std::vector<Payload> everyBitPayloads() {
-        std::vector<Payload> payloads(2);
+    std::vector<pift8::Payload> everyBitPayloads() {
+        std::vector<pift8::Payload> payloads(2);
         payloads[1].fill(true);
-        for (std::size_t bit{0}; bit < PAYLOAD_BITS; ++bit) {
+        for (std::size_t bit{0}; bit < pift8::PAYLOAD_BITS; ++bit) {
             payloads.emplace_back();
             payloads.back()[bit] = true;
         }
@@ -191,12 +182,12 @@ namespace {
  * @brief The codeword starts with the payload as it is, so a receiver reads the message from the first 77 bits.
  */
 TEST(Ft8EncoderTest, SendsThePayloadAsTheFirstBitsOfTheCodeword) {
-    const std::vector<Payload> payloads{everyBitPayloads()};
+    const std::vector<pift8::Payload> payloads{everyBitPayloads()};
 
     for (std::size_t index{0}; index < payloads.size(); ++index) {
         SCOPED_TRACE("payload " + std::to_string(index));
-        const Codeword codeword{codewordOf(encodeTones(payloads[index]))};
-        EXPECT_TRUE(std::ranges::equal(payloads[index], std::span{codeword}.first(PAYLOAD_BITS)));
+        const Codeword codeword{codewordOf(pift8::encodeTones(payloads[index]))};
+        EXPECT_TRUE(std::ranges::equal(payloads[index], std::span{codeword}.first(pift8::PAYLOAD_BITS)));
     }
 }
 
@@ -204,12 +195,12 @@ TEST(Ft8EncoderTest, SendsThePayloadAsTheFirstBitsOfTheCodeword) {
  * @brief The 14 bits behind the payload are its CRC.
  */
 TEST(Ft8EncoderTest, ProtectsThePayloadWithItsCrc) {
-    const std::vector<Payload> payloads{everyBitPayloads()};
+    const std::vector<pift8::Payload> payloads{everyBitPayloads()};
 
     for (std::size_t index{0}; index < payloads.size(); ++index) {
         SCOPED_TRACE("payload " + std::to_string(index));
-        const Codeword codeword{codewordOf(encodeTones(payloads[index]))};
-        EXPECT_TRUE(std::ranges::equal(crcOf(payloads[index]), std::span{codeword}.subspan(PAYLOAD_BITS, 14)));
+        const Codeword codeword{codewordOf(pift8::encodeTones(payloads[index]))};
+        EXPECT_TRUE(std::ranges::equal(crcOf(payloads[index]), std::span{codeword}.subspan(pift8::PAYLOAD_BITS, 14)));
     }
 }
 
@@ -218,11 +209,11 @@ TEST(Ft8EncoderTest, ProtectsThePayloadWithItsCrc) {
  *        one reach every column of the generator matrix.
  */
 TEST(Ft8EncoderTest, SatisfiesEveryParityCheckOfTheLdpcCode) {
-    const std::vector<Payload> payloads{everyBitPayloads()};
+    const std::vector<pift8::Payload> payloads{everyBitPayloads()};
 
     for (std::size_t index{0}; index < payloads.size(); ++index) {
         SCOPED_TRACE("payload " + std::to_string(index));
-        EXPECT_EQ(failedParityChecksOf(codewordOf(encodeTones(payloads[index]))), 0U);
+        EXPECT_EQ(failedParityChecksOf(codewordOf(pift8::encodeTones(payloads[index]))), 0U);
     }
 }
 
@@ -242,15 +233,15 @@ namespace {
      *        up the pulses of the symbols: the pulse of symbol s is centred (s + 0.5) * 1920 - 1 samples into
      *        the transmission, and a symbol of the first and of the last tone stand before and behind the 79.
      */
-    double frequencyOf(const Tones& tones, std::size_t sample) {
-        const auto symbol{static_cast<int>(sample / SYMBOL_SAMPLES)};
+    double frequencyOf(const pift8::Tones& tones, std::size_t sample) {
+        const auto symbol{static_cast<int>(sample / pift8::SYMBOL_SAMPLES)};
         double frequency{0.0};
         for (int neighbour{symbol - 1}; neighbour <= symbol + 1; ++neighbour) {
             const auto tone{
-                tones[static_cast<std::size_t>(std::clamp(neighbour, 0, static_cast<int>(SYMBOL_COUNT) - 1))]};
-            const double centre{((neighbour + 0.5) * static_cast<double>(SYMBOL_SAMPLES)) - 1.0};
-            frequency +=
-                tone * frequencyPulse((static_cast<double>(sample) - centre) / static_cast<double>(SYMBOL_SAMPLES));
+                tones[static_cast<std::size_t>(std::clamp(neighbour, 0, static_cast<int>(pift8::SYMBOL_COUNT) - 1))]};
+            const double centre{((neighbour + 0.5) * static_cast<double>(pift8::SYMBOL_SAMPLES)) - 1.0};
+            frequency += tone * frequencyPulse((static_cast<double>(sample) - centre) /
+                                               static_cast<double>(pift8::SYMBOL_SAMPLES));
         }
         return frequency * 6.25;
     }
@@ -260,9 +251,9 @@ namespace {
  * @brief The waveform holds one frequency for every sample of the 79 symbols of 0.16 s at 12000 samples a second.
  */
 TEST(Ft8WaveformTest, HoldsAFrequencyForEverySampleOfTheTransmission) {
-    const Tones tones{tonesOf(FREE_TEXT_TONES)};
+    const pift8::Tones tones{tonesOf(FREE_TEXT_TONES)};
 
-    const std::vector<float> waveform{frequencyWaveform(tones)};
+    const std::vector<float> waveform{pift8::frequencyWaveform(tones)};
 
     EXPECT_EQ(waveform.size(), 79U * 1'920U);
 }
@@ -276,9 +267,9 @@ TEST(Ft8WaveformTest, HoldsAFrequencyForEverySampleOfTheTransmission) {
  * every place within a symbol comes up in one symbol or another.
  */
 TEST(Ft8WaveformTest, AddsUpTheGaussianFrequencyPulsesOfTheSymbols) {
-    const Tones tones{tonesOf(FREE_TEXT_TONES)};
+    const pift8::Tones tones{tonesOf(FREE_TEXT_TONES)};
 
-    const std::vector<float> waveform{frequencyWaveform(tones)};
+    const std::vector<float> waveform{pift8::frequencyWaveform(tones)};
 
     constexpr std::size_t sampleStride{7};
     double largestDifference{0.0};

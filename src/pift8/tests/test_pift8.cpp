@@ -26,21 +26,12 @@
 #include "pift8.h"
 
 namespace {
-    using pift8::Ft8Parameters;
-    using pift8::MessageType;
-    using pift8::nextStart;
-    using pift8::TIME_SLOTS;
-    using pift8::TimeSlot;
-    using pift8::typeName;
-    using rpitx::cli::ParseResult;
-    using std::chrono::milliseconds;
-
     /**
      * @brief Time slot of the slot table with the given --slot value; throws when the table does not hold it.
      */
-    const TimeSlot& slotNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(TIME_SLOTS, name, &TimeSlot::name)};
-        if (entry == TIME_SLOTS.end()) {
+    const pift8::TimeSlot& slotNamed(std::string_view name) {
+        const auto* const entry{std::ranges::find(pift8::TIME_SLOTS, name, &pift8::TimeSlot::name)};
+        if (entry == pift8::TIME_SLOTS.end()) {
             throw std::invalid_argument{"TIME_SLOTS has no entry " + std::string{name}};
         }
         return *entry;
@@ -54,15 +45,15 @@ class Pift8ParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        with and packed as a message of its kind, without a diagnostic.
  */
 TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "cq  q0cal jo01"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'074'000U);
     EXPECT_EQ(params.message, "CQ Q0CAL JO01");
-    EXPECT_EQ(params.packed.type, MessageType::Standard);
+    EXPECT_EQ(params.packed.type, pift8::MessageType::Standard);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -71,12 +62,12 @@ TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
  *        next even period.
  */
 TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) {
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.offset, 1'500U);
     EXPECT_EQ(params.slot->name, "even");
     EXPECT_FALSE(params.loop);
@@ -86,12 +77,12 @@ TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) 
  * @brief --loop asks for the message in every period of the slot.
  */
 TEST_F(Pift8ParseArgsTest, StoresTheLoopRequest) {
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -101,12 +92,12 @@ TEST_F(Pift8ParseArgsTest, StoresTheLoopRequest) {
  * 01000 as an octal number would be 512, an offset the transmitter has as well.
  */
 TEST_F(Pift8ParseArgsTest, ReadsTheOffsetAsADecimalNumber) {
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", "01000"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.offset, 1'000U);
 }
 
@@ -176,11 +167,11 @@ class Pift8RefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(Pift8RefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(pift8::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pift8::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -228,14 +219,14 @@ class Pift8OffsetTest : public CapturedStreamsMixin<::testing::TestWithParam<Off
  */
 TEST_P(Pift8OffsetTest, AcceptsOnlyTheOffsetsAReceiverPasses) {
     const auto& testCase{GetParam()};
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pift8::parseArgs,
         {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--offset", std::string{testCase.offset}},
         params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--offset") == std::string_view::npos, testCase.expectedAccepted);
 }
 
@@ -280,14 +271,14 @@ class Pift8SlotTest : public ::testing::TestWithParam<TimeSlotTestCase> {};
  */
 TEST_P(Pift8SlotTest, SelectsTheSlotOfTheValue) {
     const auto& testCase{GetParam()};
-    Ft8Parameters params;
+    pift8::Ft8Parameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pift8::parseArgs,
         {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--slot", std::string{testCase.slotValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.slot, &slotNamed(testCase.expectedSlotName));
 }
 
@@ -306,8 +297,8 @@ namespace {
     struct NextStartTestCase {
         std::string_view name;
         std::string_view slotName;
-        milliseconds earliest{};       ///< From the start of the minute.
-        milliseconds expectedStart{};  ///< From the start of the minute.
+        std::chrono::milliseconds earliest{};       ///< From the start of the minute.
+        std::chrono::milliseconds expectedStart{};  ///< From the start of the minute.
     };
 
     /**
@@ -331,44 +322,44 @@ namespace {
         return {
             NextStartTestCase{.name          = "EvenAtTheStartOfTheMinute",
                               .slotName      = "even",
-                              .earliest      = milliseconds{0},
-                              .expectedStart = milliseconds{500}},
+                              .earliest      = std::chrono::milliseconds{0},
+                              .expectedStart = std::chrono::milliseconds{500}},
             NextStartTestCase{.name          = "EvenAtTheStartOfATransmission",
                               .slotName      = "even",
-                              .earliest      = milliseconds{500},
-                              .expectedStart = milliseconds{500}},
+                              .earliest      = std::chrono::milliseconds{500},
+                              .expectedStart = std::chrono::milliseconds{500}},
             NextStartTestCase{.name          = "EvenBehindTheStartOfATransmission",
                               .slotName      = "even",
-                              .earliest      = milliseconds{501},
-                              .expectedStart = milliseconds{30'500}},
+                              .earliest      = std::chrono::milliseconds{501},
+                              .expectedStart = std::chrono::milliseconds{30'500}},
             NextStartTestCase{.name          = "EvenInAnOddPeriod",
                               .slotName      = "even",
-                              .earliest      = milliseconds{20'000},
-                              .expectedStart = milliseconds{30'500}},
+                              .earliest      = std::chrono::milliseconds{20'000},
+                              .expectedStart = std::chrono::milliseconds{30'500}},
             NextStartTestCase{.name          = "EvenBehindTheLastEvenStartOfTheMinute",
                               .slotName      = "even",
-                              .earliest      = milliseconds{31'000},
-                              .expectedStart = milliseconds{60'500}},
+                              .earliest      = std::chrono::milliseconds{31'000},
+                              .expectedStart = std::chrono::milliseconds{60'500}},
             NextStartTestCase{.name          = "OddAtTheStartOfTheMinute",
                               .slotName      = "odd",
-                              .earliest      = milliseconds{0},
-                              .expectedStart = milliseconds{15'500}},
+                              .earliest      = std::chrono::milliseconds{0},
+                              .expectedStart = std::chrono::milliseconds{15'500}},
             NextStartTestCase{.name          = "OddBehindTheStartOfATransmission",
                               .slotName      = "odd",
-                              .earliest      = milliseconds{16'000},
-                              .expectedStart = milliseconds{45'500}},
+                              .earliest      = std::chrono::milliseconds{16'000},
+                              .expectedStart = std::chrono::milliseconds{45'500}},
             NextStartTestCase{.name          = "OddBehindTheLastOddStartOfTheMinute",
                               .slotName      = "odd",
-                              .earliest      = milliseconds{46'000},
-                              .expectedStart = milliseconds{75'500}},
+                              .earliest      = std::chrono::milliseconds{46'000},
+                              .expectedStart = std::chrono::milliseconds{75'500}},
             NextStartTestCase{.name          = "AnyBehindTheStartOfATransmission",
                               .slotName      = "any",
-                              .earliest      = milliseconds{600},
-                              .expectedStart = milliseconds{15'500}},
+                              .earliest      = std::chrono::milliseconds{600},
+                              .expectedStart = std::chrono::milliseconds{15'500}},
             NextStartTestCase{.name          = "AnyInTheLastPeriodOfTheMinute",
                               .slotName      = "any",
-                              .earliest      = milliseconds{59'900},
-                              .expectedStart = milliseconds{60'500}},
+                              .earliest      = std::chrono::milliseconds{59'900},
+                              .expectedStart = std::chrono::milliseconds{60'500}},
         };
     }
 }  // namespace
@@ -382,9 +373,10 @@ class Pift8NextStartTest : public ::testing::TestWithParam<NextStartTestCase> {}
 TEST_P(Pift8NextStartTest, StartsHalfASecondIntoTheNextPeriodOfTheSlot) {
     const auto& testCase{GetParam()};
 
-    const auto start{nextStart(slotNamed(testCase.slotName), MINUTE_START + testCase.earliest)};
+    const auto start{pift8::nextStart(slotNamed(testCase.slotName), MINUTE_START + testCase.earliest)};
 
-    EXPECT_EQ(std::chrono::duration_cast<milliseconds>(start - MINUTE_START).count(), testCase.expectedStart.count());
+    EXPECT_EQ(std::chrono::duration_cast<std::chrono::milliseconds>(start - MINUTE_START).count(),
+              testCase.expectedStart.count());
 }
 
 INSTANTIATE_TEST_SUITE_P(ClockReadings, Pift8NextStartTest, ::testing::ValuesIn(makeNextStartTestCases()),
@@ -395,7 +387,7 @@ INSTANTIATE_TEST_SUITE_P(ClockReadings, Pift8NextStartTest, ::testing::ValuesIn(
 namespace {
     struct TypeNameTestCase {
         std::string_view name;
-        MessageType type{};
+        pift8::MessageType type{};
         std::string_view expectedTypeName;
     };
 
@@ -412,11 +404,12 @@ namespace {
      */
     std::vector<TypeNameTestCase> makeTypeNameTestCases() {
         return {
-            TypeNameTestCase{.name = "Standard", .type = MessageType::Standard, .expectedTypeName = "standard"},
+            TypeNameTestCase{.name = "Standard", .type = pift8::MessageType::Standard, .expectedTypeName = "standard"},
             TypeNameTestCase{
-                .name = "Nonstandard", .type = MessageType::Nonstandard, .expectedTypeName = "nonstandard"},
-            TypeNameTestCase{.name = "Telemetry", .type = MessageType::Telemetry, .expectedTypeName = "telemetry"},
-            TypeNameTestCase{.name = "FreeText", .type = MessageType::FreeText, .expectedTypeName = "free text"},
+                .name = "Nonstandard", .type = pift8::MessageType::Nonstandard, .expectedTypeName = "nonstandard"},
+            TypeNameTestCase{
+                .name = "Telemetry", .type = pift8::MessageType::Telemetry, .expectedTypeName = "telemetry"},
+            TypeNameTestCase{.name = "FreeText", .type = pift8::MessageType::FreeText, .expectedTypeName = "free text"},
         };
     }
 }  // namespace
@@ -429,7 +422,7 @@ class Pift8TypeNameTest : public ::testing::TestWithParam<TypeNameTestCase> {};
 TEST_P(Pift8TypeNameTest, NamesTheKindOfTheMessage) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(typeName(testCase.type), testCase.expectedTypeName);
+    EXPECT_EQ(pift8::typeName(testCase.type), testCase.expectedTypeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(AllFour, Pift8TypeNameTest, ::testing::ValuesIn(makeTypeNameTestCases()),
