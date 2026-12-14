@@ -7,21 +7,21 @@
 # ----------------------------------------------------------
 # Unit tests for the shared real-time utility library
 # ----------------------------------------------------------
-add_executable(rpitx_realtime_utils_tests
+add_executable(${LIBRARY_NAME}_tests
     test_flush_to_zero.cpp
     test_realtime_scheduling.cpp
     test_stop_signals.cpp
 )
 
-target_link_libraries(rpitx_realtime_utils_tests
+target_link_libraries(${LIBRARY_NAME}_tests
     PRIVATE
-        rpitx_realtime_utils
+        ${LIBRARY_NAME}
         rpitx_dsp_utils
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(rpitx_realtime_utils_tests
-    PROPERTIES LABELS "unit;realtime"
-)
+gtest_discover_tests(${LIBRARY_NAME}_tests)
+
+set_directory_properties(PROPERTIES LABELS "unit;realtime")
