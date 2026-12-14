@@ -26,5 +26,4 @@ target_link_libraries(rpitx_dsp_utils_tests
 # the whole binary.
 gtest_discover_tests(rpitx_dsp_utils_tests)
 
-# Labels of every test of this directory: gtest_discover_tests would keep the first one only
 set_directory_properties(PROPERTIES LABELS "unit;dsp")
