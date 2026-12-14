@@ -7,18 +7,18 @@
 # ----------------------------------------------------------
 # Unit tests for the shared image utility library
 # ----------------------------------------------------------
-add_executable(rpitx_image_utils_tests
+add_executable(${LIBRARY_NAME}_tests
     test_pnm_reader.cpp
 )
 
-target_link_libraries(rpitx_image_utils_tests
+target_link_libraries(${LIBRARY_NAME}_tests
     PRIVATE
-        rpitx_image_utils
+        ${LIBRARY_NAME}
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(rpitx_image_utils_tests
-    PROPERTIES LABELS "unit;image"
-)
+gtest_discover_tests(${LIBRARY_NAME}_tests)
+
+set_directory_properties(PROPERTIES LABELS "unit;image")

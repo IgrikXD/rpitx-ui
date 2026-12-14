@@ -13,11 +13,13 @@
 # input reaches it, and when the input has ended the samples still queued in
 # the ring are played before the engine stops instead of being cut.
 # ----------------------------------------------------------
-add_library(rpitx_dma_utils STATIC
+set(LIBRARY_NAME rpitx_dma_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     dma_transmission.cpp
 )
-target_include_directories(rpitx_dma_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rpitx_dma_utils PUBLIC librpitx::librpitx)
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} PUBLIC librpitx::librpitx)
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)
