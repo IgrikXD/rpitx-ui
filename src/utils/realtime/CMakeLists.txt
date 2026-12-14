@@ -16,11 +16,13 @@
 # SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin input from that handler, so
 # that a stop is not held up by a producer that delivers nothing.
 # ----------------------------------------------------------
-add_library(rpitx_realtime_utils STATIC
+set(LIBRARY_NAME rpitx_realtime_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     realtime_scheduling.cpp
     stop_signals.cpp
 )
-target_include_directories(rpitx_realtime_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)

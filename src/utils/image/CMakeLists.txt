@@ -14,10 +14,12 @@
 # of linking an image-decoding library - ImageMagick converts the user's
 # picture up front.
 # ----------------------------------------------------------
-add_library(rpitx_image_utils STATIC
+set(LIBRARY_NAME rpitx_image_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     pnm_reader.cpp
 )
-target_include_directories(rpitx_image_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)
