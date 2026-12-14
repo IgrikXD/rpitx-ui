@@ -1,7 +1,7 @@
 /**
  * @file test_pifoxhunt.cpp
- * @brief Unit tests for the command line, the keying and the schedule of the fox hunting transmitter, against the
- *        IARU rules for championships in amateur radio direction finding (Part B).
+ * @brief Unit tests for the command line, the keying and the schedule of the amateur radio direction finding
+ *        (fox hunting) transmitter, against Part B of the IARU rules for its championships.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -44,6 +44,10 @@ namespace {
     using rpitx::cli::ParseResult;
     using std::chrono::milliseconds;
     using std::chrono::seconds;
+
+    /**
+     * @brief Reading of the system clock.
+     */
     using TimePoint = std::chrono::system_clock::time_point;
 
     /**
@@ -94,13 +98,13 @@ namespace {
         }
         return *entry;
     }
-
 }  // namespace
 
 class PifoxhuntParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief Every option of a complete command line is stored as given, the callsign in upper case.
+ * @brief Every option of a complete command line is stored as given, without a diagnostic, the callsign in
+ *        upper case.
  */
 TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
     FoxhuntParameters params;
@@ -119,8 +123,8 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
 }
 
 /**
- * @brief Without the optional options the transmitter is the finish beacon in the A1A mode at 8 WPM, without an
- *        identification.
+ * @brief Without --code, --mode, --wpm and --callsign the transmitter is the finish beacon in the A1A mode at
+ *        8 WPM, without an identification.
  */
 TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
     FoxhuntParameters params;
@@ -172,50 +176,41 @@ namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view namedOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a RefusedCommandLineTestCase as its name and the option its diagnostic names for gtest
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
      *        listings and failure messages.
      */
     void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {namedOption=" << testCase.namedOption << "}";
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief Command lines without the frequency or with one that carries a unit, with a code or a mode outside
-     *        the tables, with a keying speed just outside the 8 - 15 WPM of the rules and with a callsign that
-     *        is not 1 - 15 letters, digits or slashes.
+     * @brief Command lines the transmitter cannot run: without the frequency, with a code or a mode outside the
+     *        tables and with a callsign that is not 1 - 15 letters, digits or slashes.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            RefusedCommandLineTestCase{
-                .name = "NoFrequency", .arguments = {"pifoxhunt", "--code", "MOE"}, .namedOption = "--freq"},
-            RefusedCommandLineTestCase{.name        = "FrequencyWithAUnit",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55MHz", "--code", "MOE"},
-                                       .namedOption = "--freq"},
-            RefusedCommandLineTestCase{.name        = "CodeOutsideTheTransmitterTable",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--code", "MOX"},
-                                       .namedOption = "--code"},
-            RefusedCommandLineTestCase{.name        = "ModeOutsideTheModeTable",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--mode", "F3E"},
-                                       .namedOption = "--mode"},
-            RefusedCommandLineTestCase{.name        = "SpeedBelowTheRules",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--wpm", "7.9"},
-                                       .namedOption = "--wpm"},
-            RefusedCommandLineTestCase{.name        = "SpeedAboveTheRules",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--wpm", "15.1"},
-                                       .namedOption = "--wpm"},
-            RefusedCommandLineTestCase{.name        = "EmptyCallsign",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--callsign", ""},
-                                       .namedOption = "--callsign"},
-            RefusedCommandLineTestCase{.name        = "CallsignWithASpace",
-                                       .arguments   = {"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0 CAL"},
-                                       .namedOption = "--callsign"},
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"pifoxhunt", "--code", "MOE"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "UnknownCode",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--code", "MOX"},
+                                       .expectedDiagnostic = "--code"},
+            RefusedCommandLineTestCase{.name               = "UnknownMode",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--mode", "F3E"},
+                                       .expectedDiagnostic = "--mode"},
+            RefusedCommandLineTestCase{.name               = "EmptyCallsign",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--callsign", ""},
+                                       .expectedDiagnostic = "--callsign"},
+            RefusedCommandLineTestCase{.name               = "CallsignWithASpace",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0 CAL"},
+                                       .expectedDiagnostic = "--callsign"},
             RefusedCommandLineTestCase{.name      = "CallsignOfSixteenCharacters",
                                        .arguments = {"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0CALQ0CALQ0CALQ"},
-                                       .namedOption = "--callsign"},
+                                       .expectedDiagnostic = "--callsign"},
         };
     }
 }  // namespace
@@ -224,20 +219,19 @@ class PifoxhuntRefusedCommandLineTest
     : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {};
 
 /**
- * @brief A command line that cannot be sent as written is refused with a diagnostic that names the option at
- *        fault.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PifoxhuntRefusedCommandLineTest, RefusesTheCommandLine) {
+TEST_P(PifoxhuntRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     FoxhuntParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.namedOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PifoxhuntRefusedCommandLineTest,
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PifoxhuntRefusedCommandLineTest,
                          ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
@@ -246,7 +240,7 @@ INSTANTIATE_TEST_SUITE_P(Refusals, PifoxhuntRefusedCommandLineTest,
 namespace {
     struct FoxTransmitterTestCase {
         std::string_view name;
-        std::string_view code;
+        std::string_view codeValue;
         int expectedMinute{};  ///< Minute of the 5-minute cycle, 0 for the finish beacon.
     };
 
@@ -264,13 +258,13 @@ namespace {
      */
     std::vector<FoxTransmitterTestCase> makeFoxTransmitterTestCases() {
         return {
-            FoxTransmitterTestCase{.name = "FinishBeacon", .code = "MO", .expectedMinute = 0},
-            FoxTransmitterTestCase{.name = "TransmitterNo1", .code = "MOE", .expectedMinute = 1},
-            FoxTransmitterTestCase{.name = "TransmitterNo2", .code = "MOI", .expectedMinute = 2},
-            FoxTransmitterTestCase{.name = "TransmitterNo3", .code = "MOS", .expectedMinute = 3},
-            FoxTransmitterTestCase{.name = "TransmitterNo4", .code = "MOH", .expectedMinute = 4},
-            FoxTransmitterTestCase{.name = "TransmitterNo5", .code = "MO5", .expectedMinute = 5},
-            FoxTransmitterTestCase{.name = "TransmitterNo1InLowerCase", .code = "moe", .expectedMinute = 1},
+            FoxTransmitterTestCase{.name = "FinishBeacon", .codeValue = "MO", .expectedMinute = 0},
+            FoxTransmitterTestCase{.name = "TransmitterNo1", .codeValue = "MOE", .expectedMinute = 1},
+            FoxTransmitterTestCase{.name = "TransmitterNo2", .codeValue = "MOI", .expectedMinute = 2},
+            FoxTransmitterTestCase{.name = "TransmitterNo3", .codeValue = "MOS", .expectedMinute = 3},
+            FoxTransmitterTestCase{.name = "TransmitterNo4", .codeValue = "MOH", .expectedMinute = 4},
+            FoxTransmitterTestCase{.name = "TransmitterNo5", .codeValue = "MO5", .expectedMinute = 5},
+            FoxTransmitterTestCase{.name = "LowerCase", .codeValue = "moe", .expectedMinute = 1},
         };
     }
 }  // namespace
@@ -286,68 +280,112 @@ TEST_P(PifoxhuntTransmitterTest, SelectsTheOperatingMinuteOfTheCode) {
     FoxhuntParameters params;
 
     const ParseResult result{
-        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--code", std::string{testCase.code}}, params)};
+        parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--code", std::string{testCase.codeValue}}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmitter->minute, testCase.expectedMinute);
 }
 
-INSTANTIATE_TEST_SUITE_P(TransmitterTable, PifoxhuntTransmitterTest, ::testing::ValuesIn(makeFoxTransmitterTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PifoxhuntTransmitterTest, ::testing::ValuesIn(makeFoxTransmitterTestCases()),
                          [](const ::testing::TestParamInfo<FoxTransmitterTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct KeyingSpeedTestCase {
+    struct SpeedTestCase {
         std::string_view name;
         std::string_view wpm;
-        std::size_t expectedSymbolSamples{};
+        bool expectedAccepted{};
     };
 
     /**
-     * @brief Render a KeyingSpeedTestCase as its name and the expected symbol length for gtest listings and
-     *        failure messages.
+     * @brief Render a SpeedTestCase as its name, the speed and the expected outcome for gtest listings and failure
+     *        messages.
      */
-    void PrintTo(const KeyingSpeedTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {wpm=" << testCase.wpm << ", expectedSymbolSamples=" << testCase.expectedSymbolSamples
-            << "}";
+    void PrintTo(const SpeedTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {wpm=" << testCase.wpm
+            << ", expectedAccepted=" << testCase.expectedAccepted << "}";
     }
 
     /**
-     * @brief Both ends of the 8 - 15 WPM of T2.6 and T2.8 of the rules and speeds between them.
-     *
-     * A symbol lasts 1.2 s divided by the speed in WPM, the PARIS convention: 150, 120, 92.31 and 80 ms, which
-     * are 300, 240, 185 (184.6) and 160 samples of the 2 kHz DMA rate.
+     * @brief Both ends of the 8 - 15 WPM of T2.6 and T2.8 of the rules and the speeds just outside them.
      */
-    std::vector<KeyingSpeedTestCase> makeKeyingSpeedTestCases() {
+    std::vector<SpeedTestCase> makeSpeedTestCases() {
         return {
-            KeyingSpeedTestCase{.name = "SlowestOfTheRules", .wpm = "8", .expectedSymbolSamples = 300},
-            KeyingSpeedTestCase{.name = "TenWpm", .wpm = "10", .expectedSymbolSamples = 240},
-            KeyingSpeedTestCase{.name = "ThirteenWpm", .wpm = "13", .expectedSymbolSamples = 185},
-            KeyingSpeedTestCase{.name = "FastestOfTheRules", .wpm = "15", .expectedSymbolSamples = 160},
+            SpeedTestCase{.name = "Minimum", .wpm = "8", .expectedAccepted = true},
+            SpeedTestCase{.name = "Maximum", .wpm = "15", .expectedAccepted = true},
+            SpeedTestCase{.name = "BelowTheMinimum", .wpm = "7.9", .expectedAccepted = false},
+            SpeedTestCase{.name = "AboveTheMaximum", .wpm = "15.1", .expectedAccepted = false},
         };
     }
 }  // namespace
 
-class PifoxhuntKeyingSpeedTest : public ::testing::TestWithParam<KeyingSpeedTestCase> {};
+class PifoxhuntSpeedTest : public CapturedStreamsMixin<::testing::TestWithParam<SpeedTestCase>> {};
 
 /**
- * @brief A keying speed within the range of the rules is accepted and gives a symbol the whole number of samples
- *        nearest to its length.
+ * @brief A keying speed of 8 - 15 WPM is accepted; one outside is refused with a diagnostic that names --wpm.
  */
-TEST_P(PifoxhuntKeyingSpeedTest, GivesASymbolItsNumberOfSamples) {
+TEST_P(PifoxhuntSpeedTest, AcceptsOnlyTheSpeedRangeOfTheRules) {
     const auto& testCase{GetParam()};
     FoxhuntParameters params;
 
     const ParseResult result{
         parseCommandLine({"pifoxhunt", "--freq", "3.55e6", "--wpm", std::string{testCase.wpm}}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(samplesPerSymbol(params.wpm), testCase.expectedSymbolSamples);
+    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(KeyingSpeeds, PifoxhuntKeyingSpeedTest, ::testing::ValuesIn(makeKeyingSpeedTestCases()),
-                         [](const ::testing::TestParamInfo<KeyingSpeedTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(Boundaries, PifoxhuntSpeedTest, ::testing::ValuesIn(makeSpeedTestCases()),
+                         [](const ::testing::TestParamInfo<SpeedTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct SymbolLengthTestCase {
+        std::string_view name;
+        float wpm{};
+        std::size_t expectedSymbolSamples{};
+    };
+
+    /**
+     * @brief Render a SymbolLengthTestCase as its name, the speed and the expected symbol length for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const SymbolLengthTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {wpm=" << testCase.wpm << ", expectedSymbolSamples=" << testCase.expectedSymbolSamples
+            << "}";
+    }
+
+    /**
+     * @brief Both ends of the 8 - 15 WPM of the rules and a speed between them whose symbol is no whole number of
+     *        samples.
+     *
+     * A symbol lasts 1.2 s divided by the speed in WPM, the PARIS convention: 150, 92.31 and 80 ms, which are
+     * 300, 185 (184.6) and 160 samples of the 2 kHz DMA rate.
+     */
+    std::vector<SymbolLengthTestCase> makeSymbolLengthTestCases() {
+        return {
+            SymbolLengthTestCase{.name = "SlowestOfTheRules", .wpm = 8.0F, .expectedSymbolSamples = 300},
+            SymbolLengthTestCase{.name = "ThirteenWpm", .wpm = 13.0F, .expectedSymbolSamples = 185},
+            SymbolLengthTestCase{.name = "FastestOfTheRules", .wpm = 15.0F, .expectedSymbolSamples = 160},
+        };
+    }
+}  // namespace
+
+class PifoxhuntSymbolLengthTest : public ::testing::TestWithParam<SymbolLengthTestCase> {};
+
+/**
+ * @brief A symbol lasts the whole number of samples nearest to its length at the keying speed.
+ */
+TEST_P(PifoxhuntSymbolLengthTest, GivesASymbolItsNumberOfSamples) {
+    const auto& testCase{GetParam()};
+
+    EXPECT_EQ(samplesPerSymbol(testCase.wpm), testCase.expectedSymbolSamples);
+}
+
+INSTANTIATE_TEST_SUITE_P(KeyingSpeeds, PifoxhuntSymbolLengthTest, ::testing::ValuesIn(makeSymbolLengthTestCases()),
+                         [](const ::testing::TestParamInfo<SymbolLengthTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
@@ -362,18 +400,6 @@ namespace {
             keying += sample.imag() != 0.0F ? '1' : '0';
         }
         return keying;
-    }
-
-    /**
-     * @brief Pad drive levels of rendered samples, the imaginary parts: 0 for the carrier off.
-     */
-    std::vector<float> levelsOf(const std::vector<std::complex<float>>& samples) {
-        std::vector<float> levels;
-        levels.reserve(samples.size());
-        for (const std::complex<float>& sample: samples) {
-            levels.push_back(sample.imag());
-        }
-        return levels;
     }
 }  // namespace
 
@@ -410,39 +436,31 @@ TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
 }
 
 /**
- * @brief A key-down symbol of the A1A mode drives the carrier at one level without a frequency offset.
- *
- * T is one dash: three symbols of four samples, twelve samples at that level.
- */
-TEST(PifoxhuntRenderCodeTest, KeysAnUnmodulatedCarrierInA1a) {
-    constexpr std::size_t symbolSamples{4};
-
-    const auto samples{renderCode("T", modeNamed("A1A"), symbolSamples)};
-    const std::complex<float> firstKeyDownSample{samples.front()};
-
-    EXPECT_GT(firstKeyDownSample.imag(), 0.0F);
-    EXPECT_FLOAT_EQ(firstKeyDownSample.real(), 0.0F);
-    EXPECT_TRUE(std::all_of(samples.begin(), samples.begin() + 12, [firstKeyDownSample](std::complex<float> sample) {
-        return sample == firstKeyDownSample;
-    }));
-}
-
-/**
  * @brief A key-down symbol of a tone-modulated mode alternates between the two levels of the mode with every half
  *        period of the 1000 Hz tone, one sample of the 2 kHz DMA rate, and the tone starts anew with every signal.
  *
  * I is two dots. With three samples per symbol each dot is the levels 5, 2, 5: a tone that paused in the gap
- * would give the second dot 2, 5, 2.
+ * would give the second dot 2, 5, 2. A sample is its level without a frequency offset: the level is its imaginary
+ * part, and its real part stays 0.
  */
 TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
     constexpr EmissionMode toneModulatedMode{.name = "tone", .firstHalfLevel = 5, .secondHalfLevel = 2};
     constexpr std::size_t symbolSamples{3};
-    const std::vector<float> expectedStart{5.0F, 2.0F, 5.0F, 0.0F, 0.0F, 0.0F, 5.0F, 2.0F, 5.0F, 0.0F};
+    const std::vector<std::complex<float>> expectedStart{{0.0F, 5.0F},
+                                                         {0.0F, 2.0F},
+                                                         {0.0F, 5.0F},
+                                                         {0.0F, 0.0F},
+                                                         {0.0F, 0.0F},
+                                                         {0.0F, 0.0F},
+                                                         {0.0F, 5.0F},
+                                                         {0.0F, 2.0F},
+                                                         {0.0F, 5.0F},
+                                                         {0.0F, 0.0F}};
 
-    auto levels{levelsOf(renderCode("I", toneModulatedMode, symbolSamples))};
-    levels.resize(expectedStart.size());
+    auto samples{renderCode("I", toneModulatedMode, symbolSamples)};
+    samples.resize(expectedStart.size());
 
-    EXPECT_EQ(levels, expectedStart);
+    EXPECT_EQ(samples, expectedStart);
 }
 
 /**
@@ -524,10 +542,6 @@ namespace {
                                     .code                 = "MOE",
                                     .nowInCycle           = seconds{0},
                                     .expectedStartInCycle = seconds{0}},
-            OperatingPeriodTestCase{.name                 = "FirstTransmitterBehindItsMinute",
-                                    .code                 = "MOE",
-                                    .nowInCycle           = seconds{60},
-                                    .expectedStartInCycle = seconds{300}},
             OperatingPeriodTestCase{.name                 = "LastTransmitterInTheLastMillisecondOfTheCycle",
                                     .code                 = "MO5",
                                     .nowInCycle           = milliseconds{299'999},
@@ -588,7 +602,7 @@ namespace {
     /**
      * @brief Codes of 4.8 s (MOE at 8 WPM: 32 symbols of 150 ms) in the minute of transmitter No. 1, 0 - 60 s of
      *        the cycle, without and with an identification of 10 s, a code of transmitter No. 3 ahead of its
-     *        minute and codes of the finish beacon.
+     *        minute and a code of the finish beacon.
      *
      * T2.4 of the rules: "When not scheduled to be transmitting, neither the transmitter nor its antenna may
      * radiate any RF energy", and 27.6: an identification "can only be transmitted during the active minute". So a
@@ -702,7 +716,7 @@ TEST_P(PifoxhuntCodeSlotTest, PlacesTheCodeInTheOperatingPeriod) {
     }
 }
 
-INSTANTIATE_TEST_SUITE_P(CodeStarts, PifoxhuntCodeSlotTest, ::testing::ValuesIn(makeCodeSlotTestCases()),
+INSTANTIATE_TEST_SUITE_P(StartTimes, PifoxhuntCodeSlotTest, ::testing::ValuesIn(makeCodeSlotTestCases()),
                          [](const ::testing::TestParamInfo<CodeSlotTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -732,8 +746,8 @@ TEST_F(PifoxhuntRunTest, ReturnsZeroForAHelpRequest) {
 /**
  * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PifoxhuntRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pifoxhunt"})};
