@@ -117,8 +117,9 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency that
-     *        carries a unit, with a bandwidth or a sample rate of zero, with a mode it does not have, with a tone comb
-     *        whose number of tones is not given and with a number of tones for a mode without a comb.
+     *        carries a unit, with a bandwidth or a sample rate of zero, with a sample rate that is not a whole number,
+     *        with a mode it does not have, with a tone comb whose number of tones is not given and with a number of
+     *        tones for a mode without a comb.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -137,6 +138,10 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "ZeroSampleRate",
                 .arguments          = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--sample-rate", "0"},
+                .expectedDiagnostic = "--sample-rate"},
+            RefusedCommandLineTestCase{
+                .name      = "FractionalSampleRate",
+                .arguments = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--sample-rate", "500000.5"},
                 .expectedDiagnostic = "--sample-rate"},
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
@@ -318,7 +323,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 2 - 1024 tones of a comb and the numbers just outside them.
+     * @brief Both ends of the 2 - 1024 tones of a comb, the numbers just outside them and one that is not a whole
+     *        number.
      */
     std::vector<ToneCountTestCase> makeToneCountTestCases() {
         return {
@@ -326,6 +332,7 @@ namespace {
             ToneCountTestCase{.name = "Maximum", .toneCount = "1024", .expectedAccepted = true},
             ToneCountTestCase{.name = "BelowTheMinimum", .toneCount = "1", .expectedAccepted = false},
             ToneCountTestCase{.name = "AboveTheMaximum", .toneCount = "1025", .expectedAccepted = false},
+            ToneCountTestCase{.name = "Fractional", .toneCount = "8.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -333,8 +340,8 @@ namespace {
 class PirfgenToneCountTest : public CapturedStreamsMixin<::testing::TestWithParam<ToneCountTestCase>> {};
 
 /**
- * @brief A comb of 2 - 1024 tones is accepted; any other number of tones is refused with a diagnostic that
- *        names --tone-count.
+ * @brief A comb of a whole number of 2 - 1024 tones is accepted; any other number of tones is refused with a
+ *        diagnostic that names --tone-count.
  */
 TEST_P(PirfgenToneCountTest, AcceptsOnlyTheToneCountsOfAComb) {
     const auto& testCase{GetParam()};
