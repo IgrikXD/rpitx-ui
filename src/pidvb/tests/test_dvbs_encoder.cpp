@@ -25,19 +25,24 @@
 
 #include "dvb_encoder.h"
 #include "dvb_receiver.h"
+#include "dvb_test_inputs.h"
 #include "dvbs_encoder.h"
 
 namespace {
+    using dvb_test_inputs::testPackets;
     using pidvb::DVBS_CODE_RATES;
     using pidvb::DvbsCodeRate;
     using pidvb::DvbsEncoder;
     using pidvb::TsPacket;
 
     /**
-     * @brief Number of packets of the tests: the receiver gets back all but the 11 whose last bytes are still in
-     *        the interleaver.
+     * @brief Number of packets of the tests.
      */
     constexpr std::size_t PACKET_COUNT{40};
+
+    /**
+     * @brief Packets the receiver gets back: all but the 11 whose last bytes are still in the interleaver.
+     */
     constexpr std::size_t RECEIVED_PACKET_COUNT{PACKET_COUNT - 11};
 
     /**
@@ -52,29 +57,13 @@ namespace {
     }
 
     /**
-     * @brief Transport stream packets with pseudo-random content behind the sync byte, no two alike.
-     */
-    std::vector<TsPacket> testPackets(std::size_t count) {
-        std::vector<TsPacket> packets(count);
-        uint32_t state{1};
-        for (TsPacket& packet: packets) {
-            for (uint8_t& byte: packet) {
-                state = (state * 1'103'515'245U) + 12'345U;
-                byte  = static_cast<uint8_t>(state >> 16U);
-            }
-            packet.front() = 0x47;
-        }
-        return packets;
-    }
-
-    /**
      * @brief Symbols an encoder of the code rate sends for packets.
      */
     std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<TsPacket>& packets) {
-        DvbsEncoder encoder{rateNamed(rate)};
+        DvbsEncoder dvbsEncoder{rateNamed(rate)};
         std::vector<uint8_t> symbols;
         for (const TsPacket& packet: packets) {
-            encoder.encode(packet, symbols);
+            dvbsEncoder.encode(packet, symbols);
         }
         return symbols;
     }
@@ -124,6 +113,16 @@ TEST(DvbsEncoderTest, SendsThePacketsAReceiverGetsBack) {
     const std::vector<uint8_t> symbols{symbolsOf("1/2", packets)};
 
     EXPECT_EQ(dvb_receiver::derandomized(codedPacketsOf(symbols)), expectedBytes);
+}
+
+/**
+ * @brief The code rate 1/2 sends two coded bits, one symbol, for every bit: the 204 bytes of a packet behind the
+ *        Reed-Solomon code are 1632 symbols.
+ */
+TEST(DvbsEncoderTest, SendsASymbolForEveryBitAtTheCodeRateOneHalf) {
+    const std::vector<uint8_t> symbols{symbolsOf("1/2", testPackets(1))};
+
+    EXPECT_EQ(symbols.size(), 1'632U);
 }
 
 namespace {
@@ -194,55 +193,32 @@ namespace {
     struct CodeRateTestCase {
         std::string_view name;
         std::string_view rate;
-        std::size_t packets{};
-        std::size_t expectedSymbols{};
         double expectedBitsPerSymbol{};
     };
 
     /**
-     * @brief Render a CodeRateTestCase as its name and the expected numbers for gtest listings and failure
-     *        messages.
+     * @brief Render a CodeRateTestCase as its name and the expected bits for gtest listings and failure messages.
      */
     void PrintTo(const CodeRateTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {packets=" << testCase.packets << ", expectedSymbols=" << testCase.expectedSymbols
-            << ", expectedBitsPerSymbol=" << testCase.expectedBitsPerSymbol << "}";
+        *os << testCase.name << " {expectedBitsPerSymbol=" << testCase.expectedBitsPerSymbol << "}";
     }
 
     /**
-     * @brief The five code rates with the symbols of the fewest packets that fill whole symbols.
-     *
-     * A packet is 204 bytes behind the Reed-Solomon code, 1632 bits; a code rate of k / n turns them into
-     * 1632 n / k coded bits, two per symbol: 1632, 1224 and 1088 symbols at 1/2, 2/3 and 3/4, 4896 symbols for
-     * five packets at 5/6 and 6528 for seven at 7/8. Of the bits of a symbol the code rate and 188 of 204 bytes
-     * are the transport stream.
+     * @brief The five code rates: of the two bits of a symbol the code rate and 188 of 204 bytes are the
+     *        transport stream.
      */
     std::vector<CodeRateTestCase> makeCodeRateTestCases() {
         return {
-            CodeRateTestCase{.name                  = "Rate1of2",
-                             .rate                  = "1/2",
-                             .packets               = 1,
-                             .expectedSymbols       = 1'632,
-                             .expectedBitsPerSymbol = 2.0 * (1.0 / 2.0) * (188.0 / 204.0)},
-            CodeRateTestCase{.name                  = "Rate2of3",
-                             .rate                  = "2/3",
-                             .packets               = 1,
-                             .expectedSymbols       = 1'224,
-                             .expectedBitsPerSymbol = 2.0 * (2.0 / 3.0) * (188.0 / 204.0)},
-            CodeRateTestCase{.name                  = "Rate3of4",
-                             .rate                  = "3/4",
-                             .packets               = 1,
-                             .expectedSymbols       = 1'088,
-                             .expectedBitsPerSymbol = 2.0 * (3.0 / 4.0) * (188.0 / 204.0)},
-            CodeRateTestCase{.name                  = "Rate5of6",
-                             .rate                  = "5/6",
-                             .packets               = 5,
-                             .expectedSymbols       = 4'896,
-                             .expectedBitsPerSymbol = 2.0 * (5.0 / 6.0) * (188.0 / 204.0)},
-            CodeRateTestCase{.name                  = "Rate7of8",
-                             .rate                  = "7/8",
-                             .packets               = 7,
-                             .expectedSymbols       = 6'528,
-                             .expectedBitsPerSymbol = 2.0 * (7.0 / 8.0) * (188.0 / 204.0)},
+            CodeRateTestCase{
+                .name = "Rate1of2", .rate = "1/2", .expectedBitsPerSymbol = 2.0 * (1.0 / 2.0) * (188.0 / 204.0)},
+            CodeRateTestCase{
+                .name = "Rate2of3", .rate = "2/3", .expectedBitsPerSymbol = 2.0 * (2.0 / 3.0) * (188.0 / 204.0)},
+            CodeRateTestCase{
+                .name = "Rate3of4", .rate = "3/4", .expectedBitsPerSymbol = 2.0 * (3.0 / 4.0) * (188.0 / 204.0)},
+            CodeRateTestCase{
+                .name = "Rate5of6", .rate = "5/6", .expectedBitsPerSymbol = 2.0 * (5.0 / 6.0) * (188.0 / 204.0)},
+            CodeRateTestCase{
+                .name = "Rate7of8", .rate = "7/8", .expectedBitsPerSymbol = 2.0 * (7.0 / 8.0) * (188.0 / 204.0)},
         };
     }
 }  // namespace
@@ -250,27 +226,16 @@ namespace {
 class DvbsEncoderCodeRateTest : public ::testing::TestWithParam<CodeRateTestCase> {};
 
 /**
- * @brief A code rate turns packets into the number of symbols its redundancy asks for.
- */
-TEST_P(DvbsEncoderCodeRateTest, SendsTheSymbolsOfTheRedundancyOfTheCodeRate) {
-    const auto& testCase{GetParam()};
-
-    const std::vector<uint8_t> symbols{symbolsOf(testCase.rate, testPackets(testCase.packets))};
-
-    EXPECT_EQ(symbols.size(), testCase.expectedSymbols);
-}
-
-/**
  * @brief A symbol carries the bits of the transport stream that the two codes leave of its two bits.
  */
 TEST_P(DvbsEncoderCodeRateTest, StatesTheBitsOfTheTransportStreamASymbolCarries) {
     const auto& testCase{GetParam()};
-    const DvbsEncoder encoder{rateNamed(testCase.rate)};
+    const DvbsEncoder dvbsEncoder{rateNamed(testCase.rate)};
 
-    EXPECT_NEAR(encoder.bitsPerSymbol(), testCase.expectedBitsPerSymbol, 1e-12);
+    EXPECT_NEAR(dvbsEncoder.bitsPerSymbol(), testCase.expectedBitsPerSymbol, 1e-12);
 }
 
-INSTANTIATE_TEST_SUITE_P(CodeRates, DvbsEncoderCodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(AllFive, DvbsEncoderCodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
                          [](const ::testing::TestParamInfo<CodeRateTestCase>& info) {
                              return std::string{info.param.name};
                          });

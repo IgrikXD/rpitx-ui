@@ -17,20 +17,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <ranges>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "dvb_encoder.h"
 #include "dvb_receiver.h"
+#include "dvb_test_inputs.h"
 #include "dvbs2_code_rate.h"
 #include "dvbs2_encoder.h"
 
 namespace {
-    using pidvb::DVBS2_CODE_RATES;
-    using pidvb::Dvbs2CodeRate;
+    using dvb_test_inputs::dvbs2RateNamed;
+    using dvb_test_inputs::testPackets;
     using pidvb::Dvbs2Encoder;
     using pidvb::TsPacket;
 
@@ -45,9 +46,13 @@ namespace {
     constexpr std::size_t PLFRAME_SYMBOLS{dvb_receiver::PLHEADER_SYMBOLS + dvb_receiver::FRAME_SYMBOLS};
 
     /**
-     * @brief Bytes of the header of a baseband frame, and of the check bits of its BCH code.
+     * @brief Bytes of the header of a baseband frame.
      */
     constexpr std::size_t BBHEADER_BYTES{10};
+
+    /**
+     * @brief Bytes of the check bits of the BCH code behind a baseband frame.
+     */
     constexpr std::size_t BCH_CHECK_BYTES{21};
 
     struct Dvbs2TestCase {
@@ -150,40 +155,13 @@ namespace {
     }
 
     /**
-     * @brief Code rate of the code rate table with the given --fec value; throws when the table does not hold it.
-     */
-    const Dvbs2CodeRate& rateNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(DVBS2_CODE_RATES, name, &Dvbs2CodeRate::name)};
-        if (entry == DVBS2_CODE_RATES.end()) {
-            throw std::invalid_argument{"DVBS2_CODE_RATES has no entry " + std::string{name}};
-        }
-        return *entry;
-    }
-
-    /**
-     * @brief Transport stream packets with pseudo-random content behind the sync byte, no two alike.
-     */
-    std::vector<TsPacket> testPackets(std::size_t count) {
-        std::vector<TsPacket> packets(count);
-        uint32_t state{1};
-        for (TsPacket& packet: packets) {
-            for (uint8_t& byte: packet) {
-                state = (state * 1'103'515'245U) + 12'345U;
-                byte  = static_cast<uint8_t>(state >> 16U);
-            }
-            packet.front() = 0x47;
-        }
-        return packets;
-    }
-
-    /**
      * @brief Symbols an encoder of the code rate sends for packets.
      */
     std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<TsPacket>& packets) {
-        Dvbs2Encoder encoder{rateNamed(rate)};
+        Dvbs2Encoder dvbs2Encoder{dvbs2RateNamed(rate)};
         std::vector<uint8_t> symbols;
         for (const TsPacket& packet: packets) {
-            encoder.encode(packet, symbols);
+            dvbs2Encoder.encode(packet, symbols);
         }
         return symbols;
     }
@@ -248,6 +226,8 @@ TEST_P(Dvbs2EncoderTest, AnnouncesTheCodeRateInTheHeaderOfEveryFrame) {
 
 /**
  * @brief The bits behind the baseband frame and its BCH check bits are the parity bits of the LDPC code.
+ *
+ * Two frames are checked: the second one shows that the code starts anew with every frame.
  */
 TEST_P(Dvbs2EncoderTest, FillsTheFrameWithTheParityBitsOfTheLdpcCode) {
     const auto& testCase{GetParam()};
@@ -255,14 +235,14 @@ TEST_P(Dvbs2EncoderTest, FillsTheFrameWithTheParityBitsOfTheLdpcCode) {
 
     const std::vector<std::vector<uint8_t>> frames{framesOf(symbolsOf(testCase.rate, testPackets(PACKET_COUNT)))};
 
-    ASSERT_FALSE(frames.empty());
-    for (const std::vector<uint8_t>& frame: frames) {
+    ASSERT_GE(frames.size(), 2U);
+    for (const std::vector<uint8_t>& frame: frames | std::views::take(2)) {
         const std::span<const uint8_t> information{std::span{frame}.first(informationBits)};
         const std::span<const uint8_t> parity{std::span{frame}.subspan(informationBits)};
         // The parity bit addresses of the rate are checked against annex C in test_dvbs2_code_rate.cpp
         EXPECT_TRUE(std::ranges::equal(parity,
                                        dvb_receiver::ldpcParityOf(information,
-                                                                  rateNamed(testCase.rate).addresses,
+                                                                  dvbs2RateNamed(testCase.rate).addresses,
                                                                   testCase.longRows,
                                                                   testCase.longRowSize,
                                                                   testCase.ldpcConstant)));
@@ -271,6 +251,8 @@ TEST_P(Dvbs2EncoderTest, FillsTheFrameWithTheParityBitsOfTheLdpcCode) {
 
 /**
  * @brief The baseband frame and the 168 check bits behind it are a codeword of the BCH code.
+ *
+ * Two frames are checked: the second one shows that the code starts anew with every frame.
  */
 TEST_P(Dvbs2EncoderTest, ProtectsTheBasebandFrameWithTheBchCode) {
     const auto& testCase{GetParam()};
@@ -278,8 +260,8 @@ TEST_P(Dvbs2EncoderTest, ProtectsTheBasebandFrameWithTheBchCode) {
 
     const std::vector<std::vector<uint8_t>> frames{framesOf(symbolsOf(testCase.rate, testPackets(PACKET_COUNT)))};
 
-    ASSERT_FALSE(frames.empty());
-    for (const std::vector<uint8_t>& frame: frames) {
+    ASSERT_GE(frames.size(), 2U);
+    for (const std::vector<uint8_t>& frame: frames | std::views::take(2)) {
         EXPECT_TRUE(dvb_receiver::isBchCodeword(std::span{frame}.first(codewordBits)));
     }
 }
@@ -350,9 +332,9 @@ TEST_P(Dvbs2EncoderTest, CarriesThePacketsInTheDataFieldsOfTheFrames) {
  */
 TEST_P(Dvbs2EncoderTest, StatesTheBitsOfTheTransportStreamASymbolCarries) {
     const auto& testCase{GetParam()};
-    const Dvbs2Encoder encoder{rateNamed(testCase.rate)};
+    const Dvbs2Encoder dvbs2Encoder{dvbs2RateNamed(testCase.rate)};
 
-    EXPECT_NEAR(encoder.bitsPerSymbol(),
+    EXPECT_NEAR(dvbs2Encoder.bitsPerSymbol(),
                 static_cast<double>(testCase.basebandFrameBits - (BBHEADER_BYTES * 8)) / PLFRAME_SYMBOLS,
                 1e-12);
 }

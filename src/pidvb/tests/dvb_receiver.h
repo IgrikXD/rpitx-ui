@@ -179,9 +179,13 @@ namespace dvb_receiver {
     }
 
     /**
-     * @brief Symbols of the header of a physical layer frame of DVB-S2 and of its frame behind it.
+     * @brief Symbols of the header of a physical layer frame of DVB-S2.
      */
     inline constexpr std::size_t PLHEADER_SYMBOLS{90};
+
+    /**
+     * @brief Symbols of the frame behind the header of a physical layer frame.
+     */
     inline constexpr std::size_t FRAME_SYMBOLS{8'100};
 
     /**

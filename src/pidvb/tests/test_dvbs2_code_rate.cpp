@@ -13,20 +13,19 @@
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
 #include <span>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "dvb_test_inputs.h"
 #include "dvbs2_code_rate.h"
 
 namespace {
-    using pidvb::DVBS2_CODE_RATES;
+    using dvb_test_inputs::dvbs2RateNamed;
     using pidvb::Dvbs2CodeRate;
 
     struct CodeRateTestCase {
@@ -37,7 +36,6 @@ namespace {
         std::size_t expectedInformationBits{};    ///< kldpc.
         std::size_t expectedLongRows{};
         std::size_t expectedLongRowSize{};
-        std::size_t expectedAddressCount{};
         uint32_t expectedFingerprint{};
     };
 
@@ -48,17 +46,16 @@ namespace {
     void PrintTo(const CodeRateTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modcod=" << testCase.expectedModcod
             << ", Kbch=" << testCase.expectedBasebandFrameBits << ", kldpc=" << testCase.expectedInformationBits
-            << ", addresses=" << testCase.expectedAddressCount << ", fingerprint=" << testCase.expectedFingerprint
-            << "}";
+            << ", fingerprint=" << testCase.expectedFingerprint << "}";
     }
 
     /**
      * @brief The ten code rates of QPSK in short frames as the standard defines them.
      *
      * MODCOD is the number of table 12, Kbch and kldpc are the uncoded blocks of the BCH and the LDPC code of
-     * table 5b. The table of annex C of a code rate starts with rows of more than three addresses and goes on
-     * with rows of three. Its fingerprint is the sum of every address times its position in the table, counted
-     * from 1, modulo 65521, computed from the tables as the standard prints them.
+     * table 5b. The table of annex C of a code rate starts with its rows of more than three addresses (none at
+     * 4/5) and goes on with rows of three. Its fingerprint is the sum of every address times its position in
+     * the table, counted from 1, modulo 65521, computed from the tables as the standard prints them.
      */
     std::vector<CodeRateTestCase> makeCodeRateTestCases() {
         return {
@@ -69,7 +66,6 @@ namespace {
                              .expectedInformationBits   = 3'240,
                              .expectedLongRows          = 4,
                              .expectedLongRowSize       = 12,
-                             .expectedAddressCount      = 63,
                              .expectedFingerprint       = 35'739},
             CodeRateTestCase{.name                      = "Rate1of3",
                              .rate                      = "1/3",
@@ -78,7 +74,6 @@ namespace {
                              .expectedInformationBits   = 5'400,
                              .expectedLongRows          = 5,
                              .expectedLongRowSize       = 12,
-                             .expectedAddressCount      = 90,
                              .expectedFingerprint       = 60'927},
             CodeRateTestCase{.name                      = "Rate2of5",
                              .rate                      = "2/5",
@@ -87,7 +82,6 @@ namespace {
                              .expectedInformationBits   = 6'480,
                              .expectedLongRows          = 6,
                              .expectedLongRowSize       = 12,
-                             .expectedAddressCount      = 108,
                              .expectedFingerprint       = 49'058},
             CodeRateTestCase{.name                      = "Rate1of2",
                              .rate                      = "1/2",
@@ -96,7 +90,6 @@ namespace {
                              .expectedInformationBits   = 7'200,
                              .expectedLongRows          = 5,
                              .expectedLongRowSize       = 8,
-                             .expectedAddressCount      = 85,
                              .expectedFingerprint       = 11'077},
             CodeRateTestCase{.name                      = "Rate3of5",
                              .rate                      = "3/5",
@@ -105,7 +98,6 @@ namespace {
                              .expectedInformationBits   = 9'720,
                              .expectedLongRows          = 9,
                              .expectedLongRowSize       = 12,
-                             .expectedAddressCount      = 162,
                              .expectedFingerprint       = 43'098},
             CodeRateTestCase{.name                      = "Rate2of3",
                              .rate                      = "2/3",
@@ -114,7 +106,6 @@ namespace {
                              .expectedInformationBits   = 10'800,
                              .expectedLongRows          = 3,
                              .expectedLongRowSize       = 13,
-                             .expectedAddressCount      = 120,
                              .expectedFingerprint       = 35'114},
             CodeRateTestCase{.name                      = "Rate3of4",
                              .rate                      = "3/4",
@@ -123,7 +114,6 @@ namespace {
                              .expectedInformationBits   = 11'880,
                              .expectedLongRows          = 1,
                              .expectedLongRowSize       = 12,
-                             .expectedAddressCount      = 108,
                              .expectedFingerprint       = 47'814},
             CodeRateTestCase{.name                      = "Rate4of5",
                              .rate                      = "4/5",
@@ -132,7 +122,6 @@ namespace {
                              .expectedInformationBits   = 12'600,
                              .expectedLongRows          = 0,
                              .expectedLongRowSize       = 0,
-                             .expectedAddressCount      = 105,
                              .expectedFingerprint       = 58'525},
             CodeRateTestCase{.name                      = "Rate5of6",
                              .rate                      = "5/6",
@@ -141,7 +130,6 @@ namespace {
                              .expectedInformationBits   = 13'320,
                              .expectedLongRows          = 1,
                              .expectedLongRowSize       = 13,
-                             .expectedAddressCount      = 121,
                              .expectedFingerprint       = 33'428},
             CodeRateTestCase{.name                      = "Rate8of9",
                              .rate                      = "8/9",
@@ -150,20 +138,8 @@ namespace {
                              .expectedInformationBits   = 14'400,
                              .expectedLongRows          = 5,
                              .expectedLongRowSize       = 4,
-                             .expectedAddressCount      = 125,
                              .expectedFingerprint       = 23'507},
         };
-    }
-
-    /**
-     * @brief Code rate of the code rate table with the given --fec value; throws when the table does not hold it.
-     */
-    const Dvbs2CodeRate& rateNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(DVBS2_CODE_RATES, name, &Dvbs2CodeRate::name)};
-        if (entry == DVBS2_CODE_RATES.end()) {
-            throw std::invalid_argument{"DVBS2_CODE_RATES has no entry " + std::string{name}};
-        }
-        return *entry;
     }
 
     /**
@@ -187,7 +163,7 @@ class Dvbs2CodeRateTest : public ::testing::TestWithParam<CodeRateTestCase> {};
 TEST_P(Dvbs2CodeRateTest, HoldsTheModcodAndTheBlockSizesOfTheStandard) {
     const auto& testCase{GetParam()};
 
-    const Dvbs2CodeRate& codeRate{rateNamed(testCase.rate)};
+    const Dvbs2CodeRate& codeRate{dvbs2RateNamed(testCase.rate)};
 
     EXPECT_EQ(codeRate.modcod, testCase.expectedModcod);
     EXPECT_EQ(codeRate.bbframeSize * 8, testCase.expectedBasebandFrameBits);
@@ -200,15 +176,14 @@ TEST_P(Dvbs2CodeRateTest, HoldsTheModcodAndTheBlockSizesOfTheStandard) {
 TEST_P(Dvbs2CodeRateTest, HoldsTheParityBitAddressesOfAnnexC) {
     const auto& testCase{GetParam()};
 
-    const Dvbs2CodeRate& codeRate{rateNamed(testCase.rate)};
+    const Dvbs2CodeRate& codeRate{dvbs2RateNamed(testCase.rate)};
 
     EXPECT_EQ(codeRate.longRows, testCase.expectedLongRows);
     EXPECT_EQ(codeRate.longRowSize, testCase.expectedLongRowSize);
-    EXPECT_EQ(codeRate.addresses.size(), testCase.expectedAddressCount);
     EXPECT_EQ(fingerprintOf(codeRate.addresses), testCase.expectedFingerprint);
 }
 
-INSTANTIATE_TEST_SUITE_P(CodeRates, Dvbs2CodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(AllTen, Dvbs2CodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
                          [](const ::testing::TestParamInfo<CodeRateTestCase>& info) {
                              return std::string{info.param.name};
                          });

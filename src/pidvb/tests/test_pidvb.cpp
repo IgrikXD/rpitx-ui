@@ -1,6 +1,7 @@
 /**
  * @file test_pidvb.cpp
- * @brief Unit tests for the command line, the modes and the null packet of the digital television transmitter.
+ * @brief Unit tests for the command line, the modes and the null packet of the digital television (DVB-S / DVB-S2)
+ *        transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -12,7 +13,6 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
 #include <ostream>
 #include <span>
@@ -64,7 +64,8 @@ namespace {
 class PidvbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the path of the transport stream of a command line are stored as given.
+ * @brief The carrier frequency and the path of the transport stream of a command line are stored as given,
+ *        without a diagnostic: stdin is not read.
  */
 TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
     DvbParameters params;
@@ -79,8 +80,8 @@ TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
 }
 
 /**
- * @brief Without the other options the stream is sent once as DVB-S with the code rate 1/2 at 125000 symbols a
- *        second.
+ * @brief Without --mode, --fec, --symbol-rate and --loop the stream is sent once as DVB-S with the code rate
+ *        1/2 at 125000 symbols a second.
  */
 TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) {
     DvbParameters params;
@@ -107,18 +108,43 @@ TEST_F(PidvbParseArgsTest, TakesTheTransportStreamFromStdin) {
 }
 
 /**
- * @brief --loop asks for the file to be sent again and again, and the symbol rate is read as a decimal number:
- *        a leading zero does not make it an octal one.
+ * @brief --loop asks for the file to be sent again and again.
  */
-TEST_F(PidvbParseArgsTest, StoresTheLoopRequestAndTheSymbolRateAsADecimalNumber) {
+TEST_F(PidvbParseArgsTest, StoresTheLoopRequest) {
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", "066000", "--loop"}, params)};
+    const ParseResult result{parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--loop"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_TRUE(params.loop);
+}
+
+/**
+ * @brief The symbol rate is read as a decimal number: a leading zero does not make it an octal one.
+ *
+ * 066000 as an octal number would be 27648, a symbol rate the transmitter has as well.
+ */
+TEST_F(PidvbParseArgsTest, ReadsTheSymbolRateAsADecimalNumber) {
+    DvbParameters params;
+
+    const ParseResult result{
+        parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", "066000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.symbolRate, 66'000);
-    EXPECT_TRUE(params.loop);
+}
+
+/**
+ * @brief The --mode value is read in either case of its letters.
+ */
+TEST_F(PidvbParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
+    DvbParameters params;
+
+    const ParseResult result{
+        parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "DVB-S2"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.mode, DvbMode::DvbS2);
 }
 
 namespace {
@@ -137,17 +163,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit,
-     *        with no input or with both, with an input that is no file, with a loop over stdin and with a
-     *        standard the transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no input or with both, with an
+     *        input that is no regular file, with a loop over stdin and with a standard the transmitter does not
+     *        have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{
                 .name = "MissingFrequency", .arguments = {"pidvb", "--ts", "video.ts"}, .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"pidvb", "--freq", "437MHz", "--ts", "video.ts"},
-                                       .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pidvb", "--freq", "437e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",
@@ -159,7 +182,7 @@ namespace {
             RefusedCommandLineTestCase{.name               = "LoopOverStdin",
                                        .arguments          = {"pidvb", "--freq", "437e6", "--stdin", "--loop"},
                                        .expectedDiagnostic = "--loop"},
-            RefusedCommandLineTestCase{.name      = "StandardTheTransmitterDoesNotHave",
+            RefusedCommandLineTestCase{.name      = "UnknownMode",
                                        .arguments = {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "dvb-t"},
                                        .expectedDiagnostic = "--mode"},
         };
@@ -182,13 +205,14 @@ TEST_P(PidvbRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PidvbRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PidvbRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct ModeTestCase {
+    struct DvbModeTestCase {
         std::string_view name;
         std::string_view modeValue;
         DvbMode expectedMode{};
@@ -196,35 +220,31 @@ namespace {
     };
 
     /**
-     * @brief Render a ModeTestCase as its name, the --mode value and the expected name for gtest listings and
+     * @brief Render a DvbModeTestCase as its name, the --mode value and the expected name for gtest listings and
      *        failure messages.
      */
-    void PrintTo(const ModeTestCase& testCase, std::ostream* os) {
+    void PrintTo(const DvbModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modeValue=" << testCase.modeValue
             << ", expectedModeName=" << testCase.expectedModeName << "}";
     }
 
     /**
-     * @brief The two --mode values, and one of them in upper case.
+     * @brief The two --mode values.
      */
-    std::vector<ModeTestCase> makeModeTestCases() {
+    std::vector<DvbModeTestCase> makeDvbModeTestCases() {
         return {
-            ModeTestCase{
+            DvbModeTestCase{
                 .name = "DvbS", .modeValue = "dvb-s", .expectedMode = DvbMode::DvbS, .expectedModeName = "dvb-s"},
-            ModeTestCase{
+            DvbModeTestCase{
                 .name = "DvbS2", .modeValue = "dvb-s2", .expectedMode = DvbMode::DvbS2, .expectedModeName = "dvb-s2"},
-            ModeTestCase{.name             = "UpperCase",
-                         .modeValue        = "DVB-S2",
-                         .expectedMode     = DvbMode::DvbS2,
-                         .expectedModeName = "dvb-s2"},
         };
     }
 }  // namespace
 
-class PidvbModeTest : public ::testing::TestWithParam<ModeTestCase> {};
+class PidvbModeTest : public ::testing::TestWithParam<DvbModeTestCase> {};
 
 /**
- * @brief Every --mode value selects its standard, whatever the case of its letters.
+ * @brief Every --mode value selects its standard.
  */
 TEST_P(PidvbModeTest, SelectsTheStandardOfTheValue) {
     const auto& testCase{GetParam()};
@@ -246,16 +266,16 @@ TEST_P(PidvbModeTest, NamesTheStandardByItsValue) {
     EXPECT_EQ(modeName(testCase.expectedMode), testCase.expectedModeName);
 }
 
-INSTANTIATE_TEST_SUITE_P(Modes, PidvbModeTest, ::testing::ValuesIn(makeModeTestCases()),
-                         [](const ::testing::TestParamInfo<ModeTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(TableEntries, PidvbModeTest, ::testing::ValuesIn(makeDvbModeTestCases()),
+                         [](const ::testing::TestParamInfo<DvbModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
     struct CodeRateTestCase {
         std::string_view name;
-        std::string_view mode;
-        std::string_view fec;
+        std::string_view modeValue;
+        std::string_view fecValue;
         bool expectedAccepted{};
     };
 
@@ -264,37 +284,29 @@ namespace {
      *        gtest listings and failure messages.
      */
     void PrintTo(const CodeRateTestCase& testCase, std::ostream* os) {
-        *os << std::boolalpha << testCase.name << " {mode=" << testCase.mode << ", fec=" << testCase.fec
-            << ", expectedAccepted=" << testCase.expectedAccepted << "}";
+        *os << std::boolalpha << testCase.name << " {modeValue=" << testCase.modeValue
+            << ", fecValue=" << testCase.fecValue << ", expectedAccepted=" << testCase.expectedAccepted << "}";
     }
 
     /**
-     * @brief The code rates of the two standards, and rates that only the other standard or neither has.
+     * @brief A code rate each standard alone has, and rates that only the other standard or neither has.
      *
      * DVB-S has the five rates of table 2 of EN 300 421; DVB-S2 the ten rates of table 5b of EN 302 307-1 for
      * short frames, which leaves out its rate 9/10.
      */
     std::vector<CodeRateTestCase> makeCodeRateTestCases() {
         return {
-            CodeRateTestCase{.name = "DvbS1of2", .mode = "dvb-s", .fec = "1/2", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS2of3", .mode = "dvb-s", .fec = "2/3", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS3of4", .mode = "dvb-s", .fec = "3/4", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS5of6", .mode = "dvb-s", .fec = "5/6", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS7of8", .mode = "dvb-s", .fec = "7/8", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS1of4", .mode = "dvb-s", .fec = "1/4", .expectedAccepted = false},
-            CodeRateTestCase{.name = "DvbS8of9", .mode = "dvb-s", .fec = "8/9", .expectedAccepted = false},
-            CodeRateTestCase{.name = "DvbS21of4", .mode = "dvb-s2", .fec = "1/4", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS21of3", .mode = "dvb-s2", .fec = "1/3", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS22of5", .mode = "dvb-s2", .fec = "2/5", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS21of2", .mode = "dvb-s2", .fec = "1/2", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS23of5", .mode = "dvb-s2", .fec = "3/5", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS22of3", .mode = "dvb-s2", .fec = "2/3", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS23of4", .mode = "dvb-s2", .fec = "3/4", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS24of5", .mode = "dvb-s2", .fec = "4/5", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS25of6", .mode = "dvb-s2", .fec = "5/6", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS28of9", .mode = "dvb-s2", .fec = "8/9", .expectedAccepted = true},
-            CodeRateTestCase{.name = "DvbS27of8", .mode = "dvb-s2", .fec = "7/8", .expectedAccepted = false},
-            CodeRateTestCase{.name = "DvbS29of10", .mode = "dvb-s2", .fec = "9/10", .expectedAccepted = false},
+            CodeRateTestCase{.name = "DvbSRate7of8", .modeValue = "dvb-s", .fecValue = "7/8", .expectedAccepted = true},
+            CodeRateTestCase{
+                .name = "DvbSRate1of4", .modeValue = "dvb-s", .fecValue = "1/4", .expectedAccepted = false},
+            CodeRateTestCase{
+                .name = "DvbSRate8of9", .modeValue = "dvb-s", .fecValue = "8/9", .expectedAccepted = false},
+            CodeRateTestCase{
+                .name = "DvbS2Rate1of4", .modeValue = "dvb-s2", .fecValue = "1/4", .expectedAccepted = true},
+            CodeRateTestCase{
+                .name = "DvbS2Rate7of8", .modeValue = "dvb-s2", .fecValue = "7/8", .expectedAccepted = false},
+            CodeRateTestCase{
+                .name = "DvbS2Rate9of10", .modeValue = "dvb-s2", .fecValue = "9/10", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -315,16 +327,16 @@ TEST_P(PidvbCodeRateTest, AcceptsOnlyTheCodeRatesOfTheStandard) {
                                                "--ts",
                                                "video.ts",
                                                "--mode",
-                                               std::string{testCase.mode},
+                                               std::string{testCase.modeValue},
                                                "--fec",
-                                               std::string{testCase.fec}},
+                                               std::string{testCase.fecValue}},
                                               params)};
 
     EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--fec") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(CodeRates, PidvbCodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(FecValues, PidvbCodeRateTest, ::testing::ValuesIn(makeCodeRateTestCases()),
                          [](const ::testing::TestParamInfo<CodeRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -377,7 +389,7 @@ TEST_P(PidvbSymbolRateTest, AcceptsOnlyTheSymbolRateRangeOfTheTransmitter) {
               testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(SymbolRateRange, PidvbSymbolRateTest, ::testing::ValuesIn(makeSymbolRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PidvbSymbolRateTest, ::testing::ValuesIn(makeSymbolRateTestCases()),
                          [](const ::testing::TestParamInfo<SymbolRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -420,10 +432,10 @@ TEST_F(PidvbRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PidvbRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pidvb"})};

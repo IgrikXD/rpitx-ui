@@ -15,7 +15,6 @@
 
 #include <array>
 #include <cerrno>
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -156,14 +155,14 @@ TEST(TsSourceTest, ReadsThePacketsOfAStreamUpToItsEnd) {
     producer.write(packetOf(0x11));
     producer.write(packetOf(0x22));
     producer.closeWriteEnd();
-    TsSource source{producer.releaseReadEnd()};
+    TsSource tsSource{producer.releaseReadEnd()};
     TsPacket firstPacket{};
     TsPacket secondPacket{};
     TsPacket noPacket{};
 
-    const TsReadStatus firstStatus{source.read(firstPacket)};
-    const TsReadStatus secondStatus{source.read(secondPacket)};
-    const TsReadStatus endStatus{source.read(noPacket)};
+    const TsReadStatus firstStatus{tsSource.read(firstPacket)};
+    const TsReadStatus secondStatus{tsSource.read(secondPacket)};
+    const TsReadStatus endStatus{tsSource.read(noPacket)};
 
     EXPECT_EQ(firstStatus, TsReadStatus::Packet);
     EXPECT_EQ(firstPacket, packetOf(0x11));
@@ -180,12 +179,12 @@ TEST(TsSourceTest, KeepsThePartOfAPacketUntilTheProducerDeliversTheRest) {
     const TsPacket expectedPacket{packetOf(0x33)};
     Pipe producer;
     producer.write(std::span{expectedPacket}.first(100));
-    TsSource source{producer.releaseReadEnd()};
+    TsSource tsSource{producer.releaseReadEnd()};
     TsPacket packet{};
 
-    const TsReadStatus pendingStatus{source.read(packet)};
+    const TsReadStatus pendingStatus{tsSource.read(packet)};
     producer.write(std::span{expectedPacket}.subspan(100));
-    const TsReadStatus packetStatus{source.read(packet)};
+    const TsReadStatus packetStatus{tsSource.read(packet)};
 
     EXPECT_EQ(pendingStatus, TsReadStatus::Pending);
     EXPECT_EQ(packetStatus, TsReadStatus::Packet);
@@ -201,12 +200,12 @@ TEST(TsSourceTest, DropsALastPacketThatIsNotWhole) {
     producer.write(packetOf(0x44));
     producer.write(std::span{lastPacket}.first(50));
     producer.closeWriteEnd();
-    TsSource source{producer.releaseReadEnd()};
+    TsSource tsSource{producer.releaseReadEnd()};
     TsPacket packet{};
     TsPacket partialPacket{};
 
-    const TsReadStatus packetStatus{source.read(packet)};
-    const TsReadStatus endStatus{source.read(partialPacket)};
+    const TsReadStatus packetStatus{tsSource.read(packet)};
+    const TsReadStatus endStatus{tsSource.read(partialPacket)};
 
     EXPECT_EQ(packetStatus, TsReadStatus::Packet);
     EXPECT_EQ(endStatus, TsReadStatus::End);
@@ -222,13 +221,13 @@ TEST(TsSourceTest, RefusesAPacketThatDoesNotStartWithTheSyncByte) {
     Pipe producer;
     producer.write(otherBytes);
     producer.closeWriteEnd();
-    TsSource source{producer.releaseReadEnd()};
+    TsSource tsSource{producer.releaseReadEnd()};
     TsPacket packet{};
 
-    const TsReadStatus status{source.read(packet)};
+    const TsReadStatus status{tsSource.read(packet)};
 
     EXPECT_EQ(status, TsReadStatus::Error);
-    EXPECT_NE(source.lastError().find("0x47"), std::string_view::npos);
+    EXPECT_NE(tsSource.lastError().find("0x47"), std::string_view::npos);
 }
 
 /**
@@ -236,12 +235,12 @@ TEST(TsSourceTest, RefusesAPacketThatDoesNotStartWithTheSyncByte) {
  */
 TEST(TsSourceTest, StartsAFileAgainAfterARewind) {
     const TransportStreamFile file{{packetOf(0x77), packetOf(0x88)}};
-    TsSource source{open(file.path().c_str(), O_RDONLY | O_CLOEXEC)};
+    TsSource tsSource{open(file.path().c_str(), O_RDONLY | O_CLOEXEC)};
     TsPacket packet{};
-    ASSERT_EQ(source.read(packet), TsReadStatus::Packet);
+    ASSERT_EQ(tsSource.read(packet), TsReadStatus::Packet);
 
-    const bool rewound{source.rewind()};
-    const TsReadStatus status{source.read(packet)};
+    const bool rewound{tsSource.rewind()};
+    const TsReadStatus status{tsSource.read(packet)};
 
     EXPECT_TRUE(rewound);
     EXPECT_EQ(status, TsReadStatus::Packet);
@@ -253,9 +252,9 @@ TEST(TsSourceTest, StartsAFileAgainAfterARewind) {
  */
 TEST(TsSourceTest, CannotRewindAPipe) {
     Pipe producer;
-    TsSource source{producer.releaseReadEnd()};
+    TsSource tsSource{producer.releaseReadEnd()};
 
-    EXPECT_FALSE(source.rewind());
+    EXPECT_FALSE(tsSource.rewind());
 }
 
 class MakeTsSourceTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -267,10 +266,10 @@ TEST_F(MakeTsSourceTest, OpensAFileOfPackets) {
     const TransportStreamFile file{{packetOf(0x99)}};
     TsPacket packet{};
 
-    const std::unique_ptr<TsSource> source{makeTsSource(false, file.path())};
+    const std::unique_ptr<TsSource> tsSource{makeTsSource(false, file.path())};
 
-    ASSERT_NE(source, nullptr);
-    EXPECT_EQ(source->read(packet), TsReadStatus::Packet);
+    ASSERT_NE(tsSource, nullptr);
+    EXPECT_EQ(tsSource->read(packet), TsReadStatus::Packet);
     EXPECT_EQ(packet, packetOf(0x99));
 }
 
@@ -280,8 +279,8 @@ TEST_F(MakeTsSourceTest, OpensAFileOfPackets) {
 TEST_F(MakeTsSourceTest, ReportsAFileThatCannotBeOpened) {
     const std::string missingPath{(std::filesystem::temp_directory_path() / "rpitx_test_missing_stream.ts").string()};
 
-    const std::unique_ptr<TsSource> source{makeTsSource(false, missingPath)};
+    const std::unique_ptr<TsSource> tsSource{makeTsSource(false, missingPath)};
 
-    EXPECT_EQ(source, nullptr);
+    EXPECT_EQ(tsSource, nullptr);
     EXPECT_NE(capturedStderr().find(missingPath), std::string::npos);
 }
