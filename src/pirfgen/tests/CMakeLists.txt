@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the wideband RF generator transmitter
 # ----------------------------------------------------------
-add_executable(pirfgen_tests
+add_executable(${MODULE_NAME}_tests
     test_pirfgen.cpp
     test_rfgen_processor.cpp
 )
 
-target_link_libraries(pirfgen_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pirfgen_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pirfgen_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pirfgen")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
