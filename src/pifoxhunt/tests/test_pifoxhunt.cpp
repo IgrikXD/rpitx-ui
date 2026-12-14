@@ -29,23 +29,6 @@
 #include "pifoxhunt.h"
 
 namespace {
-    using pifoxhunt::codeSlot;
-    using pifoxhunt::EMISSION_MODES;
-    using pifoxhunt::EmissionMode;
-    using pifoxhunt::FOX_TRANSMITTERS;
-    using pifoxhunt::FoxhuntParameters;
-    using pifoxhunt::FoxTransmitter;
-    using pifoxhunt::isToneModulated;
-    using pifoxhunt::MAX_CALLSIGN_LENGTH;
-    using pifoxhunt::MIN_WPM;
-    using pifoxhunt::operatingPeriodStart;
-    using pifoxhunt::renderCode;
-    using pifoxhunt::SAMPLE_RATE;
-    using pifoxhunt::samplesPerSymbol;
-    using rpitx::cli::ParseResult;
-    using std::chrono::milliseconds;
-    using std::chrono::seconds;
-
     /**
      * @brief Reading of the system clock.
      */
@@ -54,9 +37,9 @@ namespace {
     /**
      * @brief Transmitter of the transmitter table that sends code; throws when the table does not hold it.
      */
-    const FoxTransmitter& transmitterOf(std::string_view code) {
-        const auto* const entry{std::ranges::find(FOX_TRANSMITTERS, code, &FoxTransmitter::code)};
-        if (entry == FOX_TRANSMITTERS.end()) {
+    const pifoxhunt::FoxTransmitter& transmitterOf(std::string_view code) {
+        const auto* const entry{std::ranges::find(pifoxhunt::FOX_TRANSMITTERS, code, &pifoxhunt::FoxTransmitter::code)};
+        if (entry == pifoxhunt::FOX_TRANSMITTERS.end()) {
             throw std::invalid_argument{"FOX_TRANSMITTERS has no entry " + std::string{code}};
         }
         return *entry;
@@ -65,9 +48,9 @@ namespace {
     /**
      * @brief Emission mode of the mode table with the given name; throws when the table does not hold it.
      */
-    const EmissionMode& modeNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(EMISSION_MODES, name, &EmissionMode::name)};
-        if (entry == EMISSION_MODES.end()) {
+    const pifoxhunt::EmissionMode& modeNamed(std::string_view name) {
+        const auto* const entry{std::ranges::find(pifoxhunt::EMISSION_MODES, name, &pifoxhunt::EmissionMode::name)};
+        if (entry == pifoxhunt::EMISSION_MODES.end()) {
             throw std::invalid_argument{"EMISSION_MODES has no entry " + std::string{name}};
         }
         return *entry;
@@ -81,14 +64,14 @@ class PifoxhuntParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        upper case.
  */
 TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifoxhunt::parseArgs,
         {"pifoxhunt", "--freq", "144.5e6", "--code", "MOS", "--mode", "A2A", "--wpm", "12", "--callsign", "q0cal/p"},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 144'500'000U);
     EXPECT_EQ(params.transmitter->code, "MOS");
     EXPECT_EQ(params.mode->name, "A2A");
@@ -102,11 +85,12 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
  *        8 WPM, without an identification.
  */
 TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmitter->code, "MO");
     EXPECT_EQ(params.mode->name, "A1A");
     EXPECT_FLOAT_EQ(params.wpm, 8.0F);
@@ -117,12 +101,12 @@ TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
  * @brief A callsign of the largest length, 15 letters, digits or slashes, is accepted.
  */
 TEST_F(PifoxhuntParseArgsTest, StoresACallsignOfTheLargestLength) {
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--callsign", "Q0CAL/P/Q1A/Q1B"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.callsign, "Q0CAL/P/Q1A/Q1B");
 }
 
@@ -134,18 +118,18 @@ TEST_F(PifoxhuntParseArgsTest, StoresACallsignOfTheLargestLength) {
  * carrier modulated by AF tone ...)" for the 144 MHz ones.
  */
 TEST_F(PifoxhuntParseArgsTest, SelectsTheEmissionMode) {
-    FoxhuntParameters unmodulated;
-    FoxhuntParameters modulated;
+    pifoxhunt::FoxhuntParameters unmodulated;
+    pifoxhunt::FoxhuntParameters modulated;
 
-    const ParseResult unmodulatedResult{
+    const rpitx::cli::ParseResult unmodulatedResult{
         parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--mode", "a1a"}, unmodulated)};
-    const ParseResult modulatedResult{
+    const rpitx::cli::ParseResult modulatedResult{
         parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "144.5e6", "--mode", "a2a"}, modulated)};
 
-    EXPECT_EQ(unmodulatedResult, ParseResult::Ok);
-    EXPECT_EQ(modulatedResult, ParseResult::Ok);
-    EXPECT_FALSE(isToneModulated(*unmodulated.mode));
-    EXPECT_TRUE(isToneModulated(*modulated.mode));
+    EXPECT_EQ(unmodulatedResult, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(modulatedResult, rpitx::cli::ParseResult::Ok);
+    EXPECT_FALSE(pifoxhunt::isToneModulated(*unmodulated.mode));
+    EXPECT_TRUE(pifoxhunt::isToneModulated(*modulated.mode));
 }
 
 namespace {
@@ -202,11 +186,11 @@ class PifoxhuntRefusedCommandLineTest
  */
 TEST_P(PifoxhuntRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(pifoxhunt::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifoxhunt::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -256,12 +240,12 @@ class PifoxhuntTransmitterTest : public ::testing::TestWithParam<FoxTransmitterT
  */
 TEST_P(PifoxhuntTransmitterTest, SelectsTheOperatingMinuteOfTheCode) {
     const auto& testCase{GetParam()};
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--code", std::string{testCase.codeValue}}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmitter->minute, testCase.expectedMinute);
 }
 
@@ -306,12 +290,12 @@ class PifoxhuntSpeedTest : public CapturedStreamsMixin<::testing::TestWithParam<
  */
 TEST_P(PifoxhuntSpeedTest, AcceptsOnlyTheSpeedRangeOfTheRules) {
     const auto& testCase{GetParam()};
-    FoxhuntParameters params;
+    pifoxhunt::FoxhuntParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--wpm", std::string{testCase.wpm}}, params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
 }
 
@@ -360,7 +344,7 @@ class PifoxhuntSymbolLengthTest : public ::testing::TestWithParam<SymbolLengthTe
 TEST_P(PifoxhuntSymbolLengthTest, GivesASymbolItsNumberOfSamples) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(samplesPerSymbol(testCase.wpm), testCase.expectedSymbolSamples);
+    EXPECT_EQ(pifoxhunt::samplesPerSymbol(testCase.wpm), testCase.expectedSymbolSamples);
 }
 
 INSTANTIATE_TEST_SUITE_P(KeyingSpeeds, PifoxhuntSymbolLengthTest, ::testing::ValuesIn(makeSymbolLengthTestCases()),
@@ -392,7 +376,7 @@ namespace {
 TEST(PifoxhuntRenderCodeTest, KeysTheMorseCodeOfTheText) {
     constexpr std::size_t oneSamplePerSymbol{1};
 
-    const auto samples{renderCode("MO", modeNamed("A1A"), oneSamplePerSymbol)};
+    const auto samples{pifoxhunt::renderCode("MO", modeNamed("A1A"), oneSamplePerSymbol)};
 
     EXPECT_EQ(keyingOf(samples),
               "1110111000"
@@ -409,7 +393,7 @@ TEST(PifoxhuntRenderCodeTest, KeysTheMorseCodeOfTheText) {
 TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
     constexpr std::size_t symbolSamples{5};
 
-    const auto samples{renderCode("E", modeNamed("A1A"), symbolSamples)};
+    const auto samples{pifoxhunt::renderCode("E", modeNamed("A1A"), symbolSamples)};
 
     EXPECT_EQ(keyingOf(samples), std::string(5, '1') + std::string(35, '0'));
 }
@@ -423,7 +407,7 @@ TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
  * part, and its real part stays 0.
  */
 TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
-    constexpr EmissionMode toneModulatedMode{.name = "tone", .firstHalfLevel = 5, .secondHalfLevel = 2};
+    constexpr pifoxhunt::EmissionMode toneModulatedMode{.name = "tone", .firstHalfLevel = 5, .secondHalfLevel = 2};
     constexpr std::size_t symbolSamples{3};
     const std::vector<std::complex<float>> expectedStart{{0.0F, 5.0F},
                                                          {0.0F, 2.0F},
@@ -436,7 +420,7 @@ TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
                                                          {0.0F, 5.0F},
                                                          {0.0F, 0.0F}};
 
-    auto samples{renderCode("I", toneModulatedMode, symbolSamples)};
+    auto samples{pifoxhunt::renderCode("I", toneModulatedMode, symbolSamples)};
     samples.resize(expectedStart.size());
 
     EXPECT_EQ(samples, expectedStart);
@@ -450,12 +434,12 @@ TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
  * 392 symbols of 150 ms at 8 WPM, 58.8 s.
  */
 TEST(PifoxhuntRenderCodeTest, FitsTheLongestCodeAndIdentificationIntoAMinute) {
-    constexpr std::size_t minuteSamples{60 * static_cast<std::size_t>(SAMPLE_RATE)};
-    const std::size_t symbolSamples{samplesPerSymbol(MIN_WPM)};
-    const std::string identification{"DE " + std::string(MAX_CALLSIGN_LENGTH, '0')};
+    constexpr std::size_t minuteSamples{60 * static_cast<std::size_t>(pifoxhunt::SAMPLE_RATE)};
+    const std::size_t symbolSamples{pifoxhunt::samplesPerSymbol(pifoxhunt::MIN_WPM)};
+    const std::string identification{"DE " + std::string(pifoxhunt::MAX_CALLSIGN_LENGTH, '0')};
 
-    const auto codeSamples{renderCode("MO5", modeNamed("A1A"), symbolSamples)};
-    const auto identificationSamples{renderCode(identification, modeNamed("A1A"), symbolSamples)};
+    const auto codeSamples{pifoxhunt::renderCode("MO5", modeNamed("A1A"), symbolSamples)};
+    const auto identificationSamples{pifoxhunt::renderCode(identification, modeNamed("A1A"), symbolSamples)};
 
     EXPECT_EQ(codeSamples.size(), 40 * symbolSamples);
     EXPECT_EQ(identificationSamples.size(), 352 * symbolSamples);
@@ -474,8 +458,8 @@ namespace {
     struct OperatingPeriodTestCase {
         std::string_view name;
         std::string_view code;
-        milliseconds nowInCycle{};       ///< Time of the reading behind the start of the cycle.
-        seconds expectedStartInCycle{};  ///< Start of the operating period behind the start of the cycle.
+        std::chrono::milliseconds nowInCycle{};       ///< Time of the reading behind the start of the cycle.
+        std::chrono::seconds expectedStartInCycle{};  ///< Start of the operating period behind the start of the cycle.
     };
 
     /**
@@ -499,40 +483,40 @@ namespace {
         return {
             OperatingPeriodTestCase{.name                 = "BeforeItsMinute",
                                     .code                 = "MOS",
-                                    .nowInCycle           = seconds{30},
-                                    .expectedStartInCycle = seconds{120}},
+                                    .nowInCycle           = std::chrono::seconds{30},
+                                    .expectedStartInCycle = std::chrono::seconds{120}},
             OperatingPeriodTestCase{.name                 = "AtTheStartOfItsMinute",
                                     .code                 = "MOS",
-                                    .nowInCycle           = seconds{120},
-                                    .expectedStartInCycle = seconds{120}},
+                                    .nowInCycle           = std::chrono::seconds{120},
+                                    .expectedStartInCycle = std::chrono::seconds{120}},
             OperatingPeriodTestCase{.name                 = "InsideItsMinute",
                                     .code                 = "MOS",
-                                    .nowInCycle           = milliseconds{159'999},
-                                    .expectedStartInCycle = seconds{120}},
+                                    .nowInCycle           = std::chrono::milliseconds{159'999},
+                                    .expectedStartInCycle = std::chrono::seconds{120}},
             OperatingPeriodTestCase{.name                 = "AtTheEndOfItsMinute",
                                     .code                 = "MOS",
-                                    .nowInCycle           = seconds{180},
-                                    .expectedStartInCycle = seconds{420}},
+                                    .nowInCycle           = std::chrono::seconds{180},
+                                    .expectedStartInCycle = std::chrono::seconds{420}},
             OperatingPeriodTestCase{.name                 = "BehindItsMinute",
                                     .code                 = "MOS",
-                                    .nowInCycle           = seconds{250},
-                                    .expectedStartInCycle = seconds{420}},
+                                    .nowInCycle           = std::chrono::seconds{250},
+                                    .expectedStartInCycle = std::chrono::seconds{420}},
             OperatingPeriodTestCase{.name                 = "FirstTransmitterAtTheStartOfTheCycle",
                                     .code                 = "MOE",
-                                    .nowInCycle           = seconds{0},
-                                    .expectedStartInCycle = seconds{0}},
+                                    .nowInCycle           = std::chrono::seconds{0},
+                                    .expectedStartInCycle = std::chrono::seconds{0}},
             OperatingPeriodTestCase{.name                 = "LastTransmitterInTheLastMillisecondOfTheCycle",
                                     .code                 = "MO5",
-                                    .nowInCycle           = milliseconds{299'999},
-                                    .expectedStartInCycle = seconds{240}},
+                                    .nowInCycle           = std::chrono::milliseconds{299'999},
+                                    .expectedStartInCycle = std::chrono::seconds{240}},
             OperatingPeriodTestCase{.name                 = "FinishBeaconInsideAMinute",
                                     .code                 = "MO",
-                                    .nowInCycle           = milliseconds{83'500},
-                                    .expectedStartInCycle = seconds{60}},
+                                    .nowInCycle           = std::chrono::milliseconds{83'500},
+                                    .expectedStartInCycle = std::chrono::seconds{60}},
             OperatingPeriodTestCase{.name                 = "FinishBeaconAtTheStartOfAMinute",
                                     .code                 = "MO",
-                                    .nowInCycle           = seconds{240},
-                                    .expectedStartInCycle = seconds{240}},
+                                    .nowInCycle           = std::chrono::seconds{240},
+                                    .expectedStartInCycle = std::chrono::seconds{240}},
         };
     }
 }  // namespace
@@ -546,7 +530,8 @@ class PifoxhuntOperatingPeriodTest : public ::testing::TestWithParam<OperatingPe
 TEST_P(PifoxhuntOperatingPeriodTest, StartsWithTheMinuteOfTheTransmitter) {
     const auto& testCase{GetParam()};
 
-    const TimePoint periodStart{operatingPeriodStart(transmitterOf(testCase.code), CYCLE_START + testCase.nowInCycle)};
+    const TimePoint periodStart{
+        pifoxhunt::operatingPeriodStart(transmitterOf(testCase.code), CYCLE_START + testCase.nowInCycle)};
 
     EXPECT_EQ(periodStart, CYCLE_START + testCase.expectedStartInCycle);
 }
@@ -561,12 +546,13 @@ namespace {
     struct CodeSlotTestCase {
         std::string_view name;
         std::string_view code;
-        milliseconds nowInCycle{};  ///< Time the code would start behind the start of the cycle.
-        milliseconds codeDuration{};
-        milliseconds idDuration{};  ///< Zero for a transmitter without an identification.
+        std::chrono::milliseconds nowInCycle{};  ///< Time the code would start behind the start of the cycle.
+        std::chrono::milliseconds codeDuration{};
+        std::chrono::milliseconds idDuration{};  ///< Zero for a transmitter without an identification.
         bool expectedFits{};
         bool expectedLast{};
-        std::optional<seconds> expectedNextPeriodInCycle;  ///< Start of the next period for a code that does not fit.
+        std::optional<std::chrono::seconds>
+            expectedNextPeriodInCycle;  ///< Start of the next period for a code that does not fit.
     };
 
     /**
@@ -594,84 +580,84 @@ namespace {
         return {
             CodeSlotTestCase{.name                      = "BeforeTheMinuteOfTheTransmitter",
                              .code                      = "MOS",
-                             .nowInCycle                = seconds{30},
-                             .codeDuration              = milliseconds{5'400},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::seconds{30},
+                             .codeDuration              = std::chrono::milliseconds{5'400},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = false,
                              .expectedLast              = false,
-                             .expectedNextPeriodInCycle = seconds{120}},
+                             .expectedNextPeriodInCycle = std::chrono::seconds{120}},
             CodeSlotTestCase{.name                      = "FirstCodeOfTheMinute",
                              .code                      = "MOE",
-                             .nowInCycle                = seconds{0},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::seconds{0},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = true,
                              .expectedLast              = false,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "CodeThatEndsWithTheMinute",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{55'200},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::milliseconds{55'200},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = true,
                              .expectedLast              = true,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "CodeThatWouldEndBehindTheMinute",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{55'201},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::milliseconds{55'201},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = false,
                              .expectedLast              = false,
-                             .expectedNextPeriodInCycle = seconds{300}},
+                             .expectedNextPeriodInCycle = std::chrono::seconds{300}},
             CodeSlotTestCase{.name                      = "NextCodeFitsWithTheSpareTime",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{50'368},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::milliseconds{50'368},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = true,
                              .expectedLast              = false,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "NextCodeFitsWithoutTheSpareTime",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{50'369},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{0},
+                             .nowInCycle                = std::chrono::milliseconds{50'369},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{0},
                              .expectedFits              = true,
                              .expectedLast              = true,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "LastCodeLeavesTheTimeOfTheIdentification",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{43'200},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{10'000},
+                             .nowInCycle                = std::chrono::milliseconds{43'200},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{10'000},
                              .expectedFits              = true,
                              .expectedLast              = true,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "CodeAheadOfTheLastOneBeforeTheIdentification",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{38'400},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{10'000},
+                             .nowInCycle                = std::chrono::milliseconds{38'400},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{10'000},
                              .expectedFits              = true,
                              .expectedLast              = false,
                              .expectedNextPeriodInCycle = std::nullopt},
             CodeSlotTestCase{.name                      = "NoTimeForACodeAndTheIdentification",
                              .code                      = "MOE",
-                             .nowInCycle                = milliseconds{48'000},
-                             .codeDuration              = milliseconds{4'800},
-                             .idDuration                = milliseconds{10'000},
+                             .nowInCycle                = std::chrono::milliseconds{48'000},
+                             .codeDuration              = std::chrono::milliseconds{4'800},
+                             .idDuration                = std::chrono::milliseconds{10'000},
                              .expectedFits              = false,
                              .expectedLast              = false,
-                             .expectedNextPeriodInCycle = seconds{300}},
+                             .expectedNextPeriodInCycle = std::chrono::seconds{300}},
             CodeSlotTestCase{.name                      = "FinishBeaconWithAnIdentificationWaitsForTheNextMinute",
                              .code                      = "MO",
-                             .nowInCycle                = seconds{57},
-                             .codeDuration              = milliseconds{4'200},
-                             .idDuration                = milliseconds{10'000},
+                             .nowInCycle                = std::chrono::seconds{57},
+                             .codeDuration              = std::chrono::milliseconds{4'200},
+                             .idDuration                = std::chrono::milliseconds{10'000},
                              .expectedFits              = false,
                              .expectedLast              = false,
-                             .expectedNextPeriodInCycle = seconds{60}},
+                             .expectedNextPeriodInCycle = std::chrono::seconds{60}},
         };
     }
 }  // namespace
@@ -685,7 +671,7 @@ class PifoxhuntCodeSlotTest : public ::testing::TestWithParam<CodeSlotTestCase> 
 TEST_P(PifoxhuntCodeSlotTest, PlacesTheCodeInTheOperatingPeriod) {
     const auto& testCase{GetParam()};
 
-    const auto slot{codeSlot(
+    const auto slot{pifoxhunt::codeSlot(
         transmitterOf(testCase.code), CYCLE_START + testCase.nowInCycle, testCase.codeDuration, testCase.idDuration)};
 
     EXPECT_EQ(slot.fits, testCase.expectedFits);
