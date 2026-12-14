@@ -207,8 +207,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 200 - 3000 Hz a receiver in USB mode passes and FT8 decoders search, and the
-     *        offsets just outside them.
+     * @brief Both ends of the 200 - 3000 Hz a receiver in USB mode passes and FT8 decoders search, the offsets just
+     *        outside them and one that is not a whole number of hertz.
      */
     std::vector<OffsetTestCase> makeOffsetTestCases() {
         return {
@@ -216,6 +216,7 @@ namespace {
             OffsetTestCase{.name = "Maximum", .offset = "3000", .expectedAccepted = true},
             OffsetTestCase{.name = "BelowTheMinimum", .offset = "199", .expectedAccepted = false},
             OffsetTestCase{.name = "AboveTheMaximum", .offset = "3001", .expectedAccepted = false},
+            OffsetTestCase{.name = "Fractional", .offset = "1500.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -223,7 +224,7 @@ namespace {
 class Pift8OffsetTest : public CapturedStreamsMixin<::testing::TestWithParam<OffsetTestCase>> {};
 
 /**
- * @brief An offset of 200 - 3000 Hz is accepted; one outside is refused with a diagnostic that names --offset.
+ * @brief A whole offset of 200 - 3000 Hz is accepted; any other is refused with a diagnostic that names --offset.
  */
 TEST_P(Pift8OffsetTest, AcceptsOnlyTheOffsetsAReceiverPasses) {
     const auto& testCase{GetParam()};
