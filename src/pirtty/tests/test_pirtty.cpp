@@ -104,14 +104,17 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the message, with an empty
-     *        message, which would start a transmission of the framing alone, with a character the ITA2 alphabet
-     *        does not have and with the baud rate of a mode, 45.45, in place of its name.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
+     *        carries a unit, with an empty message, which would start a transmission of the framing alone, with a
+     *        character the ITA2 alphabet does not have and with the baud rate of a mode, 45.45, in place of its name.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pirtty", "--message", "RYRY"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pirtty", "--freq", "14.08MHz", "--message", "RYRY"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"pirtty", "--freq", "14.08e6"},
