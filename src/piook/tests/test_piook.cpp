@@ -24,6 +24,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "piook.h"
 
 namespace {
@@ -33,33 +34,6 @@ namespace {
     using piook::MessageType;
     using piook::OokParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, OokParameters& params) {
-        auto argv{toArgv(arguments)};
-        return piook::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 
     /**
      * @brief Carrier on for the samples.
@@ -93,7 +67,8 @@ class PiookParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
     OokParameters params;
 
-    const ParseResult result{parseCommandLine({"piook",
+    const ParseResult result{parseCommandLine(piook::parseArgs,
+                                              {"piook",
                                                "--freq",
                                                "433.92e6",
                                                "--message",
@@ -124,8 +99,8 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
 TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
     OokParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
+    const ParseResult result{parseCommandLine(
+        piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.type, MessageType::Timings);
@@ -138,8 +113,8 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
 TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
     OokParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350"}, params)};
+    const ParseResult result{parseCommandLine(
+        piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.type, MessageType::Symbols);
@@ -153,8 +128,10 @@ TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
 TEST_F(PiookParseArgsTest, AcceptsASymbolTimeAndAPauseOfOneSample) {
     OokParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "10", "--pause", "10"}, params)};
+    const ParseResult result{
+        parseCommandLine(piook::parseArgs,
+                         {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "10", "--pause", "10"},
+                         params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.symbolTime, 10.0);
@@ -168,8 +145,8 @@ TEST_F(PiookParseArgsTest, AcceptsASymbolTimeAndAPauseOfOneSample) {
 TEST_F(PiookParseArgsTest, AcceptsTimingsOfOneSample) {
     OokParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"piook", "--freq", "433.92e6", "--message", "10 10 10", "--type", "timings"}, params)};
+    const ParseResult result{parseCommandLine(
+        piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "10 10 10", "--type", "timings"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(capturedStderr().empty());
@@ -286,7 +263,7 @@ TEST_P(PiookRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     OokParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(piook::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -463,23 +440,13 @@ TEST(PiookKeyingRunsLimitTest, AcceptsAPulseAsLongAsTheChain) {
         std::ranges::all_of(runs, [](const KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return piook::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PiookRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PiookRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"piook", "--help"})};
+    const int status{runCommandLine(piook::run, {"piook", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -492,7 +459,7 @@ TEST_F(PiookRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PiookRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"piook"})};
+    const int status{runCommandLine(piook::run, {"piook"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
