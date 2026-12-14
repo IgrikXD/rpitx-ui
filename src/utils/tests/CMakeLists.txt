@@ -10,8 +10,9 @@
 # Header-only library that exposes infrastructure shared across the unit-test
 # binaries: a gtest fixture-mixin that captures stdout / stderr for the
 # duration of a test (used by every test that asserts on user-visible
-# diagnostics). Test executables link this as an INTERFACE dep so the include
-# directory propagates without an artifact to link.
+# diagnostics) and helpers that drive parseArgs() / run() of a transmitter
+# module with an inline argument list. Test executables link this as an
+# INTERFACE dep so the include directory propagates without an artifact to link.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_common_test_utils)
 

@@ -13,42 +13,15 @@
 
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pitune.h"
 
 namespace {
     using pitune::TuneParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, TuneParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pitune::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -62,7 +35,7 @@ class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
     TuneParameters params;
 
-    const ParseResult result{parseCommandLine({"pitune", "--freq", "434.5e6"}, params)};
+    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'500'000U);
@@ -75,21 +48,11 @@ TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
 TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
     TuneParameters params;
 
-    const ParseResult result{parseCommandLine({"pitune"}, params)};
+    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune"}, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
-
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pitune::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
 
 class PituneRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
@@ -97,7 +60,7 @@ class PituneRunTest : public CapturedStreamsMixin<::testing::Test> {};
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PituneRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pitune", "--help"})};
+    const int status{runCommandLine(pitune::run, {"pitune", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -110,7 +73,7 @@ TEST_F(PituneRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PituneRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pitune"})};
+    const int status{runCommandLine(pitune::run, {"pitune"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
