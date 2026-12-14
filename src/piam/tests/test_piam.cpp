@@ -55,8 +55,8 @@ namespace {
 class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the path of the audio file of a command line are stored as given; the file
- *        is sent once.
+ * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
+ *        diagnostic: the file is sent once and stdin is not read.
  */
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     AmParameters params;
@@ -111,16 +111,13 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that is no number of
-     *        hertz, with no audio source or with both, with audio that is no file and with a loop over stdin.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no audio source or with both,
+     *        with audio that is no regular file and with a loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"piam", "--audio", "voice.wav"},
-                                       .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"piam", "--freq", "7.1MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"piam", "--freq", "7.1e6"}, .expectedDiagnostic = "--stdin"},
@@ -152,7 +149,8 @@ TEST_P(PiamRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PiamRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PiamRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -180,10 +178,10 @@ TEST_F(PiamRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PiamRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"piam"})};

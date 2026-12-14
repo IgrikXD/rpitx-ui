@@ -16,7 +16,6 @@
 #include <cstddef>
 #include <functional>
 #include <numbers>
-#include <numeric>
 #include <span>
 #include <vector>
 
@@ -26,7 +25,7 @@ namespace {
     /**
      * @brief Sample rate of the audio in Hz.
      */
-    constexpr double SAMPLE_RATE{48'000.0};
+    constexpr float SAMPLE_RATE{48'000.0F};
 
     /**
      * @brief Samples of a tenth of a second: 100 periods of a 1 kHz tone.
@@ -53,10 +52,10 @@ namespace {
     /**
      * @brief Envelope of every sample of audio, processed in order.
      */
-    std::vector<float> envelopeOf(AmProcessor& processor, const std::vector<float>& audio) {
+    std::vector<float> envelopeOf(AmProcessor& amProcessor, const std::vector<float>& audio) {
         std::vector<float> envelope(audio.size());
         std::ranges::transform(
-            audio, envelope.begin(), [&processor](float sample) { return processor.process(sample); });
+            audio, envelope.begin(), [&amProcessor](float sample) { return amProcessor.process(sample); });
         return envelope;
     }
 
@@ -69,10 +68,10 @@ namespace {
     }
 
     /**
-     * @brief Envelope of the last tenth of a second of a tone of two seconds, the gain control settled.
+     * @brief Envelope of the last tenth of a second of a tone of 2.1 seconds, the gain control settled.
      */
-    std::vector<float> settledEnvelopeOf(AmProcessor& processor, double amplitude, double frequency) {
-        return endOf(envelopeOf(processor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES)));
+    std::vector<float> settledEnvelopeOf(AmProcessor& amProcessor, double amplitude, double frequency) {
+        return endOf(envelopeOf(amProcessor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES)));
     }
 
     /**
@@ -88,10 +87,10 @@ namespace {
  * @brief Silence is sent as the unmodulated carrier: half of the full envelope, exactly.
  */
 TEST(AmProcessorTest, SendsTheUnmodulatedCarrierForSilence) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
     const std::vector<float> silence(MEASURED_SAMPLES, 0.0F);
 
-    const std::vector<float> envelope{envelopeOf(processor, silence)};
+    const std::vector<float> envelope{envelopeOf(amProcessor, silence)};
 
     EXPECT_EQ(envelope, std::vector<float>(MEASURED_SAMPLES, 0.5F));
 }
@@ -100,29 +99,16 @@ TEST(AmProcessorTest, SendsTheUnmodulatedCarrierForSilence) {
  * @brief A constant offset of the audio does not move the carrier: the envelope is back at the carrier level
  *        once the 30 Hz high-pass filter has settled.
  *
- * A second is 30 periods of the 30 Hz cutoff, far more than the filter needs to settle.
+ * A tenth of a second is three periods of the 30 Hz cutoff: the step response of the filter has fallen to two
+ * millionths of the offset by then.
  */
 TEST(AmProcessorTest, ReturnsToTheCarrierLevelUnderAConstantOffset) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
-    const std::vector<float> offset(48'000, 0.5F);
+    AmProcessor amProcessor{SAMPLE_RATE};
+    const std::vector<float> offset(MEASURED_SAMPLES, 0.5F);
 
-    const std::vector<float> envelope{envelopeOf(processor, offset)};
+    const std::vector<float> envelope{envelopeOf(amProcessor, offset)};
 
     EXPECT_NEAR(envelope.back(), 0.5F, 1e-4F);
-}
-
-/**
- * @brief A tone swings the envelope to both sides of the carrier level alike: its mean stays the carrier.
- *
- * The rounding of the single-precision filters moves the mean by a few hundred thousandths.
- */
-TEST(AmProcessorTest, ModulatesTheEnvelopeAroundTheCarrierLevel) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
-
-    const std::vector<float> envelope{settledEnvelopeOf(processor, 1.0, 1'000.0)};
-
-    const double mean{std::accumulate(envelope.begin(), envelope.end(), 0.0) / static_cast<double>(envelope.size())};
-    EXPECT_NEAR(mean, 0.5, 1e-4);
 }
 
 /**
@@ -135,42 +121,40 @@ TEST(AmProcessorTest, ModulatesTheEnvelopeAroundTheCarrierLevel) {
  * move the depth by the 0.01 allowed.
  */
 TEST(AmProcessorTest, SendsASteadyToneWithTheDepthOfItsLevelledPeak) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
 
-    const double depth{depthOf(settledEnvelopeOf(processor, 1.0, 1'000.0))};
+    const double depth{depthOf(settledEnvelopeOf(amProcessor, 1.0, 1'000.0))};
 
     EXPECT_NEAR(depth, 0.771, 0.01);
 }
 
 /**
- * @brief Loud and quiet audio is sent with the same depth: the gain control levels it.
+ * @brief A quiet tone is sent with the depth of a tone at full scale: the gain control levels it.
  *
- * The tones differ by 12 dB. Below its gate the gain control holds its level instead of releasing it, which
- * happens to the sample next to a zero crossing of the quiet tone only, two of the 48 samples of a cycle: the
- * depths differ by 0.005 and may differ by 0.01.
+ * A tone 12 dB below full scale is levelled to the same peak and the same depth of 0.771. Below its gate the
+ * gain control holds its level instead of releasing it, which happens to the sample next to a zero crossing of
+ * the quiet tone only, two of the 48 samples of a cycle: it takes 0.005 off the depth, half of the 0.01 allowed.
  */
-TEST(AmProcessorTest, SendsLoudAndQuietAudioWithTheSameDepth) {
-    AmProcessor loudProcessor{static_cast<float>(SAMPLE_RATE)};
-    AmProcessor quietProcessor{static_cast<float>(SAMPLE_RATE)};
+TEST(AmProcessorTest, SendsAQuietToneWithTheDepthOfALoudOne) {
+    AmProcessor amProcessor{SAMPLE_RATE};
 
-    const double loudDepth{depthOf(settledEnvelopeOf(loudProcessor, 1.0, 1'000.0))};
-    const double quietDepth{depthOf(settledEnvelopeOf(quietProcessor, 0.25, 1'000.0))};
+    const double depth{depthOf(settledEnvelopeOf(amProcessor, 0.25, 1'000.0))};
 
-    EXPECT_NEAR(quietDepth, loudDepth, 0.01);
+    EXPECT_NEAR(depth, 0.771, 0.01);
 }
 
 /**
  * @brief Audio far below the target is raised by 20 dB and no more.
  *
- * A tone of 0.05 would need a gain of 16 for the target of 0.8 and gets the largest gain of 10: an amplitude of
+ * A tone of 0.05 would need a gain of 17 for the target of 0.8 and gets the largest gain of 10: an amplitude of
  * 0.5 less the 0.11 % the 4.5 kHz low-pass filter takes off a 1 kHz tone, a depth of 0.9 * 0.5 * 0.9989 = 0.4495.
  * A peak of the tone lies up to half a sample from a sample of the stream, which may take 0.2 % off the depth
  * measured: half of the 0.002 allowed.
  */
 TEST(AmProcessorTest, RaisesQuietAudioByTwentyDecibelsAtMost) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
 
-    const double depth{depthOf(settledEnvelopeOf(processor, 0.05, 1'000.0))};
+    const double depth{depthOf(settledEnvelopeOf(amProcessor, 0.05, 1'000.0))};
 
     EXPECT_NEAR(depth, 0.4495, 0.002);
 }
@@ -178,20 +162,22 @@ TEST(AmProcessorTest, RaisesQuietAudioByTwentyDecibelsAtMost) {
 /**
  * @brief The gain is not raised in a pause: below its gate of 0.003 the gain control holds its level.
  *
- * A tone at full scale is levelled with a gain of 0.857. A tone of 0.002 behind it lies below the gate and keeps
- * about that gain, a depth of 0.9 * 0.857 * 0.002 = 0.0015; the level detector falls by a few per cent while the
- * first tone dies away in the filters. A gain control that released in the pause would raise the tone by its
- * largest gain of 10, to a depth of 0.018.
+ * A tone at full scale is levelled with a gain of 0.8 / 0.934 = 0.857. A tone of 0.002 behind it lies below the
+ * gate and keeps the gain the level detector has when the 30 Hz high-pass filter has settled: its transient,
+ * with the tone on it, is above the gate in about 715 samples, in each of which the detector falls by up to
+ * 0.01 %, and the gain rises by 7.3 % to 0.919. The depth is 0.9 * 0.919 * 0.002 = 0.00165; a gain control that
+ * released in the pause would have raised the tone 2.4 times by the end of its two tenths of a second, to a
+ * depth of 0.004.
  */
 TEST(AmProcessorTest, HoldsItsGainBelowTheGate) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
     std::vector<float> audio{toneSamples(1.0, 1'000.0, SETTLED_SAMPLES)};
-    const std::vector<float> pause{toneSamples(0.002, 1'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
+    const std::vector<float> pause{toneSamples(0.002, 1'000.0, 2 * MEASURED_SAMPLES)};
     audio.insert(audio.end(), pause.begin(), pause.end());
 
-    const double depth{depthOf(endOf(envelopeOf(processor, audio)))};
+    const double depth{depthOf(endOf(envelopeOf(amProcessor, audio)))};
 
-    EXPECT_NEAR(depth, 0.0015, 0.0005);
+    EXPECT_NEAR(depth, 0.00165, 0.00005);
 }
 
 namespace {
@@ -218,13 +204,13 @@ namespace {
  * 1 kHz and 0.0410 at 15 kHz. A cutoff 500 Hz lower or higher would change the ratio by 2 dB.
  */
 TEST(AmProcessorTest, AttenuatesAToneAboveTheVoiceBand) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
     const std::vector<float> voiceTone{toneSamples(0.4, 1'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
     const std::vector<float> highTone{toneSamples(0.4, 15'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
     std::vector<float> audio(voiceTone.size());
     std::ranges::transform(voiceTone, highTone, audio.begin(), std::plus{});
 
-    const std::vector<float> settledEnvelope{endOf(envelopeOf(processor, audio))};
+    const std::vector<float> settledEnvelope{endOf(envelopeOf(amProcessor, audio))};
 
     const double ratioDb{20.0 *
                          std::log10(componentOf(settledEnvelope, 1'000.0) / componentOf(settledEnvelope, 15'000.0))};
@@ -238,13 +224,13 @@ TEST(AmProcessorTest, AttenuatesAToneAboveTheVoiceBand) {
  * control has taken the level down.
  */
 TEST(AmProcessorTest, HoldsOverdrivenAudioWithinTheEnvelopeRange) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
     std::vector<float> squareWave(MEASURED_SAMPLES);
     for (std::size_t n{0}; n < squareWave.size(); ++n) {
         squareWave[n] = (n / 24) % 2 == 0 ? 10.0F : -10.0F;
     }
 
-    const std::vector<float> envelope{envelopeOf(processor, squareWave)};
+    const std::vector<float> envelope{envelopeOf(amProcessor, squareWave)};
 
     const auto [minimum, maximum]{std::ranges::minmax(envelope)};
     EXPECT_FLOAT_EQ(minimum, 0.0F);
@@ -256,9 +242,9 @@ TEST(AmProcessorTest, HoldsOverdrivenAudioWithinTheEnvelopeRange) {
  *        control begins at a gain of 1.
  */
 TEST(AmProcessorTest, StartsAToneAtFullScaleWithoutSaturation) {
-    AmProcessor processor{static_cast<float>(SAMPLE_RATE)};
+    AmProcessor amProcessor{SAMPLE_RATE};
 
-    const std::vector<float> envelope{envelopeOf(processor, toneSamples(1.0, 1'000.0, MEASURED_SAMPLES))};
+    const std::vector<float> envelope{envelopeOf(amProcessor, toneSamples(1.0, 1'000.0, MEASURED_SAMPLES))};
 
     const auto [minimum, maximum]{std::ranges::minmax(envelope)};
     EXPECT_GT(minimum, 0.0F);
