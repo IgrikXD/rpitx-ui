@@ -341,8 +341,8 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 10000 - 250000 symbols a second of the transmitter and the rates just outside
-     *        them.
+     * @brief Both ends of the 10000 - 250000 symbols a second of the transmitter, the rates just outside them and
+     *        one that is not a whole number.
      */
     std::vector<SymbolRateTestCase> makeSymbolRateTestCases() {
         return {
@@ -350,6 +350,7 @@ namespace {
             SymbolRateTestCase{.name = "Maximum", .symbolRate = "250000", .expectedAccepted = true},
             SymbolRateTestCase{.name = "BelowTheMinimum", .symbolRate = "9999", .expectedAccepted = false},
             SymbolRateTestCase{.name = "AboveTheMaximum", .symbolRate = "250001", .expectedAccepted = false},
+            SymbolRateTestCase{.name = "Fractional", .symbolRate = "125000.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -357,8 +358,8 @@ namespace {
 class PidvbSymbolRateTest : public CapturedStreamsMixin<::testing::TestWithParam<SymbolRateTestCase>> {};
 
 /**
- * @brief A symbol rate of 10000 - 250000 symbols a second is accepted; one outside is refused with a diagnostic
- *        that names --symbol-rate.
+ * @brief A whole symbol rate of 10000 - 250000 symbols a second is accepted; any other is refused with a
+ *        diagnostic that names --symbol-rate.
  */
 TEST_P(PidvbSymbolRateTest, AcceptsOnlyTheSymbolRateRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
