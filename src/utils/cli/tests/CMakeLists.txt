@@ -7,20 +7,20 @@
 # ----------------------------------------------------------
 # Unit tests for the shared CLI parsing utility library
 # ----------------------------------------------------------
-add_executable(rpitx_cli_utils_tests
+add_executable(${LIBRARY_NAME}_tests
     test_parse_frequency.cpp
     test_parse_cli_app.cpp
     test_validators.cpp
 )
 
-target_link_libraries(rpitx_cli_utils_tests
+target_link_libraries(${LIBRARY_NAME}_tests
     PRIVATE
-        rpitx_cli_utils
+        ${LIBRARY_NAME}
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(rpitx_cli_utils_tests
-    PROPERTIES LABELS "unit;cli"
-)
+gtest_discover_tests(${LIBRARY_NAME}_tests)
+
+set_directory_properties(PROPERTIES LABELS "unit;cli")

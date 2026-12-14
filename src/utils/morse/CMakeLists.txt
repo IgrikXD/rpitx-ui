@@ -12,10 +12,12 @@
 # character into the on-off keying symbols of its dits, dahs and gaps, and the
 # length of a symbol at a speed in words per minute.
 # ----------------------------------------------------------
-add_library(rpitx_morse_utils STATIC
+set(LIBRARY_NAME rpitx_morse_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     morse_encoder.cpp
 )
-target_include_directories(rpitx_morse_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)
