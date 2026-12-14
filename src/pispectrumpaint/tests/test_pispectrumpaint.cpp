@@ -21,11 +21,6 @@
 #include "command_line.h"
 #include "pispectrumpaint.h"
 
-namespace {
-    using pispectrumpaint::SpectrumPaintParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PispectrumpaintParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -33,14 +28,14 @@ class PispectrumpaintParseArgsTest : public CapturedStreamsMixin<::testing::Test
  *        without a diagnostic: stdin is not read.
  */
 TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicturePath) {
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pispectrumpaint::parseArgs,
                          {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"},
                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.bandwidth, 100'000.0F);
     EXPECT_EQ(params.imagePath, "picture.pgm");
@@ -52,14 +47,14 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicture
  * @brief Without --sample-rate and --loop the picture is painted once at 10000 pixels a second.
  */
 TEST_F(PispectrumpaintParseArgsTest, DefaultsToASinglePictureAtTenThousandPixelsASecond) {
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pispectrumpaint::parseArgs,
                          {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"},
                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 10'000);
     EXPECT_FALSE(params.loop);
 }
@@ -68,14 +63,14 @@ TEST_F(PispectrumpaintParseArgsTest, DefaultsToASinglePictureAtTenThousandPixels
  * @brief --stdin takes the place of the picture path.
  */
 TEST_F(PispectrumpaintParseArgsTest, TakesThePictureFromStdin) {
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pispectrumpaint::parseArgs,
                          {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--stdin"},
                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -83,14 +78,14 @@ TEST_F(PispectrumpaintParseArgsTest, TakesThePictureFromStdin) {
  * @brief --loop asks for the picture of a file to be painted again and again.
  */
 TEST_F(PispectrumpaintParseArgsTest, StoresTheLoopRequestForAPictureFile) {
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pispectrumpaint::parseArgs,
         {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm", "--loop"},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -100,21 +95,21 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheLoopRequestForAPictureFile) {
  * 020000 as an octal number would be 8192, a sample rate the transmitter has as well.
  */
 TEST_F(PispectrumpaintParseArgsTest, StoresTheSampleRateAsADecimalNumber) {
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
-                                              {"pispectrumpaint",
-                                               "--freq",
-                                               "434e6",
-                                               "--bandwidth",
-                                               "100000",
-                                               "--sample-rate",
-                                               "020000",
-                                               "--image",
-                                               "picture.pgm"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                                          {"pispectrumpaint",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--bandwidth",
+                                                           "100000",
+                                                           "--sample-rate",
+                                                           "020000",
+                                                           "--image",
+                                                           "picture.pgm"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 20'000);
 }
 
@@ -184,11 +179,11 @@ class PispectrumpaintRefusedCommandLineTest
  */
 TEST_P(PispectrumpaintRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pispectrumpaint::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -237,21 +232,21 @@ class PispectrumpaintSampleRateTest : public CapturedStreamsMixin<::testing::Tes
  */
 TEST_P(PispectrumpaintSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
-                                              {"pispectrumpaint",
-                                               "--freq",
-                                               "434e6",
-                                               "--bandwidth",
-                                               "100000",
-                                               "--sample-rate",
-                                               std::string{testCase.sampleRate},
-                                               "--image",
-                                               "picture.pgm"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                                          {"pispectrumpaint",
+                                                           "--freq",
+                                                           "434e6",
+                                                           "--bandwidth",
+                                                           "100000",
+                                                           "--sample-rate",
+                                                           std::string{testCase.sampleRate},
+                                                           "--image",
+                                                           "picture.pgm"},
+                                                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--sample-rate") == std::string_view::npos,
               testCase.expectedAccepted);
 }
@@ -308,19 +303,19 @@ class PispectrumpaintBandwidthTest : public CapturedStreamsMixin<::testing::Test
  */
 TEST_P(PispectrumpaintBandwidthTest, AcceptsOnlyABandTheTransmitterCanPaint) {
     const auto& testCase{GetParam()};
-    SpectrumPaintParameters params;
+    pispectrumpaint::SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
-                                              {"pispectrumpaint",
-                                               "--freq",
-                                               std::string{testCase.frequency},
-                                               "--bandwidth",
-                                               std::string{testCase.bandwidth},
-                                               "--image",
-                                               "picture.pgm"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                                          {"pispectrumpaint",
+                                                           "--freq",
+                                                           std::string{testCase.frequency},
+                                                           "--bandwidth",
+                                                           std::string{testCase.bandwidth},
+                                                           "--image",
+                                                           "picture.pgm"},
+                                                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--bandwidth") == std::string_view::npos, testCase.expectedAccepted);
 }
 

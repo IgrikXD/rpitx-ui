@@ -23,10 +23,6 @@
 #include "spectrum_painter.h"
 
 namespace {
-    using pispectrumpaint::amplitudeLevel;
-    using pispectrumpaint::frequencyOffset;
-    using pispectrumpaint::paintRow;
-
     struct AmplitudeLevelTestCase {
         std::string_view name;
         uint8_t gray{};
@@ -79,7 +75,7 @@ class SpectrumPainterAmplitudeLevelTest : public ::testing::TestWithParam<Amplit
 TEST_P(SpectrumPainterAmplitudeLevelTest, MapsAGrayValueToTheNearestOfTheSixDriveStrengths) {
     const auto& testCase{GetParam()};
 
-    EXPECT_FLOAT_EQ(amplitudeLevel(testCase.gray), testCase.expectedAmplitude);
+    EXPECT_FLOAT_EQ(pispectrumpaint::amplitudeLevel(testCase.gray), testCase.expectedAmplitude);
 }
 
 INSTANTIATE_TEST_SUITE_P(StepEdges, SpectrumPainterAmplitudeLevelTest,
@@ -149,7 +145,8 @@ class SpectrumPainterFrequencyOffsetTest : public ::testing::TestWithParam<Frequ
 TEST_P(SpectrumPainterFrequencyOffsetTest, CentresEveryPixelInItsPartOfTheBand) {
     const auto& testCase{GetParam()};
 
-    EXPECT_FLOAT_EQ(frequencyOffset(testCase.column, testCase.width, testCase.bandwidth), testCase.expectedOffset);
+    EXPECT_FLOAT_EQ(pispectrumpaint::frequencyOffset(testCase.column, testCase.width, testCase.bandwidth),
+                    testCase.expectedOffset);
 }
 
 INSTANTIATE_TEST_SUITE_P(Columns, SpectrumPainterFrequencyOffsetTest,
@@ -171,7 +168,7 @@ TEST(SpectrumPainterPaintRowTest, PaintsEveryPixelAtItsFrequencyWithItsAmplitude
         {-375.0F, 0.0F}, {-125.0F, 8.0F}, {125.0F, 5.0F}, {375.0F, 3.0F}};
     std::vector<std::complex<float>> samples(row.size());
 
-    paintRow(row, 1'000.0F, samples);
+    pispectrumpaint::paintRow(row, 1'000.0F, samples);
 
     EXPECT_EQ(samples, expectedSamples);
 }
@@ -212,7 +209,7 @@ TEST_P(SpectrumPainterRowSizeTest, ThrowsOnAnEmptyRowOrADestinationOfAnotherSize
     const std::vector<uint8_t> row(testCase.rowSize);
     std::vector<std::complex<float>> samples(testCase.samplesSize);
 
-    EXPECT_THROW(paintRow(row, 1'000.0F, samples), std::invalid_argument);
+    EXPECT_THROW(pispectrumpaint::paintRow(row, 1'000.0F, samples), std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(InvalidLengths, SpectrumPainterRowSizeTest, ::testing::ValuesIn(makeRowSizeTestCases()),
