@@ -18,38 +18,12 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pispectrumpaint.h"
 
 namespace {
     using pispectrumpaint::SpectrumPaintParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, SpectrumPaintParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pispectrumpaint::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PispectrumpaintParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -61,8 +35,10 @@ class PispectrumpaintParseArgsTest : public CapturedStreamsMixin<::testing::Test
 TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicturePath) {
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"}, params)};
+    const ParseResult result{
+        parseCommandLine(pispectrumpaint::parseArgs,
+                         {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"},
+                         params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -78,8 +54,10 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicture
 TEST_F(PispectrumpaintParseArgsTest, DefaultsToASinglePictureAtTenThousandPixelsASecond) {
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"}, params)};
+    const ParseResult result{
+        parseCommandLine(pispectrumpaint::parseArgs,
+                         {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm"},
+                         params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 10'000);
@@ -93,7 +71,9 @@ TEST_F(PispectrumpaintParseArgsTest, TakesThePictureFromStdin) {
     SpectrumPaintParameters params;
 
     const ParseResult result{
-        parseCommandLine({"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--stdin"}, params)};
+        parseCommandLine(pispectrumpaint::parseArgs,
+                         {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--stdin"},
+                         params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -106,7 +86,9 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheLoopRequestForAPictureFile) {
     SpectrumPaintParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm", "--loop"}, params)};
+        pispectrumpaint::parseArgs,
+        {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm", "--loop"},
+        params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -120,7 +102,8 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheLoopRequestForAPictureFile) {
 TEST_F(PispectrumpaintParseArgsTest, StoresTheSampleRateAsADecimalNumber) {
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine({"pispectrumpaint",
+    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                              {"pispectrumpaint",
                                                "--freq",
                                                "434e6",
                                                "--bandwidth",
@@ -203,7 +186,7 @@ TEST_P(PispectrumpaintRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -256,7 +239,8 @@ TEST_P(PispectrumpaintSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmit
     const auto& testCase{GetParam()};
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine({"pispectrumpaint",
+    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                              {"pispectrumpaint",
                                                "--freq",
                                                "434e6",
                                                "--bandwidth",
@@ -326,7 +310,8 @@ TEST_P(PispectrumpaintBandwidthTest, AcceptsOnlyABandTheTransmitterCanPaint) {
     const auto& testCase{GetParam()};
     SpectrumPaintParameters params;
 
-    const ParseResult result{parseCommandLine({"pispectrumpaint",
+    const ParseResult result{parseCommandLine(pispectrumpaint::parseArgs,
+                                              {"pispectrumpaint",
                                                "--freq",
                                                std::string{testCase.frequency},
                                                "--bandwidth",
@@ -344,23 +329,13 @@ INSTANTIATE_TEST_SUITE_P(Boundaries, PispectrumpaintBandwidthTest, ::testing::Va
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pispectrumpaint::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PispectrumpaintRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PispectrumpaintRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pispectrumpaint", "--help"})};
+    const int status{runCommandLine(pispectrumpaint::run, {"pispectrumpaint", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -373,7 +348,7 @@ TEST_F(PispectrumpaintRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PispectrumpaintRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pispectrumpaint"})};
+    const int status{runCommandLine(pispectrumpaint::run, {"pispectrumpaint"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
