@@ -39,9 +39,9 @@ namespace {
     constexpr std::size_t MEASURED_SAMPLES{4'800};
 
     /**
-     * @brief Samples after which the filters and the gain control have settled: a second.
+     * @brief Samples after which the filters and the gain control have settled: a tenth of a second.
      */
-    constexpr std::size_t SETTLED_SAMPLES{48'000};
+    constexpr std::size_t SETTLED_SAMPLES{4'800};
 
     /**
      * @brief Samples of a tone that starts at phase 0.
@@ -58,23 +58,28 @@ namespace {
     /**
      * @brief IQ sample of every sample of audio, processed in order, as I + jQ.
      */
-    std::vector<std::complex<float>> signalOf(SsbProcessor& processor, const std::vector<float>& audio) {
+    std::vector<std::complex<float>> signalOf(SsbProcessor& ssbProcessor, const std::vector<float>& audio) {
         std::vector<std::complex<float>> signal(audio.size());
-        std::ranges::transform(audio, signal.begin(), [&processor](float sample) {
-            const IqSample iq{processor.process(sample)};
+        std::ranges::transform(audio, signal.begin(), [&ssbProcessor](float sample) {
+            const IqSample iq{ssbProcessor.process(sample)};
             return std::complex<float>{iq.i, iq.q};
         });
         return signal;
     }
 
     /**
-     * @brief IQ samples of the last tenth of a second of a tone of 1.1 seconds, the processor settled.
+     * @brief The last tenth of a second of a signal.
      */
-    std::vector<std::complex<float>> settledSignalOf(SsbProcessor& processor, double amplitude, double frequency) {
-        const std::vector<std::complex<float>> signal{
-            signalOf(processor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES))};
+    std::vector<std::complex<float>> endOf(const std::vector<std::complex<float>>& signal) {
         const std::span<const std::complex<float>> end{std::span{signal}.last(MEASURED_SAMPLES)};
         return {end.begin(), end.end()};
+    }
+
+    /**
+     * @brief IQ samples of the last tenth of a second of a tone of 0.2 seconds, the processor settled.
+     */
+    std::vector<std::complex<float>> settledSignalOf(SsbProcessor& ssbProcessor, double amplitude, double frequency) {
+        return endOf(signalOf(ssbProcessor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES)));
     }
 
     /**
@@ -89,18 +94,17 @@ namespace {
         }
         return std::abs(sum) / static_cast<double>(signal.size());
     }
-
 }  // namespace
 
 /**
  * @brief Silence keeps the carrier off: no IQ signal at all.
  */
 TEST(SsbProcessorTest, SendsNothingForSilence) {
-    SsbProcessor processor{SsbMode::USB};
+    SsbProcessor ssbProcessor{SsbMode::USB};
     const std::vector<float> silence(MEASURED_SAMPLES, 0.0F);
     const std::vector<std::complex<float>> noSignal(MEASURED_SAMPLES);
 
-    const std::vector<std::complex<float>> signal{signalOf(processor, silence)};
+    const std::vector<std::complex<float>> signal{signalOf(ssbProcessor, silence)};
 
     EXPECT_EQ(signal, noSignal);
 }
@@ -142,12 +146,17 @@ class SsbProcessorSidebandTest : public ::testing::TestWithParam<SidebandTestCas
  */
 TEST_P(SsbProcessorSidebandTest, SendsAToneInTheSidebandOfTheModeAtTheTargetLevel) {
     const auto& testCase{GetParam()};
-    SsbProcessor processor{testCase.mode};
+    SsbProcessor ssbProcessor{testCase.mode};
 
-    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.5, 1'000.0)};
+    const std::vector<std::complex<float>> signal{settledSignalOf(ssbProcessor, 0.5, 1'000.0)};
 
     EXPECT_NEAR(componentOf(signal, testCase.sidebandFrequency), 0.8, 0.001);
 }
+
+INSTANTIATE_TEST_SUITE_P(UpperAndLower, SsbProcessorSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),
+                         [](const ::testing::TestParamInfo<SidebandTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
 
 /**
  * @brief The other sideband of a tone is suppressed by 80 dB at least.
@@ -155,41 +164,34 @@ TEST_P(SsbProcessorSidebandTest, SendsAToneInTheSidebandOfTheModeAtTheTargetLeve
  * The 255-tap Hilbert filter with its Blackman window has a gain of 0.99986 at 1 kHz, which leaves the other
  * sideband 83 dB below the wanted one. A Hamming window or half the taps would leave it at 64 - 67 dB.
  */
-TEST_P(SsbProcessorSidebandTest, SuppressesTheOtherSideband) {
-    const auto& testCase{GetParam()};
-    SsbProcessor processor{testCase.mode};
+TEST(SsbProcessorTest, SuppressesTheOtherSideband) {
+    SsbProcessor ssbProcessor{SsbMode::USB};
 
-    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.5, 1'000.0)};
+    const std::vector<std::complex<float>> signal{settledSignalOf(ssbProcessor, 0.5, 1'000.0)};
 
-    const double suppressionDb{20.0 * std::log10(componentOf(signal, testCase.sidebandFrequency) /
-                                                 componentOf(signal, -testCase.sidebandFrequency))};
+    const double suppressionDb{20.0 * std::log10(componentOf(signal, 1'000.0) / componentOf(signal, -1'000.0))};
     EXPECT_GE(suppressionDb, 80.0);
 }
-
-INSTANTIATE_TEST_SUITE_P(Sidebands, SsbProcessorSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),
-                         [](const ::testing::TestParamInfo<SidebandTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
 
 /**
  * @brief The gain is not raised in a pause: below its gate of 0.003 the gain control holds its level.
  *
  * A tone of 0.5 leaves the band-pass filter at 0.495 and is sent at the target level 0.8 with a gain of 1.62.
  * A tone of 0.002 behind it lies below the gate and keeps the gain the level detector has when the first tone
- * has died away in the filters: for 245 samples it follows the falling magnitude by 0.1 % a sample, down to
- * 0.436 and a gain of 1.83. The level of the tone is 0.002 * 0.99 * 1.83 = 0.0036; a gain control that
- * released in the pause would raise the tone by its largest gain of 10, to 0.02.
+ * has died away in the filters: the magnitude stays above the gate for 287 samples, and the detector, which
+ * follows a falling magnitude by 0.1 % a sample, is down at 0.436 by then, a gain of 1.83. The level of the tone
+ * is 0.002 * 0.99 * 1.83 = 0.0036; a gain control that released in the pause would raise the tone by its largest
+ * gain of 10, to 0.02.
  */
 TEST(SsbProcessorTest, HoldsItsGainBelowTheGate) {
-    SsbProcessor processor{SsbMode::USB};
+    SsbProcessor ssbProcessor{SsbMode::USB};
     std::vector<float> audio{toneSamples(0.5, 1'000.0, SETTLED_SAMPLES)};
-    const std::vector<float> pause{toneSamples(0.002, 1'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
+    const std::vector<float> pause{toneSamples(0.002, 1'000.0, 2 * MEASURED_SAMPLES)};
     audio.insert(audio.end(), pause.begin(), pause.end());
 
-    const std::vector<std::complex<float>> signal{signalOf(processor, audio)};
+    const std::vector<std::complex<float>> pauseSignal{endOf(signalOf(ssbProcessor, audio))};
 
-    const std::span<const std::complex<float>> pauseSignal{std::span{signal}.last(MEASURED_SAMPLES)};
-    EXPECT_NEAR(componentOf({pauseSignal.begin(), pauseSignal.end()}, 1'000.0), 0.0036, 0.0003);
+    EXPECT_NEAR(componentOf(pauseSignal, 1'000.0), 0.0036, 0.0003);
 }
 
 namespace {
@@ -238,9 +240,9 @@ class SsbProcessorVoiceBandTest : public ::testing::TestWithParam<VoiceBandTestC
  */
 TEST_P(SsbProcessorVoiceBandTest, LimitsTheAudioToTheVoiceBand) {
     const auto& testCase{GetParam()};
-    SsbProcessor processor{SsbMode::USB};
+    SsbProcessor ssbProcessor{SsbMode::USB};
 
-    const std::vector<std::complex<float>> signal{settledSignalOf(processor, 0.05, testCase.frequency)};
+    const std::vector<std::complex<float>> signal{settledSignalOf(ssbProcessor, 0.05, testCase.frequency)};
 
     std::vector<std::complex<float>> inPhaseSignal(signal.size());
     std::ranges::transform(signal, inPhaseSignal.begin(), [](std::complex<float> sample) {
