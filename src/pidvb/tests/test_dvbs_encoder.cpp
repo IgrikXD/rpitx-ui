@@ -29,12 +29,6 @@
 #include "dvbs_encoder.h"
 
 namespace {
-    using dvb_test_inputs::testPackets;
-    using pidvb::DVBS_CODE_RATES;
-    using pidvb::DvbsCodeRate;
-    using pidvb::DvbsEncoder;
-    using pidvb::TsPacket;
-
     /**
      * @brief Number of packets of the tests.
      */
@@ -48,9 +42,9 @@ namespace {
     /**
      * @brief Code rate of the code rate table with the given --fec value; throws when the table does not hold it.
      */
-    const DvbsCodeRate& rateNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(DVBS_CODE_RATES, name, &DvbsCodeRate::name)};
-        if (entry == DVBS_CODE_RATES.end()) {
+    const pidvb::DvbsCodeRate& rateNamed(std::string_view name) {
+        const auto* const entry{std::ranges::find(pidvb::DVBS_CODE_RATES, name, &pidvb::DvbsCodeRate::name)};
+        if (entry == pidvb::DVBS_CODE_RATES.end()) {
             throw std::invalid_argument{"DVBS_CODE_RATES has no entry " + std::string{name}};
         }
         return *entry;
@@ -59,10 +53,10 @@ namespace {
     /**
      * @brief Symbols an encoder of the code rate sends for packets.
      */
-    std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<TsPacket>& packets) {
-        DvbsEncoder dvbsEncoder{rateNamed(rate)};
+    std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<pidvb::TsPacket>& packets) {
+        pidvb::DvbsEncoder dvbsEncoder{rateNamed(rate)};
         std::vector<uint8_t> symbols;
-        for (const TsPacket& packet: packets) {
+        for (const pidvb::TsPacket& packet: packets) {
             dvbsEncoder.encode(packet, symbols);
         }
         return symbols;
@@ -73,10 +67,8 @@ namespace {
      *        and the bytes put back in their order.
      */
     std::vector<uint8_t> codedPacketsOf(const std::vector<uint8_t>& symbols) {
-        using dvb_receiver::bitsOf;
-        using dvb_receiver::bytesOf;
-        using dvb_receiver::convolutionalInputOf;
-        return dvb_receiver::deinterleaved(bytesOf(convolutionalInputOf(bitsOf(symbols))));
+        return dvb_receiver::deinterleaved(
+            dvb_receiver::bytesOf(dvb_receiver::convolutionalInputOf(dvb_receiver::bitsOf(symbols))));
     }
 }  // namespace
 
@@ -84,7 +76,7 @@ namespace {
  * @brief Every packet is sent as a codeword of the Reed-Solomon code RS(204, 188).
  */
 TEST(DvbsEncoderTest, SendsEveryPacketAsACodewordOfTheReedSolomonCode) {
-    const std::vector<uint8_t> symbols{symbolsOf("1/2", testPackets(PACKET_COUNT))};
+    const std::vector<uint8_t> symbols{symbolsOf("1/2", dvb_test_inputs::testPackets(PACKET_COUNT))};
 
     const std::vector<uint8_t> codedPackets{codedPacketsOf(symbols)};
 
@@ -104,9 +96,9 @@ TEST(DvbsEncoderTest, SendsEveryPacketAsACodewordOfTheReedSolomonCode) {
  *        packet, the interleaver and the convolutional code are those of the standard.
  */
 TEST(DvbsEncoderTest, SendsThePacketsAReceiverGetsBack) {
-    const std::vector<TsPacket> packets{testPackets(PACKET_COUNT)};
+    const std::vector<pidvb::TsPacket> packets{dvb_test_inputs::testPackets(PACKET_COUNT)};
     std::vector<uint8_t> expectedBytes;
-    for (const TsPacket& packet: std::span{packets}.first(RECEIVED_PACKET_COUNT)) {
+    for (const pidvb::TsPacket& packet: std::span{packets}.first(RECEIVED_PACKET_COUNT)) {
         expectedBytes.insert(expectedBytes.end(), packet.begin(), packet.end());
     }
 
@@ -120,7 +112,7 @@ TEST(DvbsEncoderTest, SendsThePacketsAReceiverGetsBack) {
  *        Reed-Solomon code are 1632 symbols.
  */
 TEST(DvbsEncoderTest, SendsASymbolForEveryBitAtTheCodeRateOneHalf) {
-    const std::vector<uint8_t> symbols{symbolsOf("1/2", testPackets(1))};
+    const std::vector<uint8_t> symbols{symbolsOf("1/2", dvb_test_inputs::testPackets(1))};
 
     EXPECT_EQ(symbols.size(), 1'632U);
 }
@@ -164,7 +156,7 @@ class DvbsEncoderPuncturingTest : public ::testing::TestWithParam<PuncturingTest
  */
 TEST_P(DvbsEncoderPuncturingTest, SendsTheCodedBitsItsPatternTransmits) {
     const auto& testCase{GetParam()};
-    const std::vector<TsPacket> packets{testPackets(PACKET_COUNT)};
+    const std::vector<pidvb::TsPacket> packets{dvb_test_inputs::testPackets(PACKET_COUNT)};
     const std::vector<uint8_t> codedBits{dvb_receiver::bitsOf(symbolsOf("1/2", packets))};
     std::vector<uint8_t> expectedBits;
     for (std::size_t input{0}; input < codedBits.size() / 2; ++input) {
@@ -230,7 +222,7 @@ class DvbsEncoderCodeRateTest : public ::testing::TestWithParam<CodeRateTestCase
  */
 TEST_P(DvbsEncoderCodeRateTest, StatesTheBitsOfTheTransportStreamASymbolCarries) {
     const auto& testCase{GetParam()};
-    const DvbsEncoder dvbsEncoder{rateNamed(testCase.rate)};
+    const pidvb::DvbsEncoder dvbsEncoder{rateNamed(testCase.rate)};
 
     EXPECT_NEAR(dvbsEncoder.bitsPerSymbol(), testCase.expectedBitsPerSymbol, 1e-12);
 }

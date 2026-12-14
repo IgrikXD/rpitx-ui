@@ -30,11 +30,6 @@
 #include "dvbs2_encoder.h"
 
 namespace {
-    using dvb_test_inputs::dvbs2RateNamed;
-    using dvb_test_inputs::testPackets;
-    using pidvb::Dvbs2Encoder;
-    using pidvb::TsPacket;
-
     /**
      * @brief Number of packets of the tests, 4512 bytes: at least two frames of the highest code rate.
      */
@@ -157,10 +152,10 @@ namespace {
     /**
      * @brief Symbols an encoder of the code rate sends for packets.
      */
-    std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<TsPacket>& packets) {
-        Dvbs2Encoder dvbs2Encoder{dvbs2RateNamed(rate)};
+    std::vector<uint8_t> symbolsOf(std::string_view rate, const std::vector<pidvb::TsPacket>& packets) {
+        pidvb::Dvbs2Encoder dvbs2Encoder{dvb_test_inputs::dvbs2RateNamed(rate)};
         std::vector<uint8_t> symbols;
-        for (const TsPacket& packet: packets) {
+        for (const pidvb::TsPacket& packet: packets) {
             dvbs2Encoder.encode(packet, symbols);
         }
         return symbols;
@@ -183,7 +178,8 @@ namespace {
      */
     std::vector<std::vector<uint8_t>> basebandFramesOf(const Dvbs2TestCase& testCase) {
         std::vector<std::vector<uint8_t>> basebandFrames;
-        for (const std::vector<uint8_t>& frame: framesOf(symbolsOf(testCase.rate, testPackets(PACKET_COUNT)))) {
+        for (const std::vector<uint8_t>& frame:
+             framesOf(symbolsOf(testCase.rate, dvb_test_inputs::testPackets(PACKET_COUNT)))) {
             basebandFrames.push_back(dvb_receiver::basebandFrameOf(frame, testCase.basebandFrameBits / 8));
         }
         return basebandFrames;
@@ -200,7 +196,7 @@ TEST_P(Dvbs2EncoderTest, SendsAFrameForEveryDataFieldThePacketsFill) {
     const auto& testCase{GetParam()};
     const std::size_t dataFieldBytes{(testCase.basebandFrameBits / 8) - BBHEADER_BYTES};
 
-    const std::vector<uint8_t> symbols{symbolsOf(testCase.rate, testPackets(PACKET_COUNT))};
+    const std::vector<uint8_t> symbols{symbolsOf(testCase.rate, dvb_test_inputs::testPackets(PACKET_COUNT))};
 
     EXPECT_EQ(symbols.size(), ((PACKET_COUNT * 188) / dataFieldBytes) * PLFRAME_SYMBOLS);
 }
@@ -213,7 +209,7 @@ TEST_P(Dvbs2EncoderTest, AnnouncesTheCodeRateInTheHeaderOfEveryFrame) {
     const auto& testCase{GetParam()};
     const auto expectedHeader{dvb_receiver::plHeaderOf(testCase.modcod)};
 
-    const std::vector<uint8_t> symbols{symbolsOf(testCase.rate, testPackets(PACKET_COUNT))};
+    const std::vector<uint8_t> symbols{symbolsOf(testCase.rate, dvb_test_inputs::testPackets(PACKET_COUNT))};
 
     ASSERT_FALSE(symbols.empty());
     std::size_t headers{0};
@@ -233,19 +229,21 @@ TEST_P(Dvbs2EncoderTest, FillsTheFrameWithTheParityBitsOfTheLdpcCode) {
     const auto& testCase{GetParam()};
     const std::size_t informationBits{testCase.basebandFrameBits + (BCH_CHECK_BYTES * 8)};
 
-    const std::vector<std::vector<uint8_t>> frames{framesOf(symbolsOf(testCase.rate, testPackets(PACKET_COUNT)))};
+    const std::vector<std::vector<uint8_t>> frames{
+        framesOf(symbolsOf(testCase.rate, dvb_test_inputs::testPackets(PACKET_COUNT)))};
 
     ASSERT_GE(frames.size(), 2U);
     for (const std::vector<uint8_t>& frame: frames | std::views::take(2)) {
         const std::span<const uint8_t> information{std::span{frame}.first(informationBits)};
         const std::span<const uint8_t> parity{std::span{frame}.subspan(informationBits)};
         // The parity bit addresses of the rate are checked against annex C in test_dvbs2_code_rate.cpp
-        EXPECT_TRUE(std::ranges::equal(parity,
-                                       dvb_receiver::ldpcParityOf(information,
-                                                                  dvbs2RateNamed(testCase.rate).addresses,
-                                                                  testCase.longRows,
-                                                                  testCase.longRowSize,
-                                                                  testCase.ldpcConstant)));
+        EXPECT_TRUE(
+            std::ranges::equal(parity,
+                               dvb_receiver::ldpcParityOf(information,
+                                                          dvb_test_inputs::dvbs2RateNamed(testCase.rate).addresses,
+                                                          testCase.longRows,
+                                                          testCase.longRowSize,
+                                                          testCase.ldpcConstant)));
     }
 }
 
@@ -258,7 +256,8 @@ TEST_P(Dvbs2EncoderTest, ProtectsTheBasebandFrameWithTheBchCode) {
     const auto& testCase{GetParam()};
     const std::size_t codewordBits{testCase.basebandFrameBits + (BCH_CHECK_BYTES * 8)};
 
-    const std::vector<std::vector<uint8_t>> frames{framesOf(symbolsOf(testCase.rate, testPackets(PACKET_COUNT)))};
+    const std::vector<std::vector<uint8_t>> frames{
+        framesOf(symbolsOf(testCase.rate, dvb_test_inputs::testPackets(PACKET_COUNT)))};
 
     ASSERT_GE(frames.size(), 2U);
     for (const std::vector<uint8_t>& frame: frames | std::views::take(2)) {
@@ -296,7 +295,7 @@ TEST_P(Dvbs2EncoderTest, DescribesTheDataFieldInTheHeaderOfTheBasebandFrame) {
  */
 TEST_P(Dvbs2EncoderTest, CarriesThePacketsInTheDataFieldsOfTheFrames) {
     const auto& testCase{GetParam()};
-    const std::vector<TsPacket> packets{testPackets(PACKET_COUNT)};
+    const std::vector<pidvb::TsPacket> packets{dvb_test_inputs::testPackets(PACKET_COUNT)};
     std::vector<uint8_t> expectedData;
     std::vector<std::size_t> expectedFirstPacketBits;
     const std::size_t dataFieldBytes{(testCase.basebandFrameBits / 8) - BBHEADER_BYTES};
@@ -332,7 +331,7 @@ TEST_P(Dvbs2EncoderTest, CarriesThePacketsInTheDataFieldsOfTheFrames) {
  */
 TEST_P(Dvbs2EncoderTest, StatesTheBitsOfTheTransportStreamASymbolCarries) {
     const auto& testCase{GetParam()};
-    const Dvbs2Encoder dvbs2Encoder{dvbs2RateNamed(testCase.rate)};
+    const pidvb::Dvbs2Encoder dvbs2Encoder{dvb_test_inputs::dvbs2RateNamed(testCase.rate)};
 
     EXPECT_NEAR(dvbs2Encoder.bitsPerSymbol(),
                 static_cast<double>(testCase.basebandFrameBits - (BBHEADER_BYTES * 8)) / PLFRAME_SYMBOLS,

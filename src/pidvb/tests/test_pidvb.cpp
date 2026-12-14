@@ -26,15 +26,6 @@
 #include "dvb_encoder.h"
 #include "pidvb.h"
 
-namespace {
-    using pidvb::DvbMode;
-    using pidvb::DvbParameters;
-    using pidvb::modeName;
-    using pidvb::nullPacket;
-    using pidvb::TsPacket;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PidvbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -42,12 +33,12 @@ class PidvbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        without a diagnostic: stdin is not read.
  */
 TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 437'000'000U);
     EXPECT_EQ(params.tsPath, "video.ts");
     EXPECT_FALSE(params.useStdin);
@@ -59,13 +50,13 @@ TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
  *        1/2 at 125000 symbols a second.
  */
 TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.mode, DvbMode::DvbS);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, pidvb::DvbMode::DvbS);
     EXPECT_EQ(params.fec, "1/2");
     EXPECT_EQ(params.symbolRate, 125'000);
     EXPECT_FALSE(params.loop);
@@ -75,11 +66,12 @@ TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) 
  * @brief --stdin takes the place of the path of the transport stream.
  */
 TEST_F(PidvbParseArgsTest, TakesTheTransportStreamFromStdin) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -87,12 +79,12 @@ TEST_F(PidvbParseArgsTest, TakesTheTransportStreamFromStdin) {
  * @brief --loop asks for the file to be sent again and again.
  */
 TEST_F(PidvbParseArgsTest, StoresTheLoopRequest) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -102,12 +94,12 @@ TEST_F(PidvbParseArgsTest, StoresTheLoopRequest) {
  * 066000 as an octal number would be 27648, a symbol rate the transmitter has as well.
  */
 TEST_F(PidvbParseArgsTest, ReadsTheSymbolRateAsADecimalNumber) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", "066000"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.symbolRate, 66'000);
 }
 
@@ -115,13 +107,13 @@ TEST_F(PidvbParseArgsTest, ReadsTheSymbolRateAsADecimalNumber) {
  * @brief The --mode value is read in either case of its letters.
  */
 TEST_F(PidvbParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "DVB-S2"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.mode, DvbMode::DvbS2);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, pidvb::DvbMode::DvbS2);
 }
 
 namespace {
@@ -177,11 +169,11 @@ class PidvbRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PidvbRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(pidvb::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pidvb::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -195,7 +187,7 @@ namespace {
     struct DvbModeTestCase {
         std::string_view name;
         std::string_view modeValue;
-        DvbMode expectedMode{};
+        pidvb::DvbMode expectedMode{};
         std::string_view expectedModeName;
     };
 
@@ -213,10 +205,14 @@ namespace {
      */
     std::vector<DvbModeTestCase> makeDvbModeTestCases() {
         return {
-            DvbModeTestCase{
-                .name = "DvbS", .modeValue = "dvb-s", .expectedMode = DvbMode::DvbS, .expectedModeName = "dvb-s"},
-            DvbModeTestCase{
-                .name = "DvbS2", .modeValue = "dvb-s2", .expectedMode = DvbMode::DvbS2, .expectedModeName = "dvb-s2"},
+            DvbModeTestCase{.name             = "DvbS",
+                            .modeValue        = "dvb-s",
+                            .expectedMode     = pidvb::DvbMode::DvbS,
+                            .expectedModeName = "dvb-s"},
+            DvbModeTestCase{.name             = "DvbS2",
+                            .modeValue        = "dvb-s2",
+                            .expectedMode     = pidvb::DvbMode::DvbS2,
+                            .expectedModeName = "dvb-s2"},
         };
     }
 }  // namespace
@@ -228,14 +224,14 @@ class PidvbModeTest : public ::testing::TestWithParam<DvbModeTestCase> {};
  */
 TEST_P(PidvbModeTest, SelectsTheStandardOfTheValue) {
     const auto& testCase{GetParam()};
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pidvb::parseArgs,
                          {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", std::string{testCase.modeValue}},
                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
 }
 
@@ -245,7 +241,7 @@ TEST_P(PidvbModeTest, SelectsTheStandardOfTheValue) {
 TEST_P(PidvbModeTest, NamesTheStandardByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(modeName(testCase.expectedMode), testCase.expectedModeName);
+    EXPECT_EQ(pidvb::modeName(testCase.expectedMode), testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PidvbModeTest, ::testing::ValuesIn(makeDvbModeTestCases()),
@@ -301,21 +297,21 @@ class PidvbCodeRateTest : public CapturedStreamsMixin<::testing::TestWithParam<C
  */
 TEST_P(PidvbCodeRateTest, AcceptsOnlyTheCodeRatesOfTheStandard) {
     const auto& testCase{GetParam()};
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(pidvb::parseArgs,
-                                              {"pidvb",
-                                               "--freq",
-                                               "437e6",
-                                               "--ts",
-                                               "video.ts",
-                                               "--mode",
-                                               std::string{testCase.modeValue},
-                                               "--fec",
-                                               std::string{testCase.fecValue}},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pidvb::parseArgs,
+                                                          {"pidvb",
+                                                           "--freq",
+                                                           "437e6",
+                                                           "--ts",
+                                                           "video.ts",
+                                                           "--mode",
+                                                           std::string{testCase.modeValue},
+                                                           "--fec",
+                                                           std::string{testCase.fecValue}},
+                                                          params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--fec") == std::string_view::npos, testCase.expectedAccepted);
 }
 
@@ -363,14 +359,14 @@ class PidvbSymbolRateTest : public CapturedStreamsMixin<::testing::TestWithParam
  */
 TEST_P(PidvbSymbolRateTest, AcceptsOnlyTheSymbolRateRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
-    DvbParameters params;
+    pidvb::DvbParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pidvb::parseArgs,
         {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", std::string{testCase.symbolRate}},
         params)};
 
-    EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--symbol-rate") == std::string_view::npos,
               testCase.expectedAccepted);
 }
@@ -388,7 +384,7 @@ INSTANTIATE_TEST_SUITE_P(Boundaries, PidvbSymbolRateTest, ::testing::ValuesIn(ma
  * the adaptation field control 01 and the continuity counter 0000.
  */
 TEST(PidvbNullPacketTest, IsTheNullPacketOfTheTransportStream) {
-    const TsPacket packet{nullPacket()};
+    const pidvb::TsPacket packet{pidvb::nullPacket()};
 
     const std::vector<uint8_t> header{packet.begin(), packet.begin() + 4};
     EXPECT_EQ(header, (std::vector<uint8_t>{0x47, 0x1F, 0xFF, 0x10}));

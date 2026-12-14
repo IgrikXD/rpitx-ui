@@ -25,9 +25,6 @@
 #include "dvbs2_code_rate.h"
 
 namespace {
-    using dvb_test_inputs::dvbs2RateNamed;
-    using pidvb::Dvbs2CodeRate;
-
     struct CodeRateTestCase {
         std::string_view name;
         std::string_view rate;
@@ -175,7 +172,7 @@ class Dvbs2CodeRateTest : public ::testing::TestWithParam<CodeRateTestCase> {};
 TEST_P(Dvbs2CodeRateTest, HoldsTheModcodAndTheBlockSizesOfTheStandard) {
     const auto& testCase{GetParam()};
 
-    const Dvbs2CodeRate& codeRate{dvbs2RateNamed(testCase.rate)};
+    const pidvb::Dvbs2CodeRate& codeRate{dvb_test_inputs::dvbs2RateNamed(testCase.rate)};
 
     EXPECT_EQ(codeRate.modcod, testCase.expectedModcod);
     EXPECT_EQ(codeRate.bbframeSize * 8, testCase.expectedBasebandFrameBits);
@@ -188,7 +185,7 @@ TEST_P(Dvbs2CodeRateTest, HoldsTheModcodAndTheBlockSizesOfTheStandard) {
 TEST_P(Dvbs2CodeRateTest, HoldsTheParityBitAddressesOfAnnexC) {
     const auto& testCase{GetParam()};
 
-    const Dvbs2CodeRate& codeRate{dvbs2RateNamed(testCase.rate)};
+    const pidvb::Dvbs2CodeRate& codeRate{dvb_test_inputs::dvbs2RateNamed(testCase.rate)};
 
     EXPECT_EQ(codeRate.longRows, testCase.expectedLongRows);
     EXPECT_EQ(codeRate.longRowSize, testCase.expectedLongRowSize);

@@ -31,16 +31,11 @@
 #include "ts_source.h"
 
 namespace {
-    using pidvb::makeTsSource;
-    using pidvb::TsPacket;
-    using pidvb::TsReadStatus;
-    using pidvb::TsSource;
-
     /**
      * @brief Packet that starts with the sync byte and holds filler in all its other bytes.
      */
-    TsPacket packetOf(uint8_t filler) {
-        TsPacket packet{};
+    pidvb::TsPacket packetOf(uint8_t filler) {
+        pidvb::TsPacket packet{};
         packet.fill(filler);
         packet.front() = 0x47;
         return packet;
@@ -120,9 +115,9 @@ namespace {
      */
     class TransportStreamFile {
     public:
-        explicit TransportStreamFile(const std::vector<TsPacket>& packets) : path_{uniqueTransportStreamPath()} {
+        explicit TransportStreamFile(const std::vector<pidvb::TsPacket>& packets) : path_{uniqueTransportStreamPath()} {
             std::ofstream file{path_, std::ios::binary};
-            for (const TsPacket& packet: packets) {
+            for (const pidvb::TsPacket& packet: packets) {
                 const std::string bytes{packet.begin(), packet.end()};
                 file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
             }
@@ -155,20 +150,20 @@ TEST(TsSourceTest, ReadsThePacketsOfAStreamUpToItsEnd) {
     producer.write(packetOf(0x11));
     producer.write(packetOf(0x22));
     producer.closeWriteEnd();
-    TsSource tsSource{producer.releaseReadEnd()};
-    TsPacket firstPacket{};
-    TsPacket secondPacket{};
-    TsPacket noPacket{};
+    pidvb::TsSource tsSource{producer.releaseReadEnd()};
+    pidvb::TsPacket firstPacket{};
+    pidvb::TsPacket secondPacket{};
+    pidvb::TsPacket noPacket{};
 
-    const TsReadStatus firstStatus{tsSource.read(firstPacket)};
-    const TsReadStatus secondStatus{tsSource.read(secondPacket)};
-    const TsReadStatus endStatus{tsSource.read(noPacket)};
+    const pidvb::TsReadStatus firstStatus{tsSource.read(firstPacket)};
+    const pidvb::TsReadStatus secondStatus{tsSource.read(secondPacket)};
+    const pidvb::TsReadStatus endStatus{tsSource.read(noPacket)};
 
-    EXPECT_EQ(firstStatus, TsReadStatus::Packet);
+    EXPECT_EQ(firstStatus, pidvb::TsReadStatus::Packet);
     EXPECT_EQ(firstPacket, packetOf(0x11));
-    EXPECT_EQ(secondStatus, TsReadStatus::Packet);
+    EXPECT_EQ(secondStatus, pidvb::TsReadStatus::Packet);
     EXPECT_EQ(secondPacket, packetOf(0x22));
-    EXPECT_EQ(endStatus, TsReadStatus::End);
+    EXPECT_EQ(endStatus, pidvb::TsReadStatus::End);
 }
 
 /**
@@ -176,18 +171,18 @@ TEST(TsSourceTest, ReadsThePacketsOfAStreamUpToItsEnd) {
  *        pending, and the next read goes on with the part it has.
  */
 TEST(TsSourceTest, KeepsThePartOfAPacketUntilTheProducerDeliversTheRest) {
-    const TsPacket expectedPacket{packetOf(0x33)};
+    const pidvb::TsPacket expectedPacket{packetOf(0x33)};
     Pipe producer;
     producer.write(std::span{expectedPacket}.first(100));
-    TsSource tsSource{producer.releaseReadEnd()};
-    TsPacket packet{};
+    pidvb::TsSource tsSource{producer.releaseReadEnd()};
+    pidvb::TsPacket packet{};
 
-    const TsReadStatus pendingStatus{tsSource.read(packet)};
+    const pidvb::TsReadStatus pendingStatus{tsSource.read(packet)};
     producer.write(std::span{expectedPacket}.subspan(100));
-    const TsReadStatus packetStatus{tsSource.read(packet)};
+    const pidvb::TsReadStatus packetStatus{tsSource.read(packet)};
 
-    EXPECT_EQ(pendingStatus, TsReadStatus::Pending);
-    EXPECT_EQ(packetStatus, TsReadStatus::Packet);
+    EXPECT_EQ(pendingStatus, pidvb::TsReadStatus::Pending);
+    EXPECT_EQ(packetStatus, pidvb::TsReadStatus::Packet);
     EXPECT_EQ(packet, expectedPacket);
 }
 
@@ -195,20 +190,20 @@ TEST(TsSourceTest, KeepsThePartOfAPacketUntilTheProducerDeliversTheRest) {
  * @brief A last packet that the stream ends in the middle of is dropped: the stream ends behind the whole ones.
  */
 TEST(TsSourceTest, DropsALastPacketThatIsNotWhole) {
-    const TsPacket lastPacket{packetOf(0x55)};
+    const pidvb::TsPacket lastPacket{packetOf(0x55)};
     Pipe producer;
     producer.write(packetOf(0x44));
     producer.write(std::span{lastPacket}.first(50));
     producer.closeWriteEnd();
-    TsSource tsSource{producer.releaseReadEnd()};
-    TsPacket packet{};
-    TsPacket partialPacket{};
+    pidvb::TsSource tsSource{producer.releaseReadEnd()};
+    pidvb::TsPacket packet{};
+    pidvb::TsPacket partialPacket{};
 
-    const TsReadStatus packetStatus{tsSource.read(packet)};
-    const TsReadStatus endStatus{tsSource.read(partialPacket)};
+    const pidvb::TsReadStatus packetStatus{tsSource.read(packet)};
+    const pidvb::TsReadStatus endStatus{tsSource.read(partialPacket)};
 
-    EXPECT_EQ(packetStatus, TsReadStatus::Packet);
-    EXPECT_EQ(endStatus, TsReadStatus::End);
+    EXPECT_EQ(packetStatus, pidvb::TsReadStatus::Packet);
+    EXPECT_EQ(endStatus, pidvb::TsReadStatus::End);
 }
 
 /**
@@ -216,17 +211,17 @@ TEST(TsSourceTest, DropsALastPacketThatIsNotWhole) {
  *        the reason.
  */
 TEST(TsSourceTest, RefusesAPacketThatDoesNotStartWithTheSyncByte) {
-    TsPacket otherBytes{packetOf(0x66)};
+    pidvb::TsPacket otherBytes{packetOf(0x66)};
     otherBytes.front() = 0x48;
     Pipe producer;
     producer.write(otherBytes);
     producer.closeWriteEnd();
-    TsSource tsSource{producer.releaseReadEnd()};
-    TsPacket packet{};
+    pidvb::TsSource tsSource{producer.releaseReadEnd()};
+    pidvb::TsPacket packet{};
 
-    const TsReadStatus status{tsSource.read(packet)};
+    const pidvb::TsReadStatus status{tsSource.read(packet)};
 
-    EXPECT_EQ(status, TsReadStatus::Error);
+    EXPECT_EQ(status, pidvb::TsReadStatus::Error);
     EXPECT_NE(tsSource.lastError().find("0x47"), std::string_view::npos);
 }
 
@@ -235,15 +230,15 @@ TEST(TsSourceTest, RefusesAPacketThatDoesNotStartWithTheSyncByte) {
  */
 TEST(TsSourceTest, StartsAFileAgainAfterARewind) {
     const TransportStreamFile file{{packetOf(0x77), packetOf(0x88)}};
-    TsSource tsSource{open(file.path().c_str(), O_RDONLY | O_CLOEXEC)};
-    TsPacket packet{};
-    ASSERT_EQ(tsSource.read(packet), TsReadStatus::Packet);
+    pidvb::TsSource tsSource{open(file.path().c_str(), O_RDONLY | O_CLOEXEC)};
+    pidvb::TsPacket packet{};
+    ASSERT_EQ(tsSource.read(packet), pidvb::TsReadStatus::Packet);
 
     const bool rewound{tsSource.rewind()};
-    const TsReadStatus status{tsSource.read(packet)};
+    const pidvb::TsReadStatus status{tsSource.read(packet)};
 
     EXPECT_TRUE(rewound);
-    EXPECT_EQ(status, TsReadStatus::Packet);
+    EXPECT_EQ(status, pidvb::TsReadStatus::Packet);
     EXPECT_EQ(packet, packetOf(0x77));
 }
 
@@ -252,7 +247,7 @@ TEST(TsSourceTest, StartsAFileAgainAfterARewind) {
  */
 TEST(TsSourceTest, CannotRewindAPipe) {
     Pipe producer;
-    TsSource tsSource{producer.releaseReadEnd()};
+    pidvb::TsSource tsSource{producer.releaseReadEnd()};
 
     EXPECT_FALSE(tsSource.rewind());
 }
@@ -264,12 +259,12 @@ class MakeTsSourceTest : public CapturedStreamsMixin<::testing::Test> {};
  */
 TEST_F(MakeTsSourceTest, OpensAFileOfPackets) {
     const TransportStreamFile file{{packetOf(0x99)}};
-    TsPacket packet{};
+    pidvb::TsPacket packet{};
 
-    const std::unique_ptr<TsSource> tsSource{makeTsSource(false, file.path())};
+    const std::unique_ptr<pidvb::TsSource> tsSource{pidvb::makeTsSource(false, file.path())};
 
     ASSERT_NE(tsSource, nullptr);
-    EXPECT_EQ(tsSource->read(packet), TsReadStatus::Packet);
+    EXPECT_EQ(tsSource->read(packet), pidvb::TsReadStatus::Packet);
     EXPECT_EQ(packet, packetOf(0x99));
 }
 
@@ -279,7 +274,7 @@ TEST_F(MakeTsSourceTest, OpensAFileOfPackets) {
 TEST_F(MakeTsSourceTest, ReportsAFileThatCannotBeOpened) {
     const std::string missingPath{(std::filesystem::temp_directory_path() / "rpitx_test_missing_stream.ts").string()};
 
-    const std::unique_ptr<TsSource> tsSource{makeTsSource(false, missingPath)};
+    const std::unique_ptr<pidvb::TsSource> tsSource{pidvb::makeTsSource(false, missingPath)};
 
     EXPECT_EQ(tsSource, nullptr);
     EXPECT_NE(capturedStderr().find(missingPath), std::string::npos);

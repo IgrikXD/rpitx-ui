@@ -18,10 +18,6 @@
 #include "dvb_encoder.h"
 #include "dvb_receiver.h"
 
-namespace {
-    using pidvb::randomizerSequence;
-}  // namespace
-
 /**
  * @brief The randomizer sequence is the output of the shift register of the standards over its whole period of
  *        1503 bytes, the eight packets of DVB-S between two inverted sync bytes.
@@ -31,7 +27,7 @@ namespace {
 TEST(DvbEncoderRandomizerTest, GeneratesTheSequenceOfTheShiftRegisterOfTheStandards) {
     constexpr std::size_t period{1'503};
 
-    const auto sequence{randomizerSequence<period>()};
+    const auto sequence{pidvb::randomizerSequence<period>()};
 
     EXPECT_EQ(sequence.front(), 0b00000011);
     EXPECT_EQ(std::vector<uint8_t>(sequence.begin(), sequence.end()), dvb_receiver::prbsBytes(period));

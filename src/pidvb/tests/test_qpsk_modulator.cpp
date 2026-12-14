@@ -22,8 +22,6 @@
 #include "qpsk_modulator.h"
 
 namespace {
-    using pidvb::QpskModulator;
-
     /**
      * @brief Symbol rate of the tests in symbols per second: a quarter turn within a symbol is 1000 Hz.
      */
@@ -93,7 +91,7 @@ class QpskModulatorDeviationTest : public ::testing::TestWithParam<DeviationTest
  */
 TEST_P(QpskModulatorDeviationTest, RaisesEveryStepAndLowersTheSymbolsBesideIt) {
     const auto& testCase{GetParam()};
-    QpskModulator qpskModulator{SYMBOL_RATE};
+    pidvb::QpskModulator qpskModulator{SYMBOL_RATE};
     std::vector<float> deviations;
 
     qpskModulator.modulate(testCase.symbols, deviations);
@@ -115,7 +113,7 @@ INSTANTIATE_TEST_SUITE_P(Turns, QpskModulatorDeviationTest, ::testing::ValuesIn(
  *        symbol rate.
  */
 TEST(QpskModulatorTest, StatesTheDeviationOfHalfTurnsToAndFroAsTheLargest) {
-    const QpskModulator qpskModulator{125'000};
+    const pidvb::QpskModulator qpskModulator{125'000};
 
     EXPECT_NEAR(qpskModulator.maxDeviation(), 107'500.0F, 0.1F);
 }
@@ -125,10 +123,10 @@ TEST(QpskModulatorTest, StatesTheDeviationOfHalfTurnsToAndFroAsTheLargest) {
  */
 TEST(QpskModulatorTest, GoesOnWithTheNextBlockOfSymbolsWhereTheLastOneEnded) {
     const std::vector<uint8_t> symbols{2, 0, 1, 1, 3, 2, 0, 0};
-    QpskModulator wholeModulator{SYMBOL_RATE};
+    pidvb::QpskModulator wholeModulator{SYMBOL_RATE};
     std::vector<float> expectedDeviations;
     wholeModulator.modulate(symbols, expectedDeviations);
-    QpskModulator blockModulator{SYMBOL_RATE};
+    pidvb::QpskModulator blockModulator{SYMBOL_RATE};
     std::vector<float> deviations;
 
     blockModulator.modulate(std::span{symbols}.first(3), deviations);
