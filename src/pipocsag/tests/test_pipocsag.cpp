@@ -21,6 +21,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pipocsag.h"
 
 namespace {
@@ -30,33 +31,6 @@ namespace {
     using pipocsag::modulateWord;
     using pipocsag::PocsagParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, PocsagParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pipocsag::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PipocsagParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -67,7 +41,8 @@ class PipocsagParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
     PocsagParameters params;
 
-    const ParseResult result{parseCommandLine({"pipocsag",
+    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                              {"pipocsag",
                                                "--freq",
                                                "434e6",
                                                "--address",
@@ -101,8 +76,8 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
 TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
     PocsagParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello"}, params)};
+    const ParseResult result{parseCommandLine(
+        pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.bitRate, 512U);
@@ -119,8 +94,8 @@ TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
 TEST_F(PipocsagParseArgsTest, ReadsAnAddressWithLeadingZerosAsDecimal) {
     PocsagParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pipocsag", "--freq", "434e6", "--address", "0704472", "--type", "tone-only"}, params)};
+    const ParseResult result{parseCommandLine(
+        pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "0704472", "--type", "tone-only"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.address, 704'472U);
@@ -227,7 +202,7 @@ TEST_P(PipocsagRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pipocsag::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -275,7 +250,8 @@ TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
     const auto& testCase{GetParam()};
     PocsagParameters params;
 
-    const ParseResult result{parseCommandLine({"pipocsag",
+    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                              {"pipocsag",
                                                "--freq",
                                                "434e6",
                                                "--address",
@@ -350,7 +326,7 @@ TEST_P(PipocsagMessageTypeTest, SelectsTheTypeAndItsFunction) {
     arguments.insert(arguments.end(), testCase.typeArguments.begin(), testCase.typeArguments.end());
     PocsagParameters params;
 
-    const ParseResult result{parseCommandLine(arguments, params)};
+    const ParseResult result{parseCommandLine(pipocsag::parseArgs, arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.type, testCase.expectedType);
@@ -400,7 +376,8 @@ TEST_P(PipocsagFunctionTest, SelectsTheFunctionOfTheCall) {
     const auto& testCase{GetParam()};
     PocsagParameters params;
 
-    const ParseResult result{parseCommandLine({"pipocsag",
+    const ParseResult result{parseCommandLine(pipocsag::parseArgs,
+                                              {"pipocsag",
                                                "--freq",
                                                "434e6",
                                                "--address",
@@ -457,23 +434,13 @@ TEST(PipocsagModulateWordTest, KeysTheBitsFromTheMostSignificantOneOn) {
     EXPECT_EQ(samples, expectedSamples);
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pipocsag::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PipocsagRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pipocsag", "--help"})};
+    const int status{runCommandLine(pipocsag::run, {"pipocsag", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -486,7 +453,7 @@ TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PipocsagRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pipocsag"})};
+    const int status{runCommandLine(pipocsag::run, {"pipocsag"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
