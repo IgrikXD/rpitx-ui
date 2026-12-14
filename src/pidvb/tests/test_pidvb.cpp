@@ -22,6 +22,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "dvb_encoder.h"
 #include "pidvb.h"
 
@@ -32,33 +33,6 @@ namespace {
     using pidvb::nullPacket;
     using pidvb::TsPacket;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, DvbParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pidvb::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PidvbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -70,7 +44,8 @@ class PidvbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
+    const ParseResult result{
+        parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 437'000'000U);
@@ -86,7 +61,8 @@ TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
 TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) {
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
+    const ParseResult result{
+        parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, DvbMode::DvbS);
@@ -101,7 +77,7 @@ TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) 
 TEST_F(PidvbParseArgsTest, TakesTheTransportStreamFromStdin) {
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine({"pidvb", "--freq", "437e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -113,7 +89,8 @@ TEST_F(PidvbParseArgsTest, TakesTheTransportStreamFromStdin) {
 TEST_F(PidvbParseArgsTest, StoresTheLoopRequest) {
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--loop"}, params)};
+    const ParseResult result{
+        parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -127,8 +104,8 @@ TEST_F(PidvbParseArgsTest, StoresTheLoopRequest) {
 TEST_F(PidvbParseArgsTest, ReadsTheSymbolRateAsADecimalNumber) {
     DvbParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", "066000"}, params)};
+    const ParseResult result{parseCommandLine(
+        pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", "066000"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.symbolRate, 66'000);
@@ -140,8 +117,8 @@ TEST_F(PidvbParseArgsTest, ReadsTheSymbolRateAsADecimalNumber) {
 TEST_F(PidvbParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
     DvbParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "DVB-S2"}, params)};
+    const ParseResult result{parseCommandLine(
+        pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "DVB-S2"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, DvbMode::DvbS2);
@@ -202,7 +179,7 @@ TEST_P(PidvbRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pidvb::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -253,8 +230,10 @@ TEST_P(PidvbModeTest, SelectsTheStandardOfTheValue) {
     const auto& testCase{GetParam()};
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", std::string{testCase.modeValue}}, params)};
+    const ParseResult result{
+        parseCommandLine(pidvb::parseArgs,
+                         {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", std::string{testCase.modeValue}},
+                         params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
@@ -324,7 +303,8 @@ TEST_P(PidvbCodeRateTest, AcceptsOnlyTheCodeRatesOfTheStandard) {
     const auto& testCase{GetParam()};
     DvbParameters params;
 
-    const ParseResult result{parseCommandLine({"pidvb",
+    const ParseResult result{parseCommandLine(pidvb::parseArgs,
+                                              {"pidvb",
                                                "--freq",
                                                "437e6",
                                                "--ts",
@@ -385,7 +365,9 @@ TEST_P(PidvbSymbolRateTest, AcceptsOnlyTheSymbolRateRangeOfTheTransmitter) {
     DvbParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", std::string{testCase.symbolRate}}, params)};
+        pidvb::parseArgs,
+        {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--symbol-rate", std::string{testCase.symbolRate}},
+        params)};
 
     EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--symbol-rate") == std::string_view::npos,
@@ -412,23 +394,13 @@ TEST(PidvbNullPacketTest, IsTheNullPacketOfTheTransportStream) {
     EXPECT_TRUE(std::ranges::all_of(std::span{packet}.subspan(4), [](uint8_t byte) { return byte == 0xFF; }));
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pidvb::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PidvbRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PidvbRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pidvb", "--help"})};
+    const int status{runCommandLine(pidvb::run, {"pidvb", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -441,7 +413,7 @@ TEST_F(PidvbRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PidvbRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pidvb"})};
+    const int status{runCommandLine(pidvb::run, {"pidvb"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
