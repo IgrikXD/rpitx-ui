@@ -21,10 +21,6 @@
 #include "morse_encoder.h"
 
 namespace {
-    using rpitx::morse::charToMorse;
-    using rpitx::morse::morseToCw;
-    using rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR;
-
     struct MorseLookupTestCase {
         std::string_view name;
         char character{};
@@ -65,7 +61,7 @@ class MorseLookupTest : public ::testing::TestWithParam<MorseLookupTestCase> {};
 TEST_P(MorseLookupTest, ReturnsThePatternOfTheTable) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(charToMorse(testCase.character), testCase.expectedMorse);
+    EXPECT_EQ(rpitx::morse::charToMorse(testCase.character), testCase.expectedMorse);
 }
 
 INSTANTIATE_TEST_SUITE_P(CharacterKinds, MorseLookupTest, ::testing::ValuesIn(makeMorseLookupTestCases()),
@@ -112,7 +108,7 @@ class MorseToCwTest : public ::testing::TestWithParam<MorseToCwTestCase> {};
 TEST_P(MorseToCwTest, KeysTheElementsAndTheGaps) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(morseToCw(testCase.morse), testCase.expectedCw);
+    EXPECT_EQ(rpitx::morse::morseToCw(testCase.morse), testCase.expectedCw);
 }
 
 INSTANTIATE_TEST_SUITE_P(PatternKinds, MorseToCwTest, ::testing::ValuesIn(makeMorseToCwTestCases()),
@@ -133,7 +129,7 @@ TEST(MorseEncoderTest, ParisWithWordSpaceIsFiftySymbols) {
     constexpr float secondsPerMinute{60.0F};
     std::string cw;
     for (const char character: std::string_view{"PARIS "}) {
-        cw += morseToCw(charToMorse(character).value());
+        cw += rpitx::morse::morseToCw(rpitx::morse::charToMorse(character).value());
     }
 
     EXPECT_EQ(cw,
@@ -143,5 +139,5 @@ TEST(MorseEncoderTest, ParisWithWordSpaceIsFiftySymbols) {
               "101000"
               "10101000"
               "0000");
-    EXPECT_FLOAT_EQ(WPM_TO_SYMBOL_RATE_DIVISOR, secondsPerMinute / static_cast<float>(cw.size()));
+    EXPECT_FLOAT_EQ(rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR, secondsPerMinute / static_cast<float>(cw.size()));
 }

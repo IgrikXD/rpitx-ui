@@ -22,8 +22,6 @@
 #include "soxr_resampler.h"
 
 namespace {
-    using rpitx::audio::SoxrResampler;
-
     /**
      * @brief CD-audio source rate (44.1 kHz). Default upsampling source for the
      *        process()/clear()/move tests and several acceptance cases.
@@ -75,7 +73,7 @@ namespace {
  * supplied output buffer.
  */
 TEST(SoxrResamplerTest, ProcessConsumesFullInputWhenStagingOversized) {
-    SoxrResampler soxrResampler{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler soxrResampler{kCdAudioRateHz, kBroadcastRateHz};
     constexpr std::size_t kInputFrames{2048};
     constexpr std::size_t kOversizedOutputFrames{4096};
     std::vector<float> inputSamples(kInputFrames, 0.5F);
@@ -99,7 +97,7 @@ TEST(SoxrResamplerTest, ProcessConsumesFullInputWhenStagingOversized) {
  * on internal libsoxr state and is not a stable contract.
  */
 TEST(SoxrResamplerTest, EmptyInputFlushReportsZeroConsumed) {
-    SoxrResampler soxrResampler{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler soxrResampler{kCdAudioRateHz, kBroadcastRateHz};
     std::vector<float> primingInput(kBlockInputFrames, 0.5F);
     std::vector<float> primingOutput(kBlockOutputFrames, 0.0F);
     ASSERT_TRUE(soxrResampler.process(primingInput, primingOutput).has_value());
@@ -130,12 +128,12 @@ TEST(SoxrResamplerTest, EmptyInputFlushReportsZeroConsumed) {
 TEST(SoxrResamplerTest, ClearProducesFreshInstanceOutputCount) {
     std::vector<float> inputSamples(kBlockInputFrames, 0.5F);
 
-    SoxrResampler freshResampler{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler freshResampler{kCdAudioRateHz, kBroadcastRateHz};
     std::vector<float> freshOutput(kBlockOutputFrames, 0.0F);
     const auto freshResult{freshResampler.process(inputSamples, freshOutput)};
     ASSERT_TRUE(freshResult.has_value());
 
-    SoxrResampler primedAndClearedResampler{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler primedAndClearedResampler{kCdAudioRateHz, kBroadcastRateHz};
     std::vector<float> primingOutput(kBlockOutputFrames, 0.0F);
     ASSERT_TRUE(primedAndClearedResampler.process(inputSamples, primingOutput).has_value());
     primedAndClearedResampler.clear();
@@ -155,8 +153,8 @@ TEST(SoxrResamplerTest, ClearProducesFreshInstanceOutputCount) {
  * and the resampler is still wired through to libsoxr.
  */
 TEST(SoxrResamplerTest, MoveConstructedInstanceProcessesSuccessfully) {
-    SoxrResampler donor{kCdAudioRateHz, kBroadcastRateHz};
-    SoxrResampler taker{std::move(donor)};
+    rpitx::audio::SoxrResampler donor{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler taker{std::move(donor)};
     std::vector<float> inputSamples(kBlockInputFrames, 0.5F);
     std::vector<float> outputSamples(kBlockOutputFrames, 0.0F);
 
@@ -179,13 +177,13 @@ TEST(SoxrResamplerTest, MoveConstructedInstanceProcessesSuccessfully) {
 TEST(SoxrResamplerTest, MoveAssignedInstanceProcessesSuccessfully) {
     std::vector<float> inputSamples(kBlockInputFrames, 0.5F);
 
-    SoxrResampler referenceResampler{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler referenceResampler{kCdAudioRateHz, kBroadcastRateHz};
     std::vector<float> referenceOutput(kBlockOutputFrames, 0.0F);
     const auto referenceResult{referenceResampler.process(inputSamples, referenceOutput)};
     ASSERT_TRUE(referenceResult.has_value());
 
-    SoxrResampler donor{kCdAudioRateHz, kBroadcastRateHz};
-    SoxrResampler taker{kBroadcastRateHz, kCdAudioRateHz};
+    rpitx::audio::SoxrResampler donor{kCdAudioRateHz, kBroadcastRateHz};
+    rpitx::audio::SoxrResampler taker{kBroadcastRateHz, kCdAudioRateHz};
     taker = std::move(donor);
     std::vector<float> takerOutput(kBlockOutputFrames, 0.0F);
     const auto takerResult{taker.process(inputSamples, takerOutput)};
@@ -234,7 +232,7 @@ class SoxrResamplerCtorRejectionTest : public ::testing::TestWithParam<CtorRateR
 TEST_P(SoxrResamplerCtorRejectionTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};
 
-    EXPECT_THROW(SoxrResampler(testCase.sourceRateHz, testCase.targetRateHz), std::invalid_argument);
+    EXPECT_THROW(rpitx::audio::SoxrResampler(testCase.sourceRateHz, testCase.targetRateHz), std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, SoxrResamplerCtorRejectionTest,
@@ -286,7 +284,7 @@ class SoxrResamplerCtorRatePairTest : public ::testing::TestWithParam<CtorRatePa
 TEST_P(SoxrResamplerCtorRatePairTest, ConstructsWithoutThrowing) {
     const auto& testCase{GetParam()};
 
-    EXPECT_NO_THROW(SoxrResampler(testCase.sourceRateHz, testCase.targetRateHz));
+    EXPECT_NO_THROW(rpitx::audio::SoxrResampler(testCase.sourceRateHz, testCase.targetRateHz));
 }
 
 INSTANTIATE_TEST_SUITE_P(RatioShapes, SoxrResamplerCtorRatePairTest, ::testing::ValuesIn(makeCtorRatePairTestCases()),
@@ -297,23 +295,23 @@ INSTANTIATE_TEST_SUITE_P(RatioShapes, SoxrResamplerCtorRatePairTest, ::testing::
 namespace {
     struct CtorQualityTestCase {
         std::string_view name;
-        SoxrResampler::Quality quality{};
+        rpitx::audio::SoxrResampler::Quality quality{};
     };
 
     /**
      * @brief Map a Quality preset to its enumerator name for human-readable failure messages.
      */
-    [[nodiscard]] constexpr std::string_view qualityName(SoxrResampler::Quality quality) noexcept {
+    [[nodiscard]] constexpr std::string_view qualityName(rpitx::audio::SoxrResampler::Quality quality) noexcept {
         switch (quality) {
-            case SoxrResampler::Quality::Quick:
+            case rpitx::audio::SoxrResampler::Quality::Quick:
                 return "Quick";
-            case SoxrResampler::Quality::Low:
+            case rpitx::audio::SoxrResampler::Quality::Low:
                 return "Low";
-            case SoxrResampler::Quality::Medium:
+            case rpitx::audio::SoxrResampler::Quality::Medium:
                 return "Medium";
-            case SoxrResampler::Quality::High:
+            case rpitx::audio::SoxrResampler::Quality::High:
                 return "High";
-            case SoxrResampler::Quality::VeryHigh:
+            case rpitx::audio::SoxrResampler::Quality::VeryHigh:
                 return "VeryHigh";
         }
         return "Unknown";
@@ -334,10 +332,10 @@ namespace {
      */
     std::vector<CtorQualityTestCase> makeCtorQualityTestCases() {
         return {
-            CtorQualityTestCase{.name = "Quick", .quality = SoxrResampler::Quality::Quick},
-            CtorQualityTestCase{.name = "Low", .quality = SoxrResampler::Quality::Low},
-            CtorQualityTestCase{.name = "High", .quality = SoxrResampler::Quality::High},
-            CtorQualityTestCase{.name = "VeryHigh", .quality = SoxrResampler::Quality::VeryHigh},
+            CtorQualityTestCase{.name = "Quick", .quality = rpitx::audio::SoxrResampler::Quality::Quick},
+            CtorQualityTestCase{.name = "Low", .quality = rpitx::audio::SoxrResampler::Quality::Low},
+            CtorQualityTestCase{.name = "High", .quality = rpitx::audio::SoxrResampler::Quality::High},
+            CtorQualityTestCase{.name = "VeryHigh", .quality = rpitx::audio::SoxrResampler::Quality::VeryHigh},
         };
     }
 }  // namespace
@@ -350,7 +348,7 @@ class SoxrResamplerCtorQualityTest : public ::testing::TestWithParam<CtorQuality
 TEST_P(SoxrResamplerCtorQualityTest, ConstructsWithoutThrowing) {
     const auto& testCase{GetParam()};
 
-    EXPECT_NO_THROW(SoxrResampler(kCdAudioRateHz, kBroadcastRateHz, testCase.quality));
+    EXPECT_NO_THROW(rpitx::audio::SoxrResampler(kCdAudioRateHz, kBroadcastRateHz, testCase.quality));
 }
 
 INSTANTIATE_TEST_SUITE_P(AllPresets, SoxrResamplerCtorQualityTest, ::testing::ValuesIn(makeCtorQualityTestCases()),

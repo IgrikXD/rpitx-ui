@@ -28,10 +28,6 @@
 #include "pll_step_feedback.h"
 
 namespace {
-    using rpitx::clock::carrierStepHz;
-    using rpitx::clock::MAX_CLOCK_CORRECTION;
-    using rpitx::clock::PllStepFeedback;
-
     /**
      * @brief Carrier on an integer step of the PLL multiplier of the stand-in clock, which every test leaves
      *        on BCM2711 with the pre-divider: 16 times half the crystal.
@@ -73,7 +69,7 @@ namespace {
     [[nodiscard]] double deliveredDeviation(FakeClock& fakeClock, float requested) {
         const auto units{static_cast<double>(fakeClock.GetMasterFrac(requested)) -
                          static_cast<double>(fakeClock.GetMasterFrac(0.0))};
-        return units * carrierStepHz(fakeClock);
+        return units * rpitx::clock::carrierStepHz(fakeClock);
     }
 
     /**
@@ -131,8 +127,8 @@ class PllStepFeedbackToneTest : public ::testing::TestWithParam<ToneTestCase> {}
 TEST_P(PllStepFeedbackToneTest, DeliversTheToneOnAverage) {
     const auto& testCase{GetParam()};
     FakeClock fakeClock{.carrier = testCase.carrier};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, testCase.tone);
 
     pllStepFeedback.apply(samples);
@@ -160,8 +156,8 @@ INSTANTIATE_TEST_SUITE_P(DeviationsAndCarriers, PllStepFeedbackToneTest, ::testi
 TEST(PllStepFeedbackTest, KeepsTheRemainderBetweenCalls) {
     constexpr float tone{1'200.0F};
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, tone);
 
     for (float& sample: samples) {
@@ -189,7 +185,7 @@ TEST(PllStepFeedbackTest, KeepsIdleSamplesOnTheUnmodulatedCarrier) {
     constexpr std::size_t idleSamples{50};
     constexpr std::array<std::size_t, 3> toneRuns{7, 8, 9};
     FakeClock fakeClock{.carrier = INTEGER_STEP_CARRIER_HZ + carrierAboveStep};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
     std::vector<float> deviations;
     for (const std::size_t toneRun: toneRuns) {
         deviations.insert(deviations.end(), toneRun, tone);
@@ -217,15 +213,16 @@ TEST(PllStepFeedbackTest, KeepsIdleSamplesOnTheUnmodulatedCarrier) {
  */
 TEST(PllStepFeedbackTest, KeepsTheRequestsOfACorrectedClockInTheValidatedRange) {
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, WIDE_DEVIATION_HZ};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, WIDE_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, WIDE_DEVIATION_HZ);
 
     pllStepFeedback.apply(samples);
 
     const double highestRequest{*std::ranges::max_element(samples)};
     EXPECT_GT(highestRequest, static_cast<double>(WIDE_DEVIATION_HZ) + (2.0 * stepHz));
-    EXPECT_LT(highestRequest, (static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) + (2.0 * stepHz));
+    EXPECT_LT(highestRequest,
+              (static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + rpitx::clock::MAX_CLOCK_CORRECTION)) + (2.0 * stepHz));
 }
 
 /**
@@ -239,10 +236,10 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheClockCorrectionReaches) {
     constexpr double stepsAboveDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
-    fakeClock.carrier =
-        integerStep - static_cast<double>(WIDE_DEVIATION_HZ) - (stepsAboveDeviation * carrierStepHz(fakeClock));
+    fakeClock.carrier = integerStep - static_cast<double>(WIDE_DEVIATION_HZ) -
+                        (stepsAboveDeviation * rpitx::clock::carrierStepHz(fakeClock));
 
-    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ}), std::runtime_error);
+    EXPECT_THROW((rpitx::clock::PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ}), std::runtime_error);
 }
 
 /**
@@ -255,7 +252,7 @@ TEST(PllStepFeedbackTest, RefusesADeviationAsWideAsTheIntegerSteps) {
     constexpr float stepDistance{27'000'000.0F};
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ};
 
-    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, stepDistance}), std::runtime_error);
+    EXPECT_THROW((rpitx::clock::PllStepFeedback<FakeClock>{fakeClock, stepDistance}), std::runtime_error);
 }
 
 namespace {
@@ -310,7 +307,7 @@ TEST_P(PllStepFeedbackIntegerStepTest, RefusesACarrierWhoseDeviationsCrossTheSte
 
     if (testCase.expectedAccepted == false) {
         try {
-            PllStepFeedback<FakeClock>{fakeClock, MAX_DEVIATION_HZ};
+            rpitx::clock::PllStepFeedback<FakeClock>{fakeClock, MAX_DEVIATION_HZ};
             FAIL() << "the carrier was accepted";
         } catch (const std::runtime_error& error) {
             EXPECT_NE(std::string{error.what()}.find(
@@ -321,12 +318,12 @@ TEST_P(PllStepFeedbackIntegerStepTest, RefusesACarrierWhoseDeviationsCrossTheSte
         return;
     }
 
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, MAX_DEVIATION_HZ);
     pllStepFeedback.apply(samples);
     for (const float sample: samples) {
         EXPECT_LT(std::abs(deliveredDeviation(fakeClock, sample) - static_cast<double>(MAX_DEVIATION_HZ)),
-                  carrierStepHz(fakeClock));
+                  rpitx::clock::carrierStepHz(fakeClock));
     }
 }
 
@@ -346,8 +343,8 @@ INSTANTIATE_TEST_SUITE_P(CarrierDistances, PllStepFeedbackIntegerStepTest,
 TEST(PllStepFeedbackTest, DeliversADeviationBelowTheCarrierOnAverage) {
     constexpr float tone{-1'200.0F};
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, tone);
 
     pllStepFeedback.apply(samples);
@@ -370,15 +367,16 @@ TEST(PllStepFeedbackTest, DeliversADeviationBelowTheCarrierOnAverage) {
  */
 TEST(PllStepFeedbackTest, KeepsTheRequestsBelowTheCarrierOfACorrectedClockInTheValidatedRange) {
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = CLOCK_CORRECTION_PPM};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, -WIDE_DEVIATION_HZ);
 
     pllStepFeedback.apply(samples);
 
     const double lowestRequest{*std::ranges::min_element(samples)};
     EXPECT_LT(lowestRequest, -static_cast<double>(WIDE_DEVIATION_HZ) - (4.0 * stepHz));
-    EXPECT_GT(lowestRequest, (-static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + MAX_CLOCK_CORRECTION)) - (2.0 * stepHz));
+    EXPECT_GT(lowestRequest,
+              (-static_cast<double>(WIDE_DEVIATION_HZ) * (1.0 + rpitx::clock::MAX_CLOCK_CORRECTION)) - (2.0 * stepHz));
 }
 
 /**
@@ -392,10 +390,11 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepBelowTheClockCorrectionReaches
     constexpr double stepsBelowDeviation{6.0};
     FakeClock fakeClock{.clockCorrectionPpm = CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 - (CLOCK_CORRECTION_PPM * 1e-6))};
-    fakeClock.carrier =
-        integerStep + static_cast<double>(WIDE_DEVIATION_HZ) + (stepsBelowDeviation * carrierStepHz(fakeClock));
+    fakeClock.carrier = integerStep + static_cast<double>(WIDE_DEVIATION_HZ) +
+                        (stepsBelowDeviation * rpitx::clock::carrierStepHz(fakeClock));
 
-    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}), std::runtime_error);
+    EXPECT_THROW((rpitx::clock::PllStepFeedback<FakeClock>{fakeClock, WIDE_DEVIATION_HZ, -WIDE_DEVIATION_HZ}),
+                 std::runtime_error);
 }
 
 namespace {
@@ -436,10 +435,10 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInThe
     const auto& testCase{GetParam()};
     const float wideDeviation{testCase.narrowDeviation > 0.0F ? -WIDE_DEVIATION_HZ : WIDE_DEVIATION_HZ};
     FakeClock fakeClock{.carrier = MID_FRACTION_CARRIER_HZ, .clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
-    const double stepHz{carrierStepHz(fakeClock)};
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
-                                               std::max(testCase.narrowDeviation, wideDeviation),
-                                               std::min(testCase.narrowDeviation, wideDeviation)};
+    const double stepHz{rpitx::clock::carrierStepHz(fakeClock)};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
+                                                             std::max(testCase.narrowDeviation, wideDeviation),
+                                                             std::min(testCase.narrowDeviation, wideDeviation)};
     std::vector<float> samples(TONE_SAMPLES);
     for (std::size_t i{0}; i < samples.size(); ++i) {
         samples[i] = i % 2 == 0 ? wideDeviation : testCase.narrowDeviation;
@@ -451,8 +450,9 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, KeepsTheRequestsOfTheNarrowSideInThe
                                                                   : *std::ranges::min_element(samples)};
     const double excess{std::abs(outermostRequest) - std::abs(static_cast<double>(testCase.narrowDeviation))};
     EXPECT_GT(excess,
-              (std::abs(static_cast<double>(testCase.narrowDeviation)) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
-    EXPECT_LT(excess, (static_cast<double>(WIDE_DEVIATION_HZ) * MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
+              (std::abs(static_cast<double>(testCase.narrowDeviation)) * rpitx::clock::MAX_CLOCK_CORRECTION) +
+                  (2.0 * stepHz));
+    EXPECT_LT(excess, (static_cast<double>(WIDE_DEVIATION_HZ) * rpitx::clock::MAX_CLOCK_CORRECTION) + (2.0 * stepHz));
 }
 
 /**
@@ -470,11 +470,11 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, RefusesACarrierWhoseStepTheCorrectio
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
+                        (direction * stepsBeyondDeviation * rpitx::clock::carrierStepHz(fakeClock));
 
-    EXPECT_THROW((PllStepFeedback<FakeClock>{fakeClock,
-                                             std::max(testCase.narrowDeviation, wideDeviation),
-                                             std::min(testCase.narrowDeviation, wideDeviation)}),
+    EXPECT_THROW((rpitx::clock::PllStepFeedback<FakeClock>{fakeClock,
+                                                           std::max(testCase.narrowDeviation, wideDeviation),
+                                                           std::min(testCase.narrowDeviation, wideDeviation)}),
                  std::runtime_error);
 }
 
@@ -494,10 +494,10 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTh
     FakeClock fakeClock{.clockCorrectionPpm = -CLOCK_CORRECTION_PPM};
     const double integerStep{INTEGER_STEP_CARRIER_HZ * (1.0 + (CLOCK_CORRECTION_PPM * 1e-6))};
     fakeClock.carrier = integerStep - static_cast<double>(testCase.narrowDeviation) -
-                        (direction * stepsBeyondDeviation * carrierStepHz(fakeClock));
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
-                                               std::max(testCase.narrowDeviation, wideDeviation),
-                                               std::min(testCase.narrowDeviation, wideDeviation)};
+                        (direction * stepsBeyondDeviation * rpitx::clock::carrierStepHz(fakeClock));
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock,
+                                                             std::max(testCase.narrowDeviation, wideDeviation),
+                                                             std::min(testCase.narrowDeviation, wideDeviation)};
     std::vector<float> samples(TONE_SAMPLES);
     for (std::size_t i{0}; i < samples.size(); ++i) {
         samples[i] = i % 2 == 0 ? wideDeviation : testCase.narrowDeviation;
@@ -507,7 +507,7 @@ TEST_P(PllStepFeedbackUnevenDeviationsTest, AcceptsACarrierWhoseStepLiesBehindTh
 
     for (std::size_t i{1}; i < samples.size(); i += 2) {
         EXPECT_LT(std::abs(deliveredDeviation(fakeClock, samples[i]) - static_cast<double>(samples[i])),
-                  carrierStepHz(fakeClock))
+                  rpitx::clock::carrierStepHz(fakeClock))
             << "sample " << i;
     }
 }
@@ -565,7 +565,7 @@ TEST_P(PllStepFeedbackLowerIntegerStepTest, RefusesACarrierWhoseDeviationsCrossT
 
     if (testCase.expectedAccepted == false) {
         try {
-            PllStepFeedback<FakeClock>{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+            rpitx::clock::PllStepFeedback<FakeClock>{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
             FAIL() << "the carrier was accepted";
         } catch (const std::runtime_error& error) {
             EXPECT_NE(std::string{error.what()}.find("a frequency deviation of -2300 to 2300 Hz crosses an integer "
@@ -576,12 +576,12 @@ TEST_P(PllStepFeedbackLowerIntegerStepTest, RefusesACarrierWhoseDeviationsCrossT
         return;
     }
 
-    PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
+    rpitx::clock::PllStepFeedback<FakeClock> pllStepFeedback{fakeClock, MAX_DEVIATION_HZ, -MAX_DEVIATION_HZ};
     std::vector<float> samples(TONE_SAMPLES, -MAX_DEVIATION_HZ);
     pllStepFeedback.apply(samples);
     for (const float sample: samples) {
         EXPECT_LT(std::abs(deliveredDeviation(fakeClock, sample) + static_cast<double>(MAX_DEVIATION_HZ)),
-                  carrierStepHz(fakeClock));
+                  rpitx::clock::carrierStepHz(fakeClock));
     }
 }
 

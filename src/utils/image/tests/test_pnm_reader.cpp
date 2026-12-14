@@ -32,13 +32,6 @@
 #include "pnm_reader.h"
 
 namespace {
-    using rpitx::image::makeFilePnmReader;
-    using rpitx::image::makePnmReader;
-    using rpitx::image::PnmFormat;
-    using rpitx::image::PnmHeader;
-    using rpitx::image::PnmReader;
-    using rpitx::image::PnmReadStatus;
-
     /**
      * @brief Build an in-memory image: the textual header with the given magic number followed by
      *        the raw raster bytes.
@@ -68,19 +61,21 @@ namespace {
     /**
      * @brief Wrap in-memory image data into a seekable PnmReader of the given format.
      */
-    [[nodiscard]] std::unique_ptr<PnmReader> makeMemoryReader(PnmFormat format, std::string data) {
-        return std::make_unique<PnmReader>(std::make_unique<std::istringstream>(std::move(data)), format, true, "");
+    [[nodiscard]] std::unique_ptr<rpitx::image::PnmReader> makeMemoryReader(rpitx::image::PnmFormat format,
+                                                                            std::string data) {
+        return std::make_unique<rpitx::image::PnmReader>(
+            std::make_unique<std::istringstream>(std::move(data)), format, true, "");
     }
 
     /**
      * @brief Read every row of the current image into one vector of 8-bit samples.
      */
-    [[nodiscard]] std::vector<std::uint8_t> readAllRows(PnmReader& reader) {
+    [[nodiscard]] std::vector<std::uint8_t> readAllRows(rpitx::image::PnmReader& reader) {
         const auto width{static_cast<std::size_t>(reader.header().width)};
         std::vector<std::uint8_t> pixels;
         std::vector<std::uint8_t> row(width * reader.samplesPerPixel());
         while (reader.rowsRemaining() > 0) {
-            if (reader.readRow(row) != PnmReadStatus::Ok) {
+            if (reader.readRow(row) != rpitx::image::PnmReadStatus::Ok) {
                 throw std::runtime_error{"readAllRows: " + std::string{reader.lastError()}};
             }
             std::ranges::copy(row, std::back_inserter(pixels));
@@ -126,7 +121,7 @@ namespace {
  * a misleading "failed to read the PGM header" message.
  */
 TEST(PnmReaderTest, ConstructorRejectsNullStream) {
-    EXPECT_THROW(PnmReader(nullptr, PnmFormat::Graymap, false, ""), std::invalid_argument);
+    EXPECT_THROW(rpitx::image::PnmReader(nullptr, rpitx::image::PnmFormat::Graymap, false, ""), std::invalid_argument);
 }
 
 /**
@@ -139,10 +134,10 @@ TEST(PnmReaderTest, ConstructorRejectsNullStream) {
  */
 TEST(PnmReaderTest, ReadsHeaderAndRowsOfEightBitImage) {
     const std::vector<std::uint8_t> raster{10, 20, 30, 40, 50, 60};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, makePgm(3, 2, 255, raster))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, makePgm(3, 2, 255, raster))};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
-    const PnmHeader& header{pnmReader->header()};
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
+    const rpitx::image::PnmHeader& header{pnmReader->header()};
     EXPECT_EQ(header.width, 3);
     EXPECT_EQ(header.height, 2);
     EXPECT_EQ(header.maxValue, 255);
@@ -164,14 +159,15 @@ TEST(PnmReaderTest, ReadsHeaderAndRowsOfEightBitImage) {
  */
 TEST(PnmReaderTest, ReadsRedGreenBlueSamplesOfPixmap) {
     const std::vector<std::uint8_t> raster{10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Pixmap, makePpm(2, 2, 255, raster))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Pixmap, makePpm(2, 2, 255, raster))};
     std::vector<std::uint8_t> graySizedRow(2);
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->samplesPerPixel(), 3U);
     EXPECT_EQ(pnmReader->description(), "PPM 2x2, 8-bit");
     EXPECT_THROW(
-        { [[maybe_unused]] const PnmReadStatus status{pnmReader->readRow(graySizedRow)}; }, std::invalid_argument);
+        { [[maybe_unused]] const rpitx::image::PnmReadStatus status{pnmReader->readRow(graySizedRow)}; },
+        std::invalid_argument);
 
     EXPECT_EQ(readAllRows(*pnmReader), raster);
     EXPECT_EQ(pnmReader->rowsRemaining(), 0);
@@ -186,12 +182,12 @@ TEST(PnmReaderTest, ReadsRedGreenBlueSamplesOfPixmap) {
  */
 TEST(PnmReaderTest, ReadsTwoBytesForEachSampleOfSixteenBitPixmap) {
     const std::vector<std::uint8_t> raster{0x00, 0x00, 0x80, 0x00, 0xFF, 0xFF};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Pixmap, makePpm(1, 1, 65535, raster))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Pixmap, makePpm(1, 1, 65535, raster))};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->description(), "PPM 1x1, 16-bit");
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{0, 128, 255}));
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::End);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::End);
 }
 
 /**
@@ -208,13 +204,13 @@ TEST(PnmReaderTest, SkipsCommentsAndWhitespaceInHeader) {
     std::string pgm{"P5\n# created by a test\n\t2 # width\r\n1\n255# maxval\n"};
     pgm.append({'\x7F', '\x80'});
     pgm += '\n';
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, pgm)};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->header().width, 2);
     EXPECT_EQ(pnmReader->header().height, 1);
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{0x7F, 0x80}));
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::End);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::End);
 }
 
 /**
@@ -229,11 +225,11 @@ TEST(PnmReaderTest, SkipsCommentsAndWhitespaceInHeader) {
 TEST(PnmReaderTest, ReadsLineFeedAfterCarriageReturnAsRasterData) {
     std::string pgm{"P5\n1 2\n255\r\n"};
     pgm.append({'\x07', '\x08'});
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, pgm)};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{10, 7}));
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::Error);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(pnmReader->lastError().find("magic number P5 not found"), std::string_view::npos);
 }
 
@@ -290,9 +286,10 @@ class PnmReaderSampleRescalingTest : public ::testing::TestWithParam<SampleResca
  */
 TEST_P(PnmReaderSampleRescalingTest, RescalesSamplesToEightBits) {
     const auto& testCase{GetParam()};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, makePgm(3, 1, testCase.maxValue, testCase.raster))};
+    const auto pnmReader{
+        makeMemoryReader(rpitx::image::PnmFormat::Graymap, makePgm(3, 1, testCase.maxValue, testCase.raster))};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->description(), testCase.expectedDescription);
     EXPECT_EQ(readAllRows(*pnmReader), testCase.expectedPixels);
 }
@@ -312,18 +309,18 @@ INSTANTIATE_TEST_SUITE_P(SampleDepths, PnmReaderSampleRescalingTest,
  */
 TEST(PnmReaderTest, ReadsConcatenatedImagesInSequence) {
     const std::string pgm{makePgm(2, 1, 255, {1, 2}) + makePgm(1, 2, 255, {3, 4})};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, pgm)};
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->header().width, 2);
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{1, 2}));
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->header().width, 1);
     EXPECT_EQ(pnmReader->header().height, 2);
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{3, 4}));
 
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::End);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::End);
 }
 
 /**
@@ -336,13 +333,13 @@ TEST(PnmReaderTest, ReadsConcatenatedImagesInSequence) {
  */
 TEST(PnmReaderTest, SkipsUnreadRowsBeforeNextHeader) {
     const std::string pgm{makePgm(2, 2, 255, {1, 2, 'P', '5'}) + makePgm(1, 1, 255, {9})};
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, pgm)};
     std::vector<std::uint8_t> row(2);
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
-    ASSERT_EQ(pnmReader->readRow(row), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readRow(row), rpitx::image::PnmReadStatus::Ok);
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->header().width, 1);
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{9}));
 }
@@ -355,9 +352,9 @@ TEST(PnmReaderTest, SkipsUnreadRowsBeforeNextHeader) {
  * diagnostic attached.
  */
 TEST(PnmReaderTest, EmptyStreamReportsEnd) {
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, "\n")};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, "\n")};
 
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::End);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::End);
 }
 
 /**
@@ -368,12 +365,12 @@ TEST(PnmReaderTest, EmptyStreamReportsEnd) {
  * would be painted as if it were picture content.
  */
 TEST(PnmReaderTest, TruncatedRasterReportsError) {
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, makePgm(2, 2, 255, {1, 2, 3}))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, makePgm(2, 2, 255, {1, 2, 3}))};
     std::vector<std::uint8_t> row(2);
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
-    EXPECT_EQ(pnmReader->readRow(row), PnmReadStatus::Ok);
-    EXPECT_EQ(pnmReader->readRow(row), PnmReadStatus::Error);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
+    EXPECT_EQ(pnmReader->readRow(row), rpitx::image::PnmReadStatus::Ok);
+    EXPECT_EQ(pnmReader->readRow(row), rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(pnmReader->lastError().find("truncated"), std::string_view::npos);
 }
 
@@ -384,11 +381,11 @@ TEST(PnmReaderTest, TruncatedRasterReportsError) {
  * reader counting one byte per pixel would accept. The diagnostic names the PPM format.
  */
 TEST(PnmReaderTest, TruncatedPixmapRasterReportsError) {
-    const auto pnmReader{makeMemoryReader(PnmFormat::Pixmap, makePpm(1, 1, 255, {1, 2}))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Pixmap, makePpm(1, 1, 255, {1, 2}))};
     std::vector<std::uint8_t> row(3);
 
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
-    EXPECT_EQ(pnmReader->readRow(row), PnmReadStatus::Error);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
+    EXPECT_EQ(pnmReader->readRow(row), rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(pnmReader->lastError().find("truncated PPM raster"), std::string_view::npos);
 }
 
@@ -403,16 +400,19 @@ TEST(PnmReaderTest, TruncatedPixmapRasterReportsError) {
  * right size, and std::invalid_argument is itself a std::logic_error.
  */
 TEST(PnmReaderTest, ReadRowThrowsOnContractViolations) {
-    const auto pnmReader{makeMemoryReader(PnmFormat::Graymap, makePgm(2, 1, 255, {1, 2}))};
+    const auto pnmReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, makePgm(2, 1, 255, {1, 2}))};
     std::vector<std::uint8_t> wrongSizeRow(3);
     std::vector<std::uint8_t> row(2);
 
-    EXPECT_THROW({ [[maybe_unused]] const PnmReadStatus status{pnmReader->readRow(row)}; }, std::logic_error);
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
     EXPECT_THROW(
-        { [[maybe_unused]] const PnmReadStatus status{pnmReader->readRow(wrongSizeRow)}; }, std::invalid_argument);
-    ASSERT_EQ(pnmReader->readRow(row), PnmReadStatus::Ok);
-    EXPECT_THROW({ [[maybe_unused]] const PnmReadStatus status{pnmReader->readRow(row)}; }, std::logic_error);
+        { [[maybe_unused]] const rpitx::image::PnmReadStatus status{pnmReader->readRow(row)}; }, std::logic_error);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
+    EXPECT_THROW(
+        { [[maybe_unused]] const rpitx::image::PnmReadStatus status{pnmReader->readRow(wrongSizeRow)}; },
+        std::invalid_argument);
+    ASSERT_EQ(pnmReader->readRow(row), rpitx::image::PnmReadStatus::Ok);
+    EXPECT_THROW(
+        { [[maybe_unused]] const rpitx::image::PnmReadStatus status{pnmReader->readRow(row)}; }, std::logic_error);
 }
 
 /**
@@ -424,27 +424,27 @@ TEST(PnmReaderTest, ReadRowThrowsOnContractViolations) {
  */
 TEST(PnmReaderTest, RewindRestartsSeekableStreamOnly) {
     const std::string pgm{makePgm(2, 1, 255, {5, 6})};
-    const auto seekableReader{makeMemoryReader(PnmFormat::Graymap, pgm)};
-    const auto streamReader{
-        std::make_unique<PnmReader>(std::make_unique<std::istringstream>(pgm), PnmFormat::Graymap, false, "stdin / ")};
+    const auto seekableReader{makeMemoryReader(rpitx::image::PnmFormat::Graymap, pgm)};
+    const auto streamReader{std::make_unique<rpitx::image::PnmReader>(
+        std::make_unique<std::istringstream>(pgm), rpitx::image::PnmFormat::Graymap, false, "stdin / ")};
 
-    ASSERT_EQ(seekableReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(seekableReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(readAllRows(*seekableReader), (std::vector<std::uint8_t>{5, 6}));
-    ASSERT_EQ(seekableReader->readHeader(), PnmReadStatus::End);
+    ASSERT_EQ(seekableReader->readHeader(), rpitx::image::PnmReadStatus::End);
     EXPECT_TRUE(seekableReader->rewind());
-    ASSERT_EQ(seekableReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(seekableReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(readAllRows(*seekableReader), (std::vector<std::uint8_t>{5, 6}));
 
     EXPECT_FALSE(streamReader->seekable());
     EXPECT_FALSE(streamReader->rewind());
-    ASSERT_EQ(streamReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(streamReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(streamReader->description(), "stdin / PGM 2x1, 8-bit");
 }
 
 namespace {
     struct MalformedHeaderTestCase {
         std::string_view name;
-        PnmFormat format{};
+        rpitx::image::PnmFormat format{};
         std::string_view header;
         std::string_view expectedErrorFragment;
     };
@@ -468,51 +468,51 @@ namespace {
     std::vector<MalformedHeaderTestCase> makeMalformedHeaderTestCases() {
         return {
             MalformedHeaderTestCase{.name                  = "AsciiPgm",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P2\n1 1\n255\n0",
                                     .expectedErrorFragment = "only binary PGM (P5)"},
             MalformedHeaderTestCase{.name                  = "BinaryPpm",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P6\n1 1\n255\nabc",
                                     .expectedErrorFragment = "unsupported image format P6"},
             MalformedHeaderTestCase{.name                  = "NotPnm",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "GIF89a",
                                     .expectedErrorFragment = "magic number P5 not found"},
             MalformedHeaderTestCase{.name                  = "MissingHeight",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n1\n",
                                     .expectedErrorFragment = "missing height"},
             MalformedHeaderTestCase{.name                  = "ZeroWidth",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n0 1\n255\n",
                                     .expectedErrorFragment = "width must be in [1, 65535], got 0"},
             MalformedHeaderTestCase{.name                  = "WidthTooLarge",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n65536 1\n255\n",
                                     .expectedErrorFragment = "width must be in [1, 65535], got 65536"},
             MalformedHeaderTestCase{.name                  = "HeightOverflowsInt",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n1 99999999999999999999\n255\n",
                                     .expectedErrorFragment = "height must be in [1, 65535], got a larger value"},
             MalformedHeaderTestCase{.name                  = "MaxValueTooLarge",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n1 1\n65536\n",
                                     .expectedErrorFragment = "maximum sample value must be in"},
             MalformedHeaderTestCase{.name                  = "NoRasterSeparator",
-                                    .format                = PnmFormat::Graymap,
+                                    .format                = rpitx::image::PnmFormat::Graymap,
                                     .header                = "P5\n1 1\n255",
                                     .expectedErrorFragment = "single whitespace character"},
             MalformedHeaderTestCase{.name                  = "BinaryPgmForPixmap",
-                                    .format                = PnmFormat::Pixmap,
+                                    .format                = rpitx::image::PnmFormat::Pixmap,
                                     .header                = "P5\n1 1\n255\n0",
                                     .expectedErrorFragment = "only binary PPM (P6)"},
             MalformedHeaderTestCase{.name                  = "NotPnmForPixmap",
-                                    .format                = PnmFormat::Pixmap,
+                                    .format                = rpitx::image::PnmFormat::Pixmap,
                                     .header                = "GIF89a",
                                     .expectedErrorFragment = "PPM header: magic number P6"},
             MalformedHeaderTestCase{.name                  = "MissingHeightOfPixmap",
-                                    .format                = PnmFormat::Pixmap,
+                                    .format                = rpitx::image::PnmFormat::Pixmap,
                                     .header                = "P6\n1\n",
                                     .expectedErrorFragment = "invalid PPM header: missing height"},
         };
@@ -528,7 +528,7 @@ TEST_P(PnmReaderMalformedHeaderTest, RejectsHeaderWithDiagnostic) {
     const auto& testCase{GetParam()};
     const auto pnmReader{makeMemoryReader(testCase.format, std::string{testCase.header})};
 
-    EXPECT_EQ(pnmReader->readHeader(), PnmReadStatus::Error);
+    EXPECT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(pnmReader->lastError().find(testCase.expectedErrorFragment), std::string_view::npos)
         << "diagnostic: " << pnmReader->lastError();
 }
@@ -550,11 +550,11 @@ class MakePnmReaderTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(MakePnmReaderTest, OpensRegularFileAsSeekableReader) {
     TempFileGuard guard{writeTempFile(makePgm(2, 1, 255, {7, 8}))};
 
-    const auto pnmReader{makeFilePnmReader(PnmFormat::Graymap, guard.path)};
+    const auto pnmReader{rpitx::image::makeFilePnmReader(rpitx::image::PnmFormat::Graymap, guard.path)};
 
     ASSERT_NE(pnmReader, nullptr);
     EXPECT_TRUE(pnmReader->seekable());
-    ASSERT_EQ(pnmReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pnmReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(pnmReader->description(), "PGM 2x1, 8-bit");
     EXPECT_EQ(readAllRows(*pnmReader), (std::vector<std::uint8_t>{7, 8}));
     EXPECT_TRUE(capturedStderr().empty());
@@ -568,8 +568,10 @@ TEST_F(MakePnmReaderTest, OpensRegularFileAsSeekableReader) {
  * needs its own rejection to avoid a misleading "no PGM image found" later on.
  */
 TEST_F(MakePnmReaderTest, ReturnsNullptrAndPrintsDiagnosticForUnusablePaths) {
-    const auto missingReader{makeFilePnmReader(PnmFormat::Graymap, "/this/path/does/not/exist/at/all.pgm")};
-    const auto directoryReader{makeFilePnmReader(PnmFormat::Graymap, std::filesystem::temp_directory_path().string())};
+    const auto missingReader{
+        rpitx::image::makeFilePnmReader(rpitx::image::PnmFormat::Graymap, "/this/path/does/not/exist/at/all.pgm")};
+    const auto directoryReader{rpitx::image::makeFilePnmReader(rpitx::image::PnmFormat::Graymap,
+                                                               std::filesystem::temp_directory_path().string())};
 
     EXPECT_EQ(missingReader, nullptr);
     EXPECT_EQ(directoryReader, nullptr);
@@ -587,14 +589,14 @@ TEST_F(MakePnmReaderTest, ReturnsNullptrAndPrintsDiagnosticForUnusablePaths) {
 TEST_F(MakePnmReaderTest, DispatchesBetweenStdinAndFile) {
     TempFileGuard guard{writeTempFile(makePgm(1, 1, 255, {3}))};
 
-    const auto stdinReader{makePnmReader(PnmFormat::Graymap, true, "ignored.pgm")};
-    const auto fileReader{makePnmReader(PnmFormat::Graymap, false, guard.path)};
+    const auto stdinReader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Graymap, true, "ignored.pgm")};
+    const auto fileReader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Graymap, false, guard.path)};
 
     ASSERT_NE(stdinReader, nullptr);
     EXPECT_FALSE(stdinReader->seekable());
     ASSERT_NE(fileReader, nullptr);
     EXPECT_TRUE(fileReader->seekable());
-    ASSERT_EQ(fileReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(fileReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(readAllRows(*fileReader), (std::vector<std::uint8_t>{3}));
 }
 
@@ -609,15 +611,15 @@ TEST_F(MakePnmReaderTest, DispatchesBetweenStdinAndFile) {
 TEST_F(MakePnmReaderTest, CreatesReaderOfRequestedFormat) {
     TempFileGuard guard{writeTempFile(makePpm(1, 1, 255, {7, 8, 9}))};
 
-    const auto pixmapReader{makePnmReader(PnmFormat::Pixmap, false, guard.path)};
-    const auto graymapReader{makeFilePnmReader(PnmFormat::Graymap, guard.path)};
-    const auto stdinReader{makePnmReader(PnmFormat::Pixmap, true, "ignored.ppm")};
+    const auto pixmapReader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Pixmap, false, guard.path)};
+    const auto graymapReader{rpitx::image::makeFilePnmReader(rpitx::image::PnmFormat::Graymap, guard.path)};
+    const auto stdinReader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Pixmap, true, "ignored.ppm")};
 
     ASSERT_NE(pixmapReader, nullptr);
-    ASSERT_EQ(pixmapReader->readHeader(), PnmReadStatus::Ok);
+    ASSERT_EQ(pixmapReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(readAllRows(*pixmapReader), (std::vector<std::uint8_t>{7, 8, 9}));
     ASSERT_NE(graymapReader, nullptr);
-    EXPECT_EQ(graymapReader->readHeader(), PnmReadStatus::Error);
+    EXPECT_EQ(graymapReader->readHeader(), rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(graymapReader->lastError().find("unsupported image format P6"), std::string_view::npos);
     ASSERT_NE(stdinReader, nullptr);
     EXPECT_EQ(stdinReader->samplesPerPixel(), 3U);

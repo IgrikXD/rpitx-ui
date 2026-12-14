@@ -24,8 +24,6 @@
 #include "biquad.h"
 
 namespace {
-    using rpitx::dsp::Biquad;
-
     /**
      * @brief Drive the biquad with a unit-amplitude sinusoid at the requested frequency
      *        and return the steady-state output peak amplitude.
@@ -35,7 +33,7 @@ namespace {
      * peak of the next kMeasureSamples then reads |H(omega)| of the filter. Used by every
      * frequency-response test in this TU.
      */
-    float steadyStatePeak(Biquad& biquad, float freqHz, float sampleRate) {
+    float steadyStatePeak(rpitx::dsp::Biquad& biquad, float freqHz, float sampleRate) {
         constexpr int kSettleSamples{4000};
         constexpr int kMeasureSamples{2000};
         const float omega{2.0F * std::numbers::pi_v<float> * freqHz / sampleRate};
@@ -64,7 +62,7 @@ namespace {
  * equality is bit-exact.
  */
 TEST(BiquadTest, ButterworthQConstantMatchesOneOverSqrtTwo) {
-    EXPECT_FLOAT_EQ(Biquad::BUTTERWORTH_Q, 1.0F / std::numbers::sqrt2_v<float>);
+    EXPECT_FLOAT_EQ(rpitx::dsp::Biquad::BUTTERWORTH_Q, 1.0F / std::numbers::sqrt2_v<float>);
 }
 
 /**
@@ -81,7 +79,7 @@ TEST(BiquadTest, ZeroInputProducesZeroOutput) {
     constexpr float kSampleRate{48'000.0F};
     constexpr int kZeroInputSamples{100};
 
-    Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate)};
 
     for (int n{0}; n < kZeroInputSamples; ++n) {
         const float output{biquad.process(0.0F)};
@@ -108,14 +106,14 @@ TEST(BiquadTest, ProcessLoopMatchesConvolutionAgainstImpulseResponse) {
     constexpr std::array<float, 6> kInputPattern{0.5F, 0.3F, -0.2F, 0.7F, -0.4F, 0.1F};
     constexpr float kConvolutionTolerance{1e-5F};
 
-    Biquad biquadImpulse{Biquad::lowPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquadImpulse{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate)};
     std::array<float, kInputPattern.size()> impulseResponse{};
     impulseResponse[0] = biquadImpulse.process(1.0F);
     for (std::size_t n{1}; n < impulseResponse.size(); ++n) {
         impulseResponse[n] = biquadImpulse.process(0.0F);
     }
 
-    Biquad biquadInput{Biquad::lowPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquadInput{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate)};
     std::array<float, kInputPattern.size()> output{};
     for (std::size_t n{0}; n < kInputPattern.size(); ++n) {
         output[n] = biquadInput.process(kInputPattern[n]);
@@ -143,7 +141,7 @@ TEST(BiquadTest, HighPassAttenuatesDc) {
     constexpr int kSettleSamples{5000};
     constexpr float kDcResidualTolerance{1e-3F};
 
-    Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate)};
 
     float lastOutput{0.0F};
     for (int i{0}; i < kSettleSamples; ++i) {
@@ -166,7 +164,7 @@ TEST(BiquadTest, HighPassPassesFrequencyWellAboveCutoff) {
     constexpr float kPassbandToneHz{4'000.0F};
     constexpr float kPassbandTolerance{0.05F};
 
-    Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate)};
     const float peak{steadyStatePeak(biquad, kPassbandToneHz, kSampleRate)};
 
     EXPECT_NEAR(peak, 1.0F, kPassbandTolerance);
@@ -185,10 +183,10 @@ TEST(BiquadTest, HighPassMinusThreeDbAtCutoffWithButterworthQ) {
     constexpr float kCutoffHz{1'000.0F};
     constexpr float kCutoffMagnitudeTolerance{0.05F};
 
-    Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate)};
     const float peak{steadyStatePeak(biquad, kCutoffHz, kSampleRate)};
 
-    EXPECT_NEAR(peak, Biquad::BUTTERWORTH_Q, kCutoffMagnitudeTolerance);
+    EXPECT_NEAR(peak, rpitx::dsp::Biquad::BUTTERWORTH_Q, kCutoffMagnitudeTolerance);
 }
 
 /**
@@ -206,7 +204,7 @@ TEST(BiquadTest, HighPassCutoffMagnitudeMatchesCustomQ) {
     constexpr float kCustomQ{2.0F};
     constexpr float kRelativeTolerance{0.05F};
 
-    Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate, kCustomQ)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate, kCustomQ)};
     const float peak{steadyStatePeak(biquad, kCutoffHz, kSampleRate)};
 
     EXPECT_NEAR(peak, kCustomQ, kCustomQ * kRelativeTolerance);
@@ -225,7 +223,7 @@ TEST(BiquadTest, LowPassPassesDcCleanly) {
     constexpr int kSettleSamples{5000};
     constexpr float kDcResidualTolerance{1e-3F};
 
-    Biquad biquad{Biquad::lowPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate)};
 
     float lastOutput{0.0F};
     for (int i{0}; i < kSettleSamples; ++i) {
@@ -250,7 +248,7 @@ TEST(BiquadTest, LowPassAttenuatesFrequencyWellAboveCutoff) {
     constexpr float kStopbandToneHz{12'000.0F};
     constexpr float kStopbandUpperBound{0.05F};
 
-    Biquad biquad{Biquad::lowPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate)};
     const float peak{steadyStatePeak(biquad, kStopbandToneHz, kSampleRate)};
 
     EXPECT_LT(peak, kStopbandUpperBound);
@@ -267,10 +265,10 @@ TEST(BiquadTest, LowPassMinusThreeDbAtCutoffWithButterworthQ) {
     constexpr float kCutoffHz{2'000.0F};
     constexpr float kCutoffMagnitudeTolerance{0.05F};
 
-    Biquad biquad{Biquad::lowPass(kCutoffHz, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate)};
     const float peak{steadyStatePeak(biquad, kCutoffHz, kSampleRate)};
 
-    EXPECT_NEAR(peak, Biquad::BUTTERWORTH_Q, kCutoffMagnitudeTolerance);
+    EXPECT_NEAR(peak, rpitx::dsp::Biquad::BUTTERWORTH_Q, kCutoffMagnitudeTolerance);
 }
 
 /**
@@ -287,7 +285,7 @@ TEST(BiquadTest, PreEmphasisLowFrequencyPlateauIsUnity) {
     constexpr float kSubShelfToneHz{50.0F};
     constexpr float kPlateauTolerance{0.05F};
 
-    Biquad biquad{Biquad::preEmphasis(kTimeConstant, kSampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::preEmphasis(kTimeConstant, kSampleRate)};
     const float peak{steadyStatePeak(biquad, kSubShelfToneHz, kSampleRate)};
 
     EXPECT_NEAR(peak, 1.0F, kPlateauTolerance);
@@ -310,7 +308,7 @@ TEST(BiquadTest, PreEmphasisHighFrequencyShelfRisesTowardsBoost) {
     constexpr float kHighFrequencyToneHz{60'000.0F};
     constexpr float kRiseLowerFraction{0.75F};
 
-    Biquad biquad{Biquad::preEmphasis(kTimeConstant, kSampleRate, kBoost)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::preEmphasis(kTimeConstant, kSampleRate, kBoost)};
     const float peak{steadyStatePeak(biquad, kHighFrequencyToneHz, kSampleRate)};
 
     EXPECT_GT(peak, kBoost * kRiseLowerFraction);
@@ -333,7 +331,7 @@ TEST(BiquadTest, PreEmphasisCustomBoostScalesShelfPlateau) {
     constexpr float kHighFrequencyToneHz{60'000.0F};
     constexpr float kRiseLowerFraction{0.75F};
 
-    Biquad biquad{Biquad::preEmphasis(kTimeConstant, kSampleRate, kCustomBoost)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::preEmphasis(kTimeConstant, kSampleRate, kCustomBoost)};
     const float peak{steadyStatePeak(biquad, kHighFrequencyToneHz, kSampleRate)};
 
     EXPECT_GT(peak, kCustomBoost * kRiseLowerFraction);
@@ -403,7 +401,7 @@ TEST_P(BiquadHighPassDcResponseTest, OutputConvergesToZero) {
     constexpr float kDcResidualTolerance{1e-2F};
     const auto& testCase{GetParam()};
 
-    Biquad biquad{Biquad::highPass(testCase.cutoffHz, testCase.sampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(testCase.cutoffHz, testCase.sampleRate)};
 
     float lastOutput{0.0F};
     for (int i{0}; i < kSettleSamples; ++i) {
@@ -431,7 +429,7 @@ TEST_P(BiquadLowPassDcResponseTest, OutputSettlesAtUnity) {
     constexpr float kDcResidualTolerance{1e-2F};
     const auto& testCase{GetParam()};
 
-    Biquad biquad{Biquad::lowPass(testCase.cutoffHz, testCase.sampleRate)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::lowPass(testCase.cutoffHz, testCase.sampleRate)};
 
     float lastOutput{0.0F};
     for (int i{0}; i < kSettleSamples; ++i) {
@@ -492,7 +490,7 @@ TEST_P(BiquadLowPassResonanceTest, CutoffMagnitudeMatchesQ) {
     constexpr float kRelativeTolerance{0.05F};
     const auto& testCase{GetParam()};
 
-    Biquad biquad{Biquad::lowPass(kCutoffHz, kSampleRate, testCase.q)};
+    rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::lowPass(kCutoffHz, kSampleRate, testCase.q)};
     const float peak{steadyStatePeak(biquad, kCutoffHz, kSampleRate)};
 
     EXPECT_NEAR(peak, testCase.q, testCase.q * kRelativeTolerance);

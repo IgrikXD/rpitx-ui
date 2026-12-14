@@ -23,8 +23,6 @@
 #include "command_line.h"
 
 namespace {
-    using rpitx::cli::ParseResult;
-
     /**
      * @brief Drive parseCliApp with an inline argv list, owning the backing string storage internally.
      *
@@ -33,7 +31,7 @@ namespace {
      * each test body a single call instead of three coupled lines (storage vector, char*
      * projection, static_cast<int> for argc).
      */
-    ParseResult parseArgs(CLI::App& app, std::vector<std::string> argStorage) {
+    rpitx::cli::ParseResult parseArgs(CLI::App& app, std::vector<std::string> argStorage) {
         auto argv{toArgv(argStorage)};
         return rpitx::cli::parseCliApp(app, static_cast<int>(argv.size()), argv.data());
     }
@@ -56,9 +54,9 @@ TEST_F(ParseCliAppTest, SuccessPopulatesOptionAndProducesNoOutput) {
     int boundValue{0};
     app.add_option("--value", boundValue, "");
 
-    const ParseResult result{parseArgs(app, {"prog", "--value", "42"})};
+    const rpitx::cli::ParseResult result{parseArgs(app, {"prog", "--value", "42"})};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(boundValue, 42);
     EXPECT_TRUE(capturedStderr().empty());
     EXPECT_TRUE(capturedStdout().empty());
@@ -77,9 +75,9 @@ TEST_F(ParseCliAppTest, SuccessPopulatesOptionAndProducesNoOutput) {
 TEST_F(ParseCliAppTest, UnknownFlagRoutesErrorAndHelpToStderr) {
     CLI::App app{"test"};
 
-    const ParseResult result{parseArgs(app, {"prog", "--no-such-flag"})};
+    const rpitx::cli::ParseResult result{parseArgs(app, {"prog", "--no-such-flag"})};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(capturedStderr().find("[ERROR]"), std::string::npos);
     EXPECT_NE(capturedStderr().find("Usage:"), std::string::npos);
     EXPECT_TRUE(capturedStdout().empty());
@@ -124,9 +122,9 @@ TEST_P(ParseCliAppHelpFlagTest, RoutesBannerToStdoutAndReturnsHelp) {
     const auto& testCase{GetParam()};
     CLI::App app{"test"};
 
-    const ParseResult result{parseArgs(app, {"prog", std::string{testCase.flag}})};
+    const rpitx::cli::ParseResult result{parseArgs(app, {"prog", std::string{testCase.flag}})};
 
-    EXPECT_EQ(result, ParseResult::Help);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Help);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -150,9 +148,9 @@ class AssignFrequencyHzTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(AssignFrequencyHzTest, SuccessAssignsParsedHzAndStaysSilent) {
     std::uint64_t parsedHz{0};
 
-    const ParseResult result{rpitx::cli::assignFrequencyHz("100e6", parsedHz)};
+    const rpitx::cli::ParseResult result{rpitx::cli::assignFrequencyHz("100e6", parsedHz)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(parsedHz, 100'000'000ULL);
     EXPECT_TRUE(capturedStderr().empty());
     EXPECT_TRUE(capturedStdout().empty());
@@ -173,9 +171,9 @@ TEST_F(AssignFrequencyHzTest, SuccessAssignsParsedHzAndStaysSilent) {
 TEST_F(AssignFrequencyHzTest, FailureDiagnosticContainsErrorPrefixAndOriginalInput) {
     std::uint64_t parsedHz{0};
 
-    const ParseResult result{rpitx::cli::assignFrequencyHz("nope", parsedHz)};
+    const rpitx::cli::ParseResult result{rpitx::cli::assignFrequencyHz("nope", parsedHz)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(capturedStderr().find("[ERROR] Invalid --freq"), std::string::npos);
     EXPECT_NE(capturedStderr().find("'nope'"), std::string::npos);
     EXPECT_TRUE(capturedStdout().empty());
@@ -230,9 +228,9 @@ TEST_P(AssignFrequencyHzRejectionTest, PreservesOutVariableAndReturnsError) {
     const auto& testCase{GetParam()};
     std::uint64_t parsedHz{kSentinelOutValue};
 
-    const ParseResult result{rpitx::cli::assignFrequencyHz(testCase.input, parsedHz)};
+    const rpitx::cli::ParseResult result{rpitx::cli::assignFrequencyHz(testCase.input, parsedHz)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_EQ(parsedHz, kSentinelOutValue);
 }
 

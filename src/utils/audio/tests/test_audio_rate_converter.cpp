@@ -23,9 +23,6 @@
 #include "signal_continuity.h"
 
 namespace {
-    using rpitx::audio::AudioRateConverter;
-    using rpitx::audio::AudioRateConverterStatus;
-
     /**
      * @brief CD-audio source rate (44.1 kHz). Paired with kBroadcastRateHz on the
      *        rate-converting path.
@@ -70,7 +67,7 @@ namespace {
  * maps 1:1 to the matching output block without any Bresenham bookkeeping.
  */
 TEST(AudioRateConverterTest, PassthroughExposesSymmetricGeometry) {
-    AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
 
     EXPECT_EQ(audioRateConverter.outputFrames(), kDefaultOutputFrames);
     EXPECT_EQ(audioRateConverter.maxInputFrames(), kDefaultOutputFrames);
@@ -86,7 +83,7 @@ TEST(AudioRateConverterTest, PassthroughExposesSymmetricGeometry) {
  * BresenhamOscillatesBetweenTwoConsecutiveValues.
  */
 TEST(AudioRateConverterTest, MaxInputBoundedByCeiledRatio) {
-    AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
 
     EXPECT_EQ(audioRateConverter.maxInputFrames(), kCdToBroadcastMaxInputFrames);
     EXPECT_LE(audioRateConverter.peekNextInputFrames(), audioRateConverter.maxInputFrames());
@@ -102,7 +99,7 @@ TEST(AudioRateConverterTest, MaxInputBoundedByCeiledRatio) {
  * the two-value oscillation and assert that nothing else leaks through.
  */
 TEST(AudioRateConverterTest, BresenhamOscillatesBetweenTwoConsecutiveValues) {
-    AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
     std::vector<float> inputSamples;
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
 
@@ -117,7 +114,8 @@ TEST(AudioRateConverterTest, BresenhamOscillatesBetweenTwoConsecutiveValues) {
             ++ceilingObservations;
         }
         inputSamples.assign(expectedInputFrames, 0.0F);
-        ASSERT_NE(audioRateConverter.process(inputSamples, outputSamples), AudioRateConverterStatus::Error);
+        ASSERT_NE(audioRateConverter.process(inputSamples, outputSamples),
+                  rpitx::audio::AudioRateConverterStatus::Error);
     }
 
     EXPECT_GT(floorObservations, 0);
@@ -135,11 +133,11 @@ TEST(AudioRateConverterTest, BresenhamOscillatesBetweenTwoConsecutiveValues) {
  */
 TEST(AudioRateConverterTest, PassthroughLeavesSamplesIntact) {
     constexpr std::size_t kDistinctSampleCount{8};
-    AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDistinctSampleCount};
+    rpitx::audio::AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDistinctSampleCount};
     std::vector<float> inputSamples{1.0F, 2.0F, 3.0F, 4.0F, 5.0F, 6.0F, 7.0F, 8.0F};
     std::vector<float> outputSamples(kDistinctSampleCount, 0.0F);
 
-    ASSERT_EQ(audioRateConverter.process(inputSamples, outputSamples), AudioRateConverterStatus::Ok);
+    ASSERT_EQ(audioRateConverter.process(inputSamples, outputSamples), rpitx::audio::AudioRateConverterStatus::Ok);
 
     EXPECT_EQ(inputSamples, outputSamples);
 }
@@ -152,11 +150,11 @@ TEST(AudioRateConverterTest, PassthroughLeavesSamplesIntact) {
  * that a correctly sized block was rejected.
  */
 TEST(AudioRateConverterTest, ProcessSucceedsOnRealRateConversion) {
-    AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
     std::vector<float> inputSamples(audioRateConverter.peekNextInputFrames(), 0.0F);
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
 
-    EXPECT_NE(audioRateConverter.process(inputSamples, outputSamples), AudioRateConverterStatus::Error);
+    EXPECT_NE(audioRateConverter.process(inputSamples, outputSamples), rpitx::audio::AudioRateConverterStatus::Error);
 }
 
 /**
@@ -167,7 +165,7 @@ TEST(AudioRateConverterTest, ProcessSucceedsOnRealRateConversion) {
  * passthrough path cannot produce.
  */
 TEST(AudioRateConverterTest, PassthroughDrainProducesZeroFrames) {
-    AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
 
     const auto produced{audioRateConverter.drain(outputSamples)};
@@ -185,14 +183,15 @@ TEST(AudioRateConverterTest, PassthroughDrainProducesZeroFrames) {
  * count never exceeds the caller's buffer.
  */
 TEST(AudioRateConverterTest, DrainSucceedsAfterRealConversion) {
-    AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kCdAudioRateHz, kBroadcastRateHz, kDefaultOutputFrames};
     std::vector<float> inputSamples;
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
 
     constexpr int kDelayLinePrimingBlocks{10};
     for (int i{0}; i < kDelayLinePrimingBlocks; ++i) {
         inputSamples.assign(audioRateConverter.peekNextInputFrames(), 1.0F);
-        ASSERT_NE(audioRateConverter.process(inputSamples, outputSamples), AudioRateConverterStatus::Error);
+        ASSERT_NE(audioRateConverter.process(inputSamples, outputSamples),
+                  rpitx::audio::AudioRateConverterStatus::Error);
     }
 
     const auto produced{audioRateConverter.drain(outputSamples)};
@@ -258,8 +257,9 @@ class AudioRateConverterCtorRejectionTest : public ::testing::TestWithParam<Audi
 TEST_P(AudioRateConverterCtorRejectionTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};
 
-    EXPECT_THROW(AudioRateConverter(testCase.sourceRateHz, testCase.targetRateHz, testCase.targetOutputFrames),
-                 std::invalid_argument);
+    EXPECT_THROW(
+        rpitx::audio::AudioRateConverter(testCase.sourceRateHz, testCase.targetRateHz, testCase.targetOutputFrames),
+        std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, AudioRateConverterCtorRejectionTest,
@@ -312,11 +312,11 @@ class AudioRateConverterProcessRejectionTest
  */
 TEST_P(AudioRateConverterProcessRejectionTest, ReportsFailure) {
     const auto& testCase{GetParam()};
-    AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{kBroadcastRateHz, kBroadcastRateHz, kDefaultOutputFrames};
     std::vector<float> inputSamples(testCase.inputSize, 0.0F);
     std::vector<float> outputSamples(testCase.outputSize, 0.0F);
 
-    EXPECT_EQ(audioRateConverter.process(inputSamples, outputSamples), AudioRateConverterStatus::Error);
+    EXPECT_EQ(audioRateConverter.process(inputSamples, outputSamples), rpitx::audio::AudioRateConverterStatus::Error);
 }
 
 INSTANTIATE_TEST_SUITE_P(OffendingSpan, AudioRateConverterProcessRejectionTest,
@@ -385,7 +385,8 @@ class AudioRateConverterContinuityTest : public ::testing::TestWithParam<AudioRa
  */
 TEST_P(AudioRateConverterContinuityTest, EmitsNoSilenceInsideSignal) {
     const auto& testCase{GetParam()};
-    AudioRateConverter audioRateConverter{testCase.sourceRateHz, testCase.targetRateHz, testCase.outputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{
+        testCase.sourceRateHz, testCase.targetRateHz, testCase.outputFrames};
     const std::vector<float> sourceSignal{
         makeOffsetTone(testCase.sourceRateHz, static_cast<std::size_t>(testCase.sourceRateHz))};
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
@@ -396,9 +397,9 @@ TEST_P(AudioRateConverterContinuityTest, EmitsNoSilenceInsideSignal) {
         const std::span<const float> inputSamples{sourceSignal.data() + consumedFrames,
                                                   audioRateConverter.peekNextInputFrames()};
         consumedFrames += inputSamples.size();
-        const AudioRateConverterStatus status{audioRateConverter.process(inputSamples, outputSamples)};
-        ASSERT_NE(status, AudioRateConverterStatus::Error);
-        if (status == AudioRateConverterStatus::Ok) {
+        const rpitx::audio::AudioRateConverterStatus status{audioRateConverter.process(inputSamples, outputSamples)};
+        ASSERT_NE(status, rpitx::audio::AudioRateConverterStatus::Error);
+        if (status == rpitx::audio::AudioRateConverterStatus::Ok) {
             convertedSignal.insert(convertedSignal.end(), outputSamples.begin(), outputSamples.end());
         }
     }
@@ -423,7 +424,8 @@ TEST_P(AudioRateConverterContinuityTest, ReturnsEverySampleOnceAndInOrder) {
     constexpr float kToneTolerance{1e-3F};
     constexpr double kSkipSeconds{0.05};
     const auto& testCase{GetParam()};
-    AudioRateConverter audioRateConverter{testCase.sourceRateHz, testCase.targetRateHz, testCase.outputFrames};
+    rpitx::audio::AudioRateConverter audioRateConverter{
+        testCase.sourceRateHz, testCase.targetRateHz, testCase.outputFrames};
     const std::vector<float> sourceSignal{
         makeOffsetTone(testCase.sourceRateHz, static_cast<std::size_t>(testCase.sourceRateHz))};
     std::vector<float> outputSamples(audioRateConverter.outputFrames(), 0.0F);
@@ -434,9 +436,9 @@ TEST_P(AudioRateConverterContinuityTest, ReturnsEverySampleOnceAndInOrder) {
         const std::span<const float> inputSamples{sourceSignal.data() + consumedFrames,
                                                   audioRateConverter.peekNextInputFrames()};
         consumedFrames += inputSamples.size();
-        const AudioRateConverterStatus status{audioRateConverter.process(inputSamples, outputSamples)};
-        ASSERT_NE(status, AudioRateConverterStatus::Error);
-        if (status == AudioRateConverterStatus::Ok) {
+        const rpitx::audio::AudioRateConverterStatus status{audioRateConverter.process(inputSamples, outputSamples)};
+        ASSERT_NE(status, rpitx::audio::AudioRateConverterStatus::Error);
+        if (status == rpitx::audio::AudioRateConverterStatus::Ok) {
             convertedSignal.insert(convertedSignal.end(), outputSamples.begin(), outputSamples.end());
         }
     }

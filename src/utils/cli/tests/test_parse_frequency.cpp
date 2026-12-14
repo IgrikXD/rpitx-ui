@@ -21,10 +21,6 @@
 #include "cli_common.h"
 
 namespace {
-    using rpitx::cli::parseFrequencyHz;
-}  // namespace
-
-namespace {
     struct ValidFrequencyTestCase {
         std::string_view name;
         std::string_view input;
@@ -86,7 +82,7 @@ class ParseFrequencyHzTest : public ::testing::TestWithParam<ValidFrequencyTestC
  */
 TEST_P(ParseFrequencyHzTest, ResolvesToExpectedHz) {
     const auto& testCase{GetParam()};
-    const auto parsed{parseFrequencyHz(testCase.input)};
+    const auto parsed{rpitx::cli::parseFrequencyHz(testCase.input)};
 
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(parsed.value(), testCase.expectedHz);
@@ -158,7 +154,7 @@ class ParseFrequencyHzRejectionTest : public ::testing::TestWithParam<InvalidFre
  */
 TEST_P(ParseFrequencyHzRejectionTest, ReturnsNullopt) {
     const auto& testCase{GetParam()};
-    const auto parsed{parseFrequencyHz(testCase.input)};
+    const auto parsed{rpitx::cli::parseFrequencyHz(testCase.input)};
 
     EXPECT_EQ(parsed, std::nullopt);
 }

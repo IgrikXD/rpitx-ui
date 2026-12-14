@@ -25,9 +25,6 @@
 #include "stop_signals.h"
 
 namespace {
-    using rpitx::realtime::endStdinInput;
-    using rpitx::realtime::installStopSignalHandlers;
-
     /**
      * @brief Handler of a signal as sigaction reports it.
      */
@@ -132,7 +129,7 @@ TEST_P(InstallStopSignalHandlersTest, CatchesTheSignalUnlessNohupIgnoresTheHangu
     const auto& testCase{GetParam()};
     std::signal(testCase.signal, testCase.ignoredAtStart ? SIG_IGN : SIG_DFL);
 
-    installStopSignalHandlers(recordSignal);
+    rpitx::realtime::installStopSignalHandlers(recordSignal);
 
     for (const int stopSignal: STOP_SIGNALS) {
         const bool keptIgnored{stopSignal == testCase.signal && testCase.caught == false};
@@ -211,7 +208,7 @@ TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
     ASSERT_NO_FATAL_FAILURE(replaceStdinBySilentPipe());
     ASSERT_FALSE(stdinReadable());
 
-    endStdinInput();
+    rpitx::realtime::endStdinInput();
 
     ASSERT_TRUE(stdinReadable());
     char byte{};
@@ -227,7 +224,7 @@ TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
 TEST_F(EndStdinInputTest, LeavesDevNullAsTheStdinOfAProcessStartedWithoutOne) {
     close(STDIN_FILENO);
 
-    endStdinInput();
+    rpitx::realtime::endStdinInput();
 
     char byte{};
     EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);

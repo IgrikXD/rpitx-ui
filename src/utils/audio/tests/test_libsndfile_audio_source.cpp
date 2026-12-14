@@ -35,11 +35,6 @@
 #include "libsndfile_audio_source.h"
 
 namespace {
-    using rpitx::audio::makeAudioSource;
-    using rpitx::audio::makeFileAudioSource;
-    using rpitx::audio::RawAudioFormat;
-    using rpitx::audio::RawSampleFormat;
-
     /**
      * @brief CD-audio sample rate (44.1 kHz). Paired with stereo on the open-format case.
      */
@@ -133,7 +128,7 @@ namespace {
      *
      * @throws std::runtime_error When the file cannot be written.
      */
-    [[nodiscard]] std::string writeTempRaw(RawSampleFormat sampleFormat,
+    [[nodiscard]] std::string writeTempRaw(rpitx::audio::RawSampleFormat sampleFormat,
                                            std::span<const float> samples = RAW_FIXTURE_SAMPLES) {
         std::random_device randomDevice;
         const auto path{
@@ -146,16 +141,16 @@ namespace {
         }};
         for (const float sample: samples) {
             switch (sampleFormat) {
-                case RawSampleFormat::Unsigned8:
+                case rpitx::audio::RawSampleFormat::Unsigned8:
                     write(static_cast<uint8_t>(128.0F + (128.0F * sample)));
                     break;
-                case RawSampleFormat::Signed16:
+                case rpitx::audio::RawSampleFormat::Signed16:
                     write(static_cast<int16_t>(32768.0F * sample));
                     break;
-                case RawSampleFormat::Float32:
+                case rpitx::audio::RawSampleFormat::Float32:
                     write(sample);
                     break;
-                case RawSampleFormat::Float64:
+                case rpitx::audio::RawSampleFormat::Float64:
                     write(static_cast<double>(sample));
                     break;
             }
@@ -181,7 +176,7 @@ class MakeFileAudioSourceFailureTest : public CapturedStreamsMixin<::testing::Te
  * wrong," not the precise wording of sf_strerror.
  */
 TEST_F(MakeFileAudioSourceFailureTest, ReturnsNullptrAndPrintsDiagnosticForNonexistentPath) {
-    const auto audioSource{makeFileAudioSource("/this/path/does/not/exist/at/all.wav")};
+    const auto audioSource{rpitx::audio::makeFileAudioSource("/this/path/does/not/exist/at/all.wav")};
 
     EXPECT_EQ(audioSource, nullptr);
     EXPECT_FALSE(capturedStderr().empty());
@@ -234,7 +229,7 @@ class MakeFileAudioSourceOpenTest : public ::testing::TestWithParam<OpenFormatTe
 TEST_P(MakeFileAudioSourceOpenTest, ExposesFormatAndSuccessInvariantsForValidWav) {
     const auto& testCase{GetParam()};
     TempFileGuard guard{writeTempWav(testCase.channels, testCase.sampleRateHz, kDefaultFixtureFrames)};
-    const auto audioSource{makeFileAudioSource(guard.path)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(audioSource, nullptr);
 
     const auto audioFormat{audioSource->format()};
@@ -263,7 +258,7 @@ INSTANTIATE_TEST_SUITE_P(ChannelRatePairs, MakeFileAudioSourceOpenTest, ::testin
  */
 TEST(MakeFileAudioSourceTest, ReadProducesNormalizedFloats) {
     TempFileGuard guard{writeTempWav(1, kBroadcastRateHz, kDefaultFixtureFrames)};
-    const auto audioSource{makeFileAudioSource(guard.path)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> destinationSamples(static_cast<std::size_t>(kDefaultFixtureFrames), 0.0F);
 
@@ -288,7 +283,7 @@ TEST(MakeFileAudioSourceTest, ReadProducesNormalizedFloats) {
  */
 TEST(MakeFileAudioSourceTest, ReadThrowsOnEmptyDestination) {
     TempFileGuard guard{writeTempWav(1, kBroadcastRateHz, kDefaultFixtureFrames)};
-    const auto audioSource{makeFileAudioSource(guard.path)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> emptyDestination;
 
@@ -307,7 +302,7 @@ TEST(MakeFileAudioSourceTest, ReadThrowsOnEmptyDestination) {
  */
 TEST(MakeFileAudioSourceTest, ReadThrowsOnUnalignedDestinationSize) {
     TempFileGuard guard{writeTempWav(2, kBroadcastRateHz, kDefaultFixtureFrames)};
-    const auto audioSource{makeFileAudioSource(guard.path)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(audioSource, nullptr);
     constexpr std::size_t kUnalignedDestinationSize{7};
     std::vector<float> unalignedDestination(kUnalignedDestinationSize, 0.0F);
@@ -330,7 +325,7 @@ TEST(MakeFileAudioSourceTest, ReadThrowsOnUnalignedDestinationSize) {
  */
 TEST(MakeFileAudioSourceTest, RewindRestartsReadFromTheBeginning) {
     TempFileGuard guard{writeTempWav(1, kBroadcastRateHz, kDefaultFixtureFrames)};
-    const auto audioSource{makeFileAudioSource(guard.path)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> firstPassSamples(static_cast<std::size_t>(kDefaultFixtureFrames), 0.0F);
     std::vector<float> secondPassSamples(static_cast<std::size_t>(kDefaultFixtureFrames), 0.0F);
@@ -356,11 +351,11 @@ TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
                                                     0.5F,
                                                     std::numeric_limits<float>::infinity(),
                                                     -std::numeric_limits<float>::infinity()};
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Float32, overRangeSamples)};
-    const auto audioSource{makeFileAudioSource(
+    TempFileGuard guard{writeTempRaw(rpitx::audio::RawSampleFormat::Float32, overRangeSamples)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(
         guard.path,
-        RawAudioFormat{.sampleFormat = RawSampleFormat::Float32,
-                       .format       = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
+        rpitx::audio::RawAudioFormat{.sampleFormat = rpitx::audio::RawSampleFormat::Float32,
+                                     .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(overRangeSamples.size(), 7.0F);
 
@@ -382,7 +377,7 @@ TEST(MakeFileAudioSourceTest, KeepsFloatSamplesBeyondFullScale) {
 TEST(MakeAudioSourceTest, DispatchesToFileFactoryWhenStdinFlagFalse) {
     TempFileGuard guard{writeTempWav(1, kBroadcastRateHz, kDefaultFixtureFrames)};
 
-    const auto audioSource{makeAudioSource(false, guard.path)};
+    const auto audioSource{rpitx::audio::makeAudioSource(false, guard.path)};
 
     EXPECT_NE(audioSource, nullptr);
 }
@@ -390,7 +385,7 @@ TEST(MakeAudioSourceTest, DispatchesToFileFactoryWhenStdinFlagFalse) {
 namespace {
     struct RawFormatTestCase {
         std::string_view name;
-        RawSampleFormat sampleFormat{};
+        rpitx::audio::RawSampleFormat sampleFormat{};
     };
 
     /**
@@ -405,10 +400,10 @@ namespace {
      */
     std::vector<RawFormatTestCase> makeRawFormatTestCases() {
         return {
-            RawFormatTestCase{.name = "Unsigned8", .sampleFormat = RawSampleFormat::Unsigned8},
-            RawFormatTestCase{.name = "Signed16", .sampleFormat = RawSampleFormat::Signed16},
-            RawFormatTestCase{.name = "Float32", .sampleFormat = RawSampleFormat::Float32},
-            RawFormatTestCase{.name = "Float64", .sampleFormat = RawSampleFormat::Float64},
+            RawFormatTestCase{.name = "Unsigned8", .sampleFormat = rpitx::audio::RawSampleFormat::Unsigned8},
+            RawFormatTestCase{.name = "Signed16", .sampleFormat = rpitx::audio::RawSampleFormat::Signed16},
+            RawFormatTestCase{.name = "Float32", .sampleFormat = rpitx::audio::RawSampleFormat::Float32},
+            RawFormatTestCase{.name = "Float64", .sampleFormat = rpitx::audio::RawSampleFormat::Float64},
         };
     }
 }  // namespace
@@ -426,10 +421,10 @@ class MakeFileAudioSourceRawTest : public ::testing::TestWithParam<RawFormatTest
 TEST_P(MakeFileAudioSourceRawTest, DecodesTheStatedEncoding) {
     const auto& testCase{GetParam()};
     TempFileGuard guard{writeTempRaw(testCase.sampleFormat)};
-    const auto audioSource{makeFileAudioSource(
+    const auto audioSource{rpitx::audio::makeFileAudioSource(
         guard.path,
-        RawAudioFormat{.sampleFormat = testCase.sampleFormat,
-                       .format       = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
+        rpitx::audio::RawAudioFormat{.sampleFormat = testCase.sampleFormat,
+                                     .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kBroadcastRateHz}})};
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
 
@@ -454,13 +449,13 @@ INSTANTIATE_TEST_SUITE_P(SampleFormats, MakeFileAudioSourceRawTest, ::testing::V
  * the stated sample rate proves the format arrived.
  */
 TEST(MakeAudioSourceTest, PassesTheRawFormatToTheFileFactory) {
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
+    TempFileGuard guard{writeTempRaw(rpitx::audio::RawSampleFormat::Signed16)};
 
-    const auto audioSource{
-        makeAudioSource(false,
-                        guard.path,
-                        RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
-                                       .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
+    const auto audioSource{rpitx::audio::makeAudioSource(
+        false,
+        guard.path,
+        rpitx::audio::RawAudioFormat{.sampleFormat = rpitx::audio::RawSampleFormat::Signed16,
+                                     .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
 
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
@@ -517,14 +512,14 @@ namespace {
  * source on stdin is never seekable, although this one is a regular file.
  */
 TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
-    TempFileGuard guard{writeTempRaw(RawSampleFormat::Signed16)};
+    TempFileGuard guard{writeTempRaw(rpitx::audio::RawSampleFormat::Signed16)};
     const StdinRedirect stdinRedirect{guard.path};
 
-    const auto audioSource{
-        makeAudioSource(true,
-                        "",
-                        RawAudioFormat{.sampleFormat = RawSampleFormat::Signed16,
-                                       .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
+    const auto audioSource{rpitx::audio::makeAudioSource(
+        true,
+        "",
+        rpitx::audio::RawAudioFormat{.sampleFormat = rpitx::audio::RawSampleFormat::Signed16,
+                                     .format = {.channels = RAW_FIXTURE_CHANNELS, .sampleRate = kCdAudioRateHz}})};
 
     ASSERT_NE(audioSource, nullptr);
     std::vector<float> decodedSamples(RAW_FIXTURE_SAMPLES.size(), 2.0F);
