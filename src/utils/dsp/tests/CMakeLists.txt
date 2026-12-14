@@ -7,16 +7,16 @@
 # ----------------------------------------------------------
 # Unit tests for the shared DSP utility library
 # ----------------------------------------------------------
-add_executable(rpitx_dsp_utils_tests
+add_executable(${LIBRARY_NAME}_tests
     test_agc.cpp
     test_biquad.cpp
     test_hilbert.cpp
     test_iq_sample.cpp
 )
 
-target_link_libraries(rpitx_dsp_utils_tests
+target_link_libraries(${LIBRARY_NAME}_tests
     PRIVATE
-        rpitx_dsp_utils
+        ${LIBRARY_NAME}
         GTest::gtest
         GTest::gtest_main
 )
@@ -24,6 +24,6 @@ target_link_libraries(rpitx_dsp_utils_tests
 # CTest integration: discover each TEST/TEST_P/TEST_F as an individual ctest
 # entry so a failing case is reported by name instead of being lumped under
 # the whole binary.
-gtest_discover_tests(rpitx_dsp_utils_tests
-    PROPERTIES LABELS "unit;dsp"
-)
+gtest_discover_tests(${LIBRARY_NAME}_tests)
+
+set_directory_properties(PROPERTIES LABELS "unit;dsp")
