@@ -151,14 +151,19 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with no picture
-     *        source or with both, with a picture that is no regular file and with a loop over stdin.
+     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency that
+     *        carries a unit, with no picture source or with both, with a picture that is no regular file and with a
+     *        loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{
                 .name               = "MissingFrequency",
                 .arguments          = {"pispectrumpaint", "--bandwidth", "100000", "--image", "picture.pgm"},
+                .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name      = "FrequencyWithAUnit",
+                .arguments = {"pispectrumpaint", "--freq", "434MHz", "--bandwidth", "100000", "--image", "picture.pgm"},
                 .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name      = "MissingBandwidth",
                                        .arguments = {"pispectrumpaint", "--freq", "434e6", "--image", "picture.pgm"},
