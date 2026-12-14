@@ -15,12 +15,14 @@
 # signal, and the common IqSample value type that ties these stages together
 # into a pipeline.
 # ----------------------------------------------------------
-add_library(rpitx_dsp_utils STATIC
+set(LIBRARY_NAME rpitx_dsp_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     biquad.cpp
     hilbert.cpp
 )
-target_include_directories(rpitx_dsp_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rpitx_dsp_utils PRIVATE m)
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} PRIVATE m)
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)
