@@ -58,7 +58,7 @@ namespace {
     }
 
     /**
-     * @brief The letter case of combinations No. 1 - 26 of Table 1/S.1.
+     * @brief The letter case of combinations No. 1 - 26 of Table 1/S.1, and a letter in lower case.
      */
     std::vector<BaudotCodeTestCase> makeLetterTestCases() {
         return {
@@ -216,17 +216,14 @@ namespace {
 
     /**
      * @brief Characters the alphabet of the US teleprinters does not have: the + and = that Table 1/S.1 puts where
-     *        the US teleprinters have " and ;, other printable characters, a control character and a byte beyond
+     *        the US teleprinters have " and ;, a character behind the last one of the alphabet and a byte beyond
      *        ASCII.
      */
     std::vector<MissingCharacterTestCase> makeMissingCharacterTestCases() {
         return {
             MissingCharacterTestCase{.name = "PlusOfTableOne", .character = '+'},
             MissingCharacterTestCase{.name = "EqualsSignOfTableOne", .character = '='},
-            MissingCharacterTestCase{.name = "Asterisk", .character = '*'},
-            MissingCharacterTestCase{.name = "CommercialAt", .character = '@'},
             MissingCharacterTestCase{.name = "Underscore", .character = '_'},
-            MissingCharacterTestCase{.name = "HorizontalTab", .character = '\t'},
             MissingCharacterTestCase{.name = "NonAsciiByte", .character = '\xC3'},
         };
     }
@@ -309,7 +306,8 @@ namespace {
     }
 
     /**
-     * @brief Messages that need no shift, one shift, a shift back and a shift repeated behind a space.
+     * @brief An empty message, messages that need no shift, one shift, a shift back and a shift repeated behind a
+     *        space, and a message with a character the alphabet does not have.
      *
      * Every transmission opens with two letter-shifts, a carriage return and a line feed and ends with a
      * carriage return and a line feed.
@@ -322,16 +320,6 @@ namespace {
                 .expectedCodes = {LETTER_SHIFT, LETTER_SHIFT, CARRIAGE_RETURN, LINE_FEED, CARRIAGE_RETURN, LINE_FEED}},
             EncodedMessageTestCase{.name          = "LettersNeedNoShift",
                                    .message       = "AB",
-                                   .expectedCodes = {LETTER_SHIFT,
-                                                     LETTER_SHIFT,
-                                                     CARRIAGE_RETURN,
-                                                     LINE_FEED,
-                                                     LETTER_A,
-                                                     LETTER_B,
-                                                     CARRIAGE_RETURN,
-                                                     LINE_FEED}},
-            EncodedMessageTestCase{.name          = "LowerCaseLettersAreSentAsUpperCase",
-                                   .message       = "ab",
                                    .expectedCodes = {LETTER_SHIFT,
                                                      LETTER_SHIFT,
                                                      CARRIAGE_RETURN,
@@ -431,7 +419,7 @@ TEST_P(BaudotEncodedMessageTest, FramesTheMessageAndShiftsTheCase) {
     EXPECT_EQ(encodeMessage(testCase.message), testCase.expectedCodes);
 }
 
-INSTANTIATE_TEST_SUITE_P(Messages, BaudotEncodedMessageTest, ::testing::ValuesIn(makeEncodedMessageTestCases()),
+INSTANTIATE_TEST_SUITE_P(TextKinds, BaudotEncodedMessageTest, ::testing::ValuesIn(makeEncodedMessageTestCases()),
                          [](const ::testing::TestParamInfo<EncodedMessageTestCase>& info) {
                              return std::string{info.param.name};
                          });

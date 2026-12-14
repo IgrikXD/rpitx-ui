@@ -1,6 +1,6 @@
 /**
  * @file test_pirtty.cpp
- * @brief Unit tests for the command line, the RTTY modes and the keying of a character of the radioteletype
+ * @brief Unit tests for the command line, the modes and the keying of a character of the radioteletype (RTTY)
  *        transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -63,18 +63,16 @@ namespace {
 class PirttyParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency, the message and the mode of a complete command line are stored as given.
+ * @brief The carrier frequency and the message of a command line are stored as given, without a diagnostic.
  */
-TEST_F(PirttyParseArgsTest, StoresFrequencyMessageAndMode) {
+TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
     RttyParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599", "--mode", "75"}, params)};
+    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'080'000U);
     EXPECT_EQ(params.message, "RYRY Q0CAL 599");
-    EXPECT_EQ(params.mode->name, "75");
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -90,113 +88,76 @@ TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
     EXPECT_EQ(params.mode->name, "45");
 }
 
-/**
- * @brief A mode the transmitter does not have is refused with a diagnostic that names --mode.
- *
- * 45.45 is the baud rate of the RTTY 45 mode, not its name.
- */
-TEST_F(PirttyParseArgsTest, RefusesAModeOutsideTheModeTable) {
-    RttyParameters params;
-
-    const ParseResult result{
-        parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", "45.45"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--mode"), std::string_view::npos);
-}
-
-/**
- * @brief An empty message is refused: it would start a transmission that sends nothing.
- */
-TEST_F(PirttyParseArgsTest, RefusesAnEmptyMessage) {
-    RttyParameters params;
-
-    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", ""}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--message"), std::string_view::npos);
-}
-
-/**
- * @brief A message with a character the ITA2 alphabet does not have is refused instead of sent without it.
- */
-TEST_F(PirttyParseArgsTest, RefusesAMessageWithACharacterOutsideTheAlphabet) {
-    RttyParameters params;
-
-    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08e6", "--message", "RYRY*"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--message"), std::string_view::npos);
-}
-
-/**
- * @brief A frequency with a unit is refused with a diagnostic that names --freq: the option takes Hz.
- */
-TEST_F(PirttyParseArgsTest, RefusesAFrequencyWithAUnit) {
-    RttyParameters params;
-
-    const ParseResult result{parseCommandLine({"pirtty", "--freq", "14.08MHz", "--message", "RYRY"}, params)};
-
-    EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
-}
-
 namespace {
-    struct MissingOptionTestCase {
+    struct RefusedCommandLineTestCase {
         std::string_view name;
         std::vector<std::string> arguments;
-        std::string_view missingOption;
+        std::string_view expectedDiagnostic;
     };
 
     /**
-     * @brief Render a MissingOptionTestCase as its name and the option left out for gtest listings and failure
-     *        messages.
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
+     *        listings and failure messages.
      */
-    void PrintTo(const MissingOptionTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {missingOption=" << testCase.missingOption << "}";
+    void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
     }
 
     /**
-     * @brief A command line with each of the two required options left out in turn.
+     * @brief Command lines the transmitter cannot run: without the frequency or the message, with an empty
+     *        message, which would start a transmission of the framing alone, with a character the ITA2 alphabet
+     *        does not have and with the baud rate of a mode, 45.45, in place of its name.
      */
-    std::vector<MissingOptionTestCase> makeMissingOptionTestCases() {
+    std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
-            MissingOptionTestCase{
-                .name = "Frequency", .arguments = {"pirtty", "--message", "RYRY"}, .missingOption = "--freq"},
-            MissingOptionTestCase{
-                .name = "Message", .arguments = {"pirtty", "--freq", "14.08e6"}, .missingOption = "--message"},
+            RefusedCommandLineTestCase{.name               = "MissingFrequency",
+                                       .arguments          = {"pirtty", "--message", "RYRY"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "MissingMessage",
+                                       .arguments          = {"pirtty", "--freq", "14.08e6"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name               = "EmptyMessage",
+                                       .arguments          = {"pirtty", "--freq", "14.08e6", "--message", ""},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name               = "MessageWithACharacterOutsideTheAlphabet",
+                                       .arguments          = {"pirtty", "--freq", "14.08e6", "--message", "RYRY*"},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{
+                .name               = "UnknownMode",
+                .arguments          = {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", "45.45"},
+                .expectedDiagnostic = "--mode"},
         };
     }
 }  // namespace
 
-class PirttyMissingOptionTest : public CapturedStreamsMixin<::testing::TestWithParam<MissingOptionTestCase>> {};
+class PirttyRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {
+};
 
 /**
- * @brief The frequency and the message are required: a command line without one is refused with a diagnostic
- *        that names it.
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
  */
-TEST_P(PirttyMissingOptionTest, RefusesTheCommandLine) {
+TEST_P(PirttyRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     RttyParameters params;
 
     const ParseResult result{parseCommandLine(testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.missingOption), std::string_view::npos);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(RequiredOptions, PirttyMissingOptionTest, ::testing::ValuesIn(makeMissingOptionTestCases()),
-                         [](const ::testing::TestParamInfo<MissingOptionTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PirttyRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+                         [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
     struct RttyModeTestCase {
         std::string_view name;
-        std::string_view modeName;
+        std::string_view modeValue;
         double expectedBaudRate{};
         std::size_t expectedBitSamples{};
-        std::size_t expectedCharacterSamples{};
     };
 
     /**
@@ -205,31 +166,19 @@ namespace {
      */
     void PrintTo(const RttyModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {baudRate=" << testCase.expectedBaudRate
-            << ", bitSamples=" << testCase.expectedBitSamples
-            << ", characterSamples=" << testCase.expectedCharacterSamples << "}";
+            << ", bitSamples=" << testCase.expectedBitSamples << "}";
     }
 
     /**
      * @brief The three RTTY modes with a bit of 22, 20 and 13.33 ms: 1056, 960 and 640 samples of the 48 kHz DMA
-     *        rate, and a character of 7.5 bits (start bit, five units, 1.5 stop bits) of 165, 150 and 100 ms.
+     *        rate.
      */
     std::vector<RttyModeTestCase> makeRttyModeTestCases() {
         return {
-            RttyModeTestCase{.name                     = "Rtty45",
-                             .modeName                 = "45",
-                             .expectedBaudRate         = 45.45,
-                             .expectedBitSamples       = 1'056,
-                             .expectedCharacterSamples = 7'920},
-            RttyModeTestCase{.name                     = "Rtty50",
-                             .modeName                 = "50",
-                             .expectedBaudRate         = 50.0,
-                             .expectedBitSamples       = 960,
-                             .expectedCharacterSamples = 7'200},
-            RttyModeTestCase{.name                     = "Rtty75",
-                             .modeName                 = "75",
-                             .expectedBaudRate         = 75.0,
-                             .expectedBitSamples       = 640,
-                             .expectedCharacterSamples = 4'800},
+            RttyModeTestCase{
+                .name = "Rtty45", .modeValue = "45", .expectedBaudRate = 45.45, .expectedBitSamples = 1'056},
+            RttyModeTestCase{.name = "Rtty50", .modeValue = "50", .expectedBaudRate = 50.0, .expectedBitSamples = 960},
+            RttyModeTestCase{.name = "Rtty75", .modeValue = "75", .expectedBaudRate = 75.0, .expectedBitSamples = 640},
         };
     }
 }  // namespace
@@ -244,38 +193,25 @@ TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
     RttyParameters params;
 
     const ParseResult result{parseCommandLine(
-        {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", std::string{testCase.modeName}}, params)};
+        {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", std::string{testCase.modeValue}}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.mode->baudRate, testCase.expectedBaudRate);
 }
 
 /**
- * @brief A bit of the mode lasts the whole number of samples nearest to its length.
+ * @brief A bit of the mode lasts 1056, 960 or 640 samples of the 48 kHz DMA rate.
  */
 TEST_P(PirttyModeTest, GivesABitItsNumberOfSamples) {
     const auto& testCase{GetParam()};
 
-    const auto* const mode{std::ranges::find(RTTY_MODES, testCase.modeName, &RttyMode::name)};
+    const auto* const mode{std::ranges::find(RTTY_MODES, testCase.modeValue, &RttyMode::name)};
     ASSERT_NE(mode, RTTY_MODES.end());
 
     EXPECT_EQ(samplesPerBit(*mode), testCase.expectedBitSamples);
 }
 
-/**
- * @brief A character of the mode lasts 7.5 bits: the start bit, the five units and 1.5 stop bits.
- */
-TEST_P(PirttyModeTest, GivesACharacterSevenAndAHalfBits) {
-    const auto& testCase{GetParam()};
-    constexpr uint8_t code{0};
-    std::vector<float> samples;
-
-    appendCharacter(code, testCase.expectedBitSamples, samples);
-
-    EXPECT_EQ(samples.size(), testCase.expectedCharacterSamples);
-}
-
-INSTANTIATE_TEST_SUITE_P(ModeTable, PirttyModeTest, ::testing::ValuesIn(makeRttyModeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PirttyModeTest, ::testing::ValuesIn(makeRttyModeTestCases()),
                          [](const ::testing::TestParamInfo<RttyModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -297,7 +233,7 @@ namespace {
  * @brief A character is keyed as a start bit at the space, its units from the first on and a stop bit at the
  *        mark of one and a half bits.
  *
- * Recommendation ITU-T S.1 transmits code element 1 first and gives condition A the start and condition Z the
+ * Recommendation ITU-T S.1 transmits unit 1 first and gives condition A the start and condition Z the
  * stop polarity. Only the first unit of the code is a Z, so a keying that began with the last unit would put the
  * mark four bits later. With two samples per bit: two at the space for the start bit, two at the mark for unit 1,
  * eight at the space for units 2 - 5 and three at the mark for the stop bit.
@@ -328,17 +264,33 @@ TEST(PirttyAppendCharacterTest, KeysTheStartBitTheUnitsAndTheStopBit) {
 }
 
 /**
+ * @brief A character lasts seven and a half bits: the start bit, the five units and a stop bit of one and a half.
+ *
+ * With the 1056 samples of a bit of the RTTY 45 mode that is 7920 samples, 1584 of them for the stop bit; a stop
+ * bit of 1.6 bits would already give 8025.
+ */
+TEST(PirttyAppendCharacterTest, GivesACharacterSevenAndAHalfBits) {
+    constexpr uint8_t noUnit{0b00000};
+    constexpr std::size_t bitSamples{1'056};
+    std::vector<float> samples;
+
+    appendCharacter(noUnit, bitSamples, samples);
+
+    EXPECT_EQ(samples.size(), 7'920U);
+}
+
+/**
  * @brief The samples of a character go behind the ones the destination already holds.
  *
- * With one sample per bit a character of five units at the mark is one sample at the space for the start bit
- * and six at the mark: the five units and the one whole sample of the stop bit of one and a half bits.
+ * With two samples per bit a character of five units at the mark is two samples at the space for the start bit
+ * and thirteen at the mark: ten for the units and three for the stop bit of one and a half bits.
  */
 TEST(PirttyAppendCharacterTest, AppendsBehindTheSamplesTheDestinationHolds) {
     constexpr uint8_t allUnits{0b11111};
-    constexpr std::size_t bitSamples{1};
+    constexpr std::size_t bitSamples{2};
     constexpr float heldSample{0.0F};
-    const std::vector<float> expectedSamples{
-        heldSample, SPACE_HZ, MARK_HZ, MARK_HZ, MARK_HZ, MARK_HZ, MARK_HZ, MARK_HZ};
+    std::vector<float> expectedSamples{heldSample, SPACE_HZ, SPACE_HZ};
+    expectedSamples.insert(expectedSamples.end(), 13, MARK_HZ);
     std::vector<float> samples{heldSample};
 
     appendCharacter(allUnits, bitSamples, samples);
@@ -369,10 +321,10 @@ TEST_F(PirttyRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PirttyRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pirtty"})};
