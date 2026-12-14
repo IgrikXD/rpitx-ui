@@ -7,18 +7,18 @@
 # ----------------------------------------------------------
 # Unit tests for the amateur radio direction finding (fox hunting) transmitter
 # ----------------------------------------------------------
-add_executable(pifoxhunt_tests
+add_executable(${MODULE_NAME}_tests
     test_pifoxhunt.cpp
 )
 
-target_link_libraries(pifoxhunt_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pifoxhunt_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pifoxhunt_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pifoxhunt")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
