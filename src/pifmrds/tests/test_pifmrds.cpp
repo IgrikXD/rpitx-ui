@@ -23,16 +23,11 @@
 #include "pifmrds.h"
 
 namespace {
-    using pifmrds::FmRdsParameters;
-    using pifmrds::PreEmphasisMode;
-    using pifmrds::preEmphasisName;
-    using pifmrds::preEmphasisTauFor;
-    using rpitx::cli::ParseResult;
-
     /**
      * @brief Drive parseArgs with the command line of a transmission of a file and one more option.
      */
-    ParseResult parseWithOption(std::string_view option, std::string_view value, FmRdsParameters& params) {
+    rpitx::cli::ParseResult parseWithOption(std::string_view option, std::string_view value,
+                                            pifmrds::FmRdsParameters& params) {
         return parseCommandLine(
             pifmrds::parseArgs,
             {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", std::string{option}, std::string{value}},
@@ -47,12 +42,12 @@ class PifmrdsParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: stdin is not read.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 100'100'000U);
     EXPECT_EQ(params.audioPath, "music.wav");
     EXPECT_FALSE(params.useStdin);
@@ -64,16 +59,16 @@ TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
  *        described by the text of the transmitter; without --pre-emphasis and --loop the audio is sent once with 50 us.
  */
 TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithFiftyMicroseconds) {
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.pi, 0x1234);
     EXPECT_EQ(params.ps, "rpitx-ui");
     EXPECT_EQ(params.rt, "rpitx-ui Broadcast WFM with RDS");
-    EXPECT_EQ(params.preEmph, PreEmphasisMode::Eu50);
+    EXPECT_EQ(params.preEmph, pifmrds::PreEmphasisMode::Eu50);
     EXPECT_FALSE(params.loop);
 }
 
@@ -81,11 +76,12 @@ TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithF
  * @brief --stdin takes the place of the path of the audio file.
  */
 TEST_F(PifmrdsParseArgsTest, TakesTheAudioFromStdin) {
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -93,12 +89,12 @@ TEST_F(PifmrdsParseArgsTest, TakesTheAudioFromStdin) {
  * @brief --loop asks for the audio file to be sent again and again.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -107,21 +103,21 @@ TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
  *        the characters \ _ | of the RDS character set included.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine(pifmrds::parseArgs,
-                                              {"pifmrds",
-                                               "--freq",
-                                               "100.1e6",
-                                               "--audio",
-                                               "music.wav",
-                                               "--rds-ps",
-                                               "Q0CAL\\_|",
-                                               "--rds-rt",
-                                               "On the air: Q0CAL (5 W)"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifmrds::parseArgs,
+                                                          {"pifmrds",
+                                                           "--freq",
+                                                           "100.1e6",
+                                                           "--audio",
+                                                           "music.wav",
+                                                           "--rds-ps",
+                                                           "Q0CAL\\_|",
+                                                           "--rds-rt",
+                                                           "On the air: Q0CAL (5 W)"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.ps, "Q0CAL\\_|");
     EXPECT_EQ(params.rt, "On the air: Q0CAL (5 W)");
 }
@@ -131,11 +127,11 @@ TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
  */
 TEST_F(PifmrdsParseArgsTest, StoresATextOfTheLargestLength) {
     constexpr std::string_view longestText{"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"};
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseWithOption("--rds-rt", longestText, params)};
+    const rpitx::cli::ParseResult result{parseWithOption("--rds-rt", longestText, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.rt, longestText);
 }
 
@@ -195,11 +191,11 @@ class PifmrdsRefusedCommandLineTest
  */
 TEST_P(PifmrdsRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine(pifmrds::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pifmrds::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -245,11 +241,11 @@ class PifmrdsPiCodeTest : public ::testing::TestWithParam<PiCodeTestCase> {};
  */
 TEST_P(PifmrdsPiCodeTest, StoresThePiCodeOfItsHexadecimalDigits) {
     const auto& testCase{GetParam()};
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseWithOption("--rds-pi", testCase.piValue, params)};
+    const rpitx::cli::ParseResult result{parseWithOption("--rds-pi", testCase.piValue, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.pi, testCase.expectedPi);
 }
 
@@ -317,11 +313,11 @@ class PifmrdsRefusedRdsOptionTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PifmrdsRefusedRdsOptionTest, NamesTheRdsOptionAtFault) {
     const auto& testCase{GetParam()};
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseWithOption(testCase.option, testCase.value, params)};
+    const rpitx::cli::ParseResult result{parseWithOption(testCase.option, testCase.value, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.option), std::string_view::npos);
 }
 
@@ -335,7 +331,7 @@ namespace {
     struct PreEmphasisTestCase {
         std::string_view name;
         std::string_view preEmphasisValue;
-        PreEmphasisMode expectedMode{};
+        pifmrds::PreEmphasisMode expectedMode{};
         float expectedTau{};
     };
 
@@ -356,11 +352,11 @@ namespace {
         return {
             PreEmphasisTestCase{.name             = "FiftyMicroseconds",
                                 .preEmphasisValue = "50",
-                                .expectedMode     = PreEmphasisMode::Eu50,
+                                .expectedMode     = pifmrds::PreEmphasisMode::Eu50,
                                 .expectedTau      = 50e-6F},
             PreEmphasisTestCase{.name             = "SeventyFiveMicroseconds",
                                 .preEmphasisValue = "75",
-                                .expectedMode     = PreEmphasisMode::Us75,
+                                .expectedMode     = pifmrds::PreEmphasisMode::Us75,
                                 .expectedTau      = 75e-6F},
         };
     }
@@ -373,11 +369,11 @@ class PifmrdsPreEmphasisTest : public ::testing::TestWithParam<PreEmphasisTestCa
  */
 TEST_P(PifmrdsPreEmphasisTest, SelectsThePresetOfTheValue) {
     const auto& testCase{GetParam()};
-    FmRdsParameters params;
+    pifmrds::FmRdsParameters params;
 
-    const ParseResult result{parseWithOption("--pre-emphasis", testCase.preEmphasisValue, params)};
+    const rpitx::cli::ParseResult result{parseWithOption("--pre-emphasis", testCase.preEmphasisValue, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.preEmph, testCase.expectedMode);
 }
 
@@ -387,7 +383,7 @@ TEST_P(PifmrdsPreEmphasisTest, SelectsThePresetOfTheValue) {
 TEST_P(PifmrdsPreEmphasisTest, GivesThePresetItsTimeConstant) {
     const auto& testCase{GetParam()};
 
-    EXPECT_FLOAT_EQ(preEmphasisTauFor(testCase.expectedMode), testCase.expectedTau);
+    EXPECT_FLOAT_EQ(pifmrds::preEmphasisTauFor(testCase.expectedMode), testCase.expectedTau);
 }
 
 /**
@@ -396,7 +392,7 @@ TEST_P(PifmrdsPreEmphasisTest, GivesThePresetItsTimeConstant) {
 TEST_P(PifmrdsPreEmphasisTest, NamesThePresetByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{preEmphasisName(testCase.expectedMode)}, testCase.preEmphasisValue);
+    EXPECT_EQ(std::string_view{pifmrds::preEmphasisName(testCase.expectedMode)}, testCase.preEmphasisValue);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),

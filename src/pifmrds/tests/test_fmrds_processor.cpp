@@ -31,8 +31,6 @@
 #include "rds_receiver.h"
 
 namespace {
-    using rds_receiver::Group;
-
     /**
      * @brief Sample rate of the multiplex signal and of the audio handed to the processor, in Hz.
      */
@@ -537,13 +535,15 @@ TEST_P(FmRdsProcessorChannelsTest, TellsAReceiverThePiCodeAndWhetherTheMultiplex
 
     const std::vector<float> multiplex{multiplexOf(fmRdsProcessor, silence, TWELVE_GROUPS_FRAMES)};
 
-    const std::vector<Group> groups{rds_receiver::groupsOf(rds_receiver::demodulate(multiplex))};
-    const auto lastSegment{std::ranges::find_if(
-        groups, [](const Group& group) { return group.typeCode() == 0 && (group.words[1] & 0x3U) == 3U; })};
+    const std::vector<rds_receiver::Group> groups{rds_receiver::groupsOf(rds_receiver::demodulate(multiplex))};
+    const auto lastSegment{std::ranges::find_if(groups, [](const rds_receiver::Group& group) {
+        return group.typeCode() == 0 && (group.words[1] & 0x3U) == 3U;
+    })};
     ASSERT_NE(lastSegment, groups.end());
     const int stereoBit{(lastSegment->words[1] >> 2) & 1};
     EXPECT_EQ(stereoBit, testCase.expectedStereoBit);
-    EXPECT_TRUE(std::ranges::all_of(groups, [](const Group& group) { return group.valid() && group.words[0] == pi; }));
+    EXPECT_TRUE(std::ranges::all_of(
+        groups, [](const rds_receiver::Group& group) { return group.valid() && group.words[0] == pi; }));
 }
 
 INSTANTIATE_TEST_SUITE_P(Multiplexes, FmRdsProcessorChannelsTest, ::testing::ValuesIn(makeChannelsTestCases()),

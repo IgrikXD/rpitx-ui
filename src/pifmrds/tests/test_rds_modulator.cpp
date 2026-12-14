@@ -25,8 +25,6 @@
 #include "rds_receiver.h"
 
 namespace {
-    using rds_receiver::Group;
-
     /**
      * @brief Samples of a group: 104 bits of 192 samples.
      */
@@ -56,10 +54,10 @@ TEST(RdsModulatorTest, SendsGroupsAReceiverSynchronisesTo) {
 
     const std::vector<float> samples{samplesOf(rdsModulator, 12 * GROUP_SAMPLES)};
 
-    const std::vector<Group> groups{rds_receiver::groupsOf(rds_receiver::demodulate(samples))};
+    const std::vector<rds_receiver::Group> groups{rds_receiver::groupsOf(rds_receiver::demodulate(samples))};
     EXPECT_EQ(groups.size(), 11U);
-    EXPECT_TRUE(std::ranges::all_of(groups, &Group::valid));
-    EXPECT_TRUE(std::ranges::all_of(groups, [](const Group& group) { return group.words[0] == pi; }));
+    EXPECT_TRUE(std::ranges::all_of(groups, &rds_receiver::Group::valid));
+    EXPECT_TRUE(std::ranges::all_of(groups, [](const rds_receiver::Group& group) { return group.words[0] == pi; }));
 }
 
 namespace {

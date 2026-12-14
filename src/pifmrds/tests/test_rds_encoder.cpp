@@ -29,10 +29,6 @@
 #include "rds_receiver.h"
 
 namespace {
-    using rds_receiver::Group;
-    using rds_receiver::groupOf;
-    using rds_receiver::OFFSET_WORDS;
-
     /**
      * @brief Group type code of a clock-time group, which takes the place of the next group whenever the minute
      *        of the system clock changes.
@@ -42,12 +38,13 @@ namespace {
     /**
      * @brief The next count groups of rdsEncoder that are not clock-time groups.
      */
-    std::vector<Group> programmeGroupsOf(RdsEncoder& rdsEncoder, std::size_t count) {
-        std::vector<Group> groups;
+    std::vector<rds_receiver::Group> programmeGroupsOf(RdsEncoder& rdsEncoder, std::size_t count) {
+        std::vector<rds_receiver::Group> groups;
         std::array<int, RDS_BITS_PER_GROUP> bits{};
         while (groups.size() < count) {
             rdsEncoder.nextGroupBits(bits);
-            if (const Group group{groupOf(bits)}; group.typeCode() != CLOCK_TIME_TYPE_CODE) {
+            if (const rds_receiver::Group group{rds_receiver::groupOf(bits)};
+                group.typeCode() != CLOCK_TIME_TYPE_CODE) {
                 groups.push_back(group);
             }
         }
@@ -57,9 +54,9 @@ namespace {
     /**
      * @brief The groups of groups with the given group type code, in their order.
      */
-    std::vector<Group> groupsOfType(const std::vector<Group>& groups, int typeCode) {
-        std::vector<Group> selected;
-        std::ranges::copy_if(groups, std::back_inserter(selected), [typeCode](const Group& group) {
+    std::vector<rds_receiver::Group> groupsOfType(const std::vector<rds_receiver::Group>& groups, int typeCode) {
+        std::vector<rds_receiver::Group> selected;
+        std::ranges::copy_if(groups, std::back_inserter(selected), [typeCode](const rds_receiver::Group& group) {
             return group.typeCode() == typeCode;
         });
         return selected;
@@ -68,9 +65,9 @@ namespace {
     /**
      * @brief The given field of block 2 of every group: block 2 shifted right by shift and masked.
      */
-    std::vector<int> block2FieldsOf(const std::vector<Group>& groups, unsigned shift, unsigned mask) {
+    std::vector<int> block2FieldsOf(const std::vector<rds_receiver::Group>& groups, unsigned shift, unsigned mask) {
         std::vector<int> fields(groups.size());
-        std::ranges::transform(groups, fields.begin(), [shift, mask](const Group& group) {
+        std::ranges::transform(groups, fields.begin(), [shift, mask](const rds_receiver::Group& group) {
             return static_cast<int>((static_cast<unsigned>(group.words[1]) >> shift) & mask);
         });
         return fields;
@@ -130,9 +127,9 @@ TEST_P(RdsEncoderCheckwordTest, ProtectsAnInformationBitWithItsRowOfTheGenerator
     RdsEncoder rdsEncoder;
     rdsEncoder.setPi(testCase.informationWord);
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 1)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 1)};
 
-    EXPECT_EQ(groups.front().checkwords[0], testCase.expectedCheckBits ^ OFFSET_WORDS[0]);
+    EXPECT_EQ(groups.front().checkwords[0], testCase.expectedCheckBits ^ rds_receiver::OFFSET_WORDS[0]);
 }
 
 INSTANTIATE_TEST_SUITE_P(SingleBits, RdsEncoderCheckwordTest, ::testing::ValuesIn(makeCheckwordTestCases()),
@@ -152,9 +149,9 @@ TEST(RdsEncoderGroupTest, GivesEveryBlockTheCheckwordOfItsPlaceInTheGroup) {
     rdsEncoder.setPs("Q0CAL");
     rdsEncoder.setRt("Unit tests on the air");
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 25)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 25)};
 
-    EXPECT_TRUE(std::ranges::all_of(groups, &Group::valid));
+    EXPECT_TRUE(std::ranges::all_of(groups, &rds_receiver::Group::valid));
 }
 
 /**
@@ -165,9 +162,9 @@ TEST(RdsEncoderGroupTest, SendsThePiCodeInBlock1OfEveryGroup) {
     RdsEncoder rdsEncoder;
     rdsEncoder.setPi(pi);
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 25)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 25)};
 
-    EXPECT_TRUE(std::ranges::all_of(groups, [](const Group& group) { return group.words[0] == pi; }));
+    EXPECT_TRUE(std::ranges::all_of(groups, [](const rds_receiver::Group& group) { return group.words[0] == pi; }));
 }
 
 /**
@@ -180,7 +177,7 @@ TEST(RdsEncoderGroupTest, SendsFourType0AGroupsAndOneType2AGroupInTurn) {
     const std::vector<int> expectedTypes{0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4};
     RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, expectedTypes.size())};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, expectedTypes.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 11, 0x1F), expectedTypes);
 }
@@ -196,7 +193,7 @@ TEST(RdsEncoderType0ATest, SendsNoTrafficFlagsNoProgrammeTypeAndTheMusicBit) {
     const std::vector<int> expectedFields{0b00000001, 0b00000001, 0b00000001, 0b00000001};
     RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, expectedFields.size())};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, expectedFields.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 3, 0xFF), expectedFields);
 }
@@ -209,7 +206,7 @@ TEST(RdsEncoderType0ATest, AddressesTheFourSegmentsOfTheNameInTurn) {
     const std::vector<int> expectedAddresses{0, 1, 2, 3, 0, 1, 2, 3};
     RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 10), 0)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 10), 0)};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0x3), expectedAddresses);
 }
@@ -222,10 +219,10 @@ TEST(RdsEncoderType0ATest, StatesThatNoAlternativeFrequencyExists) {
     constexpr uint16_t noAlternativeFrequency{(224U << 8U) | 205U};
     RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
-    EXPECT_TRUE(
-        std::ranges::all_of(groups, [](const Group& group) { return group.words[2] == noAlternativeFrequency; }));
+    EXPECT_TRUE(std::ranges::all_of(
+        groups, [](const rds_receiver::Group& group) { return group.words[2] == noAlternativeFrequency; }));
 }
 
 namespace {
@@ -270,10 +267,10 @@ TEST_P(RdsEncoderPsNameTest, SendsTheNameTwoCharactersAGroup) {
     RdsEncoder rdsEncoder;
     rdsEncoder.setPs(testCase.ps);
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
     std::array<uint16_t, 4> segments{};
-    std::ranges::transform(groups, segments.begin(), [](const Group& group) { return group.words[3]; });
+    std::ranges::transform(groups, segments.begin(), [](const rds_receiver::Group& group) { return group.words[3]; });
     EXPECT_EQ(segments, testCase.expectedSegments);
 }
 
@@ -319,7 +316,7 @@ TEST_P(RdsEncoderDecoderIdentificationTest, MarksStereoInTheLastBitOfTheDecoderI
     RdsEncoder rdsEncoder;
     rdsEncoder.setStereo(testCase.stereo);
 
-    const std::vector<Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
 
     EXPECT_EQ(block2FieldsOf(groups, 2, 0x1), testCase.expectedBits);
 }
@@ -336,9 +333,9 @@ namespace {
      *        a group, the first two in block 3 and the other two in block 4, placed by the segment address.
      */
     std::string radioTextOf(RdsEncoder& rdsEncoder) {
-        const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 80), 2)};
+        const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 80), 2)};
         std::string text(64, '?');
-        for (const Group& group: groups) {
+        for (const rds_receiver::Group& group: groups) {
             const std::size_t first{(static_cast<std::size_t>(group.words[1]) & 0xFU) * 4};
             text[first]     = static_cast<char>(group.words[2] >> 8U);
             text[first + 1] = static_cast<char>(group.words[2] & 0xFFU);
@@ -429,7 +426,7 @@ TEST(RdsEncoderType2ATest, AddressesTheSixteenSegmentsOfTheTextInTurn) {
                                           0x2000};
     RdsEncoder rdsEncoder;
 
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 85), 2)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 85), 2)};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0xFFFF), expectedBlocks);
 }
@@ -441,11 +438,11 @@ TEST(RdsEncoderGroupTest, SendsSpacesUntilANameAndATextAreSet) {
     RdsEncoder rdsEncoder;
 
     const std::string text{radioTextOf(rdsEncoder)};
-    const std::vector<Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 5), 0)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 5), 0)};
 
     EXPECT_EQ(text, std::string(64, ' '));
     EXPECT_TRUE(std::ranges::all_of(
-        groups, [](const Group& group) { return group.words[0] == 0x0000 && group.words[3] == 0x2020; }));
+        groups, [](const rds_receiver::Group& group) { return group.words[0] == 0x0000 && group.words[3] == 0x2020; }));
 }
 
 namespace {
@@ -485,37 +482,33 @@ namespace {
      * - a local offset that is not known or that the group cannot carry: every CT code is zero (3.1.5.6).
      */
     std::vector<ClockTimeTestCase> makeClockTimeTestCases() {
-        using std::chrono::December;
-        using std::chrono::February;
-        using std::chrono::January;
-        using std::chrono::year;
         return {
             ClockTimeTestCase{.name                 = "MiddayAnHourAhead",
-                              .utcDate              = year{2026} / December / 11,
+                              .utcDate              = std::chrono::year{2026} / std::chrono::December / 11,
                               .hourOfDay            = 12,
                               .minuteOfHour         = 35,
                               .localOffsetHalfHours = 2,
                               .expectedBlocks       = {0x4001, 0xDF92, 0xC8C2}},
             ClockTimeTestCase{.name                 = "LastMinuteOfAYearFiveHoursBehind",
-                              .utcDate              = year{1999} / December / 31,
+                              .utcDate              = std::chrono::year{1999} / std::chrono::December / 31,
                               .hourOfDay            = 23,
                               .minuteOfHour         = 59,
                               .localOffsetHalfHours = -10,
                               .expectedBlocks       = {0x4001, 0x92AF, 0x7EEA}},
             ClockTimeTestCase{.name                 = "MidnightOfALeapDay",
-                              .utcDate              = year{2040} / February / 29,
+                              .utcDate              = std::chrono::year{2040} / std::chrono::February / 29,
                               .hourOfDay            = 0,
                               .minuteOfHour         = 0,
                               .localOffsetHalfHours = 0,
                               .expectedBlocks       = {0x4002, 0x054A, 0x0000}},
             ClockTimeTestCase{.name                 = "AfternoonTwelveHoursAhead",
-                              .utcDate              = year{2027} / January / 1,
+                              .utcDate              = std::chrono::year{2027} / std::chrono::January / 1,
                               .hourOfDay            = 16,
                               .minuteOfHour         = 0,
                               .localOffsetHalfHours = 24,
                               .expectedBlocks       = {0x4001, 0xDFBD, 0x0018}},
             ClockTimeTestCase{.name                 = "LocalOffsetNotKnown",
-                              .utcDate              = year{2026} / December / 11,
+                              .utcDate              = std::chrono::year{2026} / std::chrono::December / 11,
                               .hourOfDay            = 12,
                               .minuteOfHour         = 35,
                               .localOffsetHalfHours = std::nullopt,
