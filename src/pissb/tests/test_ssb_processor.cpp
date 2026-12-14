@@ -26,8 +26,6 @@
 #include "ssb_processor.h"
 
 namespace {
-    using rpitx::dsp::IqSample;
-
     /**
      * @brief Sample rate of the audio and of the IQ samples in Hz.
      */
@@ -61,7 +59,7 @@ namespace {
     std::vector<std::complex<float>> signalOf(SsbProcessor& ssbProcessor, const std::vector<float>& audio) {
         std::vector<std::complex<float>> signal(audio.size());
         std::ranges::transform(audio, signal.begin(), [&ssbProcessor](float sample) {
-            const IqSample iq{ssbProcessor.process(sample)};
+            const rpitx::dsp::IqSample iq{ssbProcessor.process(sample)};
             return std::complex<float>{iq.i, iq.q};
         });
         return signal;

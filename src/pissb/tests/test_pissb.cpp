@@ -22,12 +22,6 @@
 #include "pissb.h"
 #include "ssb_processor.h"
 
-namespace {
-    using pissb::modeName;
-    using pissb::PissbParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PissbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -35,12 +29,12 @@ class PissbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: stdin is not read.
  */
 TEST_F(PissbParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'200'000U);
     EXPECT_EQ(params.audioPath, "voice.wav");
     EXPECT_FALSE(params.useStdin);
@@ -51,12 +45,12 @@ TEST_F(PissbParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
  * @brief Without --sideband and --loop the audio is sent once in the upper sideband.
  */
 TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, SsbMode::USB);
     EXPECT_FALSE(params.loop);
 }
@@ -65,11 +59,12 @@ TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
  * @brief --stdin takes the place of the path of the audio file.
  */
 TEST_F(PissbParseArgsTest, TakesTheAudioFromStdin) {
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -77,12 +72,12 @@ TEST_F(PissbParseArgsTest, TakesTheAudioFromStdin) {
  * @brief --loop asks for the audio file to be sent again and again.
  */
 TEST_F(PissbParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -90,12 +85,12 @@ TEST_F(PissbParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
  * @brief The --sideband value is read in either case of its letters.
  */
 TEST_F(PissbParseArgsTest, ReadsTheSidebandInEitherCaseOfItsLetters) {
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", "LSB"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, SsbMode::LSB);
 }
 
@@ -154,11 +149,11 @@ class PissbRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PissbRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{parseCommandLine(pissb::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pissb::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -205,14 +200,14 @@ class PissbSidebandTest : public ::testing::TestWithParam<SidebandTestCase> {};
  */
 TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
     const auto& testCase{GetParam()};
-    PissbParameters params;
+    pissb::PissbParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pissb::parseArgs,
         {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", std::string{testCase.sidebandValue}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
 }
 
@@ -222,7 +217,7 @@ TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
 TEST_P(PissbSidebandTest, NamesTheSidebandByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(std::string_view{pissb::modeName(testCase.expectedMode)}, testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PissbSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),
