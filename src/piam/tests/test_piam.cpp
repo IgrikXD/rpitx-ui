@@ -18,38 +18,12 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "piam.h"
 
 namespace {
     using piam::AmParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, AmParameters& params) {
-        auto argv{toArgv(arguments)};
-        return piam::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -61,7 +35,8 @@ class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     AmParameters params;
 
-    const ParseResult result{parseCommandLine({"piam", "--freq", "7.1e6", "--audio", "voice.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 7'100'000U);
@@ -77,7 +52,7 @@ TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 TEST_F(PiamParseArgsTest, TakesTheAudioFromStdin) {
     AmParameters params;
 
-    const ParseResult result{parseCommandLine({"piam", "--freq", "7.1e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -89,7 +64,8 @@ TEST_F(PiamParseArgsTest, TakesTheAudioFromStdin) {
 TEST_F(PiamParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
     AmParameters params;
 
-    const ParseResult result{parseCommandLine({"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--loop"}, params)};
+    const ParseResult result{
+        parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -146,7 +122,7 @@ TEST_P(PiamRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     AmParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(piam::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -158,23 +134,13 @@ INSTANTIATE_TEST_SUITE_P(InvalidInputs, PiamRefusedCommandLineTest,
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return piam::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PiamRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PiamRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"piam", "--help"})};
+    const int status{runCommandLine(piam::run, {"piam", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -187,7 +153,7 @@ TEST_F(PiamRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PiamRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"piam"})};
+    const int status{runCommandLine(piam::run, {"piam"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
