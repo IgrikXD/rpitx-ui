@@ -21,6 +21,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pimorse.h"
 
 namespace {
@@ -29,33 +30,6 @@ namespace {
     using pimorse::PimorseParameters;
     using pimorse::renderCharacter;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, PimorseParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pimorse::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -67,8 +41,8 @@ class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     PimorseParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL"}, params)};
+    const ParseResult result{parseCommandLine(
+        pimorse::parseArgs, {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -127,7 +101,7 @@ TEST_P(PimorseRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     PimorseParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pimorse::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -180,8 +154,10 @@ TEST_P(PimorseSpeedTest, AcceptsOnlyTheSpeedRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
     PimorseParameters params;
 
-    const ParseResult result{parseCommandLine(
-        {"pimorse", "--freq", "434e6", "--wpm", std::string{testCase.wpm}, "--message", "CQ"}, params)};
+    const ParseResult result{
+        parseCommandLine(pimorse::parseArgs,
+                         {"pimorse", "--freq", "434e6", "--wpm", std::string{testCase.wpm}, "--message", "CQ"},
+                         params)};
 
     EXPECT_EQ(result == ParseResult::Ok, testCase.expectedAccepted);
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--wpm") == std::string_view::npos, testCase.expectedAccepted);
@@ -282,23 +258,13 @@ TEST(PimorseRenderCharacterTest, ReplacesTheSamplesOfTheCharacterBefore) {
     EXPECT_EQ(samples, std::vector<unsigned char>(OOK_UPSAMPLE, 0));
 }
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pimorse::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PimorseRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PimorseRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pimorse", "--help"})};
+    const int status{runCommandLine(pimorse::run, {"pimorse", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -311,7 +277,7 @@ TEST_F(PimorseRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PimorseRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pimorse"})};
+    const int status{runCommandLine(pimorse::run, {"pimorse"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
