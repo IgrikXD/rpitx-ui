@@ -14,18 +14,20 @@
 # conversion to deliver fixed-size interleaved float blocks at the caller's
 # target sample rate.
 # ----------------------------------------------------------
+set(LIBRARY_NAME rpitx_audio_utils)
+
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SNDFILE REQUIRED IMPORTED_TARGET sndfile)
 pkg_check_modules(SOXR REQUIRED IMPORTED_TARGET soxr)
 
-add_library(rpitx_audio_utils STATIC
+add_library(${LIBRARY_NAME} STATIC
     audio_pipeline.cpp
     audio_rate_converter.cpp
     libsndfile_audio_source.cpp
     soxr_resampler.cpp
 )
-target_include_directories(rpitx_audio_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rpitx_audio_utils PRIVATE PkgConfig::SNDFILE PkgConfig::SOXR)
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} PRIVATE PkgConfig::SNDFILE PkgConfig::SOXR)
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)
