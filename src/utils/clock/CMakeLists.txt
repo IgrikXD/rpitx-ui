@@ -16,11 +16,13 @@
 # IQ engine are delivered finer than the frequency step of the PLL
 # (PllStepFeedback, header-only).
 # ----------------------------------------------------------
-add_library(rpitx_clock_utils STATIC
+set(LIBRARY_NAME rpitx_clock_utils)
+
+add_library(${LIBRARY_NAME} STATIC
     carrier_pll.cpp
 )
-target_include_directories(rpitx_clock_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rpitx_clock_utils PUBLIC librpitx::librpitx)
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} PUBLIC librpitx::librpitx)
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)

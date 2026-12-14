@@ -13,13 +13,15 @@
 # resolving to integer Hz, and reusable CLI11 validators bound to a uniform
 # ParseResult outcome enum.
 # ----------------------------------------------------------
+set(LIBRARY_NAME rpitx_cli_utils)
+
 find_package(CLI11 CONFIG REQUIRED)
-add_library(rpitx_cli_utils STATIC
+add_library(${LIBRARY_NAME} STATIC
     cli_common.cpp
     cli_validators.cpp
 )
-target_include_directories(rpitx_cli_utils PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(rpitx_cli_utils PUBLIC CLI11::CLI11)
+target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} PUBLIC CLI11::CLI11)
 
 if(ENABLE_TESTING)
     add_subdirectory(tests)

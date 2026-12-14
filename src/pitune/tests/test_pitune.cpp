@@ -1,0 +1,81 @@
+/**
+ * @file test_pitune.cpp
+ * @brief Unit tests for the command line of the unmodulated carrier transmitter.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 11.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#include <gtest/gtest.h>
+
+#include <string>
+#include <string_view>
+
+#include "captured_streams_mixin.h"
+#include "cli_parse_result.h"
+#include "command_line.h"
+#include "pitune.h"
+
+namespace {
+    using pitune::TuneParameters;
+    using rpitx::cli::ParseResult;
+}  // namespace
+
+class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
+
+/**
+ * @brief --freq is stored as the carrier frequency in whole Hz, without a diagnostic.
+ *
+ * "434.5e6" is 434 500 000 Hz: the fraction in the mantissa tells the exact conversion from one that stops at
+ * the decimal point (434) or drops the exponent.
+ */
+TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
+    TuneParameters params;
+
+    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.transmissionFrequency, 434'500'000U);
+    EXPECT_TRUE(capturedStderr().empty());
+}
+
+/**
+ * @brief A command line without --freq is refused with a diagnostic that names the option.
+ */
+TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
+    TuneParameters params;
+
+    const ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
+}
+
+class PituneRunTest : public CapturedStreamsMixin<::testing::Test> {};
+
+/**
+ * @brief A help request ends run with status 0 and the help on stdout.
+ */
+TEST_F(PituneRunTest, ReturnsZeroForAHelpRequest) {
+    const int status{runCommandLine(pitune::run, {"pitune", "--help"})};
+
+    EXPECT_EQ(status, 0);
+    EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
+}
+
+/**
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
+ *
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
+ */
+TEST_F(PituneRunTest, ReturnsOneForARefusedCommandLine) {
+    const int status{runCommandLine(pitune::run, {"pitune"})};
+
+    EXPECT_EQ(status, 1);
+    EXPECT_TRUE(capturedStdout().empty());
+    EXPECT_EQ(capturedStderr().rfind("[ERROR]"), 0U);
+}
