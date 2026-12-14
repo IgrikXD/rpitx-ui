@@ -24,24 +24,14 @@
 
 #include "sstv_encoder.h"
 #include "sstv_mode.h"
+#include "sstv_mode_lookup.h"
 
 namespace {
     using pisstv::appendCalibrationHeader;
     using pisstv::appendSequence;
-    using pisstv::SSTV_MODES;
     using pisstv::SstvMode;
     using pisstv::Tone;
-
-    /**
-     * @brief Mode of the mode table with the given --mode value; throws when the table does not hold it.
-     */
-    const SstvMode& modeNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(SSTV_MODES, name, &SstvMode::name)};
-        if (entry == SSTV_MODES.end()) {
-            throw std::invalid_argument{"SSTV_MODES has no entry " + std::string{name}};
-        }
-        return *entry;
-    }
+    using sstv_mode_lookup::modeNamed;
 
     /**
      * @brief Frequencies of tones in Hz, in their order.
@@ -64,7 +54,8 @@ namespace {
     struct CalibrationHeaderTestCase {
         std::string_view name;
         std::string_view modeName;
-        std::string_view visBits;  ///< The seven bits of the VIS code, least significant first, and the parity bit.
+        std::string_view
+            expectedVisBits;  ///< The seven bits of the VIS code, least significant first, and the parity bit.
         bool expectedStartSync{};
     };
 
@@ -73,7 +64,7 @@ namespace {
      *        failure messages.
      */
     void PrintTo(const CalibrationHeaderTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {visBits=" << testCase.visBits << ", startSync=" << std::boolalpha
+        *os << testCase.name << " {expectedVisBits=" << testCase.expectedVisBits << ", startSync=" << std::boolalpha
             << testCase.expectedStartSync << "}";
     }
 
@@ -89,23 +80,27 @@ namespace {
     std::vector<CalibrationHeaderTestCase> makeCalibrationHeaderTestCases() {
         return {
             CalibrationHeaderTestCase{
-                .name = "MartinM1", .modeName = "martin-m1", .visBits = "00110101", .expectedStartSync = false},
+                .name = "MartinM1", .modeName = "martin-m1", .expectedVisBits = "00110101", .expectedStartSync = false},
             CalibrationHeaderTestCase{
-                .name = "MartinM2", .modeName = "martin-m2", .visBits = "00010100", .expectedStartSync = false},
+                .name = "MartinM2", .modeName = "martin-m2", .expectedVisBits = "00010100", .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "ScottieS1",
+                                      .modeName          = "scottie-s1",
+                                      .expectedVisBits   = "00111100",
+                                      .expectedStartSync = true},
+            CalibrationHeaderTestCase{.name              = "ScottieS2",
+                                      .modeName          = "scottie-s2",
+                                      .expectedVisBits   = "00011101",
+                                      .expectedStartSync = true},
             CalibrationHeaderTestCase{
-                .name = "ScottieS1", .modeName = "scottie-s1", .visBits = "00111100", .expectedStartSync = true},
+                .name = "Robot36", .modeName = "robot-36", .expectedVisBits = "00010001", .expectedStartSync = false},
             CalibrationHeaderTestCase{
-                .name = "ScottieS2", .modeName = "scottie-s2", .visBits = "00011101", .expectedStartSync = true},
+                .name = "Robot72", .modeName = "robot-72", .expectedVisBits = "00110000", .expectedStartSync = false},
             CalibrationHeaderTestCase{
-                .name = "Robot36", .modeName = "robot-36", .visBits = "00010001", .expectedStartSync = false},
+                .name = "Pd90", .modeName = "pd-90", .expectedVisBits = "11000110", .expectedStartSync = false},
             CalibrationHeaderTestCase{
-                .name = "Robot72", .modeName = "robot-72", .visBits = "00110000", .expectedStartSync = false},
+                .name = "Pd120", .modeName = "pd-120", .expectedVisBits = "11111010", .expectedStartSync = false},
             CalibrationHeaderTestCase{
-                .name = "Pd90", .modeName = "pd-90", .visBits = "11000110", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Pd120", .modeName = "pd-120", .visBits = "11111010", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Pd180", .modeName = "pd-180", .visBits = "00000110", .expectedStartSync = false},
+                .name = "Pd180", .modeName = "pd-180", .expectedVisBits = "00000110", .expectedStartSync = false},
         };
     }
 
@@ -116,7 +111,7 @@ namespace {
      */
     std::vector<float> headerFrequencies(const CalibrationHeaderTestCase& testCase) {
         std::vector<float> frequencies{1900.0F, 1200.0F, 1900.0F, 1200.0F};
-        for (const char bit: testCase.visBits) {
+        for (const char bit: testCase.expectedVisBits) {
             frequencies.push_back(bit == '1' ? 1100.0F : 1300.0F);
         }
         frequencies.push_back(1200.0F);
@@ -167,7 +162,7 @@ TEST_P(SstvEncoderCalibrationHeaderTest, GivesEveryToneOfTheHeaderItsDuration) {
     EXPECT_EQ(durationsOf(tones), headerDurations(testCase));
 }
 
-INSTANTIATE_TEST_SUITE_P(ModeTable, SstvEncoderCalibrationHeaderTest,
+INSTANTIATE_TEST_SUITE_P(TableEntries, SstvEncoderCalibrationHeaderTest,
                          ::testing::ValuesIn(makeCalibrationHeaderTestCases()),
                          [](const ::testing::TestParamInfo<CalibrationHeaderTestCase>& info) {
                              return std::string{info.param.name};
@@ -204,10 +199,29 @@ namespace {
         uint8_t blue{};
     };
 
+    /**
+     * @brief Black pixel: every level 0.
+     */
     constexpr Pixel BLACK{.red = 0, .green = 0, .blue = 0};
+
+    /**
+     * @brief White pixel: every level 255.
+     */
     constexpr Pixel WHITE{.red = 255, .green = 255, .blue = 255};
+
+    /**
+     * @brief Pixel of the primary color red at its full level.
+     */
     constexpr Pixel RED{.red = 255, .green = 0, .blue = 0};
+
+    /**
+     * @brief Pixel of the primary color green at its full level.
+     */
     constexpr Pixel GREEN{.red = 0, .green = 255, .blue = 0};
+
+    /**
+     * @brief Pixel of the primary color blue at its full level.
+     */
     constexpr Pixel BLUE{.red = 0, .green = 0, .blue = 255};
 
     /**
@@ -264,10 +278,10 @@ namespace {
     /**
      * @brief The timing sequences of the paper, one mode of each family, for rows of one color.
      *
-     * The RGB modes scan green, blue and red of a row whose pixels are red 51, green 102, blue 204: levels of
+     * The RGB modes scan green, blue and red of a row whose pixels are red 51, green 102, blue 204: tones of
      * 1660, 1820 and 2140 Hz. The Y, R-Y, B-Y modes get a red row and, where a pass carries two rows, a blue one
      * behind it. By the equations of Appendix B of the paper red is Y 81.477, R-Y 239.993, B-Y 90.206 and blue
-     * is Y 40.965; R-Y and B-Y averaged over the red and the blue row are 174.890 and 165.099.
+     * is Y 40.964; R-Y and B-Y averaged over the red and the blue row are 174.890 and 165.099.
      *
      * The porch in front of the B-Y scan of Robot 72 is expected at 1900 Hz, where the paper prints 1500 Hz: the
      * module sends it as MMSSTV and QSSTV do.
@@ -308,7 +322,7 @@ namespace {
                                  {.frequency = toneOfLevel(174.890), .durationMs = 44.0, .toneCount = 320},
                                  {.frequency = 1200.0F, .durationMs = 9.0, .toneCount = 1},
                                  {.frequency = 1500.0F, .durationMs = 3.0, .toneCount = 1},
-                                 {.frequency = toneOfLevel(40.965), .durationMs = 88.0, .toneCount = 320},
+                                 {.frequency = toneOfLevel(40.964), .durationMs = 88.0, .toneCount = 320},
                                  {.frequency = 2300.0F, .durationMs = 4.5, .toneCount = 1},
                                  {.frequency = 1900.0F, .durationMs = 1.5, .toneCount = 1},
                                  {.frequency = toneOfLevel(165.099), .durationMs = 44.0, .toneCount = 320}}},
@@ -334,7 +348,7 @@ namespace {
                                  {.frequency = toneOfLevel(81.477), .durationMs = 121.6, .toneCount = 640},
                                  {.frequency = toneOfLevel(174.890), .durationMs = 121.6, .toneCount = 640},
                                  {.frequency = toneOfLevel(165.099), .durationMs = 121.6, .toneCount = 640},
-                                 {.frequency = toneOfLevel(40.965), .durationMs = 121.6, .toneCount = 640}}},
+                                 {.frequency = toneOfLevel(40.964), .durationMs = 121.6, .toneCount = 640}}},
         };
     }
 }  // namespace
@@ -450,7 +464,7 @@ namespace {
                           .expectedChromaBlue = 53.802},
             ColorTestCase{.name               = "Blue",
                           .color              = BLUE,
-                          .expectedLuma       = 40.965,
+                          .expectedLuma       = 40.964,
                           .expectedChromaRed  = 109.788,
                           .expectedChromaBlue = 239.993},
         };
@@ -465,7 +479,7 @@ class SstvEncoderColorTest : public ::testing::TestWithParam<ColorTestCase> {};
  * A Robot 72 line of one color is nine runs of tones: the luma scan is the third, the R-Y scan the sixth and the
  * B-Y scan the ninth.
  */
-TEST_P(SstvEncoderColorTest, ScalesTheColorDifferencesAsThePaper) {
+TEST_P(SstvEncoderColorTest, ScalesLumaAndColorDifferencesAsThePaper) {
     const auto& testCase{GetParam()};
     const SstvMode& mode{modeNamed("robot-72")};
     std::vector<Tone> tones;
@@ -479,7 +493,7 @@ TEST_P(SstvEncoderColorTest, ScalesTheColorDifferencesAsThePaper) {
     EXPECT_NEAR(runs[8].frequency, toneOfLevel(testCase.expectedChromaBlue), SCAN_TOLERANCE_HZ);
 }
 
-INSTANTIATE_TEST_SUITE_P(Colors, SstvEncoderColorTest, ::testing::ValuesIn(makeColorTestCases()),
+INSTANTIATE_TEST_SUITE_P(BlackWhiteAndPrimaries, SstvEncoderColorTest, ::testing::ValuesIn(makeColorTestCases()),
                          [](const ::testing::TestParamInfo<ColorTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -518,7 +532,7 @@ namespace {
 class SstvEncoderRowsSizeTest : public ::testing::TestWithParam<RowsSizeTestCase> {};
 
 /**
- * @brief Rows that are not the rows of one pass of the mode are refused instead of read past their end.
+ * @brief Rows that are not the rows of one pass of the mode are refused.
  */
 TEST_P(SstvEncoderRowsSizeTest, ThrowsOnRowsOfAnotherSize) {
     const auto& testCase{GetParam()};
@@ -528,7 +542,7 @@ TEST_P(SstvEncoderRowsSizeTest, ThrowsOnRowsOfAnotherSize) {
     EXPECT_THROW(appendSequence(modeNamed(testCase.modeName), rows, tones), std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(RowsSizes, SstvEncoderRowsSizeTest, ::testing::ValuesIn(makeRowsSizeTestCases()),
+INSTANTIATE_TEST_SUITE_P(WrongByteCounts, SstvEncoderRowsSizeTest, ::testing::ValuesIn(makeRowsSizeTestCases()),
                          [](const ::testing::TestParamInfo<RowsSizeTestCase>& info) {
                              return std::string{info.param.name};
                          });

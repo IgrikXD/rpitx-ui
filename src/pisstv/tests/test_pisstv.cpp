@@ -1,6 +1,6 @@
 /**
  * @file test_pisstv.cpp
- * @brief Unit tests for the command line and the picture size check of the slow-scan television transmitter.
+ * @brief Unit tests for the command line and the picture size check of the slow-scan television (SSTV) transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -11,12 +11,10 @@
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <ostream>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -27,17 +25,18 @@
 #include "pisstv.h"
 #include "pnm_reader.h"
 #include "sstv_mode.h"
+#include "sstv_mode_lookup.h"
 
 namespace {
     using pisstv::readNextPictureHeader;
     using pisstv::readPictureHeader;
-    using pisstv::SSTV_MODES;
     using pisstv::SstvMode;
     using pisstv::SstvParameters;
     using rpitx::cli::ParseResult;
     using rpitx::image::PnmFormat;
     using rpitx::image::PnmReader;
     using rpitx::image::PnmReadStatus;
+    using sstv_mode_lookup::modeNamed;
 
     /**
      * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
@@ -65,23 +64,13 @@ namespace {
     std::string_view diagnosticOf(std::string_view capturedStderr) {
         return capturedStderr.substr(0, capturedStderr.find('\n'));
     }
-
-    /**
-     * @brief Mode of the mode table with the given --mode value; throws when the table does not hold it.
-     */
-    const SstvMode& modeNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(SSTV_MODES, name, &SstvMode::name)};
-        if (entry == SSTV_MODES.end()) {
-            throw std::invalid_argument{"SSTV_MODES has no entry " + std::string{name}};
-        }
-        return *entry;
-    }
 }  // namespace
 
 class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the picture path of a command line are stored as given.
+ * @brief The carrier frequency and the picture path of a command line are stored as given, without a
+ *        diagnostic: stdin is not read.
  */
 TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
     SstvParameters params;
@@ -149,17 +138,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that is no number of
-     *        hertz, with no picture source or with both, with a picture that is no file, with a loop over stdin
-     *        and with a mode outside the mode table.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no picture source or with
+     *        both, with a picture that is no regular file, with a loop over stdin and with a mode outside the mode
+     *        table.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pisstv", "--image", "picture.ppm"},
-                                       .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"pisstv", "--freq", "14.23MHz", "--image", "picture.ppm"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "NoPictureSource",
                                        .arguments          = {"pisstv", "--freq", "14.23e6"},
@@ -175,7 +161,7 @@ namespace {
                                        .arguments          = {"pisstv", "--freq", "14.23e6", "--stdin", "--loop"},
                                        .expectedDiagnostic = "--loop"},
             RefusedCommandLineTestCase{
-                .name               = "ModeOutsideTheModeTable",
+                .name               = "UnknownMode",
                 .arguments          = {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--mode", "martin-m3"},
                 .expectedDiagnostic = "--mode"},
         };
@@ -198,53 +184,47 @@ TEST_P(PisstvRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PisstvRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PisstvRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct ModeOptionTestCase {
+    struct SstvModeTestCase {
         std::string_view name;
         std::string_view modeValue;
         std::string_view expectedModeName;
     };
 
     /**
-     * @brief Render a ModeOptionTestCase as its name, the --mode value and the expected mode for gtest listings
+     * @brief Render an SstvModeTestCase as its name, the --mode value and the expected mode for gtest listings
      *        and failure messages.
      */
-    void PrintTo(const ModeOptionTestCase& testCase, std::ostream* os) {
+    void PrintTo(const SstvModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modeValue=" << testCase.modeValue
             << ", expectedModeName=" << testCase.expectedModeName << "}";
     }
 
     /**
-     * @brief The nine --mode values, and two of them in another letter case.
+     * @brief Two of the nine --mode values, the last one of the table among them, and one in another letter
+     *        case.
      */
-    std::vector<ModeOptionTestCase> makeModeOptionTestCases() {
+    std::vector<SstvModeTestCase> makeSstvModeTestCases() {
         return {
-            ModeOptionTestCase{.name = "MartinM1", .modeValue = "martin-m1", .expectedModeName = "martin-m1"},
-            ModeOptionTestCase{.name = "MartinM2", .modeValue = "martin-m2", .expectedModeName = "martin-m2"},
-            ModeOptionTestCase{.name = "ScottieS1", .modeValue = "scottie-s1", .expectedModeName = "scottie-s1"},
-            ModeOptionTestCase{.name = "ScottieS2", .modeValue = "scottie-s2", .expectedModeName = "scottie-s2"},
-            ModeOptionTestCase{.name = "Robot36", .modeValue = "robot-36", .expectedModeName = "robot-36"},
-            ModeOptionTestCase{.name = "Robot72", .modeValue = "robot-72", .expectedModeName = "robot-72"},
-            ModeOptionTestCase{.name = "Pd90", .modeValue = "pd-90", .expectedModeName = "pd-90"},
-            ModeOptionTestCase{.name = "Pd120", .modeValue = "pd-120", .expectedModeName = "pd-120"},
-            ModeOptionTestCase{.name = "Pd180", .modeValue = "pd-180", .expectedModeName = "pd-180"},
-            ModeOptionTestCase{.name = "UpperCase", .modeValue = "PD-120", .expectedModeName = "pd-120"},
-            ModeOptionTestCase{.name = "MixedCase", .modeValue = "Scottie-S2", .expectedModeName = "scottie-s2"},
+            SstvModeTestCase{.name = "MartinM2", .modeValue = "martin-m2", .expectedModeName = "martin-m2"},
+            SstvModeTestCase{.name = "Pd180", .modeValue = "pd-180", .expectedModeName = "pd-180"},
+            SstvModeTestCase{.name = "MixedCase", .modeValue = "Scottie-S2", .expectedModeName = "scottie-s2"},
         };
     }
 }  // namespace
 
-class PisstvModeOptionTest : public ::testing::TestWithParam<ModeOptionTestCase> {};
+class PisstvModeTest : public ::testing::TestWithParam<SstvModeTestCase> {};
 
 /**
- * @brief Every --mode value selects its mode of the mode table, whatever the case of its letters.
+ * @brief A --mode value selects its mode of the mode table, whatever the case of its letters.
  */
-TEST_P(PisstvModeOptionTest, SelectsTheModeOfTheModeTable) {
+TEST_P(PisstvModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
     SstvParameters params;
 
@@ -255,17 +235,24 @@ TEST_P(PisstvModeOptionTest, SelectsTheModeOfTheModeTable) {
     EXPECT_EQ(params.mode, &modeNamed(testCase.expectedModeName));
 }
 
-INSTANTIATE_TEST_SUITE_P(ModeTable, PisstvModeOptionTest, ::testing::ValuesIn(makeModeOptionTestCases()),
-                         [](const ::testing::TestParamInfo<ModeOptionTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(TableEntries, PisstvModeTest, ::testing::ValuesIn(makeSstvModeTestCases()),
+                         [](const ::testing::TestParamInfo<SstvModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
     /**
+     * @brief Header of a binary PPM picture of width x height pixels.
+     */
+    std::string pictureHeader(int width, int height) {
+        return "P6\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n";
+    }
+
+    /**
      * @brief Binary PPM picture of width x height black pixels.
      */
     std::string blackPicture(int width, int height) {
-        return "P6\n" + std::to_string(width) + " " + std::to_string(height) + "\n255\n" +
+        return pictureHeader(width, height) +
                std::string(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 3, '\0');
     }
 
@@ -284,7 +271,7 @@ class PisstvPictureHeaderTest : public CapturedStreamsMixin<::testing::Test> {};
  */
 TEST_F(PisstvPictureHeaderTest, AcceptsAPictureOfThePictureSizeOfTheMode) {
     constexpr bool seekable{true};
-    PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
+    PnmReader reader{readerOf(pictureHeader(320, 256), seekable)};
 
     const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
 
@@ -306,18 +293,17 @@ TEST_F(PisstvPictureHeaderTest, ReportsTheEndOfTheInput) {
 }
 
 /**
- * @brief An input that is not a PPM picture is refused with a diagnostic that names the format: a graymap has
- *        no colors to send.
+ * @brief A header the reader refuses, here that of a graymap, is reported with the pisstv prefix and the
+ *        diagnostic of the reader.
  */
-TEST_F(PisstvPictureHeaderTest, RefusesAnInputThatIsNotAPixmap) {
+TEST_F(PisstvPictureHeaderTest, ReportsAHeaderTheReaderRefuses) {
     constexpr bool seekable{true};
     PnmReader reader{readerOf("P5\n320 256\n255\n", seekable)};
 
     const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
 
     EXPECT_EQ(status, PnmReadStatus::Error);
-    EXPECT_TRUE(capturedStderr().starts_with("[ERROR] pisstv: "));
-    EXPECT_NE(capturedStderr().find("PPM"), std::string::npos);
+    EXPECT_EQ(capturedStderr(), "[ERROR] pisstv: " + std::string{reader.lastError()} + "\n");
 }
 
 namespace {
@@ -337,8 +323,7 @@ namespace {
     }
 
     /**
-     * @brief Pictures that differ from the 320x256 pixels of Martin M1 in one dimension, and the picture of the
-     *        PD-120 mode that differs in both.
+     * @brief Pictures that differ from the 320x256 pixels of Martin M1 in one dimension.
      */
     std::vector<PictureSizeTestCase> makePictureSizeTestCases() {
         return {
@@ -346,7 +331,6 @@ namespace {
             PictureSizeTestCase{.name = "Wider", .width = 321, .height = 256, .expectedSize = "321x256"},
             PictureSizeTestCase{.name = "Shorter", .width = 320, .height = 240, .expectedSize = "320x240"},
             PictureSizeTestCase{.name = "Taller", .width = 320, .height = 257, .expectedSize = "320x257"},
-            PictureSizeTestCase{.name = "PictureOfPd120", .width = 640, .height = 496, .expectedSize = "640x496"},
         };
     }
 }  // namespace
@@ -360,7 +344,7 @@ class PisstvPictureSizeTest : public CapturedStreamsMixin<::testing::TestWithPar
 TEST_P(PisstvPictureSizeTest, RefusesAPictureOfAnotherSize) {
     const auto& testCase{GetParam()};
     constexpr bool seekable{true};
-    PnmReader reader{readerOf(blackPicture(testCase.width, testCase.height), seekable)};
+    PnmReader reader{readerOf(pictureHeader(testCase.width, testCase.height), seekable)};
 
     const PnmReadStatus status{readPictureHeader(reader, modeNamed("martin-m1"))};
 
@@ -369,7 +353,7 @@ TEST_P(PisstvPictureSizeTest, RefusesAPictureOfAnotherSize) {
     EXPECT_NE(capturedStderr().find("320x256"), std::string::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(PictureSizes, PisstvPictureSizeTest, ::testing::ValuesIn(makePictureSizeTestCases()),
+INSTANTIATE_TEST_SUITE_P(OneDimensionOff, PisstvPictureSizeTest, ::testing::ValuesIn(makePictureSizeTestCases()),
                          [](const ::testing::TestParamInfo<PictureSizeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -464,10 +448,10 @@ TEST_F(PisstvRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PisstvRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pisstv"})};

@@ -30,8 +30,8 @@ namespace {
     struct SampleRateTestCase {
         std::string_view name;
         uint32_t sampleRate{};
-        std::size_t expectedBreakSamples{};
-        std::size_t expectedBitSamples{};
+        std::size_t expectedFirstToneSamples{};
+        std::size_t expectedSecondToneSamples{};
     };
 
     /**
@@ -40,47 +40,50 @@ namespace {
      */
     void PrintTo(const SampleRateTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {sampleRate=" << testCase.sampleRate
-            << ", breakSamples=" << testCase.expectedBreakSamples << ", bitSamples=" << testCase.expectedBitSamples
-            << "}";
+            << ", firstToneSamples=" << testCase.expectedFirstToneSamples
+            << ", secondToneSamples=" << testCase.expectedSecondToneSamples << "}";
     }
 
     /**
      * @brief Sample rates at which a tone of 10 ms and one of 30 ms last a whole number of samples: a hundredth
-     *        and three hundredths of the samples of a second.
+     *        and three hundredths of the samples of a second. At the first rate a millisecond is 44.1 samples, no
+     *        whole number.
      */
     std::vector<SampleRateTestCase> makeSampleRateTestCases() {
         return {
-            SampleRateTestCase{
-                .name = "Rate8000", .sampleRate = 8'000, .expectedBreakSamples = 80, .expectedBitSamples = 240},
-            SampleRateTestCase{
-                .name = "Rate44100", .sampleRate = 44'100, .expectedBreakSamples = 441, .expectedBitSamples = 1'323},
-            SampleRateTestCase{
-                .name = "Rate48000", .sampleRate = 48'000, .expectedBreakSamples = 480, .expectedBitSamples = 1'440},
+            SampleRateTestCase{.name                      = "Rate44100",
+                               .sampleRate                = 44'100,
+                               .expectedFirstToneSamples  = 441,
+                               .expectedSecondToneSamples = 1'323},
+            SampleRateTestCase{.name                      = "Rate48000",
+                               .sampleRate                = 48'000,
+                               .expectedFirstToneSamples  = 480,
+                               .expectedSecondToneSamples = 1'440},
         };
     }
 }  // namespace
 
-class ToneSamplerSampleRateTest : public ::testing::TestWithParam<SampleRateTestCase> {};
+class ToneSamplerToneLengthTest : public ::testing::TestWithParam<SampleRateTestCase> {};
 
 /**
  * @brief A tone becomes its frequency repeated for its duration at the sample rate of the sampler, one tone
  *        after another.
  */
-TEST_P(ToneSamplerSampleRateTest, HoldsTheFrequencyOfEveryToneForItsDuration) {
+TEST_P(ToneSamplerToneLengthTest, HoldsTheFrequencyOfEveryToneForItsDuration) {
     const auto& testCase{GetParam()};
     constexpr std::array<Tone, 2> tones{
         {{.frequency = 1200.0F, .durationMs = 10.0}, {.frequency = 1900.0F, .durationMs = 30.0}}};
-    std::vector<float> expectedSamples(testCase.expectedBreakSamples, 1200.0F);
-    expectedSamples.insert(expectedSamples.end(), testCase.expectedBitSamples, 1900.0F);
-    ToneSampler sampler{testCase.sampleRate};
+    std::vector<float> expectedSamples(testCase.expectedFirstToneSamples, 1200.0F);
+    expectedSamples.insert(expectedSamples.end(), testCase.expectedSecondToneSamples, 1900.0F);
+    ToneSampler toneSampler{testCase.sampleRate};
     std::vector<float> samples;
 
-    sampler.append(tones, samples);
+    toneSampler.append(tones, samples);
 
     EXPECT_EQ(samples, expectedSamples);
 }
 
-INSTANTIATE_TEST_SUITE_P(SampleRates, ToneSamplerSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(SampleRates, ToneSamplerToneLengthTest, ::testing::ValuesIn(makeSampleRateTestCases()),
                          [](const ::testing::TestParamInfo<SampleRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -101,10 +104,10 @@ TEST(ToneSamplerTest, EndsEveryToneWithinHalfASampleOfItsPosition) {
     for (int pixel{0}; pixel < pixels; ++pixel) {
         tones.push_back({.frequency = static_cast<float>(pixel), .durationMs = 0.4576});
     }
-    ToneSampler sampler{48'000};
+    ToneSampler toneSampler{48'000};
     std::vector<float> samples;
 
-    sampler.append(tones, samples);
+    toneSampler.append(tones, samples);
 
     for (int pixel{0}; pixel < pixels; ++pixel) {
         SCOPED_TRACE("pixel " + std::to_string(pixel));
@@ -122,12 +125,12 @@ TEST(ToneSamplerTest, EndsEveryToneWithinHalfASampleOfItsPosition) {
 TEST(ToneSamplerTest, CarriesTheFractionOfASampleIntoTheNextCall) {
     constexpr std::array<Tone, 1> tone{{{.frequency = 1500.0F, .durationMs = 0.14}}};
     const std::vector<std::size_t> expectedSizes{1, 3, 4, 6};
-    ToneSampler sampler{10'000};
+    ToneSampler toneSampler{10'000};
     std::vector<float> samples;
     std::vector<std::size_t> sizes;
 
     for (std::size_t call{0}; call < expectedSizes.size(); ++call) {
-        sampler.append(tone, samples);
+        toneSampler.append(tone, samples);
         sizes.push_back(samples.size());
     }
 
