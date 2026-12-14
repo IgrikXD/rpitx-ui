@@ -30,11 +30,11 @@
 #include <cmath>
 #include <exception>
 #include <iostream>
-#include <numbers>
 #include <string>
 #include <vector>
 
 #include "carrier_pll.h"
+#include "chirp_generator.h"
 #include "cli_common.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
@@ -84,10 +84,11 @@ namespace pichirp {
         }
 
         // Compute the sweep period in double to avoid float overflow / precision loss
-        // for large sweep_time values, and reject anything outside the supported range.
-        // This guards the int cast against UB and rules out degenerate period-of-one-sample
-        // inputs that would produce a silent carrier.
-        const double samplesPerCycle{static_cast<double>(params.sweepTime) * static_cast<double>(SAMPLE_RATE)};
+        // for large sweep_time values, round it to the nearest sample and reject anything
+        // outside the supported range. This guards the int cast against UB and rules out
+        // degenerate period-of-one-sample inputs that would produce a silent carrier.
+        const double samplesPerCycle{
+            std::round(static_cast<double>(params.sweepTime) * static_cast<double>(SAMPLE_RATE))};
         if (samplesPerCycle < static_cast<double>(MIN_PERIOD_SAMPLES) ||
             samplesPerCycle > static_cast<double>(MAX_PERIOD_SAMPLES)) {
             std::cerr << "[ERROR] --sweep-time (" << params.sweepTime << " s) must yield [" << MIN_PERIOD_SAMPLES
@@ -144,25 +145,15 @@ namespace pichirp {
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 
-            // Peak frequency deviation in Hz (half the requested bandwidth, symmetric around carrier).
-            const float deviation{params.bandwidth * 0.5F};
-            // Phase math stays in double so that count -> angle retains full precision even for
-            // long sweeps (float loses integer precision above 2^24 ~= 16.8 M).
-            const double phaseStep{2.0 * std::numbers::pi_v<double> / static_cast<double>(params.periodSamples)};
+            ChirpGenerator chirp{params.bandwidth, params.periodSamples};
 
             // SetFrequencySamples blocks until the whole block is in the DMA FIFO
             // (see ngfmdmasync.cpp upstream), so no manual usleep / GetBufferAvailable
             // pacing is needed here.
             std::vector<float> sampleBuf(DMA_BLOCK_SAMPLES);
-            int count{0};
 
             while (running.load(std::memory_order_relaxed) != 0) {
-                for (auto& sample: sampleBuf) {
-                    sample = static_cast<float>(deviation * std::sin(phaseStep * count));
-                    if (++count >= params.periodSamples) {
-                        count = 0;
-                    }
-                }
+                chirp.fill(sampleBuf);
                 dma.SetFrequencySamples(sampleBuf.data(), sampleBuf.size());
             }
 
@@ -175,12 +166,3 @@ namespace pichirp {
         return 0;
     }
 }  // namespace pichirp
-
-int main(int argc, char* argv[]) {
-    try {
-        return pichirp::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pichirp: " << e.what() << std::endl;
-        return 1;
-    }
-}

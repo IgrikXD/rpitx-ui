@@ -62,7 +62,7 @@ namespace pichirp {
         uint64_t transmissionFrequency{0};
         float bandwidth{0.0F};
         float sweepTime{0.0F};
-        int periodSamples{0};  ///< Derived: sweepTime * SAMPLE_RATE, validated in parseArgs.
+        int periodSamples{0};  ///< Derived: sweepTime * SAMPLE_RATE to the nearest sample, validated in parseArgs.
     };
 
     /**
