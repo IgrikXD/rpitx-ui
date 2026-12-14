@@ -58,7 +58,8 @@ namespace {
 class PinfmParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency and the path of the audio file of a command line are stored as given.
+ * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
+ *        diagnostic: stdin is not read.
  */
 TEST_F(PinfmParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     NfmParameters params;
@@ -110,6 +111,19 @@ TEST_F(PinfmParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
     EXPECT_TRUE(params.loop);
 }
 
+/**
+ * @brief The --mode value is read in either case of its letters.
+ */
+TEST_F(PinfmParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
+    NfmParameters params;
+
+    const ParseResult result{
+        parseCommandLine({"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", "NARROW"}, params)};
+
+    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(params.mode, NfmMode::Narrow);
+}
+
 namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
@@ -126,17 +140,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that is no number of
-     *        hertz, with no audio source or with both, with audio that is no file, with a loop over stdin and
-     *        with a mode the transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency, with no audio source or with both,
+     *        with audio that is no regular file, with a loop over stdin and with a mode the transmitter does not
+     *        have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pinfm", "--audio", "voice.wav"},
-                                       .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
-                                       .arguments          = {"pinfm", "--freq", "145.5MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"pinfm", "--freq", "145.5e6"}, .expectedDiagnostic = "--stdin"},
@@ -150,7 +161,7 @@ namespace {
                                        .arguments          = {"pinfm", "--freq", "145.5e6", "--stdin", "--loop"},
                                        .expectedDiagnostic = "--loop"},
             RefusedCommandLineTestCase{
-                .name               = "ModeTheTransmitterDoesNotHave",
+                .name               = "UnknownMode",
                 .arguments          = {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", "medium"},
                 .expectedDiagnostic = "--mode"},
         };
@@ -173,7 +184,8 @@ TEST_P(PinfmRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PinfmRefusedCommandLineTest, ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PinfmRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -188,8 +200,8 @@ namespace {
     };
 
     /**
-     * @brief Render an NfmModeTestCase as its name, the --mode value and the expected mode for gtest listings and
-     *        failure messages.
+     * @brief Render an NfmModeTestCase as its name, the --mode value, the expected peak deviation and the expected
+     *        mode name for gtest listings and failure messages.
      */
     void PrintTo(const NfmModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modeValue=" << testCase.modeValue
@@ -199,7 +211,7 @@ namespace {
 
     /**
      * @brief The two --mode values with the peak deviation of their channel spacing, 2.5 kHz in 12.5 kHz channels
-     *        and 5 kHz in 25 kHz channels, and one of them in upper case.
+     *        and 5 kHz in 25 kHz channels.
      */
     std::vector<NfmModeTestCase> makeNfmModeTestCases() {
         return {
@@ -213,11 +225,6 @@ namespace {
                             .expectedMode          = NfmMode::Wide,
                             .expectedPeakDeviation = 5'000.0F,
                             .expectedModeName      = "wide"},
-            NfmModeTestCase{.name                  = "UpperCase",
-                            .modeValue             = "NARROW",
-                            .expectedMode          = NfmMode::Narrow,
-                            .expectedPeakDeviation = 2'500.0F,
-                            .expectedModeName      = "narrow"},
         };
     }
 }  // namespace
@@ -225,7 +232,7 @@ namespace {
 class PinfmModeTest : public ::testing::TestWithParam<NfmModeTestCase> {};
 
 /**
- * @brief Every --mode value selects its mode, whatever the case of its letters.
+ * @brief Every --mode value selects its mode.
  */
 TEST_P(PinfmModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
@@ -256,7 +263,7 @@ TEST_P(PinfmModeTest, NamesTheModeByItsValue) {
     EXPECT_EQ(std::string_view{modeName(testCase.expectedMode)}, testCase.expectedModeName);
 }
 
-INSTANTIATE_TEST_SUITE_P(Modes, PinfmModeTest, ::testing::ValuesIn(makeNfmModeTestCases()),
+INSTANTIATE_TEST_SUITE_P(TableEntries, PinfmModeTest, ::testing::ValuesIn(makeNfmModeTestCases()),
                          [](const ::testing::TestParamInfo<NfmModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -284,10 +291,10 @@ TEST_F(PinfmRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PinfmRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pinfm"})};

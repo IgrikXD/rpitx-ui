@@ -25,7 +25,7 @@ namespace {
     /**
      * @brief Sample rate of the audio in Hz.
      */
-    constexpr double SAMPLE_RATE{48'000.0};
+    constexpr float SAMPLE_RATE{48'000.0F};
 
     /**
      * @brief Peak deviation of the processors of the tests in Hz: the wide mode.
@@ -57,10 +57,10 @@ namespace {
     /**
      * @brief Frequency deviation of every sample of audio, processed in order.
      */
-    std::vector<float> deviationOf(NfmProcessor& processor, const std::vector<float>& audio) {
+    std::vector<float> deviationOf(NfmProcessor& nfmProcessor, const std::vector<float>& audio) {
         std::vector<float> deviation(audio.size());
         std::ranges::transform(
-            audio, deviation.begin(), [&processor](float sample) { return processor.process(sample); });
+            audio, deviation.begin(), [&nfmProcessor](float sample) { return nfmProcessor.process(sample); });
         return deviation;
     }
 
@@ -73,10 +73,10 @@ namespace {
     }
 
     /**
-     * @brief Deviation of the last tenth of a second of a tone of two seconds, the gain control settled.
+     * @brief Deviation of the last tenth of a second of a tone of 2.1 seconds, the gain control settled.
      */
-    std::vector<float> settledDeviationOf(NfmProcessor& processor, double amplitude, double frequency) {
-        return endOf(deviationOf(processor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES)));
+    std::vector<float> settledDeviationOf(NfmProcessor& nfmProcessor, double amplitude, double frequency) {
+        return endOf(deviationOf(nfmProcessor, toneSamples(amplitude, frequency, SETTLED_SAMPLES + MEASURED_SAMPLES)));
     }
 
     /**
@@ -98,10 +98,10 @@ namespace {
  * @brief Silence is sent as the unmodulated carrier: no deviation at all.
  */
 TEST(NfmProcessorTest, SendsTheUnmodulatedCarrierForSilence) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
     const std::vector<float> silence(MEASURED_SAMPLES, 0.0F);
 
-    const std::vector<float> deviation{deviationOf(processor, silence)};
+    const std::vector<float> deviation{deviationOf(nfmProcessor, silence)};
 
     EXPECT_EQ(deviation, std::vector<float>(MEASURED_SAMPLES, 0.0F));
 }
@@ -110,13 +110,14 @@ TEST(NfmProcessorTest, SendsTheUnmodulatedCarrierForSilence) {
  * @brief A constant offset of the audio does not shift the carrier: the deviation is back at 0 Hz once the
  *        30 Hz high-pass filter has settled.
  *
- * A second is 30 periods of the 30 Hz cutoff, far more than the filter needs to settle.
+ * A tenth of a second is three periods of the 30 Hz cutoff: the step response of the filter has fallen to two
+ * millionths of the offset by then, 0.007 Hz at the gain of 1.18 the gain control has reached.
  */
 TEST(NfmProcessorTest, ReturnsToTheCarrierUnderAConstantOffset) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
-    const std::vector<float> offset(48'000, 0.5F);
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
+    const std::vector<float> offset(MEASURED_SAMPLES, 0.5F);
 
-    const std::vector<float> deviation{deviationOf(processor, offset)};
+    const std::vector<float> deviation{deviationOf(nfmProcessor, offset)};
 
     EXPECT_NEAR(deviation.back(), 0.0F, 0.01F);
 }
@@ -131,9 +132,9 @@ TEST(NfmProcessorTest, ReturnsToTheCarrierUnderAConstantOffset) {
  * off would move it by the 50 Hz allowed.
  */
 TEST(NfmProcessorTest, SendsASteadyToneWithTheDeviationOfItsLevelledPeak) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
 
-    const double toneDeviation{componentOf(settledDeviationOf(processor, 1.0, 1'000.0), 1'000.0)};
+    const double toneDeviation{componentOf(settledDeviationOf(nfmProcessor, 1.0, 1'000.0), 1'000.0)};
 
     EXPECT_NEAR(toneDeviation, 4'283.0, 50.0);
 }
@@ -143,8 +144,8 @@ TEST(NfmProcessorTest, SendsASteadyToneWithTheDeviationOfItsLevelledPeak) {
  *        frequency deviates a narrow one, of half the peak deviation, by half of it.
  */
 TEST(NfmProcessorTest, ScalesTheDeviationWithThePeakDeviation) {
-    NfmProcessor wideProcessor{static_cast<float>(SAMPLE_RATE), 5'000.0F};
-    NfmProcessor narrowProcessor{static_cast<float>(SAMPLE_RATE), 2'500.0F};
+    NfmProcessor wideProcessor{SAMPLE_RATE, 5'000.0F};
+    NfmProcessor narrowProcessor{SAMPLE_RATE, 2'500.0F};
     const std::vector<float> audio{toneSamples(0.5, 1'000.0, MEASURED_SAMPLES)};
 
     const std::vector<float> wideDeviation{deviationOf(wideProcessor, audio)};
@@ -159,14 +160,14 @@ TEST(NfmProcessorTest, ScalesTheDeviationWithThePeakDeviation) {
 /**
  * @brief Audio far below the target is raised by 20 dB and no more.
  *
- * A tone of 0.05 would need a gain of 16 for the target of 0.8 and gets the largest gain of 10: an amplitude of
+ * A tone of 0.05 would need a gain of 17 for the target of 0.8 and gets the largest gain of 10: an amplitude of
  * 0.5, which the 3 kHz low-pass filter leaves a 1 kHz tone but for 0.007 %. The deviation is 0.5 * 5000 Hz
  * less that share, 2499.8 Hz; the rounding of the single-precision filters stays far below the 0.1 Hz allowed.
  */
 TEST(NfmProcessorTest, RaisesQuietAudioByTwentyDecibelsAtMost) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
 
-    const double toneDeviation{componentOf(settledDeviationOf(processor, 0.05, 1'000.0), 1'000.0)};
+    const double toneDeviation{componentOf(settledDeviationOf(nfmProcessor, 0.05, 1'000.0), 1'000.0)};
 
     EXPECT_NEAR(toneDeviation, 2'499.8, 0.1);
 }
@@ -178,15 +179,16 @@ TEST(NfmProcessorTest, RaisesQuietAudioByTwentyDecibelsAtMost) {
  * gate and keeps the gain the level detector has when the 30 Hz high-pass filter has settled: its transient of
  * 0.042, with the tone on it, is above the gate in about 715 samples, in each of which the detector falls by
  * 0.01 %, and the gain rises to 0.857 * 1.07 = 0.92. The deviation is 0.92 * 0.002 * 5000 = 9.2 Hz; a gain
- * control that released in the pause would raise the tone by its largest gain of 10, to 100 Hz.
+ * control that released in the pause would have raised the tone 1.9 times by the end of its two tenths of a
+ * second, to 17.7 Hz.
  */
 TEST(NfmProcessorTest, HoldsItsGainBelowTheGate) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
     std::vector<float> audio{toneSamples(1.0, 1'000.0, SETTLED_SAMPLES)};
-    const std::vector<float> pause{toneSamples(0.002, 1'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
+    const std::vector<float> pause{toneSamples(0.002, 1'000.0, 2 * MEASURED_SAMPLES)};
     audio.insert(audio.end(), pause.begin(), pause.end());
 
-    const double pauseDeviation{componentOf(endOf(deviationOf(processor, audio)), 1'000.0)};
+    const double pauseDeviation{componentOf(endOf(deviationOf(nfmProcessor, audio)), 1'000.0)};
 
     EXPECT_NEAR(pauseDeviation, 9.2, 0.3);
 }
@@ -200,13 +202,13 @@ TEST(NfmProcessorTest, HoldsItsGainBelowTheGate) {
  * second-order sections 25.8 dB: more than the 0.05 dB allowed.
  */
 TEST(NfmProcessorTest, AttenuatesAToneAnOctaveAboveTheVoiceBand) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
     const std::vector<float> voiceTone{toneSamples(0.4, 1'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
     const std::vector<float> highTone{toneSamples(0.4, 6'000.0, SETTLED_SAMPLES + MEASURED_SAMPLES)};
     std::vector<float> audio(voiceTone.size());
     std::ranges::transform(voiceTone, highTone, audio.begin(), std::plus{});
 
-    const std::vector<float> settledDeviation{endOf(deviationOf(processor, audio))};
+    const std::vector<float> settledDeviation{endOf(deviationOf(nfmProcessor, audio))};
 
     const double ratioDb{20.0 *
                          std::log10(componentOf(settledDeviation, 1'000.0) / componentOf(settledDeviation, 6'000.0))};
@@ -220,13 +222,13 @@ TEST(NfmProcessorTest, AttenuatesAToneAnOctaveAboveTheVoiceBand) {
  * has taken the level down.
  */
 TEST(NfmProcessorTest, ClipsOverdrivenAudioAtThePeakDeviation) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
     std::vector<float> squareWave(MEASURED_SAMPLES);
     for (std::size_t n{0}; n < squareWave.size(); ++n) {
         squareWave[n] = (n / 24) % 2 == 0 ? 10.0F : -10.0F;
     }
 
-    const std::vector<float> deviation{deviationOf(processor, squareWave)};
+    const std::vector<float> deviation{deviationOf(nfmProcessor, squareWave)};
 
     const auto [minimum, maximum]{std::ranges::minmax(deviation)};
     EXPECT_FLOAT_EQ(minimum, -PEAK_DEVIATION);
@@ -240,9 +242,9 @@ TEST(NfmProcessorTest, ClipsOverdrivenAudioAtThePeakDeviation) {
  * between the two limits of the deviation.
  */
 TEST(NfmProcessorTest, StartsAToneWithoutClipping) {
-    NfmProcessor processor{static_cast<float>(SAMPLE_RATE), PEAK_DEVIATION};
+    NfmProcessor nfmProcessor{SAMPLE_RATE, PEAK_DEVIATION};
 
-    const std::vector<float> deviation{deviationOf(processor, toneSamples(0.5, 1'000.0, MEASURED_SAMPLES))};
+    const std::vector<float> deviation{deviationOf(nfmProcessor, toneSamples(0.5, 1'000.0, MEASURED_SAMPLES))};
 
     const auto [minimum, maximum]{std::ranges::minmax(deviation)};
     EXPECT_GT(minimum, -PEAK_DEVIATION);
