@@ -27,5 +27,4 @@ target_link_libraries(pidvb_tests
 
 gtest_discover_tests(pidvb_tests)
 
-# Labels of every test of this directory: gtest_discover_tests would keep the first one only
 set_directory_properties(PROPERTIES LABELS "unit;pidvb")
