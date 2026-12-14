@@ -22,5 +22,4 @@ target_link_libraries(pichirp_tests
 
 gtest_discover_tests(pichirp_tests)
 
-# Labels of every test of this directory: gtest_discover_tests would keep the first one only
 set_directory_properties(PROPERTIES LABELS "unit;pichirp")
