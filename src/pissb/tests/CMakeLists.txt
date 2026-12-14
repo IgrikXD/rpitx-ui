@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the SSB transmitter
 # ----------------------------------------------------------
-add_executable(pissb_tests
+add_executable(${MODULE_NAME}_tests
     test_pissb.cpp
     test_ssb_processor.cpp
 )
 
-target_link_libraries(pissb_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pissb_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pissb_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pissb")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
