@@ -25,5 +25,4 @@ target_link_libraries(pifmrds_tests
 
 gtest_discover_tests(pifmrds_tests)
 
-# Labels of every test of this directory: gtest_discover_tests would keep the first one only
 set_directory_properties(PROPERTIES LABELS "unit;pifmrds")
