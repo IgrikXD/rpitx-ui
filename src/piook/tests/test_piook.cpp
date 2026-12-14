@@ -28,13 +28,6 @@
 #include "piook.h"
 
 namespace {
-    using piook::KeyingInterval;
-    using piook::KeyingRun;
-    using piook::keyingRuns;
-    using piook::MessageType;
-    using piook::OokParameters;
-    using rpitx::cli::ParseResult;
-
     /**
      * @brief Carrier on for the samples.
      */
@@ -48,8 +41,8 @@ namespace {
     /**
      * @brief Sequence of count intervals of duration microseconds each, pulses and gaps in turn from a pulse on.
      */
-    std::vector<KeyingInterval> alternatingSequence(std::size_t count, double duration) {
-        std::vector<KeyingInterval> sequence;
+    std::vector<piook::KeyingInterval> alternatingSequence(std::size_t count, double duration) {
+        std::vector<piook::KeyingInterval> sequence;
         sequence.reserve(count);
         for (std::size_t index{0}; index < count; ++index) {
             sequence.push_back({.carrierOn = index % 2 == 0, .duration = duration});
@@ -65,25 +58,25 @@ class PiookParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic, and its keying sequence has one interval per symbol.
  */
 TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{parseCommandLine(piook::parseArgs,
-                                              {"piook",
-                                               "--freq",
-                                               "433.92e6",
-                                               "--message",
-                                               "1010 1100",
-                                               "--symbol-time",
-                                               "350",
-                                               "--repeat",
-                                               "3",
-                                               "--pause",
-                                               "10000"},
-                                              params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(piook::parseArgs,
+                                                          {"piook",
+                                                           "--freq",
+                                                           "433.92e6",
+                                                           "--message",
+                                                           "1010 1100",
+                                                           "--symbol-time",
+                                                           "350",
+                                                           "--repeat",
+                                                           "3",
+                                                           "--pause",
+                                                           "10000"},
+                                                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 433'920'000U);
-    EXPECT_EQ(params.type, MessageType::Symbols);
+    EXPECT_EQ(params.type, piook::MessageType::Symbols);
     EXPECT_EQ(params.message, "1010 1100");
     EXPECT_DOUBLE_EQ(params.symbolTime, 350.0);
     EXPECT_EQ(params.repeat, 3U);
@@ -97,13 +90,13 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
  *        duration.
  */
 TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.type, MessageType::Timings);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.type, piook::MessageType::Timings);
     EXPECT_EQ(params.sequence.size(), 3U);
 }
 
@@ -111,13 +104,13 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
  * @brief Without --type, --repeat and --pause the message is one of symbols, sent once without a pause.
  */
 TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.type, MessageType::Symbols);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.type, piook::MessageType::Symbols);
     EXPECT_EQ(params.repeat, 1U);
     EXPECT_DOUBLE_EQ(params.pause, 0.0);
 }
@@ -126,14 +119,14 @@ TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
  * @brief A symbol time and a pause of exactly one sample of the 10 us grid are accepted.
  */
 TEST_F(PiookParseArgsTest, AcceptsASymbolTimeAndAPauseOfOneSample) {
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piook::parseArgs,
                          {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "10", "--pause", "10"},
                          params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_DOUBLE_EQ(params.symbolTime, 10.0);
     EXPECT_DOUBLE_EQ(params.pause, 10.0);
     EXPECT_TRUE(capturedStderr().empty());
@@ -143,12 +136,12 @@ TEST_F(PiookParseArgsTest, AcceptsASymbolTimeAndAPauseOfOneSample) {
  * @brief Pulses and gaps of exactly one sample of the 10 us grid are accepted in a message of timings.
  */
 TEST_F(PiookParseArgsTest, AcceptsTimingsOfOneSample) {
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "10 10 10", "--type", "timings"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -261,11 +254,11 @@ class PiookRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestW
  */
 TEST_P(PiookRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    OokParameters params;
+    piook::OokParameters params;
 
-    const ParseResult result{parseCommandLine(piook::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(piook::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
@@ -284,10 +277,10 @@ namespace {
     /**
      * @brief Runs of a transmission in a comparable form.
      */
-    std::vector<Run> comparable(const std::vector<KeyingRun>& runs) {
+    std::vector<Run> comparable(const std::vector<piook::KeyingRun>& runs) {
         std::vector<Run> result;
         result.reserve(runs.size());
-        for (const KeyingRun& run: runs) {
+        for (const piook::KeyingRun& run: runs) {
             result.emplace_back(run.carrierOn, run.samples);
         }
         return result;
@@ -295,7 +288,7 @@ namespace {
 
     struct KeyingRunsTestCase {
         std::string_view name;
-        std::vector<KeyingInterval> sequence;
+        std::vector<piook::KeyingInterval> sequence;
         uint32_t repeat{};
         double pause{};
         std::vector<Run> expectedRuns;
@@ -381,7 +374,7 @@ class PiookKeyingRunsTest : public ::testing::TestWithParam<KeyingRunsTestCase> 
 TEST_P(PiookKeyingRunsTest, LaysTheTransmissionOutOnTheGrid) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(comparable(keyingRuns(testCase.sequence, testCase.repeat, testCase.pause)), testCase.expectedRuns);
+    EXPECT_EQ(comparable(piook::keyingRuns(testCase.sequence, testCase.repeat, testCase.pause)), testCase.expectedRuns);
 }
 
 INSTANTIATE_TEST_SUITE_P(Sequences, PiookKeyingRunsTest, ::testing::ValuesIn(makeKeyingRunsTestCases()),
@@ -410,7 +403,7 @@ namespace {
  * @brief A transmission of as many pulses and gaps as the DMA chain has runs, 16 384, is laid out.
  */
 TEST(PiookKeyingRunsLimitTest, AcceptsAsManyRunsAsTheChainHolds) {
-    const auto runs{keyingRuns(alternatingSequence(CHAIN_RUNS, GRID_STEP_US), 1, 0.0)};
+    const auto runs{piook::keyingRuns(alternatingSequence(CHAIN_RUNS, GRID_STEP_US), 1, 0.0)};
 
     EXPECT_EQ(runs.size(), CHAIN_RUNS);
 }
@@ -421,7 +414,7 @@ TEST(PiookKeyingRunsLimitTest, AcceptsAsManyRunsAsTheChainHolds) {
 TEST(PiookKeyingRunsLimitTest, RefusesMoreRunsThanTheChainHolds) {
     const auto sequence{alternatingSequence(CHAIN_RUNS + 1, GRID_STEP_US)};
 
-    EXPECT_THROW({ [[maybe_unused]] const auto runs{keyingRuns(sequence, 1, 0.0)}; }, std::runtime_error);
+    EXPECT_THROW({ [[maybe_unused]] const auto runs{piook::keyingRuns(sequence, 1, 0.0)}; }, std::runtime_error);
 }
 
 /**
@@ -431,13 +424,13 @@ TEST(PiookKeyingRunsLimitTest, RefusesMoreRunsThanTheChainHolds) {
  */
 TEST(PiookKeyingRunsLimitTest, AcceptsAPulseAsLongAsTheChain) {
     constexpr double chainTime{2'684'190'720.0};
-    const std::vector<KeyingInterval> sequence{{.carrierOn = PULSE, .duration = chainTime}};
+    const std::vector<piook::KeyingInterval> sequence{{.carrierOn = PULSE, .duration = chainTime}};
 
-    const auto runs{keyingRuns(sequence, 1, 0.0)};
+    const auto runs{piook::keyingRuns(sequence, 1, 0.0)};
 
     EXPECT_EQ(runs.size(), CHAIN_RUNS);
-    EXPECT_TRUE(
-        std::ranges::all_of(runs, [](const KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
+    EXPECT_TRUE(std::ranges::all_of(
+        runs, [](const piook::KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
 }
 
 class PiookRunTest : public CapturedStreamsMixin<::testing::Test> {};

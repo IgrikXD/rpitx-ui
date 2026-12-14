@@ -21,11 +21,6 @@
 #include "ook_sequence.h"
 
 namespace {
-    using piook::KeyingInterval;
-    using piook::parseDuration;
-    using piook::parseSymbols;
-    using piook::parseTimings;
-
     /**
      * @brief Interval of a keying sequence in a comparable form: carrier on or off, duration in microseconds.
      */
@@ -44,13 +39,13 @@ namespace {
     /**
      * @brief Intervals of a parsed sequence in a comparable form; std::nullopt for a message that was refused.
      */
-    std::optional<std::vector<Interval>> comparable(const std::optional<std::vector<KeyingInterval>>& sequence) {
+    std::optional<std::vector<Interval>> comparable(const std::optional<std::vector<piook::KeyingInterval>>& sequence) {
         if (sequence.has_value() == false) {
             return std::nullopt;
         }
         std::vector<Interval> intervals;
         intervals.reserve(sequence.value().size());
-        for (const KeyingInterval& interval: sequence.value()) {
+        for (const piook::KeyingInterval& interval: sequence.value()) {
             intervals.emplace_back(interval.carrierOn, interval.duration);
         }
         return intervals;
@@ -100,7 +95,7 @@ class OokDurationTest : public ::testing::TestWithParam<DurationTestCase> {};
 TEST_P(OokDurationTest, ReadsOneFiniteDecimalNumber) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(parseDuration(testCase.text), testCase.expectedDuration);
+    EXPECT_EQ(piook::parseDuration(testCase.text), testCase.expectedDuration);
 }
 
 INSTANTIATE_TEST_SUITE_P(Notations, OokDurationTest, ::testing::ValuesIn(makeDurationTestCases()),
@@ -187,7 +182,7 @@ class OokSymbolsTest : public ::testing::TestWithParam<SequenceTestCase> {};
 TEST_P(OokSymbolsTest, TurnsEverySymbolIntoAnIntervalOfTheSymbolTime) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(comparable(parseSymbols(testCase.message, SYMBOL_TIME_US)), testCase.expectedSequence);
+    EXPECT_EQ(comparable(piook::parseSymbols(testCase.message, SYMBOL_TIME_US)), testCase.expectedSequence);
 }
 
 INSTANTIATE_TEST_SUITE_P(Messages, OokSymbolsTest, ::testing::ValuesIn(makeSymbolsTestCases()),
@@ -203,7 +198,7 @@ class OokTimingsTest : public ::testing::TestWithParam<SequenceTestCase> {};
 TEST_P(OokTimingsTest, TurnsEveryDurationIntoAPulseOrAGap) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(comparable(parseTimings(testCase.message)), testCase.expectedSequence);
+    EXPECT_EQ(comparable(piook::parseTimings(testCase.message)), testCase.expectedSequence);
 }
 
 INSTANTIATE_TEST_SUITE_P(Messages, OokTimingsTest, ::testing::ValuesIn(makeTimingsTestCases()),
