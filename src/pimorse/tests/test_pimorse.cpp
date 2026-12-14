@@ -93,13 +93,16 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without one of its three options and with an empty
-     *        message, which would start a transmission that sends nothing.
+     * @brief Command lines the transmitter cannot run: without one of its three options, with a frequency that carries
+     *        a unit and with an empty message, which would start a transmission that sends nothing.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pimorse", "--wpm", "20", "--message", "CQ"},
+                                       .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name      = "FrequencyWithAUnit",
+                                       .arguments = {"pimorse", "--freq", "434MHz", "--wpm", "20", "--message", "CQ"},
                                        .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingSpeed",
                                        .arguments          = {"pimorse", "--freq", "434e6", "--message", "CQ"},
