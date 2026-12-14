@@ -163,14 +163,17 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency, with no input or with both, with an
-     *        input that is no regular file, with a loop over stdin and with a standard the transmitter does not
-     *        have.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
+     *        input or with both, with an input that is no regular file, with a loop over stdin and with a standard the
+     *        transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{
                 .name = "MissingFrequency", .arguments = {"pidvb", "--ts", "video.ts"}, .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
+                                       .arguments          = {"pidvb", "--freq", "437MHz", "--ts", "video.ts"},
+                                       .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pidvb", "--freq", "437e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",
