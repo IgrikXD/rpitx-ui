@@ -18,6 +18,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pissb.h"
 #include "ssb_processor.h"
 
@@ -25,33 +26,6 @@ namespace {
     using pissb::modeName;
     using pissb::PissbParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, PissbParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pissb::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PissbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -63,7 +37,8 @@ class PissbParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PissbParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     PissbParameters params;
 
-    const ParseResult result{parseCommandLine({"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 14'200'000U);
@@ -78,7 +53,8 @@ TEST_F(PissbParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
     PissbParameters params;
 
-    const ParseResult result{parseCommandLine({"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, SsbMode::USB);
@@ -91,7 +67,7 @@ TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
 TEST_F(PissbParseArgsTest, TakesTheAudioFromStdin) {
     PissbParameters params;
 
-    const ParseResult result{parseCommandLine({"pissb", "--freq", "14.2e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -103,7 +79,8 @@ TEST_F(PissbParseArgsTest, TakesTheAudioFromStdin) {
 TEST_F(PissbParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
     PissbParameters params;
 
-    const ParseResult result{parseCommandLine({"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--loop"}, params)};
+    const ParseResult result{
+        parseCommandLine(pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -115,8 +92,8 @@ TEST_F(PissbParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
 TEST_F(PissbParseArgsTest, ReadsTheSidebandInEitherCaseOfItsLetters) {
     PissbParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", "LSB"}, params)};
+    const ParseResult result{parseCommandLine(
+        pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", "LSB"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.mode, SsbMode::LSB);
@@ -179,7 +156,7 @@ TEST_P(PissbRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     PissbParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pissb::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -231,6 +208,7 @@ TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
     PissbParameters params;
 
     const ParseResult result{parseCommandLine(
+        pissb::parseArgs,
         {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", std::string{testCase.sidebandValue}},
         params)};
 
@@ -252,23 +230,13 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PissbSidebandTest, ::testing::ValuesIn(ma
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pissb::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PissbRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PissbRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pissb", "--help"})};
+    const int status{runCommandLine(pissb::run, {"pissb", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -281,7 +249,7 @@ TEST_F(PissbRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PissbRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pissb"})};
+    const int status{runCommandLine(pissb::run, {"pissb"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
