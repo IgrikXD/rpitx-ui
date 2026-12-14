@@ -7,19 +7,19 @@
 # ----------------------------------------------------------
 # Unit tests for the IQ transmitter
 # ----------------------------------------------------------
-add_executable(pisendiq_tests
+add_executable(${MODULE_NAME}_tests
     test_pisendiq.cpp
     test_polar_converter.cpp
 )
 
-target_link_libraries(pisendiq_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pisendiq_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pisendiq_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pisendiq")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
