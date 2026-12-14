@@ -19,6 +19,7 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pifmrds.h"
 
 namespace {
@@ -29,38 +30,13 @@ namespace {
     using rpitx::cli::ParseResult;
 
     /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, FmRdsParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pifmrds::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
      * @brief Drive parseArgs with the command line of a transmission of a file and one more option.
      */
     ParseResult parseWithOption(std::string_view option, std::string_view value, FmRdsParameters& params) {
         return parseCommandLine(
-            {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", std::string{option}, std::string{value}}, params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
+            pifmrds::parseArgs,
+            {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", std::string{option}, std::string{value}},
+            params);
     }
 }  // namespace
 
@@ -73,7 +49,8 @@ class PifmrdsParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine({"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 100'100'000U);
@@ -89,7 +66,8 @@ TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithFiftyMicroseconds) {
     FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine({"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
+    const ParseResult result{
+        parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.pi, 0x1234);
@@ -105,7 +83,7 @@ TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithF
 TEST_F(PifmrdsParseArgsTest, TakesTheAudioFromStdin) {
     FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine({"pifmrds", "--freq", "100.1e6", "--stdin"}, params)};
+    const ParseResult result{parseCommandLine(pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--stdin"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
@@ -117,8 +95,8 @@ TEST_F(PifmrdsParseArgsTest, TakesTheAudioFromStdin) {
 TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
     FmRdsParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--loop"}, params)};
+    const ParseResult result{parseCommandLine(
+        pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--loop"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_TRUE(params.loop);
@@ -131,7 +109,8 @@ TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
 TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
     FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine({"pifmrds",
+    const ParseResult result{parseCommandLine(pifmrds::parseArgs,
+                                              {"pifmrds",
                                                "--freq",
                                                "100.1e6",
                                                "--audio",
@@ -218,7 +197,7 @@ TEST_P(PifmrdsRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     FmRdsParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pifmrds::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -425,23 +404,13 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::Values
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pifmrds::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PifmrdsRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PifmrdsRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pifmrds", "--help"})};
+    const int status{runCommandLine(pifmrds::run, {"pifmrds", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -454,7 +423,7 @@ TEST_F(PifmrdsRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PifmrdsRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pifmrds"})};
+    const int status{runCommandLine(pifmrds::run, {"pifmrds"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
