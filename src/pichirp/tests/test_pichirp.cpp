@@ -18,38 +18,12 @@
 
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "command_line.h"
 #include "pichirp.h"
 
 namespace {
     using pichirp::ChirpParameters;
     using rpitx::cli::ParseResult;
-
-    /**
-     * @brief Project arguments onto the `char* argv[]` contract of main; arguments has to outlive the result.
-     */
-    std::vector<char*> toArgv(std::vector<std::string>& arguments) {
-        std::vector<char*> argv;
-        argv.reserve(arguments.size());
-        for (auto& argument: arguments) {
-            argv.push_back(argument.data());
-        }
-        return argv;
-    }
-
-    /**
-     * @brief Drive parseArgs with an inline argument list.
-     */
-    ParseResult parseCommandLine(std::vector<std::string> arguments, ChirpParameters& params) {
-        auto argv{toArgv(arguments)};
-        return pichirp::parseArgs(static_cast<int>(argv.size()), argv.data(), params);
-    }
-
-    /**
-     * @brief Diagnostic of a refused command line: the first line of the captured stderr, which the help may follow.
-     */
-    std::string_view diagnosticOf(std::string_view capturedStderr) {
-        return capturedStderr.substr(0, capturedStderr.find('\n'));
-    }
 }  // namespace
 
 class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
@@ -63,8 +37,8 @@ class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
     ChirpParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5"}, params)};
+    const ParseResult result{parseCommandLine(
+        pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
@@ -83,8 +57,8 @@ TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
 TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
     ChirpParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.0007"}, params)};
+    const ParseResult result{parseCommandLine(
+        pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.0007"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_EQ(params.periodSamples, 140);
@@ -96,8 +70,8 @@ TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
 TEST_F(PichirpParseArgsTest, AcceptsABandwidthBelowTheSampleRate) {
     ChirpParameters params;
 
-    const ParseResult result{
-        parseCommandLine({"pichirp", "--freq", "434e6", "--bandwidth", "199999", "--sweep-time", "0.5"}, params)};
+    const ParseResult result{parseCommandLine(
+        pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "199999", "--sweep-time", "0.5"}, params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
     EXPECT_FLOAT_EQ(params.bandwidth, 199'999.0F);
@@ -142,6 +116,7 @@ TEST_P(PichirpSweepTimeTest, AcceptsACycleAtTheEndsOfTheSampleRange) {
     ChirpParameters params;
 
     const ParseResult result{parseCommandLine(
+        pichirp::parseArgs,
         {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", std::string{testCase.sweepTime}},
         params)};
 
@@ -233,7 +208,7 @@ TEST_P(PichirpRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
     ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(testCase.arguments, params)};
+    const ParseResult result{parseCommandLine(pichirp::parseArgs, testCase.arguments, params)};
 
     EXPECT_EQ(result, ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
@@ -245,23 +220,13 @@ INSTANTIATE_TEST_SUITE_P(InvalidInputs, PichirpRefusedCommandLineTest,
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Drive run with an inline argument list that ends it before the transmission is set up.
-     */
-    int runCommandLine(std::vector<std::string> arguments) {
-        auto argv{toArgv(arguments)};
-        return pichirp::run(static_cast<int>(argv.size()), argv.data());
-    }
-}  // namespace
-
 class PichirpRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A help request ends run with status 0 and the help on stdout.
  */
 TEST_F(PichirpRunTest, ReturnsZeroForAHelpRequest) {
-    const int status{runCommandLine({"pichirp", "--help"})};
+    const int status{runCommandLine(pichirp::run, {"pichirp", "--help"})};
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
@@ -274,7 +239,7 @@ TEST_F(PichirpRunTest, ReturnsZeroForAHelpRequest) {
  * the refusal.
  */
 TEST_F(PichirpRunTest, ReturnsOneForARefusedCommandLine) {
-    const int status{runCommandLine({"pichirp"})};
+    const int status{runCommandLine(pichirp::run, {"pichirp"})};
 
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
