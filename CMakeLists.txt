@@ -69,7 +69,7 @@ include(cmake/librpitx-build.cmake)
 # Tests are opt-in: production users running install.sh must not pay the
 # GoogleTest FetchContent cost, but contributors building locally enable the
 # suite via -DENABLE_TESTING=ON.
-option(ENABLE_TESTING "Build unit tests for the shared utility libraries" OFF)
+option(ENABLE_TESTING "Build unit tests for the shared utility libraries and the transmitter modules" OFF)
 if(ENABLE_TESTING)
     enable_testing()
     include(cmake/googletest-build.cmake)
