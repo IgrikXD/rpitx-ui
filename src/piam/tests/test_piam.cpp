@@ -21,11 +21,6 @@
 #include "command_line.h"
 #include "piam.h"
 
-namespace {
-    using piam::AmParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -33,12 +28,12 @@ class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  *        diagnostic: the file is sent once and stdin is not read.
  */
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
-    AmParameters params;
+    piam::AmParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 7'100'000U);
     EXPECT_EQ(params.audioPath, "voice.wav");
     EXPECT_FALSE(params.useStdin);
@@ -50,11 +45,12 @@ TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
  * @brief --stdin takes the place of the path of the audio file.
  */
 TEST_F(PiamParseArgsTest, TakesTheAudioFromStdin) {
-    AmParameters params;
+    piam::AmParameters params;
 
-    const ParseResult result{parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--stdin"}, params)};
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--stdin"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.useStdin);
 }
 
@@ -62,12 +58,12 @@ TEST_F(PiamParseArgsTest, TakesTheAudioFromStdin) {
  * @brief --loop asks for the audio file to be sent again and again.
  */
 TEST_F(PiamParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
-    AmParameters params;
+    piam::AmParameters params;
 
-    const ParseResult result{
+    const rpitx::cli::ParseResult result{
         parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--loop"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
 }
 
@@ -120,11 +116,11 @@ class PiamRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestWi
  */
 TEST_P(PiamRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    AmParameters params;
+    piam::AmParameters params;
 
-    const ParseResult result{parseCommandLine(piam::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(piam::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
