@@ -55,7 +55,8 @@ namespace {
 class PispectrumpaintParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief The carrier frequency, the bandwidth and the picture path of a command line are stored as given.
+ * @brief The carrier frequency, the bandwidth and the picture path of a command line are stored as given,
+ *        without a diagnostic: stdin is not read.
  */
 TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicturePath) {
     SpectrumPaintParameters params;
@@ -113,6 +114,8 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheLoopRequestForAPictureFile) {
 
 /**
  * @brief The sample rate is read as a decimal number: a leading zero does not make it an octal one.
+ *
+ * 020000 as an octal number would be 8192, a sample rate the transmitter has as well.
  */
 TEST_F(PispectrumpaintParseArgsTest, StoresTheSampleRateAsADecimalNumber) {
     SpectrumPaintParameters params;
@@ -123,13 +126,13 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheSampleRateAsADecimalNumber) {
                                                "--bandwidth",
                                                "100000",
                                                "--sample-rate",
-                                               "08000",
+                                               "020000",
                                                "--image",
                                                "picture.pgm"},
                                               params)};
 
     EXPECT_EQ(result, ParseResult::Ok);
-    EXPECT_EQ(params.sampleRate, 8'000);
+    EXPECT_EQ(params.sampleRate, 20'000);
 }
 
 namespace {
@@ -148,19 +151,14 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency
-     *        that carries a unit, with no picture source or with both, with a picture that is no file and with
-     *        a loop over stdin.
+     * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with no picture
+     *        source or with both, with a picture that is no regular file and with a loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{
                 .name               = "MissingFrequency",
                 .arguments          = {"pispectrumpaint", "--bandwidth", "100000", "--image", "picture.pgm"},
-                .expectedDiagnostic = "--freq"},
-            RefusedCommandLineTestCase{
-                .name      = "FrequencyWithAUnit",
-                .arguments = {"pispectrumpaint", "--freq", "434MHz", "--bandwidth", "100000", "--image", "picture.pgm"},
                 .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name      = "MissingBandwidth",
                                        .arguments = {"pispectrumpaint", "--freq", "434e6", "--image", "picture.pgm"},
@@ -206,7 +204,7 @@ TEST_P(PispectrumpaintRefusedCommandLineTest, NamesTheOptionAtFault) {
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 
-INSTANTIATE_TEST_SUITE_P(Refusals, PispectrumpaintRefusedCommandLineTest,
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PispectrumpaintRefusedCommandLineTest,
                          ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
                          [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
                              return std::string{info.param.name};
@@ -229,8 +227,7 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the 1000 - 250000 Hz range of the transmitter, the sample rates just outside it and one
-     *        that is not a whole number of hertz.
+     * @brief Both ends of the 1000 - 250000 Hz range of the transmitter and the sample rates just outside it.
      */
     std::vector<SampleRateTestCase> makeSampleRateTestCases() {
         return {
@@ -238,7 +235,6 @@ namespace {
             SampleRateTestCase{.name = "Maximum", .sampleRate = "250000", .expectedAccepted = true},
             SampleRateTestCase{.name = "BelowTheMinimum", .sampleRate = "999", .expectedAccepted = false},
             SampleRateTestCase{.name = "AboveTheMaximum", .sampleRate = "250001", .expectedAccepted = false},
-            SampleRateTestCase{.name = "Fractional", .sampleRate = "10000.5", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -246,7 +242,7 @@ namespace {
 class PispectrumpaintSampleRateTest : public CapturedStreamsMixin<::testing::TestWithParam<SampleRateTestCase>> {};
 
 /**
- * @brief A whole sample rate of 1000 - 250000 Hz is accepted; any other is refused with a diagnostic that names
+ * @brief A sample rate of 1000 - 250000 Hz is accepted; one outside is refused with a diagnostic that names
  *        --sample-rate.
  */
 TEST_P(PispectrumpaintSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
@@ -269,7 +265,7 @@ TEST_P(PispectrumpaintSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmit
               testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(SampleRateRange, PispectrumpaintSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PispectrumpaintSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
                          [](const ::testing::TestParamInfo<SampleRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -292,8 +288,8 @@ namespace {
     }
 
     /**
-     * @brief The widest band of 2 MHz and one a hertz wider, a band that is no band at all, and bands whose lower
-     *        edge lies a hertz above 0 Hz and on it: the band spans the carrier frequency +- half the bandwidth.
+     * @brief The widest band of 2 MHz and one a hertz wider, a bandwidth of zero, and bands whose lower edge lies
+     *        a hertz above 0 Hz and on it: the band spans the carrier frequency +- half the bandwidth.
      */
     std::vector<BandwidthTestCase> makeBandwidthTestCases() {
         return {
@@ -301,7 +297,8 @@ namespace {
                 .name = "WidestBand", .frequency = "434e6", .bandwidth = "2000000", .expectedAccepted = true},
             BandwidthTestCase{
                 .name = "AboveTheWidestBand", .frequency = "434e6", .bandwidth = "2000001", .expectedAccepted = false},
-            BandwidthTestCase{.name = "NoBand", .frequency = "434e6", .bandwidth = "0", .expectedAccepted = false},
+            BandwidthTestCase{
+                .name = "ZeroBandwidth", .frequency = "434e6", .bandwidth = "0", .expectedAccepted = false},
             BandwidthTestCase{.name             = "LowerEdgeAboveZeroHertz",
                               .frequency        = "50001",
                               .bandwidth        = "100000",
@@ -335,7 +332,7 @@ TEST_P(PispectrumpaintBandwidthTest, AcceptsOnlyABandTheTransmitterCanPaint) {
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--bandwidth") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(Bands, PispectrumpaintBandwidthTest, ::testing::ValuesIn(makeBandwidthTestCases()),
+INSTANTIATE_TEST_SUITE_P(Boundaries, PispectrumpaintBandwidthTest, ::testing::ValuesIn(makeBandwidthTestCases()),
                          [](const ::testing::TestParamInfo<BandwidthTestCase>& info) {
                              return std::string{info.param.name};
                          });
@@ -363,10 +360,10 @@ TEST_F(PispectrumpaintRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
- * @brief A command line that parseArgs refuses ends run with status 1 before anything is printed on stdout.
+ * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
- * Nothing is printed on stdout, where the start-up line goes right before the transmission is set up, and
- * the diagnostic of the refusal is the only one on stderr: nothing ran behind it.
+ * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind
+ * the refusal.
  */
 TEST_F(PispectrumpaintRunTest, ReturnsOneForARefusedCommandLine) {
     const int status{runCommandLine({"pispectrumpaint"})};

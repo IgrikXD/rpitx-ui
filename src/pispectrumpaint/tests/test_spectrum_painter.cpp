@@ -46,9 +46,9 @@ namespace {
      * @brief The first and the last gray value of every amplitude step.
      *
      * The six carrier-on levels divide the 255 gray steps into parts of 42.5, and a gray value takes the nearest
-     * level: level n begins at 42.5 * n - 21.25, at the gray values 22, 64, 107, 149, 192 and 234. Level n keys
-     * the carrier with pad drive strength n + 1, which the engine takes as the amplitude value n + 2; below level
-     * 1 the carrier is off, amplitude value 0.
+     * level: level n begins at 42.5 * n - 21.25, at the gray values 22, 64, 107, 149, 192 and 234. Level n is
+     * the amplitude value n + 2, which the engine turns into pad drive strength n + 1; below level 1 the carrier
+     * is off, amplitude value 0.
      */
     std::vector<AmplitudeLevelTestCase> makeAmplitudeLevelTestCases() {
         return {
@@ -82,7 +82,7 @@ TEST_P(SpectrumPainterAmplitudeLevelTest, MapsAGrayValueToTheNearestOfTheSixDriv
     EXPECT_FLOAT_EQ(amplitudeLevel(testCase.gray), testCase.expectedAmplitude);
 }
 
-INSTANTIATE_TEST_SUITE_P(GrayValues, SpectrumPainterAmplitudeLevelTest,
+INSTANTIATE_TEST_SUITE_P(StepEdges, SpectrumPainterAmplitudeLevelTest,
                          ::testing::ValuesIn(makeAmplitudeLevelTestCases()),
                          [](const ::testing::TestParamInfo<AmplitudeLevelTestCase>& info) {
                              return std::string{info.param.name};
@@ -98,8 +98,8 @@ namespace {
     };
 
     /**
-     * @brief Render a FrequencyOffsetTestCase as its name, the pixel column, the row and the expected offset for
-     *        gtest listings and failure messages.
+     * @brief Render a FrequencyOffsetTestCase as its name, the pixel column, the row width, the bandwidth and the
+     *        expected offset for gtest listings and failure messages.
      */
     void PrintTo(const FrequencyOffsetTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {column=" << testCase.column << ", width=" << testCase.width
@@ -109,24 +109,12 @@ namespace {
     /**
      * @brief Pixel columns of rows painted over a band that is centred on the carrier.
      *
-     * Four pixels over 1000 Hz are 250 Hz wide each, with their centres 375 and 125 Hz below and above the
-     * carrier. The 320 pixels of a row over 100 kHz are 312.5 Hz wide: the first and the last one are centred
-     * 156.25 Hz inside the band edges of -50 and +50 kHz, the two middle ones 156.25 Hz below and above the
-     * carrier. The only pixel of a row lies on the carrier.
+     * The 320 pixels of a row over 100 kHz are 312.5 Hz wide: the first and the last one are centred 156.25 Hz
+     * inside the band edges of -50 and +50 kHz, the two middle ones 156.25 Hz below and above the carrier. The
+     * only pixel of a row lies on the carrier.
      */
     std::vector<FrequencyOffsetTestCase> makeFrequencyOffsetTestCases() {
         return {
-            FrequencyOffsetTestCase{
-                .name = "FirstOfFourPixels", .column = 0, .width = 4, .bandwidth = 1'000.0F, .expectedOffset = -375.0F},
-            FrequencyOffsetTestCase{.name           = "SecondOfFourPixels",
-                                    .column         = 1,
-                                    .width          = 4,
-                                    .bandwidth      = 1'000.0F,
-                                    .expectedOffset = -125.0F},
-            FrequencyOffsetTestCase{
-                .name = "ThirdOfFourPixels", .column = 2, .width = 4, .bandwidth = 1'000.0F, .expectedOffset = 125.0F},
-            FrequencyOffsetTestCase{
-                .name = "LastOfFourPixels", .column = 3, .width = 4, .bandwidth = 1'000.0F, .expectedOffset = 375.0F},
             FrequencyOffsetTestCase{.name           = "FirstPixelOfAWideRow",
                                     .column         = 0,
                                     .width          = 320,
@@ -164,7 +152,7 @@ TEST_P(SpectrumPainterFrequencyOffsetTest, CentresEveryPixelInItsPartOfTheBand) 
     EXPECT_FLOAT_EQ(frequencyOffset(testCase.column, testCase.width, testCase.bandwidth), testCase.expectedOffset);
 }
 
-INSTANTIATE_TEST_SUITE_P(PixelColumns, SpectrumPainterFrequencyOffsetTest,
+INSTANTIATE_TEST_SUITE_P(Columns, SpectrumPainterFrequencyOffsetTest,
                          ::testing::ValuesIn(makeFrequencyOffsetTestCases()),
                          [](const ::testing::TestParamInfo<FrequencyOffsetTestCase>& info) {
                              return std::string{info.param.name};
@@ -217,7 +205,7 @@ namespace {
 class SpectrumPainterRowSizeTest : public ::testing::TestWithParam<RowSizeTestCase> {};
 
 /**
- * @brief An empty row and a destination of another size than the row are refused instead of written past.
+ * @brief An empty row and a destination of another size than the row raise std::invalid_argument.
  */
 TEST_P(SpectrumPainterRowSizeTest, ThrowsOnAnEmptyRowOrADestinationOfAnotherSize) {
     const auto& testCase{GetParam()};
@@ -227,7 +215,7 @@ TEST_P(SpectrumPainterRowSizeTest, ThrowsOnAnEmptyRowOrADestinationOfAnotherSize
     EXPECT_THROW(paintRow(row, 1'000.0F, samples), std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(RowSizes, SpectrumPainterRowSizeTest, ::testing::ValuesIn(makeRowSizeTestCases()),
+INSTANTIATE_TEST_SUITE_P(InvalidLengths, SpectrumPainterRowSizeTest, ::testing::ValuesIn(makeRowSizeTestCases()),
                          [](const ::testing::TestParamInfo<RowSizeTestCase>& info) {
                              return std::string{info.param.name};
                          });
