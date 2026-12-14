@@ -7,20 +7,20 @@
 # ----------------------------------------------------------
 # Unit tests for the FT8 transmitter
 # ----------------------------------------------------------
-add_executable(pift8_tests
+add_executable(${MODULE_NAME}_tests
     test_ft8_encoder.cpp
     test_ft8_message.cpp
     test_pift8.cpp
 )
 
-target_link_libraries(pift8_tests
+target_link_libraries(${MODULE_NAME}_tests
     PRIVATE
-        pift8_lib
+        ${MODULE_NAME}_lib
         rpitx_common_test_utils
         GTest::gtest
         GTest::gtest_main
 )
 
-gtest_discover_tests(pift8_tests)
+gtest_discover_tests(${MODULE_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;pift8")
+set_directory_properties(PROPERTIES LABELS "unit;${MODULE_NAME}")
