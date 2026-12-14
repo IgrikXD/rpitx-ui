@@ -142,15 +142,19 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or the address, with an address no
-     *        pager can have or not written in decimal digits, with a value outside the tables of --mode, --type and
-     *        --function, and with a message that does not fit the type.
+     * @brief Command lines the transmitter cannot run: without the frequency or the address, with a frequency that
+     *        carries a unit, with an address no pager can have or not written in decimal digits, with a value outside
+     *        the tables of --mode, --type and --function, and with a message that does not fit the type.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
             RefusedCommandLineTestCase{.name               = "MissingFrequency",
                                        .arguments          = {"pipocsag", "--address", "1234567", "--message", "Hello"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "FrequencyWithAUnit",
+                .arguments          = {"pipocsag", "--freq", "434MHz", "--address", "1234567", "--message", "Hello"},
+                .expectedDiagnostic = "--freq"},
             RefusedCommandLineTestCase{.name               = "MissingAddress",
                                        .arguments          = {"pipocsag", "--freq", "434e6", "--message", "Hello"},
                                        .expectedDiagnostic = "--address"},
