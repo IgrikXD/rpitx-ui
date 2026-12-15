@@ -1,0 +1,158 @@
+/**
+ * @file test_transmitter_lock.cpp
+ * @brief Unit tests for the lock that lets only one transmitter at a time drive the hardware.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 15.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#include <gtest/gtest.h>
+#include <unistd.h>
+
+#include <csignal>
+#include <filesystem>
+#include <random>
+#include <stdexcept>
+#include <string>
+#include <system_error>
+
+#include "transmitter_lock.h"
+
+namespace {
+    /**
+     * @brief Diagnostic of a transmitter that is refused the lock, empty for one that gets it.
+     */
+    std::string refusalOf(const std::string& lockFile) {
+        try {
+            const rpitx::runtime::TransmitterLock transmitterLock{lockFile};
+        } catch (const std::runtime_error& refusal) {
+            return refusal.what();
+        }
+        return {};
+    }
+}  // namespace
+
+/**
+ * @brief Gives every test a lock file of its own that does not exist yet and removes it afterwards.
+ */
+class TransmitterLockTest : public ::testing::Test {
+protected:
+    void SetUp() override {
+        std::random_device randomDevice;
+        lockFile_ =
+            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".lock"))
+                .string();
+    }
+
+    void TearDown() override {
+        std::error_code removeError;
+        std::filesystem::remove(lockFile_, removeError);
+    }
+
+    [[nodiscard]] const std::string& lockFile() const {
+        return lockFile_;
+    }
+
+private:
+    std::string lockFile_;
+};
+
+/**
+ * @brief While one transmitter is active, the transmitter of another process is refused.
+ *
+ * The child process of the exit assertion is the second transmitter: it ends with status 1 when it is refused the
+ * lock that the test process holds.
+ */
+TEST_F(TransmitterLockTest, RefusesTheTransmitterOfAnotherProcess) {
+    const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+
+    EXPECT_EXIT(_exit(refusalOf(lockFile()).empty() ? 0 : 1), ::testing::ExitedWithCode(1), "");
+}
+
+/**
+ * @brief The refusal names its cause and the lock file, by which the active transmitter can be found.
+ */
+TEST_F(TransmitterLockTest, NamesTheActiveTransmitterAsTheCauseOfTheRefusal) {
+    const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+
+    const std::string refusal{refusalOf(lockFile())};
+
+    EXPECT_NE(refusal.find("another transmitter is active"), std::string::npos);
+    EXPECT_NE(refusal.find(lockFile()), std::string::npos);
+}
+
+/**
+ * @brief A refused transmitter takes nothing away from the active one: the transmitter behind it is refused as well.
+ */
+TEST_F(TransmitterLockTest, StaysWithTheActiveTransmitterAfterARefusal) {
+    const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+    ASSERT_THROW(rpitx::runtime::TransmitterLock{lockFile()}, std::runtime_error);
+
+    EXPECT_THROW(rpitx::runtime::TransmitterLock{lockFile()}, std::runtime_error);
+}
+
+/**
+ * @brief The next transmitter gets the lock once the active one has ended.
+ */
+TEST_F(TransmitterLockTest, GoesToTheNextTransmitterOnceTheActiveOneHasEnded) {
+    {
+        const rpitx::runtime::TransmitterLock endedTransmitter{lockFile()};
+    }
+
+    EXPECT_NO_THROW(rpitx::runtime::TransmitterLock{lockFile()});
+}
+
+/**
+ * @brief A transmitter killed while it was active locks nobody out.
+ *
+ * The child process of the exit assertion raises SIGKILL only when it has got the lock, and the signal ends it
+ * without the destructor that releases the lock.
+ */
+TEST_F(TransmitterLockTest, IsFreeAfterTheActiveTransmitterWasKilled) {
+    ASSERT_EXIT(
+        {
+            const rpitx::runtime::TransmitterLock killedTransmitter{lockFile()};
+            std::raise(SIGKILL);
+        },
+        ::testing::KilledBySignal(SIGKILL),
+        "");
+
+    EXPECT_NO_THROW(rpitx::runtime::TransmitterLock{lockFile()});
+}
+
+/**
+ * @brief The lock file outlives the lock, so that every transmitter locks the same file.
+ */
+TEST_F(TransmitterLockTest, LeavesTheLockFileInPlace) {
+    {
+        const rpitx::runtime::TransmitterLock endedTransmitter{lockFile()};
+    }
+
+    EXPECT_TRUE(std::filesystem::exists(lockFile()));
+}
+
+/**
+ * @brief Only the owner of the lock file may open it, so no other user can hold the lock and keep the transmitters
+ *        from starting.
+ */
+TEST_F(TransmitterLockTest, CreatesTheLockFileForItsOwnerOnly) {
+    const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+
+    EXPECT_EQ(std::filesystem::status(lockFile()).permissions(),
+              std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);
+}
+
+/**
+ * @brief Without its lock file a transmitter is refused, with a diagnostic that names the file.
+ *
+ * The directory of the lock file does not exist, so the file can be neither opened nor created.
+ */
+TEST_F(TransmitterLockTest, RefusesATransmitterThatCannotOpenTheLockFile) {
+    const std::string unreachableLockFile{lockFile() + "/rpitx-ui.lock"};
+
+    EXPECT_NE(refusalOf(unreachableLockFile).find("cannot open the lock file " + unreachableLockFile),
+              std::string::npos);
+}

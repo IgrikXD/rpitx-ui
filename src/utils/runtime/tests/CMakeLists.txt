@@ -11,6 +11,7 @@ add_executable(${LIBRARY_NAME}_tests
     test_flush_to_zero.cpp
     test_realtime_scheduling.cpp
     test_stop_signals.cpp
+    test_transmitter_lock.cpp
 )
 
 target_link_libraries(${LIBRARY_NAME}_tests
