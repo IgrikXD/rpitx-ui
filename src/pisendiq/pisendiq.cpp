@@ -299,12 +299,3 @@ namespace pisendiq {
         return 0;
     }
 }  // namespace pisendiq
-
-int main(int argc, char* argv[]) {
-    try {
-        return pisendiq::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pisendiq: " << e.what() << std::endl;
-        return 1;
-    }
-}
