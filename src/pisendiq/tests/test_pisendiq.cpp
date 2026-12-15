@@ -114,6 +114,19 @@ TEST_F(PisendiqParseArgsTest, StoresAnAttenuationAsANegativeGain) {
     EXPECT_DOUBLE_EQ(params.gain, -6.5);
 }
 
+/**
+ * @brief A gain written with a plus sign, as in +6 dB, is stored as the number behind it.
+ */
+TEST_F(PisendiqParseArgsTest, StoresAGainWithAPlusSign) {
+    pisendiq::SendIqParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--gain", "+6"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_DOUBLE_EQ(params.gain, 6.0);
+}
+
 namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
@@ -359,8 +372,9 @@ namespace {
     }
 
     /**
-     * @brief Both ends of the -100 .. 100 dB range of the transmitter, the gains just outside it and a gain that
-     *        is not a number.
+     * @brief Both ends of the -100 .. 100 dB range of the transmitter, the gains just outside it, a gain that is
+     *        not a number, a gain in scientific notation and gains in the notations that the conversion of CLI11
+     *        would read as well.
      */
     std::vector<GainTestCase> makeGainTestCases() {
         return {
@@ -369,6 +383,12 @@ namespace {
             GainTestCase{.name = "BelowTheLargestAttenuation", .gain = "-100.1", .expectedAccepted = false},
             GainTestCase{.name = "AboveTheLargestGain", .gain = "100.1", .expectedAccepted = false},
             GainTestCase{.name = "NotANumber", .gain = "nan", .expectedAccepted = false},
+            GainTestCase{.name = "ScientificNotation", .gain = "1e1", .expectedAccepted = true},
+            GainTestCase{.name = "Hexadecimal", .gain = "0x10", .expectedAccepted = false},
+            GainTestCase{.name = "HexadecimalWithAnExponent", .gain = "0x1p4", .expectedAccepted = false},
+            GainTestCase{.name = "DigitSeparator", .gain = "1_0", .expectedAccepted = false},
+            GainTestCase{.name = "LeadingSpace", .gain = " 6", .expectedAccepted = false},
+            GainTestCase{.name = "PlusSignInFrontOfAMinusSign", .gain = "+-6", .expectedAccepted = false},
         };
     }
 }  // namespace
@@ -376,9 +396,10 @@ namespace {
 class PisendiqGainTest : public CapturedStreamsMixin<::testing::TestWithParam<GainTestCase>> {};
 
 /**
- * @brief A gain within 100 dB of 0 dB is accepted; any other is refused with a diagnostic that names --gain.
+ * @brief A gain in decimal or scientific notation within 100 dB of 0 dB is accepted; any other is refused with a
+ *        diagnostic that names --gain.
  */
-TEST_P(PisendiqGainTest, AcceptsOnlyTheGainRangeOfTheTransmitter) {
+TEST_P(PisendiqGainTest, AcceptsOnlyDecimalGainsWithinTheRangeOfTheTransmitter) {
     const auto& testCase{GetParam()};
     pisendiq::SendIqParameters params;
 
@@ -391,7 +412,7 @@ TEST_P(PisendiqGainTest, AcceptsOnlyTheGainRangeOfTheTransmitter) {
     EXPECT_EQ(diagnosticOf(capturedStderr()).find("--gain") == std::string_view::npos, testCase.expectedAccepted);
 }
 
-INSTANTIATE_TEST_SUITE_P(Boundaries, PisendiqGainTest, ::testing::ValuesIn(makeGainTestCases()),
+INSTANTIATE_TEST_SUITE_P(Gains, PisendiqGainTest, ::testing::ValuesIn(makeGainTestCases()),
                          [](const ::testing::TestParamInfo<GainTestCase>& info) {
                              return std::string{info.param.name};
                          });

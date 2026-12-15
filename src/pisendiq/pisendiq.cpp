@@ -35,6 +35,7 @@
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
+#include <charconv>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -42,6 +43,8 @@
 #include <iostream>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "audio_pipeline.h"
@@ -74,6 +77,29 @@ namespace pisendiq {
          */
         [[nodiscard]] double decibels(float magnitude) {
             return std::round(200.0 * std::log10(magnitude)) / 10.0;
+        }
+
+        /**
+         * @brief Parse a gain in dB written in decimal or scientific notation.
+         *
+         * A plus sign may stand in front of it, as in +6 dB. The conversion of CLI11 would also read hexadecimal
+         * numbers, digit separators and white space.
+         *
+         * @return Gain, or std::nullopt if text is not one finite number in decimal or scientific notation.
+         */
+        [[nodiscard]] std::optional<double> parseGain(std::string_view text) noexcept {
+            // std::from_chars reads a minus sign only; a plus sign may not stand in front of one.
+            const bool plusSign{text.starts_with('+')};
+            if (plusSign) {
+                text.remove_prefix(1);
+            }
+            double gain{};
+            const auto* const last{text.data() + text.size()};
+            if (const auto [ptr, ec]{std::from_chars(text.data(), last, gain)};
+                ec != std::errc{} || ptr != last || std::isfinite(gain) == false || (plusSign && std::signbit(gain))) {
+                return std::nullopt;
+            }
+            return gain;
         }
     }  // namespace
 
@@ -123,10 +149,12 @@ namespace pisendiq {
                            "Sample rate of raw IQ samples in Hz, required with them (a sound file states its own)")
                 ->transform(rpitx::cli::validators::decimalDigits())
                 ->check(CLI::Range(MIN_INPUT_RATE, MAX_INPUT_RATE))};
-        app.add_option("--gain",
-                       params.gain,
-                       "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives "
-                       "the output at full strength, one below 1/16 of full scale switches the carrier off)");
+        std::string gainText;
+        const auto* gainOption{app.add_option(
+            "--gain",
+            gainText,
+            "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives the output "
+            "at full strength, one below 1/16 of full scale switches the carrier off)")};
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -138,11 +166,14 @@ namespace pisendiq {
             return rpitx::cli::ParseResult::Error;
         }
 
-        // Written so that a gain that is not a number fails the check as well.
-        if ((params.gain >= -MAX_GAIN_DB && params.gain <= MAX_GAIN_DB) == false) {
-            std::cerr << "[ERROR] --gain must be within [" << -MAX_GAIN_DB << ", " << MAX_GAIN_DB << "] dB!"
-                      << std::endl;
-            return rpitx::cli::ParseResult::Error;
+        if (gainOption->count() > 0) {
+            const auto gain{parseGain(gainText)};
+            if (gain == std::nullopt || std::abs(gain.value()) > MAX_GAIN_DB) {
+                std::cerr << "[ERROR] --gain must be a decimal number within [" << -MAX_GAIN_DB << ", " << MAX_GAIN_DB
+                          << "] dB!" << std::endl;
+                return rpitx::cli::ParseResult::Error;
+            }
+            params.gain = gain.value();
         }
 
         params.format = &*std::ranges::find(IQ_FORMATS, formatName, &IqFormat::name);
