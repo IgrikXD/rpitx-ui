@@ -83,20 +83,19 @@ namespace pisendiq {
          * @brief Parse a gain in dB written in decimal or scientific notation.
          *
          * A plus sign may stand in front of it, as in +6 dB. The conversion of CLI11 would also read hexadecimal
-         * numbers, digit separators and white space.
+         * numbers, digit separators and leading white space, and an empty value as 0 dB.
          *
          * @return Gain, or std::nullopt if text is not one finite number in decimal or scientific notation.
          */
         [[nodiscard]] std::optional<double> parseGain(std::string_view text) noexcept {
-            // std::from_chars reads a minus sign only; a plus sign may not stand in front of one.
-            const bool plusSign{text.starts_with('+')};
-            if (plusSign) {
+            // std::from_chars reads no plus sign in front of a number; one is skipped unless a minus sign follows it.
+            if (text.starts_with('+') && text.starts_with("+-") == false) {
                 text.remove_prefix(1);
             }
             double gain{};
             const auto* const last{text.data() + text.size()};
             if (const auto [ptr, ec]{std::from_chars(text.data(), last, gain)};
-                ec != std::errc{} || ptr != last || std::isfinite(gain) == false || (plusSign && std::signbit(gain))) {
+                ec != std::errc{} || ptr != last || std::isfinite(gain) == false) {
                 return std::nullopt;
             }
             return gain;

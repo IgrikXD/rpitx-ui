@@ -373,8 +373,8 @@ namespace {
 
     /**
      * @brief Both ends of the -100 .. 100 dB range of the transmitter, the gains just outside it, a gain that is
-     *        not a number, a gain in scientific notation and gains in the notations that the conversion of CLI11
-     *        would read as well.
+     *        not a number, a gain in scientific notation, gains that CLI11 would read as well (empty, hexadecimal,
+     *        with a digit separator or a leading space) and a gain with a plus sign in front of a minus sign.
      */
     std::vector<GainTestCase> makeGainTestCases() {
         return {
@@ -384,6 +384,7 @@ namespace {
             GainTestCase{.name = "AboveTheLargestGain", .gain = "100.1", .expectedAccepted = false},
             GainTestCase{.name = "NotANumber", .gain = "nan", .expectedAccepted = false},
             GainTestCase{.name = "ScientificNotation", .gain = "1e1", .expectedAccepted = true},
+            GainTestCase{.name = "Empty", .gain = "", .expectedAccepted = false},
             GainTestCase{.name = "Hexadecimal", .gain = "0x10", .expectedAccepted = false},
             GainTestCase{.name = "HexadecimalWithAnExponent", .gain = "0x1p4", .expectedAccepted = false},
             GainTestCase{.name = "DigitSeparator", .gain = "1_0", .expectedAccepted = false},
