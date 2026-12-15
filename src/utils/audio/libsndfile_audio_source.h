@@ -70,9 +70,10 @@ namespace rpitx::audio {
      * Practical formats: WAV / AIFF / FLAC headers can be parsed sequentially,
      * so those usually work over a pipe. Containers that require seeking back
      * (e.g. some Ogg / Opus muxes) may fail at open time with a libsndfile
-     * diagnostic; rerun with `--audio <path>` in that case. A WAV stream whose
-     * header states the data size of a stream of unknown length, as ffmpeg
-     * writes it to a pipe, is read to its end instead of the 4 GiB it states.
+     * diagnostic; rerun with `--audio <path>` in that case. A WAV stream of
+     * PCM, float, mu-law or A-law samples whose header states the data size of
+     * a stream of unknown length, as ffmpeg writes it to a pipe, is read to
+     * its end instead of the 4 GiB it states.
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *

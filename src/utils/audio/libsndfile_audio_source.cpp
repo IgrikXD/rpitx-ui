@@ -76,7 +76,8 @@ namespace rpitx::audio {
         }
 
         /**
-         * @brief Whether info is that of a WAV stream whose header states the data size of a stream of unknown length.
+         * @brief Whether info is that of a WAV stream of samples of one width whose header states the data size of a
+         *        stream of unknown length.
          *
          * libsndfile reads a stream that cannot seek only as far as its header says, so such a stream would end
          * after 4 GiB.
@@ -85,7 +86,7 @@ namespace rpitx::audio {
             const int container{info.format & SF_FORMAT_TYPEMASK};
             const sf_count_t frameBytes{sampleBytes(info.format & SF_FORMAT_SUBMASK) * info.channels};
             return (container == SF_FORMAT_WAV || container == SF_FORMAT_WAVEX) && info.seekable == 0 &&
-                   frameBytes > 0 && info.frames == UNKNOWN_WAV_DATA_SIZE / frameBytes;
+                   frameBytes > 0 && info.frames >= UNKNOWN_WAV_DATA_SIZE / frameBytes;
         }
 
         /**
@@ -292,13 +293,8 @@ namespace rpitx::audio {
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
         OwnedSndfile handle{sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE), sf_close};
-        if (handle == nullptr) {
-            std::cerr << "[ERROR] Failed to open stdin as audio source: " << sf_strerror(nullptr) << std::endl;
-            return nullptr;
-        }
-
         // libsndfile has read such a stream up to its first sample, so the rest is read as raw samples to its end.
-        if (hasUnknownWavLength(info)) {
+        if (handle != nullptr && hasUnknownWavLength(info)) {
             const int endianness{(info.format & SF_FORMAT_ENDMASK) == SF_ENDIAN_BIG ? SF_ENDIAN_BIG : SF_ENDIAN_LITTLE};
             SF_INFO samplesInfo{};
             samplesInfo.samplerate = info.samplerate;
@@ -306,10 +302,10 @@ namespace rpitx::audio {
             samplesInfo.format     = SF_FORMAT_RAW | endianness | (info.format & SF_FORMAT_SUBMASK);
             handle.reset();
             handle.reset(sf_open_fd(fileno(stdin), SFM_READ, &samplesInfo, SF_FALSE));
-            if (handle == nullptr) {
-                std::cerr << "[ERROR] Failed to open stdin as audio source: " << sf_strerror(nullptr) << std::endl;
-                return nullptr;
-            }
+        }
+        if (handle == nullptr) {
+            std::cerr << "[ERROR] Failed to open stdin as audio source: " << sf_strerror(nullptr) << std::endl;
+            return nullptr;
         }
 
         // Force seekable=false even when libsndfile reports otherwise (e.g. when
