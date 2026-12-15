@@ -9,12 +9,15 @@
 # ----------------------------------------------------------
 set(MODULE_NAME pimorse)
 
-add_executable(${MODULE_NAME}
+# Everything but main(), linked by the binary and by its unit tests
+add_library(${MODULE_NAME}_lib STATIC
     pimorse.cpp
 )
-target_link_libraries(${MODULE_NAME}
-    PRIVATE
+target_include_directories(${MODULE_NAME}_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${MODULE_NAME}_lib
+    PUBLIC
         rpitx_cli_utils
+    PRIVATE
         rpitx_clock_utils
         rpitx_dma_utils
         rpitx_morse_utils
@@ -22,4 +25,13 @@ target_link_libraries(${MODULE_NAME}
         librpitx::librpitx
 )
 
+add_executable(${MODULE_NAME}
+    main.cpp
+)
+target_link_libraries(${MODULE_NAME} PRIVATE ${MODULE_NAME}_lib)
+
 install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)
+
+if(ENABLE_TESTING)
+    add_subdirectory(tests)
+endif()
