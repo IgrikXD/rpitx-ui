@@ -54,6 +54,7 @@
 #include "sstv_encoder.h"
 #include "stop_signals.h"
 #include "tone_sampler.h"
+#include "transmitter_lock.h"
 
 namespace pisstv {
     namespace {
@@ -204,6 +205,10 @@ namespace pisstv {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const SstvMode& mode{*params.mode};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.

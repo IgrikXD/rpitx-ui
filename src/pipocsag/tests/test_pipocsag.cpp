@@ -15,10 +15,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
 #include "command_line.h"
@@ -449,4 +451,19 @@ TEST_F(PipocsagRunTest, ReturnsOneForARefusedCommandLine) {
     EXPECT_EQ(status, 1);
     EXPECT_TRUE(capturedStdout().empty());
     EXPECT_EQ(capturedStderr().rfind("[ERROR]"), 0U);
+}
+
+/**
+ * @brief run refuses to start while another transmitter is active: it throws ahead of the start-up line, and main
+ *        prints the reason.
+ *
+ * No board can generate a carrier of 1 Hz, so even a run that went past the active transmitter would transmit nothing.
+ */
+TEST_F(PipocsagRunTest, RefusesToStartWhileAnotherTransmitterIsActive) {
+    const ActiveTransmitter activeTransmitter;
+
+    EXPECT_THROW(
+        runCommandLine(pipocsag::run, {"pipocsag", "--freq", "1", "--address", "1234567", "--message", "Hello"}),
+        std::runtime_error);
+    EXPECT_TRUE(capturedStdout().empty());
 }

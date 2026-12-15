@@ -34,6 +34,7 @@
 #include "cli_common.h"
 #include "cli_validators.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pitune {
     namespace {
@@ -81,6 +82,9 @@ namespace pitune {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
 
         // Wrap the carrier setup in a try / catch: programCarrierPll refuses the
         // PLL settings the board cannot run with an exception, and a stray throw

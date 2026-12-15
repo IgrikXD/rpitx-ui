@@ -51,6 +51,7 @@
 #include "pll_step_feedback.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pifsq {
     namespace {
@@ -172,6 +173,10 @@ namespace pifsq {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const FsqMode& mode{*params.mode};
         const bool directed{params.type == MessageType::Directed};
 

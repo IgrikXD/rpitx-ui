@@ -58,6 +58,7 @@
 #include "qpsk_modulator.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 #include "ts_source.h"
 
 namespace pidvb {
@@ -200,6 +201,10 @@ namespace pidvb {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const auto symbolRate{static_cast<uint32_t>(params.symbolRate)};
         const uint32_t fifoSize{symbolRate / DMA_FIFO_RATE_DIVISOR};
 

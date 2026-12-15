@@ -54,6 +54,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace piook {
     namespace {
@@ -291,6 +292,9 @@ namespace piook {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
 
         std::cout << "piook: message=\"" << params.message << "\"" << std::endl;
 

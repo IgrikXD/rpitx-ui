@@ -1,0 +1,46 @@
+/**
+ * @file active_transmitter.h
+ * @brief Stand-in for an active transmitter, next to which no other transmitter may start.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 15.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#pragma once
+
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
+/**
+ * @brief Holds the lock file of the transmitters like an active transmitter, as long as the object lives.
+ *
+ * The object waits for the lock, so that tests that run in parallel hold it one after the other. A test process
+ * without root rights cannot open the lock file and holds nothing; a transmitter it starts cannot open the file
+ * either and is refused for that reason.
+ */
+class ActiveTransmitter {
+public:
+    ActiveTransmitter() : descriptor_{open("/run/rpitx-ui.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600)} {
+        if (descriptor_ >= 0) {
+            flock(descriptor_, LOCK_EX);
+        }
+    }
+
+    ~ActiveTransmitter() {
+        if (descriptor_ >= 0) {
+            close(descriptor_);
+        }
+    }
+
+    ActiveTransmitter(const ActiveTransmitter&)            = delete;
+    ActiveTransmitter& operator=(const ActiveTransmitter&) = delete;
+    ActiveTransmitter(ActiveTransmitter&&)                 = delete;
+    ActiveTransmitter& operator=(ActiveTransmitter&&)      = delete;
+
+private:
+    int descriptor_;
+};

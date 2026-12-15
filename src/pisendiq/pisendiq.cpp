@@ -57,6 +57,7 @@
 #include "polar_converter.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pisendiq {
     namespace {
@@ -202,6 +203,9 @@ namespace pisendiq {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
 
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
         rpitx::runtime::enableFlushToZero();
