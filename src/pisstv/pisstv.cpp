@@ -108,7 +108,7 @@ namespace pisstv {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
-        rpitx::realtime::endStdinInput();
+        rpitx::runtime::endStdinInput();
     }
 
     rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode) {
@@ -207,7 +207,7 @@ namespace pisstv {
         const SstvMode& mode{*params.mode};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         auto reader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Pixmap, params.useStdin, params.imagePath)};
         if (reader == nullptr) {
@@ -241,7 +241,7 @@ namespace pisstv {
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};

@@ -176,7 +176,7 @@ namespace pifsq {
         const bool directed{params.type == MessageType::Directed};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         std::cout << "pifsq: message=\"" << params.message << "\"" << std::endl;
 
@@ -196,7 +196,7 @@ namespace pifsq {
                       << std::lround(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};

@@ -129,7 +129,7 @@ TEST_P(InstallStopSignalHandlersTest, CatchesTheSignalUnlessNohupIgnoresTheHangu
     const auto& testCase{GetParam()};
     std::signal(testCase.signal, testCase.ignoredAtStart ? SIG_IGN : SIG_DFL);
 
-    rpitx::realtime::installStopSignalHandlers(recordSignal);
+    rpitx::runtime::installStopSignalHandlers(recordSignal);
 
     for (const int stopSignal: STOP_SIGNALS) {
         const bool keptIgnored{stopSignal == testCase.signal && testCase.caught == false};
@@ -208,7 +208,7 @@ TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
     ASSERT_NO_FATAL_FAILURE(replaceStdinBySilentPipe());
     ASSERT_FALSE(stdinReadable());
 
-    rpitx::realtime::endStdinInput();
+    rpitx::runtime::endStdinInput();
 
     ASSERT_TRUE(stdinReadable());
     char byte{};
@@ -224,7 +224,7 @@ TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
 TEST_F(EndStdinInputTest, LeavesDevNullAsTheStdinOfAProcessStartedWithoutOne) {
     close(STDIN_FILENO);
 
-    rpitx::realtime::endStdinInput();
+    rpitx::runtime::endStdinInput();
 
     char byte{};
     EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);

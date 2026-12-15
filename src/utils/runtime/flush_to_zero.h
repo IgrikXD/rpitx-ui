@@ -13,7 +13,7 @@
 
 #include <fpu_control.h>
 
-namespace rpitx::realtime {
+namespace rpitx::runtime {
     /**
      * @brief Enable flush-to-zero mode for floating-point arithmetic on the calling thread.
      *
@@ -28,4 +28,4 @@ namespace rpitx::realtime {
         _FPU_GETCW(controlWord);
         _FPU_SETCW(controlWord | FLUSH_TO_ZERO_BIT);
     }
-}  // namespace rpitx::realtime
+}  // namespace rpitx::runtime

@@ -176,7 +176,7 @@ namespace pimorse {
         }
 
         // Real-time scheduling: start the DMA chain of every character in time while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         std::cout << "pimorse: message=\"" << params.message << "\"" << std::endl;
 
@@ -198,7 +198,7 @@ namespace pimorse {
                       << ", transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             sendCwOok(params.transmissionFrequency, symbolRate, characters);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pimorse: " << e.what() << std::endl;

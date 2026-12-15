@@ -5,18 +5,18 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Shared real-time utility library
+# Shared runtime utility library
 # ----------------------------------------------------------
-# Provides what keeps the thread that feeds the DMA buffer in step with real
-# time: the flush-to-zero floating-point mode, which keeps decaying filter
-# states out of slow subnormal arithmetic, and real-time scheduling, which
-# runs the thread ahead of every normally scheduled process. It also installs
-# the stop signal handler of a transmitter, so that the transmitter stops the
-# DMA engine and the clock generator before it exits on SIGTERM, SIGINT,
-# SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin input from that handler, so
+# Provides what the process of a transmitter needs while it runs. The
+# flush-to-zero floating-point mode, which keeps decaying filter states out of
+# slow subnormal arithmetic, and real-time scheduling, which runs the thread
+# that feeds the DMA buffer ahead of every normally scheduled process, keep
+# that thread in step with real time. The stop signal handler lets the
+# transmitter stop the DMA engine and the clock generator before it exits on
+# SIGTERM, SIGINT, SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin input, so
 # that a stop is not held up by a producer that delivers nothing.
 # ----------------------------------------------------------
-set(LIBRARY_NAME rpitx_realtime_utils)
+set(LIBRARY_NAME rpitx_runtime_utils)
 
 add_library(${LIBRARY_NAME} STATIC
     realtime_scheduling.cpp

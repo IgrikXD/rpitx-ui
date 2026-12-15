@@ -65,7 +65,7 @@ namespace piam {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
-        rpitx::realtime::endStdinInput();
+        rpitx::runtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], AmParameters& params) {
@@ -115,9 +115,9 @@ namespace piam {
         }
 
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
-        rpitx::realtime::enableFlushToZero();
+        rpitx::runtime::enableFlushToZero();
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         auto source{rpitx::audio::makeAudioSource(params.useStdin, params.audioPath)};
         if (source == nullptr) {
@@ -153,7 +153,7 @@ namespace piam {
 
             AmProcessor am{static_cast<float>(TARGET_SAMPLE_RATE)};
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
             iqdmasync dma{params.transmissionFrequency,

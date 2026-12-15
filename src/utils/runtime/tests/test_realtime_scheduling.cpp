@@ -107,7 +107,7 @@ private:
  * before the first expectation, so the message of a failed expectation reaches the console.
  */
 TEST_F(EnableRealtimeSchedulingTest, GrantsLowestRealtimePriorityOrWarns) {
-    rpitx::realtime::enableRealtimeScheduling();
+    rpitx::runtime::enableRealtimeScheduling();
 
     const std::string& diagnostics{capturedStderr()};
     const std::string& standardOutput{capturedStdout()};
@@ -143,7 +143,7 @@ TEST_P(EnableRealtimeSchedulingKeepsPolicyTest, KeepsAnExistingRealtimePolicy) {
     const sched_param chosenParameters{.sched_priority = testCase.priority};
     ASSERT_EQ(sched_setscheduler(0, testCase.policy, &chosenParameters), 0);
 
-    rpitx::realtime::enableRealtimeScheduling();
+    rpitx::runtime::enableRealtimeScheduling();
 
     const std::string& diagnostics{capturedStderr()};
     const std::string& standardOutput{capturedStdout()};

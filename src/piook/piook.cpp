@@ -316,7 +316,7 @@ namespace piook {
                       << " us, transmission_time=" << transmissionSamples * SAMPLE_TIME_US << " us" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, 0);
             RunLengthOokBurst burst{params.transmissionFrequency, runs};

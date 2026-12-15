@@ -11,7 +11,7 @@
 
 #pragma once
 
-namespace rpitx::realtime {
+namespace rpitx::runtime {
     /**
      * @brief Give the calling thread real-time FIFO scheduling at the lowest real-time priority.
      *
@@ -22,4 +22,4 @@ namespace rpitx::realtime {
      * stderr when the kernel refuses the request.
      */
     void enableRealtimeScheduling();
-}  // namespace rpitx::realtime
+}  // namespace rpitx::runtime

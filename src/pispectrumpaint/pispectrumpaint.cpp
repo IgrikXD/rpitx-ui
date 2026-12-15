@@ -119,7 +119,7 @@ namespace pispectrumpaint {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
-        rpitx::realtime::endStdinInput();
+        rpitx::runtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SpectrumPaintParameters& params) {
@@ -197,7 +197,7 @@ namespace pispectrumpaint {
         }
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         auto reader{rpitx::image::makePnmReader(rpitx::image::PnmFormat::Graymap, params.useStdin, params.imagePath)};
         if (reader == nullptr) {
@@ -236,7 +236,7 @@ namespace pispectrumpaint {
                       << " ms, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(params.sampleRate));
             iqdmasync dma{params.transmissionFrequency,

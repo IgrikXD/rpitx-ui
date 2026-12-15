@@ -19,7 +19,7 @@
 #include <csignal>
 #include <initializer_list>
 
-namespace rpitx::realtime {
+namespace rpitx::runtime {
     void installStopSignalHandlers(void (*handler)(int)) noexcept {
         for (const int stopSignal: {SIGTERM, SIGINT, SIGQUIT, SIGPIPE}) {
             std::signal(stopSignal, handler);
@@ -41,4 +41,4 @@ namespace rpitx::realtime {
         }
         errno = savedErrno;
     }
-}  // namespace rpitx::realtime
+}  // namespace rpitx::runtime

@@ -204,7 +204,7 @@ namespace pidvb {
         const uint32_t fifoSize{symbolRate / DMA_FIFO_RATE_DIVISOR};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         const auto source{makeTsSource(params.useStdin, params.tsPath)};
         if (source == nullptr) {
@@ -237,7 +237,7 @@ namespace pidvb {
                       << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, symbolRate);
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};
