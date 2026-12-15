@@ -135,6 +135,12 @@ namespace pift8 {
     void handleSignal(int sig);
 
     /**
+     * @brief Start of the first transmission of slot at earliest or later: START_DELAY into one of its periods.
+     */
+    [[nodiscard]] std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
+                                                                  std::chrono::system_clock::time_point earliest);
+
+    /**
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], Ft8Parameters& params);
