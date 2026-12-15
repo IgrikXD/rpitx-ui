@@ -476,7 +476,7 @@ namespace {
          * @param descriptor Open descriptor, or -1 when opening it failed; the guard takes it over.
          * @throws std::runtime_error When the descriptor cannot take the place of stdin.
          */
-        explicit StdinRedirect(int descriptor) : savedStdin_{dup(STDIN_FILENO)} {
+        explicit StdinRedirect(int descriptor) : savedStdin_{descriptor == STDIN_FILENO ? -1 : dup(STDIN_FILENO)} {
             // A process started without stdin has nothing to save, and the descriptor is 0 itself.
             const bool redirected{descriptor == STDIN_FILENO ||
                                   (descriptor >= 0 && dup2(descriptor, STDIN_FILENO) >= 0)};
@@ -677,10 +677,11 @@ class MakeStdinAudioSourceUnknownLengthTest : public ::testing::TestWithParam<Un
  * @brief A WAV stream on stdin whose header states the data size of a stream of unknown length is read to its end.
  *
  * ffmpeg writes such a header, sizes of 0xFFFFFFFF, to a pipe, and libsndfile ends a pipe after as many bytes,
- * 4 GiB; the source reads the samples behind the header in the encoding it states, to the end of the stream. The
- * stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its header replaced, on a pipe in the
- * place of stdin: from the first one to the last, its samples must equal those the file decodes to, and the end
- * of the stream must be a clean one.
+ * 4 GiB - beyond the reach of a unit test - so the source reads the samples behind the header as raw samples of
+ * the encoding it states. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its header
+ * replaced, on a pipe in the place of stdin: from the first one to the last, its samples must equal those the file
+ * decodes to, which a wrong encoding, byte order or start of the raw samples would change, and the end of the
+ * stream must be a clean one.
  */
 TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
     const auto& testCase{GetParam()};
