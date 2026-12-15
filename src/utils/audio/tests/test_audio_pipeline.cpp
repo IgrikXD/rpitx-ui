@@ -863,10 +863,10 @@ class AudioPipelineShortLoopTest : public ::testing::TestWithParam<ShortLoopTest
  *
  * The crossfade at a seam blends up to 32 frames with as many frames read again from the start of the source:
  * for a source of 32 frames or fewer that is the whole source, so the block would never fill. Each source is a
- * ramp of distinct values, read in blocks of 64 frames so that the seams fall inside the blocks: every output
- * sample must be the source sample at its position modulo the length of the source. The source is read through a
- * mock that throws once it is read ENDLESS_LOOP_READS times, three times what the five blocks need at most, so an
- * endless loop fails the test at once.
+ * ramp of distinct values, read in blocks of 64 frames, so that seams fall inside the blocks as well as on their
+ * boundaries: every output sample must be the source sample at its position modulo the length of the source. The
+ * source is read through a mock that throws once it is read more often than ENDLESS_LOOP_READS times, three times
+ * what the five blocks need at most, so an endless loop fails the test at once.
  */
 TEST_P(AudioPipelineShortLoopTest, RepeatsTheSourceWithoutCrossfade) {
     const auto& testCase{GetParam()};
@@ -921,7 +921,7 @@ INSTANTIATE_TEST_SUITE_P(SourceLengths, AudioPipelineShortLoopTest, ::testing::V
  * start. The block has room for one frame more: the pipeline must deliver the first pass and then the shorter one
  * sample for sample, as a source of 31 frames loops, and an AddressSanitizer build fails the test on a write behind
  * the block. A mock serves the two ramps, the shorter one from the first rewind on, and throws once it is read
- * ENDLESS_LOOP_READS times.
+ * more often than ENDLESS_LOOP_READS times.
  */
 TEST(AudioPipelineReadTest, LoopsASourceThatShrankBelowTheCrossfadeWithoutIt) {
     constexpr std::size_t longFrames{127};

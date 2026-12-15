@@ -539,6 +539,11 @@ namespace {
     constexpr int STREAM_FRAMES{64};
 
     /**
+     * @brief Channel count of the WAV streams: stereo, so that a frame holds more than one sample.
+     */
+    constexpr int STREAM_CHANNELS{2};
+
+    /**
      * @brief Read end of a pipe that holds bytes, its write end closed.
      *
      * The write end does not block, so a pipe too small for the bytes fails the write instead of the test hanging.
@@ -624,7 +629,7 @@ namespace {
  */
 TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
     constexpr std::size_t trailingBytes{64};
-    TempFileGuard guard{writeTempWav(RAW_FIXTURE_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(fileSource, nullptr);
     const std::vector<float> fileSamples{readToEnd(*fileSource)};
@@ -635,7 +640,7 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
 
     ASSERT_NE(streamSource, nullptr);
-    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * RAW_FIXTURE_CHANNELS));
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
     EXPECT_EQ(readToEnd(*streamSource), fileSamples);
 }
 
@@ -687,7 +692,7 @@ class MakeStdinAudioSourceUnknownLengthTest : public ::testing::TestWithParam<Un
  */
 TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
     const auto& testCase{GetParam()};
-    TempFileGuard guard{writeTempWav(RAW_FIXTURE_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, testCase.format)};
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, testCase.format)};
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(fileSource, nullptr);
     const std::vector<float> fileSamples{readToEnd(*fileSource)};
@@ -696,7 +701,7 @@ TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
 
     ASSERT_NE(streamSource, nullptr);
-    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * RAW_FIXTURE_CHANNELS));
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
     EXPECT_EQ(readToEnd(*streamSource), fileSamples);
     EXPECT_FALSE(streamSource->error());
 }
