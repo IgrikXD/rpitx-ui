@@ -544,6 +544,11 @@ namespace {
     constexpr int STREAM_CHANNELS{2};
 
     /**
+     * @brief Data size that the header of a WAV stream of unknown length states, in bytes.
+     */
+    constexpr sf_count_t UNKNOWN_DATA_SIZE{0xFFFF'FFFF};
+
+    /**
      * @brief Read end of a pipe that holds bytes, its write end closed.
      *
      * The write end does not block, so a pipe too small for the bytes fails the write instead of the test hanging.
@@ -601,6 +606,21 @@ namespace {
     }
 
     /**
+     * @brief Frame count that libsndfile states for a WAV stream it reads from a pipe.
+     *
+     * @throws std::runtime_error When the pipe cannot hold the bytes or libsndfile cannot open the stream.
+     */
+    [[nodiscard]] sf_count_t statedFrames(std::span<const char> wavBytes) {
+        SF_INFO info{};
+        SNDFILE* const stream{sf_open_fd(pipeHolding(wavBytes), SFM_READ, &info, SF_TRUE)};
+        if (stream == nullptr) {
+            throw std::runtime_error{"statedFrames: libsndfile cannot open the stream"};
+        }
+        sf_close(stream);
+        return info.frames;
+    }
+
+    /**
      * @brief Every sample a source delivers until its end.
      */
     [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource) {
@@ -648,6 +668,7 @@ namespace {
     struct UnknownLengthTestCase {
         std::string_view name;
         int format{};
+        sf_count_t sampleBytes{};
     };
 
     /**
@@ -655,7 +676,8 @@ namespace {
      *        messages.
      */
     void PrintTo(const UnknownLengthTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {format=0x" << std::hex << testCase.format << std::dec << "}";
+        *os << testCase.name << " {format=0x" << std::hex << testCase.format << std::dec
+            << ", sampleBytes=" << testCase.sampleBytes << "}";
     }
 
     /**
@@ -664,16 +686,18 @@ namespace {
      */
     std::vector<UnknownLengthTestCase> makeUnknownLengthTestCases() {
         return {
-            UnknownLengthTestCase{.name = "Unsigned8", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_U8},
-            UnknownLengthTestCase{.name = "Signed16", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_16},
-            UnknownLengthTestCase{.name = "Signed24Extensible", .format = SF_FORMAT_WAVEX | SF_FORMAT_PCM_24},
-            UnknownLengthTestCase{.name = "Signed32", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_32},
-            UnknownLengthTestCase{.name = "Float32", .format = SF_FORMAT_WAV | SF_FORMAT_FLOAT},
-            UnknownLengthTestCase{.name = "Float64", .format = SF_FORMAT_WAV | SF_FORMAT_DOUBLE},
-            UnknownLengthTestCase{.name = "MuLaw", .format = SF_FORMAT_WAV | SF_FORMAT_ULAW},
-            UnknownLengthTestCase{.name = "ALaw", .format = SF_FORMAT_WAV | SF_FORMAT_ALAW},
-            UnknownLengthTestCase{.name   = "Signed16BigEndian",
-                                  .format = SF_FORMAT_WAV | SF_ENDIAN_BIG | SF_FORMAT_PCM_16},
+            UnknownLengthTestCase{.name = "Unsigned8", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_U8, .sampleBytes = 1},
+            UnknownLengthTestCase{.name = "Signed16", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_16, .sampleBytes = 2},
+            UnknownLengthTestCase{
+                .name = "Signed24Extensible", .format = SF_FORMAT_WAVEX | SF_FORMAT_PCM_24, .sampleBytes = 3},
+            UnknownLengthTestCase{.name = "Signed32", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_32, .sampleBytes = 4},
+            UnknownLengthTestCase{.name = "Float32", .format = SF_FORMAT_WAV | SF_FORMAT_FLOAT, .sampleBytes = 4},
+            UnknownLengthTestCase{.name = "Float64", .format = SF_FORMAT_WAV | SF_FORMAT_DOUBLE, .sampleBytes = 8},
+            UnknownLengthTestCase{.name = "MuLaw", .format = SF_FORMAT_WAV | SF_FORMAT_ULAW, .sampleBytes = 1},
+            UnknownLengthTestCase{.name = "ALaw", .format = SF_FORMAT_WAV | SF_FORMAT_ALAW, .sampleBytes = 1},
+            UnknownLengthTestCase{.name        = "Signed16BigEndian",
+                                  .format      = SF_FORMAT_WAV | SF_ENDIAN_BIG | SF_FORMAT_PCM_16,
+                                  .sampleBytes = 2},
         };
     }
 }  // namespace
@@ -684,8 +708,9 @@ class MakeStdinAudioSourceUnknownLengthTest : public ::testing::TestWithParam<Un
  * @brief A WAV stream on stdin whose header states the data size of a stream of unknown length is read to its end.
  *
  * ffmpeg writes such a header, sizes of 0xFFFFFFFF, to a pipe, and libsndfile ends a pipe after as many bytes,
- * 4 GiB, so the source reads the samples behind the header as raw samples of the encoding it states; 4 GiB are
- * beyond the reach of a unit test. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its
+ * 4 GiB, so the source reads the samples behind the header as raw samples of the encoding it states. 4 GiB are
+ * beyond the reach of a unit test, so the test checks first that libsndfile states them for the stream: the source
+ * recognizes the stream by them. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its
  * header replaced, on a pipe in the place of stdin: from the first one to the last, its samples must equal those
  * the file decodes to, which a wrong encoding, byte order or start of the raw samples would change, and the end of
  * the stream must be a clean one.
@@ -696,7 +721,9 @@ TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(fileSource, nullptr);
     const std::vector<float> fileSamples{readToEnd(*fileSource)};
-    const StdinRedirect stdinRedirect{pipeHolding(withUnknownLength(fileBytes(guard.path)))};
+    const std::vector<char> streamBytes{withUnknownLength(fileBytes(guard.path))};
+    ASSERT_GE(statedFrames(streamBytes), UNKNOWN_DATA_SIZE / (testCase.sampleBytes * STREAM_CHANNELS));
+    const StdinRedirect stdinRedirect{pipeHolding(streamBytes)};
 
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
 
