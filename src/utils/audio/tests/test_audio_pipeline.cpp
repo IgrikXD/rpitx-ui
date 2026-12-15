@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <optional>
 #include <ostream>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -820,6 +821,97 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
         }
     }
 }
+
+namespace {
+    struct ShortLoopTestCase {
+        std::string_view name;
+        int channels{};
+        std::size_t sourceFrames{};
+    };
+
+    /**
+     * @brief Render a ShortLoopTestCase as its name plus the (channels, sourceFrames) pair for gtest listings and
+     *        failure messages.
+     */
+    void PrintTo(const ShortLoopTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {channels=" << testCase.channels << ", sourceFrames=" << testCase.sourceFrames << "}";
+    }
+
+    /**
+     * @brief Sources not longer than the crossfade of 32 frames: the shortest one the crossfade would blend, one in
+     *        between, one as long as the crossfade, and a stereo one with more samples than the crossfade has frames.
+     */
+    std::vector<ShortLoopTestCase> makeShortLoopTestCases() {
+        return {
+            ShortLoopTestCase{.name = "TwoFrames", .channels = 1, .sourceFrames = 2},
+            ShortLoopTestCase{.name = "SixteenFrames", .channels = 1, .sourceFrames = 16},
+            ShortLoopTestCase{.name = "AsLongAsTheCrossfade", .channels = 1, .sourceFrames = 32},
+            ShortLoopTestCase{.name = "StereoTwentyFrames", .channels = 2, .sourceFrames = 20},
+        };
+    }
+
+    /**
+     * @brief Reads of the source after which a loop over it counts as one without end.
+     */
+    constexpr std::size_t ENDLESS_LOOP_READS{1'000};
+}  // namespace
+
+class AudioPipelineShortLoopTest : public ::testing::TestWithParam<ShortLoopTestCase> {};
+
+/**
+ * @brief A looped source not longer than the crossfade repeats sample for sample, without a crossfade.
+ *
+ * The crossfade at a seam blends up to 32 frames with as many frames read again from the start of the source:
+ * for a source of 32 frames or fewer that is the whole source, so the block would never fill. Each source is a
+ * ramp of distinct values, read in blocks of 64 frames so that the seams fall inside the blocks: every output
+ * sample must be the source sample at its position modulo the length of the source. The source is read through a
+ * mock that throws once it is read ENDLESS_LOOP_READS times, three times what the five blocks need at most, so an
+ * endless loop fails the test at once.
+ */
+TEST_P(AudioPipelineShortLoopTest, RepeatsTheSourceWithoutCrossfade) {
+    const auto& testCase{GetParam()};
+    constexpr std::size_t blockFrames{64};
+    constexpr std::size_t iterations{5};
+    const rpitx::audio::AudioFormat sourceFormat{.channels = testCase.channels, .sampleRate = kBroadcastRateHz};
+    std::vector<float> samples(testCase.sourceFrames * static_cast<std::size_t>(testCase.channels));
+    for (std::size_t i{0}; i < samples.size(); ++i) {
+        samples[i] = static_cast<float>(i + 1) / static_cast<float>(samples.size());
+    }
+    const std::vector<float> referenceSamples{samples};
+    FakeAudioSource fakeSource{sourceFormat, std::move(samples), true};
+    ::testing::NiceMock<MockAudioSource> source;
+    ON_CALL(source, format()).WillByDefault(::testing::Return(sourceFormat));
+    ON_CALL(source, seekable()).WillByDefault(::testing::Return(true));
+    ON_CALL(source, rewind()).WillByDefault([&fakeSource] { return fakeSource.rewind(); });
+    std::size_t sourceReads{0};
+    ON_CALL(source, read(::testing::_)).WillByDefault([&fakeSource, &sourceReads](std::span<float> dst) {
+        if (++sourceReads > ENDLESS_LOOP_READS) {
+            throw std::runtime_error{"the pipeline reads the looped source without end"};
+        }
+        return fakeSource.read(dst);
+    });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = blockFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
+                                         });
+
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
+    for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
+        ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
+        for (std::size_t i{0}; i < outputBlock.size(); ++i) {
+            EXPECT_EQ(outputBlock[i], referenceSamples[((blockIdx * outputBlock.size()) + i) % referenceSamples.size()])
+                << "block " << blockIdx << ", sample " << i;
+        }
+    }
+}
+
+INSTANTIATE_TEST_SUITE_P(SourceLengths, AudioPipelineShortLoopTest, ::testing::ValuesIn(makeShortLoopTestCases()),
+                         [](const ::testing::TestParamInfo<ShortLoopTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
 
 namespace {
     struct ClampTestCase {

@@ -150,7 +150,8 @@ namespace rpitx::audio {
              * in place and the same block keeps filling. A short linear
              * crossfade (kCrossfadeFrames) smooths mid-block seams; a
              * block-aligned EOF continues with the first frames of the file
-             * without one, as every seam does when the crossfade is off.
+             * without one, as every seam does when the crossfade is off or
+             * the file is not longer than it.
              *
              * @param dst Destination buffer; size must be a positive multiple
              *            of the channel count established at construction.
@@ -194,6 +195,7 @@ namespace rpitx::audio {
             bool loop_;
             bool crossfade_;
             bool clamp_;
+            std::size_t passFrames_{0};           ///< Frames read since the start of the source or its last rewind.
             std::vector<float> crossfadeBuffer_;  ///< Scratch for post-rewind head samples (loop mode only).
         };
 
