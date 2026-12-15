@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -49,6 +50,13 @@ namespace pipocsag {
      *        below it, the other way round with --invert.
      */
     inline constexpr float DEVIATION_HZ{4'500.0F};
+
+    /**
+     * @brief Frequency deviation of the tone of a 1 in Hz: below the carrier, above it with invert.
+     */
+    [[nodiscard]] constexpr float deviationOfOne(bool invert) noexcept {
+        return invert ? DEVIATION_HZ : -DEVIATION_HZ;
+    }
 
     /**
      * @brief POCSAG parameters extracted from argv.
@@ -106,6 +114,13 @@ namespace pipocsag {
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PocsagParameters& params);
+
+    /**
+     * @brief Fill samples with the frequency samples of a word of the transmission, sent from bit 31 on.
+     *
+     * Every bit takes an equal share of the samples: a 1 is the tone at oneDeviation, a 0 the opposite one.
+     */
+    void modulateWord(uint32_t word, float oneDeviation, std::span<float> samples);
 
     /**
      * @brief Run the POCSAG transmitter.

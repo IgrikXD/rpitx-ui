@@ -83,23 +83,18 @@ namespace pipocsag {
             }
             return address;
         }
-
-        /**
-         * @brief Fill samples with the frequency samples of a word of the transmission, sent from bit 31 on.
-         *
-         * Every bit takes an equal share of the samples: a 1 is the tone at oneDeviation, a 0 the opposite one.
-         */
-        void modulateWord(uint32_t word, float oneDeviation, std::span<float> samples) {
-            const auto bitSamples{static_cast<std::ptrdiff_t>(samples.size() / WORD_BITS)};
-            auto sample{samples.begin()};
-            for (int bit{WORD_BITS - 1}; bit >= 0; --bit) {
-                sample = std::fill_n(sample, bitSamples, ((word >> bit) & 1U) != 0 ? oneDeviation : -oneDeviation);
-            }
-        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
+    }
+
+    void modulateWord(uint32_t word, float oneDeviation, std::span<float> samples) {
+        const auto bitSamples{static_cast<std::ptrdiff_t>(samples.size() / WORD_BITS)};
+        auto sample{samples.begin()};
+        for (int bit{WORD_BITS - 1}; bit >= 0; --bit) {
+            sample = std::fill_n(sample, bitSamples, ((word >> bit) & 1U) != 0 ? oneDeviation : -oneDeviation);
+        }
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PocsagParameters& params) {
@@ -244,7 +239,7 @@ namespace pipocsag {
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, DEVIATION_HZ);
             // The idle samples around the transmission are the tone of a 1: a word of ones is a message
             // codeword, a word of zeros an address codeword.
-            const float oneDeviation{params.invert ? DEVIATION_HZ : -DEVIATION_HZ};
+            const float oneDeviation{deviationOfOne(params.invert)};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, oneDeviation);
 
@@ -271,12 +266,3 @@ namespace pipocsag {
         return 0;
     }
 }  // namespace pipocsag
-
-int main(int argc, char* argv[]) {
-    try {
-        return pipocsag::run(argc, argv);
-    } catch (const std::exception& e) {
-        std::cerr << "[ERROR] pipocsag: " << e.what() << std::endl;
-        return 1;
-    }
-}
