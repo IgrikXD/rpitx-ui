@@ -21,8 +21,6 @@
 #include "chirp_generator.h"
 
 namespace {
-    using pichirp::ChirpGenerator;
-
     /**
      * @brief RF bandwidth of the test sweeps in Hz: the carrier moves 5 kHz either side of its centre.
      */
@@ -76,7 +74,7 @@ class ChirpGeneratorCyclePointTest : public ::testing::TestWithParam<CyclePointT
  */
 TEST_P(ChirpGeneratorCyclePointTest, FollowsASineWithAPeakOfHalfTheBandwidth) {
     const auto& testCase{GetParam()};
-    ChirpGenerator chirpGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
+    pichirp::ChirpGenerator chirpGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
     std::vector<float> cycle(static_cast<std::size_t>(PERIOD_SAMPLES));
 
     chirpGenerator.fill(cycle);
@@ -94,7 +92,7 @@ INSTANTIATE_TEST_SUITE_P(KnownAngles, ChirpGeneratorCyclePointTest, ::testing::V
  */
 TEST(ChirpGeneratorTest, RepeatsTheCycle) {
     const auto periodSamples{static_cast<std::size_t>(PERIOD_SAMPLES)};
-    ChirpGenerator chirpGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
+    pichirp::ChirpGenerator chirpGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
     std::vector<float> firstCycle(periodSamples);
     std::vector<float> thirdCycle(periodSamples);
 
@@ -115,8 +113,8 @@ TEST(ChirpGeneratorTest, ContinuesTheSweepAcrossBlocks) {
     constexpr std::size_t firstBlock{257};
     constexpr std::size_t secondBlock{1};
     constexpr std::size_t sweepSamples{2'600};
-    ChirpGenerator wholeSweepGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
-    ChirpGenerator blockwiseGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
+    pichirp::ChirpGenerator wholeSweepGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
+    pichirp::ChirpGenerator blockwiseGenerator{BANDWIDTH_HZ, PERIOD_SAMPLES};
     std::vector<float> wholeSweep(sweepSamples);
     std::vector<float> blockwiseSweep(sweepSamples);
     const std::span<float> blocks{blockwiseSweep};

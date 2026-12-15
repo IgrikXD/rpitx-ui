@@ -20,9 +20,6 @@
 #include "flush_to_zero.h"
 
 namespace {
-    using rpitx::dsp::Biquad;
-    using rpitx::realtime::enableFlushToZero;
-
     /**
      * @brief Smallest normal float (2^-126) - any smaller non-zero magnitude is subnormal.
      */
@@ -71,7 +68,7 @@ namespace {
         constexpr int kSilenceSamples{228'000};
         volatile float runtimeImpulse{1.0F};
 
-        Biquad biquad{Biquad::highPass(kCutoffHz, kSampleRate)};
+        rpitx::dsp::Biquad biquad{rpitx::dsp::Biquad::highPass(kCutoffHz, kSampleRate)};
         [[maybe_unused]] const float impulseSample{biquad.process(runtimeImpulse)};
 
         int subnormalSamples{0};
@@ -119,7 +116,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalResultIsFlushedToZero) {
 
     ASSERT_EQ(magnitudeBits(multiplyAtRuntime(kMinNormal, kHalf)), kHalfMinNormalBits);
 
-    enableFlushToZero();
+    rpitx::realtime::enableFlushToZero();
 
     EXPECT_EQ(magnitudeBits(multiplyAtRuntime(kMinNormal, kHalf)), 0U);
 }
@@ -140,7 +137,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalOperandIsReadAsZero) {
 
     ASSERT_EQ(magnitudeBits(multiplyAtRuntime(kMinSubnormal, kNormalizingFactor)), kNormalProductBits);
 
-    enableFlushToZero();
+    rpitx::realtime::enableFlushToZero();
 
     EXPECT_EQ(magnitudeBits(multiplyAtRuntime(kMinSubnormal, kNormalizingFactor)), 0U);
 }
@@ -156,7 +153,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalOperandIsReadAsZero) {
 TEST_F(EnableFlushToZeroTest, RoundingModeIsPreserved) {
     ASSERT_EQ(std::fesetround(FE_UPWARD), 0);
 
-    enableFlushToZero();
+    rpitx::realtime::enableFlushToZero();
 
     EXPECT_EQ(std::fegetround(), FE_UPWARD);
 }
@@ -174,7 +171,7 @@ TEST_F(EnableFlushToZeroTest, RoundingModeIsPreserved) {
 TEST_F(EnableFlushToZeroTest, SilentFilterTailStaysOutOfSubnormalRange) {
     ASSERT_GT(countSubnormalTailSamples(), 0);
 
-    enableFlushToZero();
+    rpitx::realtime::enableFlushToZero();
 
     EXPECT_EQ(countSubnormalTailSamples(), 0);
 }

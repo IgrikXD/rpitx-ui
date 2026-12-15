@@ -23,12 +23,6 @@
 #include "fake_clock.h"
 
 namespace {
-    using rpitx::clock::carrierStepHz;
-    using rpitx::clock::choosePllDivider;
-    using rpitx::clock::crossesIntegerStep;
-    using rpitx::clock::MAX_CARRIER_FREQUENCY_HZ;
-    using rpitx::clock::pllRateHz;
-
     struct PllDividerChoiceTestCase {
         std::string_view name;
         bool pi4{};
@@ -152,11 +146,12 @@ TEST_P(PllDividerChoiceTest, RefusesTheSettingsTheBoardCannotRun) {
     FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result, .divider = testCase.divider};
 
     if (testCase.expectedError.empty()) {
-        EXPECT_NO_THROW(choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", ""));
+        EXPECT_NO_THROW(
+            rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", ""));
         return;
     }
     try {
-        choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
+        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
         FAIL() << "the setting was accepted";
     } catch (const std::runtime_error& error) {
         EXPECT_NE(std::string{error.what()}.find(testCase.expectedError), std::string::npos) << error.what();
@@ -171,12 +166,12 @@ TEST_P(PllDividerChoiceTest, PassesThePllFrequencyAndTheGuardBand) {
     FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result, .divider = testCase.divider};
 
     try {
-        choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
+        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
     } catch (const std::runtime_error& error) {
         EXPECT_FALSE(testCase.expectedError.empty()) << error.what();
     }
 
-    if (testCase.frequency > MAX_CARRIER_FREQUENCY_HZ) {
+    if (testCase.frequency > rpitx::clock::MAX_CARRIER_FREQUENCY_HZ) {
         EXPECT_EQ(fakeClock.requestedGuardBand, -1) << "ComputeBestLO must not run above the limit";
         return;
     }
@@ -197,7 +192,8 @@ TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
     FakeClock fakeClock{.pi_is_2711 = true, .divider = 103};
 
     try {
-        choosePllDivider(fakeClock, 2'500'000, 228'000, "sweeps a 456000 Hz band at 2500000 Hz", " or a smaller band");
+        rpitx::clock::choosePllDivider(
+            fakeClock, 2'500'000, 228'000, "sweeps a 456000 Hz band at 2500000 Hz", " or a smaller band");
         FAIL() << "the setting was accepted";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(),
@@ -259,7 +255,7 @@ class PllRateTest : public ::testing::TestWithParam<PllRateTestCase> {};
 TEST_P(PllRateTest, FollowsTheDivider) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(pllRateHz(testCase.pllFrequency, testCase.divider), testCase.expectedRateHz);
+    EXPECT_EQ(rpitx::clock::pllRateHz(testCase.pllFrequency, testCase.divider), testCase.expectedRateHz);
 }
 
 INSTANTIATE_TEST_SUITE_P(CarrierSettings, PllRateTest, ::testing::ValuesIn(makePllRateTestCases()),
@@ -319,7 +315,7 @@ TEST_P(CarrierStepTest, FollowsTheMultiplierOfTheSetting) {
     const auto& testCase{GetParam()};
     const FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .PllFixDivider = testCase.divider};
 
-    EXPECT_DOUBLE_EQ(carrierStepHz(fakeClock), testCase.expectedStepHz);
+    EXPECT_DOUBLE_EQ(rpitx::clock::carrierStepHz(fakeClock), testCase.expectedStepHz);
 }
 
 INSTANTIATE_TEST_SUITE_P(PllSettings, CarrierStepTest, ::testing::ValuesIn(makeCarrierStepTestCases()),
@@ -449,7 +445,7 @@ TEST_P(IntegerStepCrossingTest, FindsTheStepInsideTheRange) {
     const auto& testCase{GetParam()};
     FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .PllFixDivider = testCase.divider, .carrier = testCase.carrier};
 
-    EXPECT_EQ(crossesIntegerStep(fakeClock, testCase.lowestDeviation, testCase.highestDeviation),
+    EXPECT_EQ(rpitx::clock::crossesIntegerStep(fakeClock, testCase.lowestDeviation, testCase.highestDeviation),
               testCase.expectedCrossing);
 }
 

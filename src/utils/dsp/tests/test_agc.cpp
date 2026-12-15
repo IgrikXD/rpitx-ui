@@ -22,10 +22,6 @@
 #include "agc.h"
 
 namespace {
-    using rpitx::dsp::Agc;
-    using rpitx::dsp::AgcConfig;
-    using rpitx::dsp::IqSample;
-
     /**
      * @brief Gain limit that never binds - keeps the gain = target / envelope arithmetic of the
      *        basic tests free of the limit.
@@ -41,7 +37,7 @@ namespace {
      * @brief Snaps the envelope to |input| in one step (attack=decay=1) - simplifies analytical
      *        expectations across most basic tests by removing transient settling behavior.
      */
-    constexpr AgcConfig kFastConfig{
+    constexpr rpitx::dsp::AgcConfig kFastConfig{
         .target          = 1.0F,
         .attack          = 1.0F,
         .decay           = 1.0F,
@@ -54,7 +50,7 @@ namespace {
      * @brief Peak-hold tracker (attack >> decay): envelope rises quickly under saturation but
      *        relaxes slowly when the magnitude collapses.
      */
-    constexpr AgcConfig kAsymmetricConfig{
+    constexpr rpitx::dsp::AgcConfig kAsymmetricConfig{
         .target          = 0.8F,
         .attack          = 0.5F,
         .decay           = 0.01F,
@@ -67,7 +63,7 @@ namespace {
      * @brief Initial envelope below Agc::ENVELOPE_FLOOR - exercises the construct-time path where
      *        the AGC clamps gain to unity before any signal is observed.
      */
-    constexpr AgcConfig kZeroEnvelopeConfig{
+    constexpr rpitx::dsp::AgcConfig kZeroEnvelopeConfig{
         .target          = 1.0F,
         .attack          = 1.0F,
         .decay           = 1.0F,
@@ -80,7 +76,7 @@ namespace {
      * @brief Non-unity target verifies that process() reads the configured target instead of a
      *        hardcoded 1.0.
      */
-    constexpr AgcConfig kHalfTargetConfig{
+    constexpr rpitx::dsp::AgcConfig kHalfTargetConfig{
         .target          = 0.5F,
         .attack          = 1.0F,
         .decay           = 1.0F,
@@ -93,7 +89,7 @@ namespace {
      * @brief Snapping tracker whose gain may not exceed 4 - distinguishes the limit from the
      *        target / envelope arithmetic, which asks for 10 at |input| = 0.1.
      */
-    constexpr AgcConfig kLimitedGainConfig{
+    constexpr rpitx::dsp::AgcConfig kLimitedGainConfig{
         .target          = 1.0F,
         .attack          = 1.0F,
         .decay           = 1.0F,
@@ -106,7 +102,7 @@ namespace {
      * @brief Snapping tracker with the smallest accepted limit, 1 - a pure attenuator that may
      *        never amplify.
      */
-    constexpr AgcConfig kUnityGainLimitConfig{
+    constexpr rpitx::dsp::AgcConfig kUnityGainLimitConfig{
         .target          = 1.0F,
         .attack          = 1.0F,
         .decay           = 1.0F,
@@ -119,7 +115,7 @@ namespace {
      * @brief Peak-hold tracker with a gate at 0.01: magnitudes below it leave the envelope where
      *        it is, so a pause does not raise the gain.
      */
-    constexpr AgcConfig kGatedConfig{
+    constexpr rpitx::dsp::AgcConfig kGatedConfig{
         .target          = 0.8F,
         .attack          = 0.5F,
         .decay           = 0.01F,
@@ -137,7 +133,7 @@ namespace {
  * signal is present.
  */
 TEST(AgcTest, FloorYieldsUnityGainWhenEnvelopeNearZero) {
-    Agc agc{kZeroEnvelopeConfig};
+    rpitx::dsp::Agc agc{kZeroEnvelopeConfig};
     const float gain{agc.updateGain(0.0F)};
 
     EXPECT_FLOAT_EQ(gain, 1.0F);
@@ -152,9 +148,9 @@ TEST(AgcTest, FloorYieldsUnityGainWhenEnvelopeNearZero) {
  * the input unchanged.
  */
 TEST(AgcTest, IqProcessAppliesGainOfTargetOverEnvelope) {
-    Agc agc{kFastConfig};
-    const IqSample input{.i = 0.3F, .q = 0.4F};  // |input| = 0.5
-    const IqSample out{agc.process(input)};
+    rpitx::dsp::Agc agc{kFastConfig};
+    const rpitx::dsp::IqSample input{.i = 0.3F, .q = 0.4F};  // |input| = 0.5
+    const rpitx::dsp::IqSample out{agc.process(input)};
 
     EXPECT_NEAR(out.i, 0.6F, 1e-5F);
     EXPECT_NEAR(out.q, 0.8F, 1e-5F);
@@ -167,7 +163,7 @@ TEST(AgcTest, IqProcessAppliesGainOfTargetOverEnvelope) {
  * resolves to 2.0, and the scaled output equals target=0.5.
  */
 TEST(AgcTest, ScalarProcessNormalizesToTargetAmplitude) {
-    Agc agc{kHalfTargetConfig};
+    rpitx::dsp::Agc agc{kHalfTargetConfig};
     const float out{agc.process(0.25F)};
 
     EXPECT_NEAR(out, 0.5F, 1e-5F);
@@ -181,9 +177,9 @@ TEST(AgcTest, ScalarProcessNormalizesToTargetAmplitude) {
  * components.
  */
 TEST(AgcTest, ZeroInputDoesNotProduceNaN) {
-    Agc agc{kFastConfig};
-    const IqSample zeroInput{.i = 0.0F, .q = 0.0F};
-    const IqSample out{agc.process(zeroInput)};
+    rpitx::dsp::Agc agc{kFastConfig};
+    const rpitx::dsp::IqSample zeroInput{.i = 0.0F, .q = 0.0F};
+    const rpitx::dsp::IqSample out{agc.process(zeroInput)};
 
     EXPECT_TRUE(std::isfinite(out.i));
     EXPECT_TRUE(std::isfinite(out.q));
@@ -203,7 +199,7 @@ TEST(AgcTest, ZeroInputDoesNotProduceNaN) {
  * against the analytical estimate while still catching large regressions.
  */
 TEST(AgcTest, AsymmetricAttackDecayCausesFastRiseSlowFall) {
-    Agc agc{kAsymmetricConfig};
+    rpitx::dsp::Agc agc{kAsymmetricConfig};
 
     constexpr int kEnvelopeSettleSamples{50};
     for (int i{0}; i < kEnvelopeSettleSamples; ++i) {
@@ -222,7 +218,7 @@ TEST(AgcTest, AsymmetricAttackDecayCausesFastRiseSlowFall) {
  * gain of 10; the limit of 4 has to win. An implementation that ignores the limit returns 10.
  */
 TEST(AgcTest, GainIsLimitedToMaxGain) {
-    Agc agc{kLimitedGainConfig};
+    rpitx::dsp::Agc agc{kLimitedGainConfig};
     const float gain{agc.updateGain(0.1F)};
 
     EXPECT_FLOAT_EQ(gain, 4.0F);
@@ -236,7 +232,7 @@ TEST(AgcTest, GainIsLimitedToMaxGain) {
  * validation that rejected 1, or a limit applied with the wrong comparison, fails here.
  */
 TEST(AgcTest, UnityMaxGainNeverAmplifies) {
-    Agc agc{kUnityGainLimitConfig};
+    rpitx::dsp::Agc agc{kUnityGainLimitConfig};
     const float gain{agc.updateGain(0.1F)};
 
     EXPECT_FLOAT_EQ(gain, 1.0F);
@@ -251,7 +247,7 @@ TEST(AgcTest, UnityMaxGainNeverAmplifies) {
  * the gate (0.05) advances the envelope by one decay step again, so the gain rises above 0.8.
  */
 TEST(AgcTest, EnvelopeHoldsWhileMagnitudeIsBelowGate) {
-    Agc agc{kGatedConfig};
+    rpitx::dsp::Agc agc{kGatedConfig};
 
     constexpr int kEnvelopeSettleSamples{50};
     for (int i{0}; i < kEnvelopeSettleSamples; ++i) {
@@ -278,7 +274,7 @@ TEST(AgcTest, EnvelopeHoldsWhileMagnitudeIsBelowGate) {
  * froze the envelope for every magnitude below it would leave the gain at 8000.
  */
 TEST(AgcTest, AttackAppliesBelowTheGate) {
-    Agc agc{kGatedConfig};
+    rpitx::dsp::Agc agc{kGatedConfig};
     const float gain{agc.updateGain(0.005F)};
 
     EXPECT_NEAR(gain, 313.7F, 0.5F);
@@ -320,7 +316,7 @@ class AgcConfigRejectionTest : public ::testing::TestWithParam<AgcConfigRejectio
  */
 TEST_P(AgcConfigRejectionTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};
-    const AgcConfig config{
+    const rpitx::dsp::AgcConfig config{
         .target          = kFastConfig.target,
         .attack          = kFastConfig.attack,
         .decay           = kFastConfig.decay,
@@ -329,7 +325,7 @@ TEST_P(AgcConfigRejectionTest, ThrowsInvalidArgument) {
         .gate            = testCase.gate,
     };
 
-    EXPECT_THROW(Agc{config}, std::invalid_argument);
+    EXPECT_THROW(rpitx::dsp::Agc{config}, std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(InvalidLimitOrGate, AgcConfigRejectionTest,
@@ -376,7 +372,8 @@ namespace {
     std::vector<AgcUpdateGainTestCase> makeBelowFloorTestCases() {
         return {
             AgcUpdateGainTestCase{.name = "ExactlyZero", .magnitude = 0.0F, .expectedGain = 1.0F},
-            AgcUpdateGainTestCase{.name = "NearZero", .magnitude = Agc::ENVELOPE_FLOOR / 10.0F, .expectedGain = 1.0F},
+            AgcUpdateGainTestCase{
+                .name = "NearZero", .magnitude = rpitx::dsp::Agc::ENVELOPE_FLOOR / 10.0F, .expectedGain = 1.0F},
         };
     }
 }  // namespace
@@ -393,7 +390,7 @@ class AgcUpdateGainAboveFloorTest : public ::testing::TestWithParam<AgcUpdateGai
  */
 TEST_P(AgcUpdateGainAboveFloorTest, MatchesTargetOverEnvelope) {
     const auto& testCase{GetParam()};
-    Agc agc{kFastConfig};
+    rpitx::dsp::Agc agc{kFastConfig};
     const float gain{agc.updateGain(testCase.magnitude)};
 
     EXPECT_NEAR(gain, testCase.expectedGain, std::abs(testCase.expectedGain) * 1e-4F);
@@ -411,7 +408,7 @@ class AgcUpdateGainBelowFloorTest : public ::testing::TestWithParam<AgcUpdateGai
  */
 TEST_P(AgcUpdateGainBelowFloorTest, ClampsToUnity) {
     const auto& testCase{GetParam()};
-    Agc agc{kFastConfig};
+    rpitx::dsp::Agc agc{kFastConfig};
     const float gain{agc.updateGain(testCase.magnitude)};
 
     EXPECT_FLOAT_EQ(gain, testCase.expectedGain);

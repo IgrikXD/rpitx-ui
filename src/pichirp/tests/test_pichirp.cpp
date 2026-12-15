@@ -21,11 +21,6 @@
 #include "command_line.h"
 #include "pichirp.h"
 
-namespace {
-    using pichirp::ChirpParameters;
-    using rpitx::cli::ParseResult;
-}  // namespace
-
 class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -35,12 +30,12 @@ class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
  * Half a second at the 200 kHz DMA rate is 100 000 samples.
  */
 TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
-    ChirpParameters params;
+    pichirp::ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.bandwidth, 100'000.0F);
     EXPECT_FLOAT_EQ(params.sweepTime, 0.5F);
@@ -55,12 +50,12 @@ TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
  * gives 139.999995 samples, which a cut to whole samples would turn into 139.
  */
 TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
-    ChirpParameters params;
+    pichirp::ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.0007"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.periodSamples, 140);
 }
 
@@ -68,12 +63,12 @@ TEST_F(PichirpParseArgsTest, RoundsTheCycleToTheNearestSample) {
  * @brief A bandwidth just below the 200 kHz DMA rate is accepted without a diagnostic.
  */
 TEST_F(PichirpParseArgsTest, AcceptsABandwidthBelowTheSampleRate) {
-    ChirpParameters params;
+    pichirp::ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "199999", "--sweep-time", "0.5"}, params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_FLOAT_EQ(params.bandwidth, 199'999.0F);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -113,14 +108,14 @@ class PichirpSweepTimeTest : public CapturedStreamsMixin<::testing::TestWithPara
  */
 TEST_P(PichirpSweepTimeTest, AcceptsACycleAtTheEndsOfTheSampleRange) {
     const auto& testCase{GetParam()};
-    ChirpParameters params;
+    pichirp::ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(
+    const rpitx::cli::ParseResult result{parseCommandLine(
         pichirp::parseArgs,
         {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", std::string{testCase.sweepTime}},
         params)};
 
-    EXPECT_EQ(result, ParseResult::Ok);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.periodSamples, testCase.expectedPeriodSamples);
 }
 
@@ -206,11 +201,11 @@ class PichirpRefusedCommandLineTest
  */
 TEST_P(PichirpRefusedCommandLineTest, NamesTheOptionAtFault) {
     const auto& testCase{GetParam()};
-    ChirpParameters params;
+    pichirp::ChirpParameters params;
 
-    const ParseResult result{parseCommandLine(pichirp::parseArgs, testCase.arguments, params)};
+    const rpitx::cli::ParseResult result{parseCommandLine(pichirp::parseArgs, testCase.arguments, params)};
 
-    EXPECT_EQ(result, ParseResult::Error);
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
     EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
 }
 

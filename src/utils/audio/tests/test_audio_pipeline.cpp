@@ -30,14 +30,6 @@
 #include "signal_continuity.h"
 
 namespace {
-    using rpitx::audio::AudioChannelMode;
-    using rpitx::audio::AudioFormat;
-    using rpitx::audio::AudioPipeline;
-    using rpitx::audio::AudioPipelineConfig;
-    using rpitx::audio::AudioPipelineStatus;
-    using rpitx::audio::validateAudioFormat;
-    using rpitx::audio::validateLoopSupport;
-
     /**
      * @brief Inclusive lower bound on the audio sample rate accepted by validateAudioFormat -
      *        matches the lower end of the (8 kHz - 192 kHz) window declared by the project's
@@ -110,8 +102,8 @@ class ValidateAudioFormatAcceptTest
 TEST_P(ValidateAudioFormatAcceptTest, AcceptsAndStaysSilent) {
     const auto& testCase{GetParam()};
 
-    const bool accepted{validateAudioFormat(
-        AudioFormat{
+    const bool accepted{rpitx::audio::validateAudioFormat(
+        rpitx::audio::AudioFormat{
             .channels   = testCase.channels,
             .sampleRate = testCase.sampleRate,
         },
@@ -185,8 +177,8 @@ class ValidateAudioFormatRejectTest
 TEST_P(ValidateAudioFormatRejectTest, RejectsAndEmitsBranchSpecificDiagnostic) {
     const auto& testCase{GetParam()};
 
-    const bool accepted{validateAudioFormat(
-        AudioFormat{
+    const bool accepted{rpitx::audio::validateAudioFormat(
+        rpitx::audio::AudioFormat{
             .channels   = testCase.channels,
             .sampleRate = testCase.sampleRate,
         },
@@ -270,7 +262,7 @@ TEST_P(ValidateLoopSupportTest, MatchesExpectedOutcome) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, seekable()).WillByDefault(::testing::Return(testCase.seekable));
 
-    const bool accepted{validateLoopSupport(source, testCase.loopRequested)};
+    const bool accepted{rpitx::audio::validateLoopSupport(source, testCase.loopRequested)};
 
     EXPECT_EQ(accepted, testCase.expectedAccepted);
     if (testCase.diagnosticSubstring.has_value()) {
@@ -335,18 +327,18 @@ TEST_P(AudioPipelineCtorTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = testCase.sourceChannels,
             .sampleRate = kBroadcastRateHz,
         }));
 
-    EXPECT_THROW(AudioPipeline(source,
-                               AudioPipelineConfig{
-                                   .loop               = false,
-                                   .targetSampleRate   = kBroadcastRateHz,
-                                   .targetOutputFrames = testCase.targetOutputFrames,
-                                   .channelMode        = AudioChannelMode::Mono,
-                               }),
+    EXPECT_THROW(rpitx::audio::AudioPipeline(source,
+                                             rpitx::audio::AudioPipelineConfig{
+                                                 .loop               = false,
+                                                 .targetSampleRate   = kBroadcastRateHz,
+                                                 .targetOutputFrames = testCase.targetOutputFrames,
+                                                 .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                             }),
                  std::invalid_argument);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -368,25 +360,25 @@ INSTANTIATE_TEST_SUITE_P(RejectedConfig, AudioPipelineCtorTest,
 TEST(AudioPipelineCtorInteractionTest, CtorTouchesOnlyFormatOnce) {
     ::testing::StrictMock<MockAudioSource> source;
     EXPECT_CALL(source, format())
-        .WillOnce(::testing::Return(AudioFormat{
+        .WillOnce(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
 
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 }
 
 namespace {
     struct OutputGeometryTestCase {
         std::string_view name;
         int sourceChannels{};
-        AudioChannelMode channelMode{};
+        rpitx::audio::AudioChannelMode channelMode{};
         std::size_t targetOutputFrames{};
         int expectedOutputChannels{};
         std::size_t expectedOutputSamplesPerBlock{};
@@ -398,7 +390,7 @@ namespace {
      */
     void PrintTo(const OutputGeometryTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {sourceChannels=" << testCase.sourceChannels
-            << ", channelMode=" << (testCase.channelMode == AudioChannelMode::Mono ? "Mono" : "Preserve")
+            << ", channelMode=" << (testCase.channelMode == rpitx::audio::AudioChannelMode::Mono ? "Mono" : "Preserve")
             << ", targetOutputFrames=" << testCase.targetOutputFrames << "}";
     }
 
@@ -417,19 +409,19 @@ namespace {
         return {
             OutputGeometryTestCase{.name                          = "StereoSourceMono",
                                    .sourceChannels                = 2,
-                                   .channelMode                   = AudioChannelMode::Mono,
+                                   .channelMode                   = rpitx::audio::AudioChannelMode::Mono,
                                    .targetOutputFrames            = 512,
                                    .expectedOutputChannels        = 1,
                                    .expectedOutputSamplesPerBlock = 512},
             OutputGeometryTestCase{.name                          = "StereoSourcePreserve",
                                    .sourceChannels                = 2,
-                                   .channelMode                   = AudioChannelMode::Preserve,
+                                   .channelMode                   = rpitx::audio::AudioChannelMode::Preserve,
                                    .targetOutputFrames            = 256,
                                    .expectedOutputChannels        = 2,
                                    .expectedOutputSamplesPerBlock = 512},
             OutputGeometryTestCase{.name                          = "MonoSourcePreserve",
                                    .sourceChannels                = 1,
-                                   .channelMode                   = AudioChannelMode::Preserve,
+                                   .channelMode                   = rpitx::audio::AudioChannelMode::Preserve,
                                    .targetOutputFrames            = 256,
                                    .expectedOutputChannels        = 1,
                                    .expectedOutputSamplesPerBlock = 256},
@@ -454,17 +446,17 @@ TEST_P(AudioPipelineOutputGeometryTest, ReportsExpectedOutputDimensions) {
     const auto& testCase{GetParam()};
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = testCase.sourceChannels,
             .sampleRate = kBroadcastRateHz,
         }));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = testCase.targetOutputFrames,
-                               .channelMode        = testCase.channelMode,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = testCase.targetOutputFrames,
+                                             .channelMode        = testCase.channelMode,
+                                         });
 
     EXPECT_EQ(pipeline.outputChannels(), testCase.expectedOutputChannels);
     EXPECT_EQ(pipeline.outputFrames(), testCase.targetOutputFrames);
@@ -489,25 +481,25 @@ INSTANTIATE_TEST_SUITE_P(ChannelModeMatrix, AudioPipelineOutputGeometryTest,
 TEST(AudioPipelineReadTest, ThrowsOnMismatchedOutputBlockSize) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
     std::vector<float> undersizedOutputBlock(pipeline.outputSamplesPerBlock() - 1, 0.0F);
     std::vector<float> oversizedOutputBlock(pipeline.outputSamplesPerBlock() + 1, 0.0F);
 
     EXPECT_THROW(
-        { [[maybe_unused]] const AudioPipelineStatus status{pipeline.read(undersizedOutputBlock)}; },
+        { [[maybe_unused]] const rpitx::audio::AudioPipelineStatus status{pipeline.read(undersizedOutputBlock)}; },
         std::invalid_argument);
     EXPECT_THROW(
-        { [[maybe_unused]] const AudioPipelineStatus status{pipeline.read(oversizedOutputBlock)}; },
+        { [[maybe_unused]] const rpitx::audio::AudioPipelineStatus status{pipeline.read(oversizedOutputBlock)}; },
         std::invalid_argument);
 }
 
@@ -523,22 +515,24 @@ TEST(AudioPipelineReadTest, ThrowsOnMismatchedOutputBlockSize) {
 TEST(AudioPipelineReadTest, ThrowsLogicErrorOnPartialFrameFromSource) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 2,
             .sampleRate = kBroadcastRateHz,
         }));
     constexpr std::size_t kPartialFrameSamplesRead{3};
     ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(kPartialFrameSamplesRead));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Preserve,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
+                                         });
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_THROW({ [[maybe_unused]] const AudioPipelineStatus status{pipeline.read(outputBlock)}; }, std::logic_error);
+    EXPECT_THROW(
+        { [[maybe_unused]] const rpitx::audio::AudioPipelineStatus status{pipeline.read(outputBlock)}; },
+        std::logic_error);
 }
 
 /**
@@ -558,28 +552,28 @@ TEST(AudioPipelineReadTest, MonoPassthroughReproducesInput) {
         samples[frame] = static_cast<float>(frame) / static_cast<float>(kSourceFrames) * 0.5F;
     }
     const auto referenceSamples{samples};
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 99.0F);
     std::size_t comparedSampleCount{0};
     while (true) {
         const auto status{pipeline.read(outputBlock)};
-        if (status == AudioPipelineStatus::End) {
+        if (status == rpitx::audio::AudioPipelineStatus::End) {
             break;
         }
-        ASSERT_EQ(status, AudioPipelineStatus::Ok);
+        ASSERT_EQ(status, rpitx::audio::AudioPipelineStatus::Ok);
         for (std::size_t sampleIdx{0}; sampleIdx < outputBlock.size(); ++sampleIdx, ++comparedSampleCount) {
             EXPECT_FLOAT_EQ(outputBlock[sampleIdx], referenceSamples[comparedSampleCount])
                 << "Mismatch at sample " << comparedSampleCount;
@@ -605,24 +599,24 @@ TEST(AudioPipelineReadTest, StereoMonoModeAveragesChannels) {
         samples[(frame * 2) + 0] = 1.0F;
         samples[(frame * 2) + 1] = 0.5F;
     }
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 2,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 99.0F);
     const auto status{pipeline.read(outputBlock)};
 
-    ASSERT_EQ(status, AudioPipelineStatus::Ok);
+    ASSERT_EQ(status, rpitx::audio::AudioPipelineStatus::Ok);
     for (float sample: outputBlock) {
         EXPECT_NEAR(sample, 0.75F, 1e-5F);
     }
@@ -642,24 +636,24 @@ TEST(AudioPipelineReadTest, StereoPreserveModePropagatesIndependentChannels) {
         samples[(frame * 2) + 0] = 0.25F;
         samples[(frame * 2) + 1] = -0.5F;
     }
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 2,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Preserve,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 99.0F);
     const auto status{pipeline.read(outputBlock)};
 
-    ASSERT_EQ(status, AudioPipelineStatus::Ok);
+    ASSERT_EQ(status, rpitx::audio::AudioPipelineStatus::Ok);
     for (std::size_t sampleIdx{0}; sampleIdx + 1 < outputBlock.size(); sampleIdx += 2) {
         EXPECT_NEAR(outputBlock[sampleIdx + 0], 0.25F, 1e-5F);
         EXPECT_NEAR(outputBlock[sampleIdx + 1], -0.5F, 1e-5F);
@@ -676,23 +670,23 @@ TEST(AudioPipelineReadTest, StereoPreserveModePropagatesIndependentChannels) {
 TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorFlagIsSet) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
     ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(0));
     ON_CALL(source, error()).WillByDefault(::testing::Return(true));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Error);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Error);
 }
 
 /**
@@ -706,24 +700,24 @@ TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorFlagIsSet) {
 TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorsAfterPositiveRead) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
     constexpr std::size_t kPositiveSamplesRead{64};
     ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(kPositiveSamplesRead));
     ON_CALL(source, error()).WillByDefault(::testing::Return(true));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Error);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Error);
 }
 
 /**
@@ -736,23 +730,23 @@ TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorsAfterPositiveRead) {
 TEST(AudioPipelineReadTest, NonLoopOnEmptySourceReturnsEndAndStays) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
     ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(0));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::End);
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::End);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::End);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::End);
 }
 
 /**
@@ -766,23 +760,23 @@ TEST(AudioPipelineReadTest, LoopModeReplaysContent) {
     constexpr std::size_t kSourceFrames{600};
     constexpr std::size_t kIterations{5};
     std::vector<float> samples(kSourceFrames, 0.5F);
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     for (std::size_t blockIdx{0}; blockIdx < kIterations; ++blockIdx) {
-        EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
     }
 }
 
@@ -802,24 +796,24 @@ TEST(AudioPipelineReadTest, LoopModeWithoutCrossfadeRepeatsTheSourceExactly) {
         samples[frame] = static_cast<float>(frame) / static_cast<float>(sourceFrames);
     }
     const std::vector<float> referenceSamples{samples};
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = blockFrames,
-                               .channelMode        = AudioChannelMode::Mono,
-                               .loopCrossfade      = false,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = blockFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                             .loopCrossfade      = false,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
-        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
         for (std::size_t i{0}; i < blockFrames; ++i) {
             EXPECT_EQ(outputBlock[i], referenceSamples[((blockIdx * blockFrames) + i) % sourceFrames])
                 << "block " << blockIdx << ", sample " << i;
@@ -868,23 +862,23 @@ class AudioPipelineClampTest : public ::testing::TestWithParam<ClampTestCase> {}
  */
 TEST_P(AudioPipelineClampTest, ClampsTheSourceToFullScaleOnlyWhenAsked) {
     const auto& testCase{GetParam()};
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::vector<float>(OVER_RANGE_SOURCE_SAMPLES.begin(), OVER_RANGE_SOURCE_SAMPLES.end()),
                            false};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = OVER_RANGE_SOURCE_SAMPLES.size(),
-                               .channelMode        = AudioChannelMode::Mono,
-                               .clampToFullScale   = testCase.clampToFullScale,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = OVER_RANGE_SOURCE_SAMPLES.size(),
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                             .clampToFullScale   = testCase.clampToFullScale,
+                                         });
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 7.0F);
 
-    ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+    ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
 
     EXPECT_EQ(outputBlock, testCase.expectedSamples);
 }
@@ -909,23 +903,23 @@ TEST(AudioPipelineReadTest, LoopSeamOfAClampedSourceStaysWithinFullScale) {
     for (std::size_t frame{0}; frame < sourceFrames; ++frame) {
         samples[frame] = frame % 2 == 0 ? 2.5F : -3.0F;
     }
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = blockFrames,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = blockFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     for (std::size_t blockIdx{0}; blockIdx < iterations; ++blockIdx) {
-        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
         for (std::size_t i{0}; i < blockFrames; ++i) {
             EXPECT_LE(std::abs(outputBlock[i]), 1.0F) << "block " << blockIdx << ", sample " << i;
         }
@@ -943,7 +937,7 @@ TEST(AudioPipelineReadTest, LoopSeamOfAClampedSourceStaysWithinFullScale) {
 TEST(AudioPipelineReadTest, LoopModeInvokesRewindWhenSourceDrains) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
@@ -953,13 +947,13 @@ TEST(AudioPipelineReadTest, LoopModeInvokesRewindWhenSourceDrains) {
         .WillOnce(::testing::Return(kInitialPartialReadSamples))
         .WillRepeatedly(::testing::Return(0));
     EXPECT_CALL(source, rewind()).Times(::testing::AtLeast(1)).WillRepeatedly(::testing::Return(true));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     [[maybe_unused]] const auto status{pipeline.read(outputBlock)};
@@ -976,7 +970,7 @@ TEST(AudioPipelineReadTest, LoopModeInvokesRewindWhenSourceDrains) {
 TEST(AudioPipelineReadTest, LoopModeReportsEndOnEmptySource) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
@@ -988,17 +982,17 @@ TEST(AudioPipelineReadTest, LoopModeReportsEndOnEmptySource) {
     EXPECT_CALL(source, rewind())
         .Times(::testing::AtMost(kLivelockCallCeiling))
         .WillRepeatedly(::testing::Return(true));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::End);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::End);
 }
 
 /**
@@ -1011,24 +1005,24 @@ TEST(AudioPipelineReadTest, LoopModeReportsEndOnEmptySource) {
 TEST(AudioPipelineReadTest, ReportsErrorWhenLoopRewindFails) {
     ::testing::NiceMock<MockAudioSource> source;
     ON_CALL(source, format())
-        .WillByDefault(::testing::Return(AudioFormat{
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
             .channels   = 1,
             .sampleRate = kBroadcastRateHz,
         }));
     ON_CALL(source, seekable()).WillByDefault(::testing::Return(true));
     ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(0));
     ON_CALL(source, rewind()).WillByDefault(::testing::Return(false));
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
 
-    EXPECT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Error);
+    EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Error);
 }
 
 /**
@@ -1044,28 +1038,28 @@ TEST(AudioPipelineReadTest, PassthroughEmitsExactSourceFrameCount) {
     constexpr std::size_t kSourceFrames{16'384};
     constexpr std::size_t kTargetOutputFrames{1'024};
     std::vector<float> samples(kSourceFrames, 0.5F);
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kBroadcastRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = kTargetOutputFrames,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = kTargetOutputFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     std::size_t totalSamples{0};
     while (true) {
         const auto status{pipeline.read(outputBlock)};
-        if (status == AudioPipelineStatus::End) {
+        if (status == rpitx::audio::AudioPipelineStatus::End) {
             break;
         }
-        ASSERT_EQ(status, AudioPipelineStatus::Ok);
+        ASSERT_EQ(status, rpitx::audio::AudioPipelineStatus::Ok);
         totalSamples += outputBlock.size();
     }
 
@@ -1098,25 +1092,25 @@ TEST(AudioPipelineReadTest, ResampledStereoCarriesNoSilenceFromFirstFrame) {
         samples.push_back(toneSample);
         samples.push_back(-toneSample);
     }
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 2,
                                .sampleRate = kCdAudioRateHz,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = kTargetOutputFrames,
-                               .channelMode        = AudioChannelMode::Preserve,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = kTargetOutputFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     std::vector<float> leftSignal;
     std::vector<float> rightSignal;
     for (std::size_t blockIdx{0}; blockIdx < kBlocks; ++blockIdx) {
-        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
         for (std::size_t frame{0}; frame < kTargetOutputFrames; ++frame) {
             leftSignal.push_back(outputBlock[2 * frame]);
             rightSignal.push_back(outputBlock[(2 * frame) + 1]);
@@ -1155,24 +1149,24 @@ TEST(AudioPipelineReadTest, LoopedBlockAlignedSourceKeepsDeliveringTheTone) {
     constexpr std::size_t kBlocks{200};
     constexpr std::size_t kSkipFrames{2'400};  // 50 ms at 48 kHz
     constexpr float kToneTolerance{1e-3F};
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = kVoiceRateHz,
                            },
                            makeOffsetTone(kVoiceRateHz, kSourceFrames),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = true,
-                               .targetSampleRate   = kBroadcastRateHz,
-                               .targetOutputFrames = kTargetOutputFrames,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = true,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = kTargetOutputFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     std::vector<float> convertedSignal;
     for (std::size_t blockIdx{0}; blockIdx < kBlocks; ++blockIdx) {
-        ASSERT_EQ(pipeline.read(outputBlock), AudioPipelineStatus::Ok);
+        ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
         convertedSignal.insert(convertedSignal.end(), outputBlock.begin(), outputBlock.end());
     }
 
@@ -1228,28 +1222,28 @@ TEST_P(AudioPipelineResampleSweepTest, EmitsTargetRateBlocksWithoutInputDrop) {
     constexpr std::size_t kSourceFrames{16'384};
     const auto& testCase{GetParam()};
     std::vector<float> samples(kSourceFrames, 0.5F);
-    FakeAudioSource source{AudioFormat{
+    FakeAudioSource source{rpitx::audio::AudioFormat{
                                .channels   = 1,
                                .sampleRate = testCase.sourceRate,
                            },
                            std::move(samples),
                            true};
-    AudioPipeline pipeline(source,
-                           AudioPipelineConfig{
-                               .loop               = false,
-                               .targetSampleRate   = testCase.targetRate,
-                               .targetOutputFrames = 1024,
-                               .channelMode        = AudioChannelMode::Mono,
-                           });
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = testCase.targetRate,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
 
     std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
     std::size_t totalSamples{0};
     while (true) {
         const auto status{pipeline.read(outputBlock)};
-        if (status == AudioPipelineStatus::End) {
+        if (status == rpitx::audio::AudioPipelineStatus::End) {
             break;
         }
-        ASSERT_EQ(status, AudioPipelineStatus::Ok);
+        ASSERT_EQ(status, rpitx::audio::AudioPipelineStatus::Ok);
         totalSamples += outputBlock.size();
     }
     const double expected{static_cast<double>(kSourceFrames) * testCase.targetRate / testCase.sourceRate};

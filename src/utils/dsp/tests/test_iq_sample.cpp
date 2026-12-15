@@ -19,11 +19,9 @@
 #include "iq_sample.h"
 
 namespace {
-    using rpitx::dsp::IqSample;
-
     struct IqSampleTestCase {
         std::string_view name;
-        IqSample createdIqSample;
+        rpitx::dsp::IqSample createdIqSample;
         float expectedI{};
         float expectedQ{};
     };
@@ -41,22 +39,24 @@ namespace {
      */
     std::vector<IqSampleTestCase> makeIqSampleTestCases() {
         return {
-            IqSampleTestCase{
-                .name = "DefaultZeroes", .createdIqSample = IqSample{}, .expectedI = 0.0F, .expectedQ = 0.0F},
+            IqSampleTestCase{.name            = "DefaultZeroes",
+                             .createdIqSample = rpitx::dsp::IqSample{},
+                             .expectedI       = 0.0F,
+                             .expectedQ       = 0.0F},
             IqSampleTestCase{.name            = "PositiveAndNegative",
-                             .createdIqSample = IqSample{.i = 0.25F, .q = -0.5F},
+                             .createdIqSample = rpitx::dsp::IqSample{.i = 0.25F, .q = -0.5F},
                              .expectedI       = 0.25F,
                              .expectedQ       = -0.5F},
             IqSampleTestCase{.name            = "BothNegative",
-                             .createdIqSample = IqSample{.i = -0.125F, .q = -0.875F},
+                             .createdIqSample = rpitx::dsp::IqSample{.i = -0.125F, .q = -0.875F},
                              .expectedI       = -0.125F,
                              .expectedQ       = -0.875F},
             IqSampleTestCase{.name            = "HighPrecisionMixedSigns",
-                             .createdIqSample = IqSample{.i = 1.234567F, .q = -7.654321F},
+                             .createdIqSample = rpitx::dsp::IqSample{.i = 1.234567F, .q = -7.654321F},
                              .expectedI       = 1.234567F,
                              .expectedQ       = -7.654321F},
             IqSampleTestCase{.name            = "WideMagnitudeRange",
-                             .createdIqSample = IqSample{.i = 1.0e-6F, .q = -1.0e3F},
+                             .createdIqSample = rpitx::dsp::IqSample{.i = 1.0e-6F, .q = -1.0e3F},
                              .expectedI       = 1.0e-6F,
                              .expectedQ       = -1.0e3F},
         };

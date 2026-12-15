@@ -20,11 +20,6 @@
 
 #include "hilbert.h"
 
-namespace {
-    using rpitx::dsp::Hilbert;
-    using rpitx::dsp::IqSample;
-}  // namespace
-
 /**
  * @brief Default-constructed Hilbert reports DEFAULT_TAPS via taps().
  *
@@ -32,9 +27,9 @@ namespace {
  * between the documented default and the in-code default-argument value.
  */
 TEST(HilbertTest, DefaultTapCountMatchesPublicConstant) {
-    Hilbert hilbert{};
+    rpitx::dsp::Hilbert hilbert{};
 
-    EXPECT_EQ(hilbert.taps(), Hilbert::DEFAULT_TAPS);
+    EXPECT_EQ(hilbert.taps(), rpitx::dsp::Hilbert::DEFAULT_TAPS);
 }
 
 /**
@@ -45,7 +40,7 @@ TEST(HilbertTest, DefaultTapCountMatchesPublicConstant) {
  * both sides.
  */
 TEST(HilbertTest, AcceptsMinimumValidTapCount) {
-    EXPECT_NO_THROW(Hilbert{3});
+    EXPECT_NO_THROW(rpitx::dsp::Hilbert{3});
 }
 
 /**
@@ -60,16 +55,16 @@ TEST(HilbertTest, AcceptsMinimumValidTapCount) {
  */
 TEST(HilbertTest, IChannelMatchesInputAfterGroupDelay) {
     constexpr int kTaps{31};
-    Hilbert hilbert{kTaps};
+    rpitx::dsp::Hilbert hilbert{kTaps};
 
-    const IqSample firstSample{hilbert.process(1.0F)};
+    const rpitx::dsp::IqSample firstSample{hilbert.process(1.0F)};
     EXPECT_FLOAT_EQ(firstSample.i, 0.0F);
 
     for (int n{1}; n < hilbert.delay(); ++n) {
-        const IqSample intermediateSample{hilbert.process(0.0F)};
+        const rpitx::dsp::IqSample intermediateSample{hilbert.process(0.0F)};
         EXPECT_FLOAT_EQ(intermediateSample.i, 0.0F);
     }
-    const IqSample atDelaySample{hilbert.process(0.0F)};
+    const rpitx::dsp::IqSample atDelaySample{hilbert.process(0.0F)};
 
     EXPECT_FLOAT_EQ(atDelaySample.i, 1.0F);
 }
@@ -93,15 +88,15 @@ TEST(HilbertTest, IChannelMatchesInputAfterGroupDelay) {
 TEST(HilbertTest, QChannelImpulseResponseIsAntisymmetric) {
     constexpr int kTaps{31};
     constexpr float kAntisymmetryTolerance{1e-6F};
-    Hilbert hilbert{kTaps};
+    rpitx::dsp::Hilbert hilbert{kTaps};
 
     std::vector<float> qResponse;
     qResponse.reserve(kTaps);
 
-    const IqSample firstSample{hilbert.process(1.0F)};
+    const rpitx::dsp::IqSample firstSample{hilbert.process(1.0F)};
     qResponse.push_back(firstSample.q);
     for (int n{1}; n < kTaps; ++n) {
-        const IqSample sample{hilbert.process(0.0F)};
+        const rpitx::dsp::IqSample sample{hilbert.process(0.0F)};
         qResponse.push_back(sample.q);
     }
 
@@ -137,16 +132,17 @@ TEST(HilbertTest, EnvelopeStaysNearUnityForSteadyStateSinusoid) {
     constexpr int kMeasureSamples{kTaps};
     constexpr float kEnvelopeTolerance{5e-4F};
 
-    Hilbert hilbert{kTaps};
+    rpitx::dsp::Hilbert hilbert{kTaps};
 
     for (int n{0}; n < kWarmupSamples; ++n) {
-        [[maybe_unused]] const IqSample warmupSample{hilbert.process(std::sin(kOmega * static_cast<float>(n)))};
+        [[maybe_unused]] const rpitx::dsp::IqSample warmupSample{
+            hilbert.process(std::sin(kOmega * static_cast<float>(n)))};
     }
 
     std::vector<float> magnitudes;
     magnitudes.reserve(kMeasureSamples);
     for (int n{kWarmupSamples}; n < kWarmupSamples + kMeasureSamples; ++n) {
-        const IqSample sample{hilbert.process(std::sin(kOmega * static_cast<float>(n)))};
+        const rpitx::dsp::IqSample sample{hilbert.process(std::sin(kOmega * static_cast<float>(n)))};
         magnitudes.push_back(std::hypot(sample.i, sample.q));
     }
 
@@ -168,10 +164,10 @@ TEST(HilbertTest, ZeroInputProducesZeroOutput) {
     constexpr int kTaps{31};
     constexpr int kZeroInputSamples{kTaps * 3};
 
-    Hilbert hilbert{kTaps};
+    rpitx::dsp::Hilbert hilbert{kTaps};
 
     for (int n{0}; n < kZeroInputSamples; ++n) {
-        const IqSample sample{hilbert.process(0.0F)};
+        const rpitx::dsp::IqSample sample{hilbert.process(0.0F)};
         EXPECT_FLOAT_EQ(sample.i, 0.0F);
         EXPECT_FLOAT_EQ(sample.q, 0.0F);
     }
@@ -206,7 +202,7 @@ class HilbertConstructorRejectionTest : public ::testing::TestWithParam<int> {};
 TEST_P(HilbertConstructorRejectionTest, ThrowsInvalidArgumentForUnsupportedSize) {
     const int taps{GetParam()};
 
-    EXPECT_THROW(Hilbert{taps}, std::invalid_argument);
+    EXPECT_THROW(rpitx::dsp::Hilbert{taps}, std::invalid_argument);
 }
 
 INSTANTIATE_TEST_SUITE_P(OutOfDomain, HilbertConstructorRejectionTest, ::testing::ValuesIn(makeRejectedTapCounts()),
@@ -224,7 +220,7 @@ class HilbertGeometryTest : public ::testing::TestWithParam<int> {};
  */
 TEST_P(HilbertGeometryTest, TapsAndDelayMatchInput) {
     const int taps{GetParam()};
-    Hilbert hilbert{taps};
+    rpitx::dsp::Hilbert hilbert{taps};
 
     EXPECT_EQ(hilbert.taps(), taps);
     EXPECT_EQ(hilbert.delay(), (taps - 1) / 2);

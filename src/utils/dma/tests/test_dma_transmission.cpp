@@ -23,10 +23,6 @@
 #include "dma_transmission.h"
 
 namespace {
-    using rpitx::dma::drainQueuedSamples;
-    using rpitx::dma::fillRingWithSlotZero;
-    using rpitx::dma::leadSamples;
-
     /**
      * @brief Frequency deviation that keeps an FM carrier unmodulated.
      */
@@ -97,11 +93,12 @@ TEST_P(DrainTailTest, QueuesHalfARingOfIdleSamplesInOnePush) {
     std::vector<std::size_t> pushedSizes;
     std::size_t idleSamples{0};
 
-    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [&engine, &pushedSizes, &idleSamples](std::vector<float>& tail) {
-        EXPECT_EQ(engine.readings, 0U);
-        pushedSizes.push_back(tail.size());
-        idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
-    });
+    rpitx::dma::drainQueuedSamples(
+        engine, IDLE_DEVIATION_HZ, [&engine, &pushedSizes, &idleSamples](std::vector<float>& tail) {
+            EXPECT_EQ(engine.readings, 0U);
+            pushedSizes.push_back(tail.size());
+            idleSamples += static_cast<std::size_t>(std::ranges::count(tail, IDLE_DEVIATION_HZ));
+        });
 
     EXPECT_EQ(pushedSizes, (std::vector<std::size_t>{halfRing}));
     EXPECT_EQ(idleSamples, halfRing);
@@ -133,12 +130,13 @@ TEST(DrainTailIqTest, FillsTheTailWithTheIdleIqSample) {
     std::size_t pushes{0};
     bool allCarrierOn{true};
 
-    drainQueuedSamples(engine, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
-        ++pushes;
-        allCarrierOn = allCarrierOn && std::ranges::all_of(tail, [](std::complex<float> sample) {
-                           return sample == CARRIER_ON_SAMPLE;
-                       });
-    });
+    rpitx::dma::drainQueuedSamples(
+        engine, CARRIER_ON_SAMPLE, [&pushes, &allCarrierOn](std::vector<std::complex<float>>& tail) {
+            ++pushes;
+            allCarrierOn = allCarrierOn && std::ranges::all_of(tail, [](std::complex<float> sample) {
+                               return sample == CARRIER_ON_SAMPLE;
+                           });
+        });
 
     EXPECT_EQ(pushes, expectedPushes);
     EXPECT_TRUE(allCarrierOn);
@@ -190,7 +188,7 @@ TEST_P(DrainWaitTest, StopsWaitingOnceTheLastQueuedSampleIsPlayed) {
     const auto& testCase{GetParam()};
     FakePlayingEngine engine{.buffersize = WAIT_RING_SIZE, .freeSlotReadings = testCase.freeSlotReadings};
 
-    drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [](const std::vector<float>&) {});
+    rpitx::dma::drainQueuedSamples(engine, IDLE_DEVIATION_HZ, [](const std::vector<float>&) {});
 
     EXPECT_EQ(engine.readings, testCase.expectedReadings);
 }
@@ -261,7 +259,7 @@ TEST_P(RingFillTest, CopiesSlotZeroIntoEverySlot) {
     FakeRingEngine engine{
         .buffersize = testCase.buffersize, .registerbysample = testCase.registerbysample, .sampletab = memory.data()};
 
-    fillRingWithSlotZero(engine);
+    rpitx::dma::fillRingWithSlotZero(engine);
 
     for (std::size_t word{0}; word < tableWords; ++word) {
         ASSERT_EQ(memory[word], slotZero[word % slotWords]) << "word " << word;
@@ -319,7 +317,7 @@ class LeadSamplesTest : public ::testing::TestWithParam<LeadTestCase> {};
  */
 TEST_P(LeadSamplesTest, CoversTheStartBurstWithinAQuarterOfTheRing) {
     const auto& testCase{GetParam()};
-    EXPECT_EQ(leadSamples(testCase.sampleRate, testCase.fifoSize), testCase.expectedLead);
+    EXPECT_EQ(rpitx::dma::leadSamples(testCase.sampleRate, testCase.fifoSize), testCase.expectedLead);
 }
 
 INSTANTIATE_TEST_SUITE_P(TransmitterRates, LeadSamplesTest, ::testing::ValuesIn(makeLeadTestCases()),
