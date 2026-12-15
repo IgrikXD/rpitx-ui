@@ -679,11 +679,11 @@ class MakeStdinAudioSourceUnknownLengthTest : public ::testing::TestWithParam<Un
  * @brief A WAV stream on stdin whose header states the data size of a stream of unknown length is read to its end.
  *
  * ffmpeg writes such a header, sizes of 0xFFFFFFFF, to a pipe, and libsndfile ends a pipe after as many bytes,
- * 4 GiB - beyond the reach of a unit test - so the source reads the samples behind the header as raw samples of
- * the encoding it states. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its header
- * replaced, on a pipe in the place of stdin: from the first one to the last, its samples must equal those the file
- * decodes to, which a wrong encoding, byte order or start of the raw samples would change, and the end of the
- * stream must be a clean one.
+ * 4 GiB, so the source reads the samples behind the header as raw samples of the encoding it states; 4 GiB are
+ * beyond the reach of a unit test. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its
+ * header replaced, on a pipe in the place of stdin: from the first one to the last, its samples must equal those
+ * the file decodes to, which a wrong encoding, byte order or start of the raw samples would change, and the end of
+ * the stream must be a clean one.
  */
 TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
     const auto& testCase{GetParam()};

@@ -56,6 +56,11 @@ namespace {
      *        and used as the asymmetric peer of kBroadcastRateHz in the resample sweep.
      */
     constexpr int kCdAudioRateHz{44'100};
+
+    /**
+     * @brief Reads of a looped source after which a loop over it counts as one without end.
+     */
+    constexpr std::size_t ENDLESS_LOOP_READS{1'000};
 }  // namespace
 
 namespace {
@@ -849,11 +854,6 @@ namespace {
             ShortLoopTestCase{.name = "StereoTwentyFrames", .channels = 2, .sourceFrames = 20},
         };
     }
-
-    /**
-     * @brief Reads of the source after which a loop over it counts as one without end.
-     */
-    constexpr std::size_t ENDLESS_LOOP_READS{1'000};
 }  // namespace
 
 class AudioPipelineShortLoopTest : public ::testing::TestWithParam<ShortLoopTestCase> {};
