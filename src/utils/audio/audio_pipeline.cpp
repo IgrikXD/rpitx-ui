@@ -186,15 +186,11 @@ namespace rpitx::audio {
             }
 
             if (headFilled < blendSamples) {
-                // Source shorter than in its pass before: append what we got
-                // and let the outer loop hit EOF again.
-                std::copy(crossfadeBuffer_.begin(),
-                          crossfadeBuffer_.begin() + static_cast<std::ptrdiff_t>(headFilled),
-                          dst.begin() + static_cast<std::ptrdiff_t>(filledSamples));
-                filledSamples += headFilled;
-                if (headFilled > 0) {
-                    rewoundSinceProgress = false;
+                // Source shorter than in its pass before: start it again without the crossfade.
+                if (source_.rewind() == false) {
+                    return AudioPipelineStatus::Error;
                 }
+                passFrames_ = 0;
                 continue;
             }
 
