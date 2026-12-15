@@ -600,12 +600,14 @@ namespace {
      */
     [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource) {
         constexpr std::size_t blockFrames{16};
-        std::vector<float> block(blockFrames * static_cast<std::size_t>(audioSource.format().channels));
+        const std::size_t blockSamples{blockFrames * static_cast<std::size_t>(audioSource.format().channels)};
         std::vector<float> samples;
         for (;;) {
-            const std::size_t samplesRead{audioSource.read(block)};
-            samples.insert(samples.end(), block.begin(), block.begin() + static_cast<std::ptrdiff_t>(samplesRead));
-            if (samplesRead < block.size()) {
+            const std::size_t filledSamples{samples.size()};
+            samples.resize(filledSamples + blockSamples);
+            const std::size_t samplesRead{audioSource.read(std::span{samples}.subspan(filledSamples))};
+            samples.resize(filledSamples + samplesRead);
+            if (samplesRead < blockSamples) {
                 return samples;
             }
         }
