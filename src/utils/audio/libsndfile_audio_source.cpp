@@ -48,6 +48,48 @@ namespace rpitx::audio {
         }
 
         /**
+         * @brief Data size that the header of a WAV stream of unknown length states, as ffmpeg writes it to a pipe.
+         */
+        constexpr sf_count_t UNKNOWN_WAV_DATA_SIZE{0xFFFF'FFFF};
+
+        /**
+         * @brief Bytes per sample of a libsndfile subtype whose samples all have one width, 0 for another subtype.
+         */
+        [[nodiscard]] constexpr sf_count_t sampleBytes(int subtype) noexcept {
+            switch (subtype) {
+                case SF_FORMAT_PCM_U8:
+                case SF_FORMAT_ULAW:
+                case SF_FORMAT_ALAW:
+                    return 1;
+                case SF_FORMAT_PCM_16:
+                    return 2;
+                case SF_FORMAT_PCM_24:
+                    return 3;
+                case SF_FORMAT_PCM_32:
+                case SF_FORMAT_FLOAT:
+                    return 4;
+                case SF_FORMAT_DOUBLE:
+                    return 8;
+                default:
+                    return 0;
+            }
+        }
+
+        /**
+         * @brief Whether info is that of a WAV stream of samples of one width whose header states the data size of a
+         *        stream of unknown length.
+         *
+         * libsndfile reads a stream that cannot seek only as far as its header says, so such a stream would end
+         * after 4 GiB.
+         */
+        [[nodiscard]] bool hasUnknownWavLength(const SF_INFO& info) noexcept {
+            const int container{info.format & SF_FORMAT_TYPEMASK};
+            const sf_count_t frameBytes{sampleBytes(info.format & SF_FORMAT_SUBMASK) * info.channels};
+            return (container == SF_FORMAT_WAV || container == SF_FORMAT_WAVEX) && info.seekable == 0 &&
+                   frameBytes > 0 && info.frames >= UNKNOWN_WAV_DATA_SIZE / frameBytes;
+        }
+
+        /**
          * @brief SF_INFO to open an input with: empty for libsndfile to fill from the header, the stated
          *        format for raw samples.
          */
@@ -251,6 +293,16 @@ namespace rpitx::audio {
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
         OwnedSndfile handle{sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE), sf_close};
+        // libsndfile has read such a stream up to its first sample, so the rest is read as raw samples to its end.
+        if (handle != nullptr && hasUnknownWavLength(info)) {
+            const int endianness{(info.format & SF_FORMAT_ENDMASK) == SF_ENDIAN_BIG ? SF_ENDIAN_BIG : SF_ENDIAN_LITTLE};
+            SF_INFO samplesInfo{};
+            samplesInfo.samplerate = info.samplerate;
+            samplesInfo.channels   = info.channels;
+            samplesInfo.format     = SF_FORMAT_RAW | endianness | (info.format & SF_FORMAT_SUBMASK);
+            handle.reset();
+            handle.reset(sf_open_fd(fileno(stdin), SFM_READ, &samplesInfo, SF_FALSE));
+        }
         if (handle == nullptr) {
             std::cerr << "[ERROR] Failed to open stdin as audio source: " << sf_strerror(nullptr) << std::endl;
             return nullptr;

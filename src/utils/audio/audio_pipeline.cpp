@@ -136,6 +136,7 @@ namespace rpitx::audio {
                 std::to_string(dst.size()) + ", channels " + std::to_string(channels_) + ")"};
         }
 
+        const std::size_t chCount{static_cast<std::size_t>(channels_)};
         std::size_t filledSamples{0};
         bool rewoundSinceProgress{false};
 
@@ -147,6 +148,7 @@ namespace rpitx::audio {
             }
             if (samplesRead > 0) {
                 filledSamples += samplesRead;
+                passFrames_ += samplesRead / chCount;
                 rewoundSinceProgress = false;
                 continue;
             }
@@ -160,13 +162,15 @@ namespace rpitx::audio {
             // A short crossfade smooths the seam when pre-rewind tail is
             // present in the buffer; on a block-aligned EOF there is no tail
             // and the block simply continues with the start of the file.
-            const std::size_t chCount{static_cast<std::size_t>(channels_)};
-            const std::size_t blendFrames{crossfade_ ? std::min(kCrossfadeFrames, filledSamples / chCount) : 0};
+            // A file not longer than the crossfade loops without it: the head would be the whole file.
+            const bool blend{crossfade_ && passFrames_ > kCrossfadeFrames};
+            const std::size_t blendFrames{blend ? std::min(kCrossfadeFrames, filledSamples / chCount) : 0};
 
             if (source_.rewind() == false) {
                 return AudioPipelineStatus::Error;
             }
             rewoundSinceProgress = true;
+            passFrames_          = 0;
 
             if (blendFrames < 2) {
                 // Block-aligned boundary, or pre-tail too short to blend.
@@ -176,20 +180,17 @@ namespace rpitx::audio {
             // Pull blendFrames of post-rewind audio into scratch (handle short reads).
             const std::size_t blendSamples{blendFrames * chCount};
             const std::size_t headFilled{readCrossfadeHead(blendSamples)};
+            passFrames_ += headFilled / chCount;
             if (source_.error()) {
                 return AudioPipelineStatus::Error;
             }
 
             if (headFilled < blendSamples) {
-                // File shorter than the crossfade window: append what we got
-                // and let the outer loop hit EOF again.
-                std::copy(crossfadeBuffer_.begin(),
-                          crossfadeBuffer_.begin() + static_cast<std::ptrdiff_t>(headFilled),
-                          dst.begin() + static_cast<std::ptrdiff_t>(filledSamples));
-                filledSamples += headFilled;
-                if (headFilled > 0) {
-                    rewoundSinceProgress = false;
+                // Source shorter than in its pass before: start it again without the crossfade.
+                if (source_.rewind() == false) {
+                    return AudioPipelineStatus::Error;
                 }
+                passFrames_ = 0;
                 continue;
             }
 

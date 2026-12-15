@@ -14,6 +14,7 @@
 #include <sndfile.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -55,7 +56,7 @@ namespace {
     constexpr int kDefaultFixtureFrames{256};
 
     /**
-     * @brief Write a PCM_16 WAV fixture (mono or stereo) to a unique temp path.
+     * @brief Write a WAV fixture (mono or stereo, PCM_16 unless format says otherwise) to a unique temp path.
      *
      * Each call writes a fresh file at `<temp_dir>/rpitx_test_<random>.wav` so parallel
      * ctest workers do not clash on the same path. The sample content is a deterministic
@@ -65,11 +66,12 @@ namespace {
      *
      * @throws std::runtime_error On sf_open failure or short write.
      */
-    [[nodiscard]] std::string writeTempWav(int channels, int sampleRate, int frames) {
+    [[nodiscard]] std::string writeTempWav(int channels, int sampleRate, int frames,
+                                           int format = SF_FORMAT_WAV | SF_FORMAT_PCM_16) {
         SF_INFO info{};
         info.channels   = channels;
         info.samplerate = sampleRate;
-        info.format     = SF_FORMAT_WAV | SF_FORMAT_PCM_16;
+        info.format     = format;
 
         std::random_device randomDevice;
         const auto path{
@@ -466,25 +468,26 @@ TEST(MakeAudioSourceTest, PassesTheRawFormatToTheFileFactory) {
 
 namespace {
     /**
-     * @brief RAII guard that puts a file in the place of stdin and puts stdin back on destruction.
+     * @brief RAII guard that puts a descriptor in the place of stdin and puts stdin back on destruction.
      */
     class StdinRedirect {
     public:
         /**
-         * @throws std::runtime_error When the file cannot take the place of stdin.
+         * @param descriptor Open descriptor, or -1 when opening it failed; the guard takes it over.
+         * @throws std::runtime_error When the descriptor cannot take the place of stdin.
          */
-        explicit StdinRedirect(const std::string& path) : savedStdin_{dup(STDIN_FILENO)} {
-            // A process started without stdin has nothing to save, and the file takes descriptor 0 itself.
-            const int file{open(path.c_str(), O_RDONLY)};
-            const bool redirected{file == STDIN_FILENO || (file >= 0 && dup2(file, STDIN_FILENO) >= 0)};
-            if (file > STDIN_FILENO) {
-                close(file);
+        explicit StdinRedirect(int descriptor) : savedStdin_{descriptor == STDIN_FILENO ? -1 : dup(STDIN_FILENO)} {
+            // A process started without stdin has nothing to save, and the descriptor is 0 itself.
+            const bool redirected{descriptor == STDIN_FILENO ||
+                                  (descriptor >= 0 && dup2(descriptor, STDIN_FILENO) >= 0)};
+            if (descriptor > STDIN_FILENO) {
+                close(descriptor);
             }
             if (redirected == false) {
                 if (savedStdin_ >= 0) {
                     close(savedStdin_);
                 }
-                throw std::runtime_error{"StdinRedirect: failed to redirect stdin to " + path};
+                throw std::runtime_error{"StdinRedirect: failed to redirect stdin"};
             }
         }
 
@@ -513,7 +516,7 @@ namespace {
  */
 TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
     TempFileGuard guard{writeTempRaw(rpitx::audio::RawSampleFormat::Signed16)};
-    const StdinRedirect stdinRedirect{guard.path};
+    const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
 
     const auto audioSource{rpitx::audio::makeAudioSource(
         true,
@@ -528,3 +531,210 @@ TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
     EXPECT_EQ(audioSource->format().sampleRate, kCdAudioRateHz);
     EXPECT_FALSE(audioSource->seekable());
 }
+
+namespace {
+    /**
+     * @brief Frame count of the WAV streams: their bytes fit into the smallest pipe buffer Linux gives, one page.
+     */
+    constexpr int STREAM_FRAMES{64};
+
+    /**
+     * @brief Channel count of the WAV streams: stereo, so that a frame holds more than one sample.
+     */
+    constexpr int STREAM_CHANNELS{2};
+
+    /**
+     * @brief Data size that the header of a WAV stream of unknown length states, in bytes.
+     */
+    constexpr sf_count_t UNKNOWN_DATA_SIZE{0xFFFF'FFFF};
+
+    /**
+     * @brief Read end of a pipe that holds bytes, its write end closed.
+     *
+     * The write end does not block, so a pipe too small for the bytes fails the write instead of the test hanging.
+     *
+     * @throws std::runtime_error When the pipe cannot be created or does not take every byte.
+     */
+    [[nodiscard]] int pipeHolding(std::span<const char> bytes) {
+        std::array<int, 2> ends{};
+        if (pipe(ends.data()) != 0) {
+            throw std::runtime_error{"pipeHolding: failed to create a pipe"};
+        }
+        const bool nonBlocking{fcntl(ends[1], F_SETFL, O_NONBLOCK) == 0};
+        const ssize_t written{nonBlocking ? write(ends[1], bytes.data(), bytes.size()) : -1};
+        close(ends[1]);
+        if (written != std::ssize(bytes)) {
+            close(ends[0]);
+            throw std::runtime_error{"pipeHolding: the pipe did not take every byte"};
+        }
+        return ends[0];
+    }
+
+    /**
+     * @brief Bytes of a file.
+     *
+     * @throws std::runtime_error When the file cannot be read.
+     */
+    [[nodiscard]] std::vector<char> fileBytes(const std::string& path) {
+        std::ifstream file{path, std::ios::binary};
+        std::vector<char> bytes{std::istreambuf_iterator<char>{file}, std::istreambuf_iterator<char>{}};
+        if (file.bad() || bytes.empty()) {
+            throw std::runtime_error{"fileBytes: failed to read " + path};
+        }
+        return bytes;
+    }
+
+    /**
+     * @brief Bytes of a WAV file with the sizes of its header replaced by those of a stream of unknown length, as
+     *        ffmpeg writes them to a pipe.
+     *
+     * @throws std::runtime_error When the bytes hold no data chunk.
+     */
+    [[nodiscard]] std::vector<char> withUnknownLength(std::vector<char> wavBytes) {
+        constexpr std::array<char, 4> unknownSize{'\xFF', '\xFF', '\xFF', '\xFF'};
+        constexpr std::string_view dataChunkId{"data"};
+        constexpr std::ptrdiff_t riffSizeOffset{4};
+        constexpr std::ptrdiff_t firstChunkOffset{12};
+        const auto dataChunk{
+            std::search(wavBytes.begin() + firstChunkOffset, wavBytes.end(), dataChunkId.begin(), dataChunkId.end())};
+        if (std::distance(dataChunk, wavBytes.end()) < std::ssize(dataChunkId) + std::ssize(unknownSize)) {
+            throw std::runtime_error{"withUnknownLength: no data chunk"};
+        }
+        std::ranges::copy(unknownSize, wavBytes.begin() + riffSizeOffset);
+        std::ranges::copy(unknownSize, dataChunk + std::ssize(dataChunkId));
+        return wavBytes;
+    }
+
+    /**
+     * @brief Frame count that libsndfile states for a WAV stream it reads from a pipe.
+     *
+     * @throws std::runtime_error When the pipe cannot hold the bytes or libsndfile cannot open the stream.
+     */
+    [[nodiscard]] sf_count_t statedFrames(std::span<const char> wavBytes) {
+        SF_INFO info{};
+        SNDFILE* const stream{sf_open_fd(pipeHolding(wavBytes), SFM_READ, &info, SF_TRUE)};
+        if (stream == nullptr) {
+            throw std::runtime_error{"statedFrames: libsndfile cannot open the stream"};
+        }
+        sf_close(stream);
+        return info.frames;
+    }
+
+    /**
+     * @brief Every sample a source delivers until its end.
+     */
+    [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource) {
+        constexpr std::size_t blockFrames{16};
+        const std::size_t blockSamples{blockFrames * static_cast<std::size_t>(audioSource.format().channels)};
+        std::vector<float> samples;
+        for (;;) {
+            const std::size_t filledSamples{samples.size()};
+            samples.resize(filledSamples + blockSamples);
+            const std::size_t samplesRead{audioSource.read(std::span{samples}.subspan(filledSamples))};
+            samples.resize(filledSamples + samplesRead);
+            if (samplesRead < blockSamples) {
+                return samples;
+            }
+        }
+    }
+}  // namespace
+
+/**
+ * @brief A WAV stream on stdin whose header states its length ends behind its data chunk, whatever follows it.
+ *
+ * Only a header that states the data size of a stream of unknown length makes the source read on behind the data
+ * chunk: a WAV file may carry chunks behind it, which hold no samples. The stream holds a WAV file of STREAM_FRAMES
+ * 16-bit stereo frames followed by 64 more bytes, on a pipe in the place of stdin: the source must deliver the
+ * samples the file decodes to and none of the 16 frames the bytes behind them would make.
+ */
+TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
+    constexpr std::size_t trailingBytes{64};
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
+    const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
+    ASSERT_NE(fileSource, nullptr);
+    const std::vector<float> fileSamples{readToEnd(*fileSource)};
+    std::vector<char> streamBytes{fileBytes(guard.path)};
+    streamBytes.insert(streamBytes.end(), trailingBytes, '\x40');
+    const StdinRedirect stdinRedirect{pipeHolding(streamBytes)};
+
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+
+    ASSERT_NE(streamSource, nullptr);
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
+    EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+}
+
+namespace {
+    struct UnknownLengthTestCase {
+        std::string_view name;
+        int format{};
+        sf_count_t sampleBytes{};
+    };
+
+    /**
+     * @brief Render an unknown-length case as its name and the libsndfile format for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const UnknownLengthTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {format=0x" << std::hex << testCase.format << std::dec
+            << ", sampleBytes=" << testCase.sampleBytes << "}";
+    }
+
+    /**
+     * @brief The encodings of WAV whose samples all have one width, 24 bits in WAVE_FORMAT_EXTENSIBLE as ffmpeg
+     *        writes them, and 16 bits in a big-endian RIFX file.
+     */
+    std::vector<UnknownLengthTestCase> makeUnknownLengthTestCases() {
+        return {
+            UnknownLengthTestCase{.name = "Unsigned8", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_U8, .sampleBytes = 1},
+            UnknownLengthTestCase{.name = "Signed16", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_16, .sampleBytes = 2},
+            UnknownLengthTestCase{
+                .name = "Signed24Extensible", .format = SF_FORMAT_WAVEX | SF_FORMAT_PCM_24, .sampleBytes = 3},
+            UnknownLengthTestCase{.name = "Signed32", .format = SF_FORMAT_WAV | SF_FORMAT_PCM_32, .sampleBytes = 4},
+            UnknownLengthTestCase{.name = "Float32", .format = SF_FORMAT_WAV | SF_FORMAT_FLOAT, .sampleBytes = 4},
+            UnknownLengthTestCase{.name = "Float64", .format = SF_FORMAT_WAV | SF_FORMAT_DOUBLE, .sampleBytes = 8},
+            UnknownLengthTestCase{.name = "MuLaw", .format = SF_FORMAT_WAV | SF_FORMAT_ULAW, .sampleBytes = 1},
+            UnknownLengthTestCase{.name = "ALaw", .format = SF_FORMAT_WAV | SF_FORMAT_ALAW, .sampleBytes = 1},
+            UnknownLengthTestCase{.name        = "Signed16BigEndian",
+                                  .format      = SF_FORMAT_WAV | SF_ENDIAN_BIG | SF_FORMAT_PCM_16,
+                                  .sampleBytes = 2},
+        };
+    }
+}  // namespace
+
+class MakeStdinAudioSourceUnknownLengthTest : public ::testing::TestWithParam<UnknownLengthTestCase> {};
+
+/**
+ * @brief A WAV stream on stdin whose header states the data size of a stream of unknown length is read to its end.
+ *
+ * ffmpeg writes such a header, sizes of 0xFFFFFFFF, to a pipe, and libsndfile ends a pipe after as many bytes,
+ * 4 GiB, so the source reads the samples behind the header as raw samples of the encoding it states. 4 GiB are
+ * beyond the reach of a unit test, so the test checks first that libsndfile states them for the stream: the source
+ * recognizes the stream by them. The stream holds a WAV file of STREAM_FRAMES stereo frames with the sizes of its
+ * header replaced, on a pipe in the place of stdin: from the first one to the last, its samples must equal those
+ * the file decodes to, which a wrong encoding, byte order or start of the raw samples would change, and the end of
+ * the stream must be a clean one.
+ */
+TEST_P(MakeStdinAudioSourceUnknownLengthTest, DecodesTheStreamToItsEnd) {
+    const auto& testCase{GetParam()};
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, testCase.format)};
+    const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
+    ASSERT_NE(fileSource, nullptr);
+    const std::vector<float> fileSamples{readToEnd(*fileSource)};
+    const std::vector<char> streamBytes{withUnknownLength(fileBytes(guard.path))};
+    ASSERT_GE(statedFrames(streamBytes), UNKNOWN_DATA_SIZE / (testCase.sampleBytes * STREAM_CHANNELS));
+    const StdinRedirect stdinRedirect{pipeHolding(streamBytes)};
+
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+
+    ASSERT_NE(streamSource, nullptr);
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
+    EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+    EXPECT_FALSE(streamSource->error());
+}
+
+INSTANTIATE_TEST_SUITE_P(WavEncodings, MakeStdinAudioSourceUnknownLengthTest,
+                         ::testing::ValuesIn(makeUnknownLengthTestCases()),
+                         [](const ::testing::TestParamInfo<UnknownLengthTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
