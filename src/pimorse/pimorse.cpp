@@ -199,7 +199,8 @@ namespace pimorse {
         // main would terminate via std::terminate without the destructor of
         // ookburst stopping the clock generator.
         try {
-            std::cout << "pimorse: carrier=" << params.transmissionFrequency << " Hz, wpm=" << params.wpm
+            std::cout << "pimorse: carrier=" << params.transmissionFrequency
+                      << " Hz, wpm=" << rpitx::cli::decimalText(params.wpm)
                       << ", transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
