@@ -149,6 +149,7 @@ namespace pipocsag {
             return list;
         }};
         std::vector<std::string> modeNames;
+        modeNames.reserve(BIT_RATES.size());
         for (const uint32_t bitRate: BIT_RATES) {
             modeNames.push_back(std::to_string(bitRate));
         }
