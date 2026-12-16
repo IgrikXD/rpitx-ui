@@ -91,10 +91,11 @@ private:
     /**
      * @brief AM modulation depth (m), canonical voice-AM value.
      *
-     * Envelope = 0.5 * (1 + m * a). For m = 0.9 and AGC-normalised a in
-     * [-target, +target] = [-0.8, +0.8], the envelope stays in [0.14, 0.86] -
-     * clear of both zero-crossing (over-modulation carrier phase flip) and
-     * unity (pad-drive saturation).
+     * Envelope = 0.5 * (1 + m * a). The AGC brings its envelope estimate to
+     * the target of 0.8, and the estimate of a steady tone settles a little
+     * below its peaks, so a reaches about +-0.85 and the envelope stays in
+     * [0.11, 0.89] for m = 0.9 - clear of both zero-crossing (over-modulation
+     * carrier phase flip) and unity (pad-drive saturation).
      */
     static constexpr float MODULATION_DEPTH{0.9F};
 
