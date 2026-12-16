@@ -316,7 +316,7 @@ namespace piook {
             }
             std::cout << ", repeat=" << params.repeat << ", pause=" << rpitx::cli::decimalText(params.pause)
                       << " us, transmission_time="
-                      << rpitx::cli::secondsText(static_cast<double>(transmissionSamples) / SAMPLE_RATE) << " s"
+                      << rpitx::cli::decimalText(static_cast<double>(transmissionSamples) / SAMPLE_RATE) << " s"
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
