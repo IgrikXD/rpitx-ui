@@ -30,8 +30,8 @@
 
 namespace {
     /**
-     * @brief Group type code of a clock-time group, which takes the place of the next group whenever the minute
-     *        of the system clock changes.
+     * @brief Group type code of a clock-time group, which takes the place of the next group once a minute of the
+     *        system clock.
      */
     constexpr int CLOCK_TIME_TYPE_CODE{4};
 
@@ -402,6 +402,36 @@ INSTANTIATE_TEST_SUITE_P(Lengths, RdsEncoderRadioTextTest, ::testing::ValuesIn(m
                          });
 
 /**
+ * @brief A dollar sign of the PS name is sent with its code of figure E.1, AB hex (column 10, line 11); its ASCII
+ *        code 24 hex is the currency sign there.
+ */
+TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheNameWithItsCodeOfFigureE1) {
+    constexpr std::array<uint16_t, 4> expectedSegments{0x5553, 0xAB35, 0x2020, 0x2020};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPs("US$5");
+
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+
+    std::array<uint16_t, 4> segments{};
+    std::ranges::transform(groups, segments.begin(), [](const rds_receiver::Group& group) { return group.words[3]; });
+    EXPECT_EQ(segments, expectedSegments);
+}
+
+/**
+ * @brief A dollar sign of the RadioText is sent with its code of figure E.1 as well.
+ */
+TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheTextWithItsCodeOfFigureE1) {
+    std::string expectedText{
+        "\xAB"
+        "5\r"};
+    expectedText.resize(64, ' ');
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setRt("$5");
+
+    EXPECT_EQ(radioTextOf(rdsEncoder), expectedText);
+}
+
+/**
  * @brief Block 2 of the type 2A groups is the type code 0010, version A, and the segment address C3 .. C0,
  *        which counts the sixteen segments of the text over and over; TP, PTY and the text A/B flag stay 0
  *        (figure 16).
@@ -539,5 +569,68 @@ TEST_P(RdsEncoderClockTimeTest, CarriesTheDateTheTimeAndTheLocalOffsetOfTheMinut
 
 INSTANTIATE_TEST_SUITE_P(Instants, RdsEncoderClockTimeTest, ::testing::ValuesIn(makeClockTimeTestCases()),
                          [](const ::testing::TestParamInfo<ClockTimeTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct ClockTimeMinuteTestCase {
+        std::string_view name;
+        std::chrono::microseconds startFromEdge{};  ///< Start of the transmission of the group, from a minute edge.
+        int expectedMinutesFromEdge{};              ///< Minute it announces: 0 is the one that begins at the edge.
+    };
+
+    /**
+     * @brief Render a ClockTimeMinuteTestCase as its name and the start of the group for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const ClockTimeMinuteTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {startFromEdge=" << testCase.startFromEdge.count() << " us}";
+    }
+
+    /**
+     * @brief Starts of a group around a minute edge with the minute the group announces.
+     *
+     * A group of 104 bits at 1187.5 bit/s (1.5) lasts 87.579 ms. One that starts 131.368 ms, a group and a half,
+     * before the edge ends half a group before it and is the first to announce the minute that begins there
+     * (3.1.5.6 notes 3 and 4); one that starts a microsecond earlier still announces the minute before.
+     */
+    std::vector<ClockTimeMinuteTestCase> makeClockTimeMinuteTestCases() {
+        return {
+            ClockTimeMinuteTestCase{.name                    = "EndsASecondBeforeTheEdge",
+                                    .startFromEdge           = std::chrono::microseconds{-1'087'579},
+                                    .expectedMinutesFromEdge = -1},
+            ClockTimeMinuteTestCase{.name                    = "EndsJustMoreThanHalfAGroupBeforeTheEdge",
+                                    .startFromEdge           = std::chrono::microseconds{-131'369},
+                                    .expectedMinutesFromEdge = -1},
+            ClockTimeMinuteTestCase{.name                    = "EndsHalfAGroupBeforeTheEdge",
+                                    .startFromEdge           = std::chrono::microseconds{-131'368},
+                                    .expectedMinutesFromEdge = 0},
+            ClockTimeMinuteTestCase{.name                    = "EndsAtTheEdge",
+                                    .startFromEdge           = std::chrono::microseconds{-87'579},
+                                    .expectedMinutesFromEdge = 0},
+        };
+    }
+}  // namespace
+
+class RdsEncoderClockTimeMinuteTest : public ::testing::TestWithParam<ClockTimeMinuteTestCase> {};
+
+/**
+ * @brief The clock-time group of a minute is the group that ends within half a group of its edge: a group
+ *        announces the minute that begins half a group after its end.
+ */
+TEST_P(RdsEncoderClockTimeMinuteTest, AnnouncesTheMinuteBeginningHalfAGroupAfterItsEnd) {
+    const auto& testCase{GetParam()};
+    constexpr std::chrono::sys_time<std::chrono::minutes> minuteEdge{
+        std::chrono::sys_days{std::chrono::year{2026} / std::chrono::December / 16} + std::chrono::hours{22} +
+        std::chrono::minutes{41}};
+
+    const auto minute{RdsEncoder::clockTimeMinute(minuteEdge + testCase.startFromEdge)};
+
+    EXPECT_EQ((minute - minuteEdge).count(), testCase.expectedMinutesFromEdge);
+}
+
+INSTANTIATE_TEST_SUITE_P(GroupStarts, RdsEncoderClockTimeMinuteTest,
+                         ::testing::ValuesIn(makeClockTimeMinuteTestCases()),
+                         [](const ::testing::TestParamInfo<ClockTimeMinuteTestCase>& info) {
                              return std::string{info.param.name};
                          });

@@ -117,6 +117,19 @@ namespace {
     constexpr char RT_END_MARKER{0x0D};
 
     /**
+     * @brief Code of the dollar sign in figure E.1 of EN 50067:1998 (column 10, line 11); its ASCII code is the
+     *        currency sign there.
+     */
+    constexpr char DOLLAR_SIGN_CODE{static_cast<char>(0xAB)};
+
+    /**
+     * @brief Code of a text character in figure E.1: its ASCII code, the dollar sign's own one apart.
+     */
+    [[nodiscard]] constexpr char rdsCharacterCode(char character) {
+        return character == '$' ? DOLLAR_SIGN_CODE : character;
+    }
+
+    /**
      * @brief Number of group-cycle steps before a 2A (RT) group is emitted.
      *
      * The classical 0A/2A mix: four 0A groups in a row, then one 2A. At
@@ -163,11 +176,15 @@ namespace {
     constexpr int CT_LOCAL_OFFSET_MAX_HALF_HOURS{24};
 
     /**
-     * @brief Current UTC minute decomposed for CT group encoding.
+     * @brief Time from the start of a group to half a group after its end.
+     */
+    constexpr auto CT_GROUP_ALIGNMENT{std::chrono::round<std::chrono::system_clock::duration>(
+        std::chrono::duration<double>{1.5 * RDS_BITS_PER_GROUP / RDS_BIT_RATE})};
+
+    /**
+     * @brief UTC minute decomposed for CT group encoding.
      */
     struct UtcMinuteTime {
-        std::chrono::system_clock::time_point now;
-        std::chrono::sys_time<std::chrono::minutes> minutePoint;
         std::chrono::sys_days day;
         int hourOfDay{};
         int minuteOfHour{};
@@ -190,17 +207,13 @@ namespace {
     }
 
     /**
-     * @brief Read the system clock and decompose the current UTC minute.
+     * @brief Decompose a UTC minute.
      */
-    [[nodiscard]] UtcMinuteTime currentUtcMinuteTime() {
-        const auto now{std::chrono::system_clock::now()};
-        const auto minutePoint{std::chrono::floor<std::chrono::minutes>(now)};
+    [[nodiscard]] UtcMinuteTime utcMinuteTime(std::chrono::sys_time<std::chrono::minutes> minutePoint) {
         const auto day{std::chrono::floor<std::chrono::days>(minutePoint)};
         const std::chrono::hh_mm_ss clockTime{minutePoint - day};
 
         return {
-            .now          = now,
-            .minutePoint  = minutePoint,
             .day          = day,
             .hourOfDay    = static_cast<int>(clockTime.hours().count()),
             .minuteOfHour = static_cast<int>(clockTime.minutes().count()),
@@ -216,13 +229,13 @@ namespace {
      * because std::chrono time-zone support is not consistently available
      * in the libstdc++ versions shipped on Debian/RPi.
      *
-     * @param now Current system-clock time point.
+     * @param instant System-clock time point whose local offset is wanted.
      * @return Local UTC offset in 30-minute steps, or std::nullopt when
      *         localtime_r fails or the offset is not a whole number of half
      *         hours within -12 h .. +12 h (EN 50067:1998 3.1.5.6 note 2).
      */
-    [[nodiscard]] std::optional<int> localUtcOffsetHalfHours(std::chrono::system_clock::time_point now) {
-        const std::time_t localTime{std::chrono::system_clock::to_time_t(now)};
+    [[nodiscard]] std::optional<int> localUtcOffsetHalfHours(std::chrono::system_clock::time_point instant) {
+        const std::time_t localTime{std::chrono::system_clock::to_time_t(instant)};
         std::tm local{};
         if (localtime_r(&localTime, &local) == nullptr) {
             return std::nullopt;
@@ -255,13 +268,13 @@ namespace {
 void RdsEncoder::setPs(std::string_view ps) {
     ps_.fill(' ');
     const auto charsToCopy{std::min(ps.size(), static_cast<std::size_t>(PS_LENGTH))};
-    std::copy_n(ps.begin(), charsToCopy, ps_.begin());
+    std::ranges::transform(ps.substr(0, charsToCopy), ps_.begin(), rdsCharacterCode);
 }
 
 void RdsEncoder::setRt(std::string_view rt) {
     rt_.fill(' ');
     const auto charsToCopy{std::min(rt.size(), static_cast<std::size_t>(RT_LENGTH))};
-    std::copy_n(rt.begin(), charsToCopy, rt_.begin());
+    std::ranges::transform(rt.substr(0, charsToCopy), rt_.begin(), rdsCharacterCode);
     // Skip the end-of-message marker for empty input: writing 0x0D at index 0
     // would make every receiver display the RT field as immediately terminated
     // and flicker through up to RT_LENGTH stale spaces from a previous update.
@@ -295,22 +308,29 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     // parallel timer. UTC fields are derived with std::chrono; local-offset
     // lookup still goes through the platform time-zone database via the
     // localUtcOffsetHalfHours() helper.
-    const auto utc{currentUtcMinuteTime()};
+    const auto minutePoint{clockTimeMinute(std::chrono::system_clock::now() + transmissionDelay_)};
 
     // Skip the very first CT emission: receivers benefit from seeing PS as
     // soon as possible, so we anchor lastCtUtcMinute_ to the current minute
     // and let the next minute boundary trigger the first 4A group.
     if (lastCtUtcMinute_.has_value() == false) {
-        lastCtUtcMinute_ = utc.minutePoint;
+        lastCtUtcMinute_ = minutePoint;
         return false;
     }
-    if (lastCtUtcMinute_ == utc.minutePoint) {
+    if (lastCtUtcMinute_ == minutePoint) {
         return false;
     }
-    lastCtUtcMinute_ = utc.minutePoint;
+    lastCtUtcMinute_ = minutePoint;
 
-    fillCtGroup(utc.day, utc.hourOfDay, utc.minuteOfHour, localUtcOffsetHalfHours(utc.now), blocks);
+    // The group is built before the minute begins: take the local offset of the minute itself.
+    const UtcMinuteTime utc{utcMinuteTime(minutePoint)};
+    fillCtGroup(utc.day, utc.hourOfDay, utc.minuteOfHour, localUtcOffsetHalfHours(minutePoint), blocks);
     return true;
+}
+
+std::chrono::sys_time<std::chrono::minutes> RdsEncoder::clockTimeMinute(
+    std::chrono::system_clock::time_point groupStart) {
+    return std::chrono::floor<std::chrono::minutes>(groupStart + CT_GROUP_ALIGNMENT);
 }
 
 void RdsEncoder::fillCtGroup(std::chrono::sys_days utcDay, int hourOfDay, int minuteOfHour,

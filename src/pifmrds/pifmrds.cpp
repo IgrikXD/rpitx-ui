@@ -101,10 +101,10 @@ namespace pifmrds {
         /**
          * @brief Printable ASCII characters refused in RDS text.
          *
-         * Figure E.1 of EN 50067:1998 annex E shows $ ^ ` ~ as other
+         * Figure E.1 of EN 50067:1998 annex E shows ^ ` ~ as other
          * characters and marks [ ] { } as missing from the EBU repertoire.
          */
-        constexpr std::string_view RDS_REFUSED_CHARACTERS{"$[]^`{}~"};
+        constexpr std::string_view RDS_REFUSED_CHARACTERS{"[]^`{}~"};
 
         /**
          * @brief Build a CLI11 validator for RDS PS / RT text fields.
@@ -127,14 +127,14 @@ namespace pifmrds {
                 for (const char ch: text) {
                     const auto byte{static_cast<unsigned char>(ch)};
                     if (byte < 0x20 || byte > 0x7E || RDS_REFUSED_CHARACTERS.find(ch) != std::string_view::npos) {
-                        return "must contain only printable ASCII (0x20-0x7E) without $ [ ] ^ ` { } ~, "
+                        return "must contain only printable ASCII (0x20-0x7E) without [ ] ^ ` { } ~, "
                                "which RDS receivers show as other characters or may not show at all";
                     }
                 }
                 return {};
             }};
             auto description{"RDS " + fieldName + ", 1-" + std::to_string(maxBytes) +
-                             " ASCII chars without $ [ ] ^ ` { } ~"};
+                             " ASCII chars without [ ] ^ ` { } ~"};
             auto name{std::move(fieldName) + "_ASCII"};
             return CLI::Validator{std::move(check), std::move(description), std::move(name)};
         }
@@ -225,7 +225,7 @@ namespace pifmrds {
         // --rds-pi was captured as a string so we can validate the hex format
         // with a meaningful diagnostic; the default is left in place when the
         // option is not supplied.
-        if (piText.empty() == false) {
+        if (app.count("--rds-pi") > 0) {
             const auto parsed{parseRdsPi(piText)};
             if (parsed == std::nullopt) {
                 std::cerr << "[ERROR] Invalid --rds-pi: '" << piText
@@ -301,6 +301,8 @@ namespace pifmrds {
             proc.encoder().setPi(params.pi);
             proc.encoder().setPs(params.ps);
             proc.encoder().setRt(params.rt);
+            // Time the clock-time group by its transmission, not by its computation.
+            proc.encoder().setTransmissionDelay(MPX_OUTPUT_DELAY);
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

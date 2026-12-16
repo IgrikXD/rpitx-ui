@@ -102,7 +102,7 @@ TEST_F(PifmrdsParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
 
 /**
  * @brief The name, of the eight characters its field holds, and the text of the programme are stored as given,
- *        the characters \ _ | of the RDS character set included.
+ *        the characters \ _ | $ of the RDS character set included.
  */
 TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
     pifmrds::FmRdsParameters params;
@@ -116,12 +116,12 @@ TEST_F(PifmrdsParseArgsTest, StoresTheNameAndTheTextOfTheProgramme) {
                                                            "--rds-ps",
                                                            "Q0CAL\\_|",
                                                            "--rds-rt",
-                                                           "On the air: Q0CAL (5 W)"},
+                                                           "On the air: Q0CAL (5 W, $0)"},
                                                           params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.ps, "Q0CAL\\_|");
-    EXPECT_EQ(params.rt, "On the air: Q0CAL (5 W)");
+    EXPECT_EQ(params.rt, "On the air: Q0CAL (5 W, $0)");
 }
 
 /**
@@ -274,13 +274,14 @@ namespace {
     /**
      * @brief RDS options the transmitter refuses.
      *
-     * A PI code is 16 bits: at most four hexadecimal digits, also when a fifth is a leading zero. The name has
+     * A PI code is 16 bits: one to four hexadecimal digits, also when a fifth is a leading zero. The name has
      * eight characters and the text 64 (EN 50067:1998 3.1.5.1, 3.1.5.3); both are sent in the character set of
-     * figure E.1, where $ ^ ` ~ are other characters than in ASCII and [ ] { } do not exist; control characters
+     * figure E.1, where ^ ` ~ are other characters than in ASCII and [ ] { } do not exist; control characters
      * and characters beyond ASCII have no place in it either.
      */
     std::vector<RefusedRdsOptionTestCase> makeRefusedRdsOptionTestCases() {
         return {
+            RefusedRdsOptionTestCase{.name = "EmptyPi", .option = "--rds-pi", .value = ""},
             RefusedRdsOptionTestCase{.name = "PiOfFiveDigits", .option = "--rds-pi", .value = "01234"},
             RefusedRdsOptionTestCase{.name = "PiOfFiveDigitsWithPrefix", .option = "--rds-pi", .value = "0x01234"},
             RefusedRdsOptionTestCase{.name = "PiOfThePrefixAlone", .option = "--rds-pi", .value = "0x"},
@@ -288,7 +289,6 @@ namespace {
             RefusedRdsOptionTestCase{.name = "PiWithASign", .option = "--rds-pi", .value = "+123"},
             RefusedRdsOptionTestCase{.name = "EmptyName", .option = "--rds-ps", .value = ""},
             RefusedRdsOptionTestCase{.name = "NameOfNineCharacters", .option = "--rds-ps", .value = "RADIO Q0C"},
-            RefusedRdsOptionTestCase{.name = "NameWithADollarSign", .option = "--rds-ps", .value = "A$B"},
             RefusedRdsOptionTestCase{.name = "NameWithAnOpeningBracket", .option = "--rds-ps", .value = "A[B"},
             RefusedRdsOptionTestCase{.name = "NameWithAClosingBracket", .option = "--rds-ps", .value = "A]B"},
             RefusedRdsOptionTestCase{.name = "NameWithACaret", .option = "--rds-ps", .value = "A^B"},
