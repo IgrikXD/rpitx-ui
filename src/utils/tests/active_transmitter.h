@@ -16,12 +16,12 @@
 #include <unistd.h>
 
 /**
- * @brief Keeps the transmitters from starting like an active transmitter, as long as the object lives.
+ * @brief Stands in for an active transmitter: as long as the object lives, no transmitter can start.
  *
  * It takes a shared lock on their lock file: tests that run in parallel hold it together, and the exclusive lock of a
- * transmitter is refused. While a real transmitter is active, the lock of that one has this effect. A test process
- * without root rights cannot open the lock file and holds nothing; a transmitter it starts cannot open the file
- * either and is refused for that reason.
+ * transmitter is refused. While a real transmitter is active, the lock of that one has this effect instead. A test
+ * process without root rights cannot open the lock file and holds nothing; a transmitter it starts cannot open the
+ * file either and is refused for that reason.
  */
 class ActiveTransmitter {
 public:
