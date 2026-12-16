@@ -245,7 +245,7 @@ MESSAGE=""
 
 # Pager address: decimal, without the addresses of the idle and of the synchronization codeword
 if POCSAG_ADDRESS=$(whiptail --inputbox "Enter pager address (RIC, 0-2097151):" 8 78 "$DEFAULT_POCSAG_ADDRESS" --title "POCSAG pager address" 3>&1 1>&2 2>&3); then
-	if ! printf '%s' "$POCSAG_ADDRESS" | LC_ALL=C grep -Eq '^[0-9]{1,7}$' || [ "$POCSAG_ADDRESS" -gt 2097151 ]; then
+	if ! printf '%s' "$POCSAG_ADDRESS" | LC_ALL=C grep -Eq '^0*[0-9]{1,7}$' || [ "$POCSAG_ADDRESS" -gt 2097151 ]; then
 		whiptail --title "Error!" --msgbox "Address must be an integer in [0, 2097151]!" 8 78
 		abort_action=1
 		return

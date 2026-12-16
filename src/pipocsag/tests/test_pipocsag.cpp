@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <ostream>
@@ -437,6 +438,30 @@ TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
 
     EXPECT_EQ(status, 0);
     EXPECT_NE(capturedStdout().find("Usage:"), std::string::npos);
+}
+
+/**
+ * @brief The help lists the values of --mode, --type and --function with the ones they take by default.
+ *
+ * Every run of white space of the help counts as one space: CLI11 wraps long option descriptions from 2.5 on.
+ */
+TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
+    const int status{runCommandLine(pipocsag::run, {"pipocsag", "--help"})};
+
+    std::string help;
+    for (const char character: capturedStdout()) {
+        const bool whiteSpace{std::isspace(static_cast<unsigned char>(character)) != 0};
+        if (whiteSpace == false) {
+            help += character;
+        } else if (help.empty() == false && help.back() != ' ') {
+            help += ' ';
+        }
+    }
+    EXPECT_EQ(status, 0);
+    EXPECT_NE(help.find("512 by default: 512 | 1200 | 2400"), std::string::npos);
+    EXPECT_NE(help.find("alphanumeric by default: alphanumeric | numeric | tone-only"), std::string::npos);
+    EXPECT_NE(help.find("d by default with --type alphanumeric and a with the other types: a | b | c | d"),
+              std::string::npos);
 }
 
 /**
