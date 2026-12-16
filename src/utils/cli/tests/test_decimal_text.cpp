@@ -86,7 +86,8 @@ namespace {
 
     /**
      * @brief Values of the double options: a whole number of seven digits, fractions of nine and of one significant
-     *        digit and a value below 0.0001, which the default stream format writes with an exponent.
+     *        digit, a value below 0.0001, which the default stream format writes with an exponent, and a negative
+     *        value.
      */
     std::vector<DoubleTextTestCase> makeDoubleTextTestCases() {
         return {

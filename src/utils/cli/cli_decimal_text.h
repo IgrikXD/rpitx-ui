@@ -16,8 +16,6 @@
 namespace rpitx::cli {
     /**
      * @brief Shortest decimal text without an exponent that reads back as value: 1500000, 0.1 or 123456.7.
-     *
-     * The default format of a stream writes 1.5e+06 for 1500000 and rounds to six significant digits.
      */
     [[nodiscard]] std::string decimalText(float value);
 
