@@ -24,9 +24,9 @@ namespace rpitx::runtime {
     TransmitterLock::TransmitterLock(const std::string& lockFile) {
         const int openedFile{open(lockFile.c_str(), O_RDWR | O_CREAT | O_CLOEXEC, S_IRUSR | S_IWUSR)};
         if (openedFile < 0) {
-            const std::error_code openError{errno, std::system_category()};
-            throw std::runtime_error{"cannot open the lock file " + lockFile + ": " + openError.message() +
-                                     " (a transmitter has to be run as root)"};
+            throw std::system_error{errno,
+                                    std::system_category(),
+                                    "cannot open the lock file " + lockFile + " (a transmitter has to be run as root)"};
         }
         // Above the standard streams: without stdin the file opens as descriptor 0, which endStdinInput() replaces.
         descriptor_ = fcntl(openedFile, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);

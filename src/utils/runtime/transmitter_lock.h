@@ -36,7 +36,8 @@ namespace rpitx::runtime {
          *
          * @param lockFile Path of the lock file, which is created when it does not exist.
          *
-         * @throws std::runtime_error when another transmitter holds the lock or the lock file cannot be opened.
+         * @throws std::runtime_error when another transmitter holds the lock.
+         * @throws std::system_error when the lock file cannot be opened.
          */
         explicit TransmitterLock(const std::string& lockFile = std::string{TRANSMITTER_LOCK_FILE});
 
