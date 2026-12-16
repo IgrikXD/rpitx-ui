@@ -123,9 +123,9 @@ namespace {
     }
 
     /**
-     * @brief Characters of every group of the FSQ varicode with their symbols in the table of fldigi: one symbol
-     *        for the space, the lower-case letters and the full stop, two for every other character, the second
-     *        one 29, 30 or 31.
+     * @brief Printable ASCII characters of every group of the FSQ varicode with their symbols in the table of
+     *        fldigi: one symbol for the space, the lower-case letters and the full stop, two for every other
+     *        character, the second one 29, 30 or 31.
      */
     std::vector<VaricodeTestCase> makeVaricodeTestCases() {
         return {

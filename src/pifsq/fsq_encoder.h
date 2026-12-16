@@ -52,8 +52,8 @@ namespace pifsq {
     [[nodiscard]] bool isCallsign(std::string_view callsign) noexcept;
 
     /**
-     * @brief Whether every character of message is a printable ASCII character, the characters of the FSQ
-     *        varicode that a message holds.
+     * @brief Whether every character of message is a printable ASCII character: the characters of the FSQ varicode
+     *        that pifsq takes in a message.
      */
     [[nodiscard]] bool isEncodable(std::string_view message) noexcept;
 
