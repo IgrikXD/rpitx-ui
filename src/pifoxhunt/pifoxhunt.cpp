@@ -53,6 +53,7 @@
 #include "morse_encoder.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pifoxhunt {
     namespace {
@@ -248,11 +249,15 @@ namespace pifoxhunt {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const FoxTransmitter& transmitter{*params.transmitter};
         const EmissionMode& mode{*params.mode};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap the rendering, DMA construction and the transmission loop in a try / catch:
         // checkCarrierPll refuses the PLL settings the board cannot run with an exception.
@@ -274,7 +279,7 @@ namespace pifoxhunt {
             const bool scheduled{transmitter.minute != 0 || idSamples.empty() == false};
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
             // Constructed with the first code, so the carrier its constructor switches on falls into the period.

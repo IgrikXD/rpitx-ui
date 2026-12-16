@@ -5,12 +5,13 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
-# Unit tests for the shared real-time utility library
+# Unit tests for the shared runtime utility library
 # ----------------------------------------------------------
 add_executable(${LIBRARY_NAME}_tests
     test_flush_to_zero.cpp
     test_realtime_scheduling.cpp
     test_stop_signals.cpp
+    test_transmitter_lock.cpp
 )
 
 target_link_libraries(${LIBRARY_NAME}_tests
@@ -24,4 +25,4 @@ target_link_libraries(${LIBRARY_NAME}_tests
 
 gtest_discover_tests(${LIBRARY_NAME}_tests)
 
-set_directory_properties(PROPERTIES LABELS "unit;realtime")
+set_directory_properties(PROPERTIES LABELS "unit;runtime")

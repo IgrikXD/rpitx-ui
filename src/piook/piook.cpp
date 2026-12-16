@@ -54,6 +54,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace piook {
     namespace {
@@ -292,6 +293,9 @@ namespace piook {
                 return 1;
         }
 
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         std::cout << "piook: message=\"" << params.message << "\"" << std::endl;
 
         // Wrap the DMA chain setup and the transmission in a try / catch: keyingRuns
@@ -316,7 +320,7 @@ namespace piook {
                       << " us, transmission_time=" << transmissionSamples * SAMPLE_TIME_US << " us" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, 0);
             RunLengthOokBurst burst{params.transmissionFrequency, runs};

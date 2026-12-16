@@ -34,6 +34,7 @@
 #include "cli_common.h"
 #include "cli_validators.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pitune {
     namespace {
@@ -82,6 +83,9 @@ namespace pitune {
                 return 1;
         }
 
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         // Wrap the carrier setup in a try / catch: programCarrierPll refuses the
         // PLL settings the board cannot run with an exception, and a stray throw
         // escaping main would terminate via std::terminate without the destructor
@@ -90,7 +94,7 @@ namespace pitune {
             std::cout << "pitune: carrier=" << params.transmissionFrequency << " Hz" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             clkgpio carrier;
             // The PLL multiplier is programmed directly; the core and SD card clocks leave the PLL first.
             carrier.SetAdvancedPllMode(true);

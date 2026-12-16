@@ -42,6 +42,7 @@
 #include "dma_transmission.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pirfgen {
     namespace {
@@ -167,8 +168,11 @@ namespace pirfgen {
                 return 1;
         }
 
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap RfGenProcessor and DMA construction plus the streaming loop in
         // a try / catch: RfGenProcessor validates its config (and inner
@@ -195,7 +199,7 @@ namespace pirfgen {
             }};
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(params.sampleRate));
             ngfmdmasync dma{

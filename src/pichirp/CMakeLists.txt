@@ -20,7 +20,7 @@ target_link_libraries(${MODULE_NAME}_lib
     PRIVATE
         rpitx_clock_utils
         rpitx_dma_utils
-        rpitx_realtime_utils
+        rpitx_runtime_utils
         librpitx::librpitx
 )
 

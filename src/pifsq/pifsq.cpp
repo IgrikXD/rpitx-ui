@@ -51,6 +51,7 @@
 #include "pll_step_feedback.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pifsq {
     namespace {
@@ -172,11 +173,15 @@ namespace pifsq {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const FsqMode& mode{*params.mode};
         const bool directed{params.type == MessageType::Directed};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         std::cout << "pifsq: message=\"" << params.message << "\"" << std::endl;
 
@@ -196,7 +201,7 @@ namespace pifsq {
                       << std::lround(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};

@@ -58,6 +58,7 @@
 #include "qpsk_modulator.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 #include "ts_source.h"
 
 namespace pidvb {
@@ -200,11 +201,15 @@ namespace pidvb {
             case rpitx::cli::ParseResult::Error:
                 return 1;
         }
+
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         const auto symbolRate{static_cast<uint32_t>(params.symbolRate)};
         const uint32_t fifoSize{symbolRate / DMA_FIFO_RATE_DIVISOR};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         const auto source{makeTsSource(params.useStdin, params.tsPath)};
         if (source == nullptr) {
@@ -237,7 +242,7 @@ namespace pidvb {
                       << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, symbolRate);
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};

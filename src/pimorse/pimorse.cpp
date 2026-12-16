@@ -44,6 +44,7 @@
 #include "morse_encoder.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pimorse {
     namespace {
@@ -175,8 +176,11 @@ namespace pimorse {
                 return 1;
         }
 
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         // Real-time scheduling: start the DMA chain of every character in time while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         std::cout << "pimorse: message=\"" << params.message << "\"" << std::endl;
 
@@ -198,7 +202,7 @@ namespace pimorse {
                       << ", transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             sendCwOok(params.transmissionFrequency, symbolRate, characters);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pimorse: " << e.what() << std::endl;

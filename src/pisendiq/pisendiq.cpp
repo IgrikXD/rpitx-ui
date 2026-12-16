@@ -57,6 +57,7 @@
 #include "polar_converter.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmitter_lock.h"
 
 namespace pisendiq {
     namespace {
@@ -104,7 +105,7 @@ namespace pisendiq {
 
     void handleSignal([[maybe_unused]] int sig) {
         running.store(0, std::memory_order_relaxed);
-        rpitx::realtime::endStdinInput();
+        rpitx::runtime::endStdinInput();
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SendIqParameters& params) {
@@ -203,10 +204,13 @@ namespace pisendiq {
                 return 1;
         }
 
+        // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
+        const rpitx::runtime::TransmitterLock transmitterLock;
+
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
-        rpitx::realtime::enableFlushToZero();
+        rpitx::runtime::enableFlushToZero();
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
-        rpitx::realtime::enableRealtimeScheduling();
+        rpitx::runtime::enableRealtimeScheduling();
 
         std::optional<rpitx::audio::RawAudioFormat> rawFormat;
         if (params.format->rawSampleFormat != std::nullopt) {
@@ -264,7 +268,7 @@ namespace pisendiq {
 
             PolarConverter converter{dmaRate, static_cast<float>(std::pow(10.0, params.gain / 20.0))};
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::realtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(dmaRate));
             iqdmasync dma{

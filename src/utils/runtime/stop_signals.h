@@ -11,7 +11,7 @@
 
 #pragma once
 
-namespace rpitx::realtime {
+namespace rpitx::runtime {
     /**
      * @brief Install the handler for SIGTERM, SIGINT, SIGQUIT, SIGPIPE and SIGHUP, which ask a transmitter to stop.
      *
@@ -28,4 +28,4 @@ namespace rpitx::realtime {
      * read and every later one end with end of file. Async-signal-safe (open, dup2 and close), errno is kept.
      */
     void endStdinInput() noexcept;
-}  // namespace rpitx::realtime
+}  // namespace rpitx::runtime

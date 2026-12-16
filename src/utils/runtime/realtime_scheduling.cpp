@@ -17,7 +17,7 @@
 #include <iostream>
 #include <system_error>
 
-namespace rpitx::realtime {
+namespace rpitx::runtime {
     void enableRealtimeScheduling() {
         // Keep a real-time policy chosen before the start (chrt, systemd CPUSchedulingPolicy=).
         const int currentPolicy{sched_getscheduler(0) & ~SCHED_RESET_ON_FORK};
@@ -33,4 +33,4 @@ namespace rpitx::realtime {
                       << "); the transmission may glitch while other processes load the CPU." << std::endl;
         }
     }
-}  // namespace rpitx::realtime
+}  // namespace rpitx::runtime

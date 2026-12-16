@@ -116,7 +116,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalResultIsFlushedToZero) {
 
     ASSERT_EQ(magnitudeBits(multiplyAtRuntime(kMinNormal, kHalf)), kHalfMinNormalBits);
 
-    rpitx::realtime::enableFlushToZero();
+    rpitx::runtime::enableFlushToZero();
 
     EXPECT_EQ(magnitudeBits(multiplyAtRuntime(kMinNormal, kHalf)), 0U);
 }
@@ -137,7 +137,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalOperandIsReadAsZero) {
 
     ASSERT_EQ(magnitudeBits(multiplyAtRuntime(kMinSubnormal, kNormalizingFactor)), kNormalProductBits);
 
-    rpitx::realtime::enableFlushToZero();
+    rpitx::runtime::enableFlushToZero();
 
     EXPECT_EQ(magnitudeBits(multiplyAtRuntime(kMinSubnormal, kNormalizingFactor)), 0U);
 }
@@ -153,7 +153,7 @@ TEST_F(EnableFlushToZeroTest, SubnormalOperandIsReadAsZero) {
 TEST_F(EnableFlushToZeroTest, RoundingModeIsPreserved) {
     ASSERT_EQ(std::fesetround(FE_UPWARD), 0);
 
-    rpitx::realtime::enableFlushToZero();
+    rpitx::runtime::enableFlushToZero();
 
     EXPECT_EQ(std::fegetround(), FE_UPWARD);
 }
@@ -171,7 +171,7 @@ TEST_F(EnableFlushToZeroTest, RoundingModeIsPreserved) {
 TEST_F(EnableFlushToZeroTest, SilentFilterTailStaysOutOfSubnormalRange) {
     ASSERT_GT(countSubnormalTailSamples(), 0);
 
-    rpitx::realtime::enableFlushToZero();
+    rpitx::runtime::enableFlushToZero();
 
     EXPECT_EQ(countSubnormalTailSamples(), 0);
 }
