@@ -150,7 +150,7 @@ namespace pirtty {
         const auto codes{encodeMessage(params.message)};
         const std::size_t bitSamples{samplesPerBit(mode)};
         // A character is the start bit, the data bits and the stop bit, as appendCharacter() sends them.
-        const std::size_t characterSamples{(1 + BAUDOT_CODE_BITS) * bitSamples + stopSamples(bitSamples)};
+        const std::size_t characterSamples{((1 + BAUDOT_CODE_BITS) * bitSamples) + stopSamples(bitSamples)};
         const double transmissionSeconds{static_cast<double>(codes.size() * characterSamples) / SAMPLE_RATE};
 
         // Wrap DMA construction and the transmission loop in a try / catch:
