@@ -252,6 +252,15 @@ TEST(PimorseRenderCharacterTest, ReplacesTheSamplesOfTheCharacterBefore) {
     EXPECT_EQ(samples, std::vector<unsigned char>(pimorse::OOK_UPSAMPLE, 0));
 }
 
+/**
+ * @brief The DMA engine paces OOK_UPSAMPLE samples a symbol at the nearest whole Hz: 8333 Hz for the 50 / 3 symbols
+ *        a second of 20 WPM (8333.3 Hz), 417 Hz for the 5 / 6 of 1 WPM (416.7 Hz).
+ */
+TEST(PimorsePacingRateTest, RoundsTheRateToTheNearestWholeHertz) {
+    EXPECT_EQ(pimorse::pacingRate(50.0F / 3.0F), 8'333.0F);
+    EXPECT_EQ(pimorse::pacingRate(5.0F / 6.0F), 417.0F);
+}
+
 class PimorseRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**

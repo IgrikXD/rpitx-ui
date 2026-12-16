@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <iomanip>
@@ -148,11 +147,7 @@ namespace pimorse {
         rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
         // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.
         const std::size_t maxSamples{longestCharacterSymbols * OOK_UPSAMPLE};
-        // librpitx truncates the pacing rate to whole Hz, so it is rounded to the nearest whole Hz first.
-        ookburst ook{transmissionFrequency,
-                     std::round(symbolRate * static_cast<float>(OOK_UPSAMPLE)),
-                     DMA_CHANNEL,
-                     static_cast<uint32_t>(maxSamples)};
+        ookburst ook{transmissionFrequency, pacingRate(symbolRate), DMA_CHANNEL, static_cast<uint32_t>(maxSamples)};
 
         // One DMA chain per character: SetSymbols returns once it is sent, so a stop request ends the message there.
         std::vector<unsigned char> samples;
@@ -187,12 +182,12 @@ namespace pimorse {
 
         const auto characters{encodeMessage(params.message)};
         const auto symbolRate{params.wpm / rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR};
-        // sendCwOok keys every symbol of every character, each for 1 / symbolRate seconds.
+        // sendCwOok keys every symbol of every character for OOK_UPSAMPLE samples at the pacing rate.
         std::size_t symbolCount{0};
         for (const auto& cw: characters) {
             symbolCount += cw.size();
         }
-        const double transmissionSeconds{static_cast<double>(symbolCount) / symbolRate};
+        const double transmissionSeconds{static_cast<double>(symbolCount * OOK_UPSAMPLE) / pacingRate(symbolRate)};
 
         // Wrap the OOK setup in a try / catch: checkCarrierPll refuses the PLL
         // settings the board cannot run with an exception. A stray throw escaping
