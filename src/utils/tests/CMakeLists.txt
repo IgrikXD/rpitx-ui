@@ -13,9 +13,11 @@
 # diagnostics), helpers that drive parseArgs() / run() of a transmitter module
 # with an inline argument list, and a stand-in for an active transmitter, next
 # to which run() has to refuse. Test executables link this as an INTERFACE dep
-# so the include directory propagates without an artifact to link.
+# so the include directory propagates without an artifact to link, together with
+# the runtime library, whose lock file the stand-in locks.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_common_test_utils)
 
 add_library(${LIBRARY_NAME} INTERFACE)
 target_include_directories(${LIBRARY_NAME} INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(${LIBRARY_NAME} INTERFACE rpitx_runtime_utils)

@@ -10,6 +10,8 @@
  */
 
 #include <gtest/gtest.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <csignal>
@@ -64,13 +66,22 @@ private:
 /**
  * @brief While one transmitter is active, the transmitter of another process is refused.
  *
- * The child process of the exit assertion is the second transmitter: it ends with status 1 when it is refused the
- * lock that the test process holds.
+ * The active transmitter is a child process that takes the lock behind the fork, so the two processes share nothing
+ * but the lock file. It stops itself once it holds the lock, and waitpid() returns.
  */
 TEST_F(TransmitterLockTest, RefusesTheTransmitterOfAnotherProcess) {
-    const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+    const pid_t activeTransmitter{fork()};
+    if (activeTransmitter == 0) {
+        const rpitx::runtime::TransmitterLock transmitterLock{lockFile()};
+        std::raise(SIGSTOP);
+        _exit(0);
+    }
+    waitpid(activeTransmitter, nullptr, WUNTRACED);
 
-    EXPECT_EXIT(_exit(refusalOf(lockFile()).empty() ? 0 : 1), ::testing::ExitedWithCode(1), "");
+    EXPECT_FALSE(refusalOf(lockFile()).empty());
+
+    kill(activeTransmitter, SIGKILL);
+    waitpid(activeTransmitter, nullptr, 0);
 }
 
 /**
@@ -156,9 +167,13 @@ TEST_F(TransmitterLockTest, LeavesTheLockFileInPlace) {
 /**
  * @brief Only the owner of the lock file may open it, so no other user can hold the lock and keep the transmitters
  *        from starting.
+ *
+ * The umask is cleared meanwhile: that of the environment could hide a mode that is too wide.
  */
 TEST_F(TransmitterLockTest, CreatesTheLockFileForItsOwnerOnly) {
+    const mode_t environmentMask{umask(0)};
     const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+    umask(environmentMask);
 
     EXPECT_EQ(std::filesystem::status(lockFile()).permissions(),
               std::filesystem::perms::owner_read | std::filesystem::perms::owner_write);

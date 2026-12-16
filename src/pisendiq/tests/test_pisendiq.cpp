@@ -447,12 +447,13 @@ TEST_F(PisendiqRunTest, ReturnsOneForARefusedCommandLine) {
 }
 
 /**
- * @brief run refuses to start while another transmitter is active: it throws ahead of the start-up line, and main
- *        prints the reason.
+ * @brief run refuses to start without the transmitter lock: it throws ahead of the start-up line, and main prints the
+ *        reason.
  *
- * No board can generate a carrier of 1 Hz, so even a run that went past the active transmitter would transmit nothing.
+ * As root the stand-in for an active transmitter holds the lock; without root rights the lock file cannot be opened.
+ * No board can generate a carrier of 1 Hz, so even a run without the lock would transmit nothing.
  */
-TEST_F(PisendiqRunTest, RefusesToStartWhileAnotherTransmitterIsActive) {
+TEST_F(PisendiqRunTest, RefusesToStartWithoutTheTransmitterLock) {
     const ActiveTransmitter activeTransmitter;
 
     EXPECT_THROW(runCommandLine(pisendiq::run, {"pisendiq", "--freq", "1", "--iq", "capture.wav"}), std::runtime_error);

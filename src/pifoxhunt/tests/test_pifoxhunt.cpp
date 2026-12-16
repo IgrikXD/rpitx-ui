@@ -714,12 +714,13 @@ TEST_F(PifoxhuntRunTest, ReturnsOneForARefusedCommandLine) {
 }
 
 /**
- * @brief run refuses to start while another transmitter is active: it throws ahead of the start-up line, and main
- *        prints the reason.
+ * @brief run refuses to start without the transmitter lock: it throws ahead of the start-up line, and main prints the
+ *        reason.
  *
- * No board can generate a carrier of 1 Hz, so even a run that went past the active transmitter would transmit nothing.
+ * As root the stand-in for an active transmitter holds the lock; without root rights the lock file cannot be opened.
+ * No board can generate a carrier of 1 Hz, so even a run without the lock would transmit nothing.
  */
-TEST_F(PifoxhuntRunTest, RefusesToStartWhileAnotherTransmitterIsActive) {
+TEST_F(PifoxhuntRunTest, RefusesToStartWithoutTheTransmitterLock) {
     const ActiveTransmitter activeTransmitter;
 
     EXPECT_THROW(runCommandLine(pifoxhunt::run, {"pifoxhunt", "--freq", "1"}), std::runtime_error);

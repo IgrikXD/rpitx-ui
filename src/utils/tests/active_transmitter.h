@@ -13,19 +13,26 @@
 
 #include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#include <string>
+
+#include "transmitter_lock.h"
 
 /**
  * @brief Stands in for an active transmitter: as long as the object lives, no transmitter can start.
  *
- * It takes a shared lock on their lock file: tests that run in parallel hold it together, and the exclusive lock of a
- * transmitter is refused. While a real transmitter is active, the lock of that one has this effect instead. A test
- * process without root rights cannot open the lock file and holds nothing; a transmitter it starts cannot open the
- * file either and is refused for that reason.
+ * It takes a shared lock on the lock file of the transmitters: tests that run in parallel hold it together, and the
+ * exclusive lock of a transmitter is refused. While a real transmitter is active, the lock of that one has this effect
+ * instead. A test process without root rights cannot open the lock file and holds nothing; a transmitter it starts
+ * cannot open the file either and is refused for that reason.
  */
 class ActiveTransmitter {
 public:
-    ActiveTransmitter() : descriptor_{open("/run/rpitx-ui.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600)} {
+    ActiveTransmitter()
+        : descriptor_{open(std::string{rpitx::runtime::TRANSMITTER_LOCK_FILE}.c_str(), O_RDWR | O_CREAT | O_CLOEXEC,
+                           S_IRUSR | S_IWUSR)} {
         if (descriptor_ >= 0) {
             flock(descriptor_, LOCK_SH | LOCK_NB);
         }
