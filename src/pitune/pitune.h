@@ -23,6 +23,11 @@ namespace pitune {
     inline constexpr int CARRIER_GPIO{4};
 
     /**
+     * @brief Requested DMA channel; librpitx overrides it (channel 7 on BCM2711, 14 on the earlier SoCs).
+     */
+    inline constexpr int DMA_CHANNEL{14};
+
+    /**
      * @brief Half the bandwidth around the carrier for the PLL setup, in Hz: the carrier is not modulated.
      */
     inline constexpr double CARRIER_HALF_BANDWIDTH_HZ{0.0};
