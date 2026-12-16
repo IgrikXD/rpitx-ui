@@ -435,7 +435,7 @@ TEST(PiookKeyingRunsLimitTest, AcceptsAPulseAsLongAsTheChain) {
 }
 
 /**
- * @brief A pulse up to half a sample longer than the whole DMA chain ends at its last sample and is laid out.
+ * @brief A pulse less than half a sample longer than the whole DMA chain ends at its last sample and is laid out.
  *
  * 2 684 190 724.9 us lie nearer to the end of the chain, 2 684 190 720 us, than to the end of a sample more.
  */
