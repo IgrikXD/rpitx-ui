@@ -23,11 +23,16 @@ namespace rpitx::cli {
         constexpr int MILLISECOND_DIGITS{3};
 
         /**
+         * @brief First size of the buffer of fixedText(), enough for the values the transmitters print.
+         */
+        constexpr std::size_t FIRST_TEXT_SIZE{32};
+
+        /**
          * @brief Text of std::to_chars in fixed notation, in a buffer that grows until the text fits.
          */
         template <typename Real, typename... Precision>
         [[nodiscard]] std::string fixedText(Real value, Precision... precision) {
-            std::string text(32, '\0');
+            std::string text(FIRST_TEXT_SIZE, '\0');
             while (true) {
                 const auto [end, ec]{std::to_chars(
                     text.data(), text.data() + text.size(), value, std::chars_format::fixed, precision...)};

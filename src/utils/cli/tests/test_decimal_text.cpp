@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <limits>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -35,7 +36,8 @@ namespace {
     /**
      * @brief Values of the float options: whole numbers of six, seven and eight digits - the default stream format
      *        writes the last two with an exponent -, fractions that it rounds to six significant digits or that a
-     *        float holds only approximately (0.1, 0.0005), a negative value and zero.
+     *        float holds only approximately (0.1, 0.0005), a negative value, zero, and the largest float, whose 39
+     *        digits are longer than the first buffer of the text.
      */
     std::vector<FloatTextTestCase> makeFloatTextTestCases() {
         return {
@@ -50,6 +52,9 @@ namespace {
             FloatTextTestCase{.name = "SmallFraction", .value = 0.0005F, .expectedText = "0.0005"},
             FloatTextTestCase{.name = "NegativeFraction", .value = -6.5F, .expectedText = "-6.5"},
             FloatTextTestCase{.name = "Zero", .value = 0.0F, .expectedText = "0"},
+            FloatTextTestCase{.name         = "LargestFloat",
+                              .value        = std::numeric_limits<float>::max(),
+                              .expectedText = "340282346638528859811704183484516925440"},
         };
     }
 }  // namespace
@@ -132,14 +137,18 @@ namespace {
 
     /**
      * @brief Times of a transmission: a fraction of a second, one that rounds up and one that rounds down at the
-     *        fourth digit behind the point, one with two digits behind it, a whole number of seconds before and after
-     *        the rounding, a time below half a millisecond and one of seven digits in front of the point.
+     *        fourth digit behind the point, two that lie exactly half way and go to the even digit (2.1875 and
+     *        4.3125 s: a POCSAG call of one and of three batches at 512 bit/s), one with two digits behind the point,
+     *        a whole number of seconds before and after the rounding, a time below half a millisecond and one of
+     *        seven digits in front of the point.
      */
     std::vector<SecondsTextTestCase> makeSecondsTextTestCases() {
         return {
             SecondsTextTestCase{.name = "FractionOfASecond", .seconds = 0.42, .expectedText = "0.42"},
             SecondsTextTestCase{.name = "RoundedUpAtTheFourthDigit", .seconds = 0.1656, .expectedText = "0.166"},
             SecondsTextTestCase{.name = "RoundedDownAtTheFourthDigit", .seconds = 7.5 / 45.45, .expectedText = "0.165"},
+            SecondsTextTestCase{.name = "TieUpToTheEvenDigit", .seconds = 2.1875, .expectedText = "2.188"},
+            SecondsTextTestCase{.name = "TieDownToTheEvenDigit", .seconds = 4.3125, .expectedText = "4.312"},
             SecondsTextTestCase{.name = "TwoDigitsBehindThePoint", .seconds = 12.64, .expectedText = "12.64"},
             SecondsTextTestCase{.name = "WholeNumber", .seconds = 30.0, .expectedText = "30"},
             SecondsTextTestCase{.name = "WholeNumberAfterRounding", .seconds = 29.9996, .expectedText = "30"},
