@@ -16,9 +16,10 @@
 #include <unistd.h>
 
 /**
- * @brief Holds the lock file of the transmitters like an active transmitter, as long as the object lives.
+ * @brief Keeps the transmitters from starting like an active transmitter, as long as the object lives.
  *
- * The object waits for the lock, so that tests that run in parallel hold it one after the other. A test process
+ * It takes a shared lock on their lock file: tests that run in parallel hold it together, and the exclusive lock of a
+ * transmitter is refused. While a real transmitter is active, the lock of that one has this effect. A test process
  * without root rights cannot open the lock file and holds nothing; a transmitter it starts cannot open the file
  * either and is refused for that reason.
  */
@@ -26,7 +27,7 @@ class ActiveTransmitter {
 public:
     ActiveTransmitter() : descriptor_{open("/run/rpitx-ui.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0600)} {
         if (descriptor_ >= 0) {
-            flock(descriptor_, LOCK_EX);
+            flock(descriptor_, LOCK_SH | LOCK_NB);
         }
     }
 
