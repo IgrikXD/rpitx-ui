@@ -4,7 +4,7 @@
  *
  * Switches on a continuous unmodulated carrier at the requested frequency.
  * librpitx::clkgpio programs the carrier straight into the PLL that feeds
- * the clock generator of the carrier GPIO, so no DMA engine is involved.
+ * the clock generator of the carrier GPIO, so no DMA engine is started.
  * The carrier stays on until a stop signal (the rpitx-ui launcher stops
  * the process centrally via killall when the user dismisses the dialog).
  *
@@ -95,6 +95,8 @@ namespace pitune {
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
+            // Taking over the DMA channel stops the engine that a killed transmitter has left writing to the PLL.
+            const dma dmaChannel{DMA_CHANNEL, 0, 0};
             clkgpio carrier;
             // The PLL multiplier is programmed directly; the core and SD card clocks leave the PLL first.
             carrier.SetAdvancedPllMode(true);
