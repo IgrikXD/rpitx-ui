@@ -434,6 +434,32 @@ TEST(PiookKeyingRunsLimitTest, AcceptsAPulseAsLongAsTheChain) {
         runs, [](const piook::KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
 }
 
+/**
+ * @brief A pulse up to half a sample longer than the whole DMA chain ends at its last sample and is laid out.
+ *
+ * 2 684 190 724.9 us lie nearer to the end of the chain, 2 684 190 720 us, than to the end of a sample more.
+ */
+TEST(PiookKeyingRunsLimitTest, AcceptsAPulseThatEndsNearestToTheEndOfTheChain) {
+    constexpr double pulseTime{2'684'190'724.9};
+    const std::vector<piook::KeyingInterval> sequence{{.carrierOn = PULSE, .duration = pulseTime}};
+
+    const auto runs{piook::keyingRuns(sequence, 1, 0.0)};
+
+    EXPECT_EQ(runs.size(), CHAIN_RUNS);
+    EXPECT_TRUE(std::ranges::all_of(
+        runs, [](const piook::KeyingRun& run) { return run.carrierOn && run.samples == RUN_SAMPLES; }));
+}
+
+/**
+ * @brief A pulse half a sample longer than the whole DMA chain ends a sample behind it and is refused.
+ */
+TEST(PiookKeyingRunsLimitTest, RefusesAPulseThatEndsASampleBehindTheChain) {
+    constexpr double pulseTime{2'684'190'725.0};
+    const std::vector<piook::KeyingInterval> sequence{{.carrierOn = PULSE, .duration = pulseTime}};
+
+    EXPECT_THROW({ [[maybe_unused]] const auto runs{piook::keyingRuns(sequence, 1, 0.0)}; }, std::runtime_error);
+}
+
 class PiookRunTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**

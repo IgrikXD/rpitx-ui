@@ -77,10 +77,9 @@ namespace piook {
         constexpr uint32_t LEAD_SAMPLES{rpitx::dma::PCM_FIFO_DEPTH};
 
         /**
-         * @brief Longest transmission the DMA chain holds, in microseconds.
+         * @brief Most samples of a transmission: every run of the DMA chain filled to its limit.
          */
-        constexpr double MAX_TRANSMISSION_TIME_US{static_cast<double>(MAX_CHAIN_RUNS) * MAX_RUN_SAMPLES *
-                                                  SAMPLE_TIME_US};
+        constexpr double MAX_TRANSMISSION_SAMPLES{static_cast<double>(MAX_CHAIN_RUNS) * MAX_RUN_SAMPLES};
 
         /**
          * @brief Position of the function of the carrier GPIO in the GPFSEL0 register: three bits per pin.
@@ -131,12 +130,13 @@ namespace piook {
                                      "sequence"};
         }};
 
-        // Nothing longer than the chain is laid out, so the sample positions below stay in range.
+        // Nothing longer than the chain is laid out, so the sample positions below stay in range. The end of the
+        // transmission is rounded to the grid as every edge is.
         double transmissionTime{(repeat - 1) * pause};
         for (const KeyingInterval& interval: sequence) {
             transmissionTime += repeat * interval.duration;
         }
-        if (transmissionTime > MAX_TRANSMISSION_TIME_US) {
+        if (std::round(transmissionTime / SAMPLE_TIME_US) > MAX_TRANSMISSION_SAMPLES) {
             refuse();
         }
 
