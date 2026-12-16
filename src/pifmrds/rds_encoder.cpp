@@ -311,8 +311,8 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     const auto minutePoint{clockTimeMinute(std::chrono::system_clock::now() + transmissionDelay_)};
 
     // Skip the very first CT emission: receivers benefit from seeing PS as
-    // soon as possible, so we anchor lastCtUtcMinute_ to the current minute
-    // and let the next minute boundary trigger the first 4A group.
+    // soon as possible, so we anchor lastCtUtcMinute_ to the minute this group
+    // would announce and let the next minute trigger the first 4A group.
     if (lastCtUtcMinute_.has_value() == false) {
         lastCtUtcMinute_ = minutePoint;
         return false;

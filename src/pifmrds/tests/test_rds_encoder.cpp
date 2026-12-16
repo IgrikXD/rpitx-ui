@@ -634,3 +634,46 @@ INSTANTIATE_TEST_SUITE_P(GroupStarts, RdsEncoderClockTimeMinuteTest,
                          [](const ::testing::TestParamInfo<ClockTimeMinuteTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    /**
+     * @brief The UTC minute a clock-time group carries: its Modified Julian Day, hour and minute (figure 20).
+     */
+    std::chrono::sys_time<std::chrono::minutes> announcedMinuteOf(const rds_receiver::Group& group) {
+        constexpr std::chrono::sys_days mjdEpoch{std::chrono::year{1858} / std::chrono::November / 17};
+        const unsigned blockB{group.words[1]};
+        const unsigned blockC{group.words[2]};
+        const unsigned blockD{group.words[3]};
+        const auto mjd{static_cast<int>(((blockB & 0x3U) << 15U) | (blockC >> 1U))};
+        const auto hour{static_cast<int>(((blockC & 0x1U) << 4U) | (blockD >> 12U))};
+        const auto minute{static_cast<int>((blockD >> 6U) & 0x3FU)};
+        return mjdEpoch + std::chrono::days{mjd} + std::chrono::hours{hour} + std::chrono::minutes{minute};
+    }
+}  // namespace
+
+/**
+ * @brief The clock-time group is timed by the start of its transmission: once a delay of a day is set, the next
+ *        group announces the minute clockTimeMinute() gives for a start a day later.
+ *
+ * Where the local time of the time zone cannot be carried, every CT code is zero and the test is skipped.
+ */
+TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteOfTheDelayedStart) {
+    std::array<int, RDS_BITS_PER_GROUP> bits{};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.nextGroupBits(bits);
+    rdsEncoder.setTransmissionDelay(std::chrono::days{1});
+
+    const auto earliest{RdsEncoder::clockTimeMinute(std::chrono::system_clock::now() + std::chrono::days{1})};
+    rdsEncoder.nextGroupBits(bits);
+    const auto latest{RdsEncoder::clockTimeMinute(std::chrono::system_clock::now() + std::chrono::days{1})};
+
+    const rds_receiver::Group group{rds_receiver::groupOf(bits)};
+    ASSERT_EQ(group.typeCode(), CLOCK_TIME_TYPE_CODE);
+    if (group.words[2] == 0 && group.words[3] == 0) {
+        GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";
+    }
+    const auto announced{announcedMinuteOf(group)};
+    EXPECT_TRUE(announced == earliest || announced == latest)
+        << "announced minute " << announced.time_since_epoch().count() << ", expected "
+        << earliest.time_since_epoch().count() << " or " << latest.time_since_epoch().count();
+}
