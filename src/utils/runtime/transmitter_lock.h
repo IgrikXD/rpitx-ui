@@ -21,8 +21,8 @@ namespace rpitx::runtime {
     inline constexpr std::string_view TRANSMITTER_LOCK_FILE{"/run/rpitx-ui.lock"};
 
     /**
-     * @brief Exclusive right of one transmitter to the hardware that all of them drive: the DMA channel, the clock
-     *        generators and the carrier GPIO.
+     * @brief Exclusive right of one transmitter to the hardware that the transmitters share: the DMA channel, the
+     *        clock generators and the carrier GPIO.
      *
      * A transmitter constructs the lock ahead of its first librpitx object and destroys it behind the last one. The
      * lock is an exclusive flock() on the lock file, which the kernel releases however the process ends, so a killed
