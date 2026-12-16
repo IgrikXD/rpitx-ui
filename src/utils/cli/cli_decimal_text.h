@@ -25,8 +25,8 @@ namespace rpitx::cli {
     [[nodiscard]] std::string decimalText(double value);
 
     /**
-     * @brief Decimal text of a time in seconds rounded to the millisecond, a tie to the even digit, without the zeros
-     *        at the end of its fraction: 0.42, 12.64 or 30.
+     * @brief Decimal text of a time in seconds rounded to the millisecond, an exact tie to the even digit, without the
+     *        zeros at the end of its fraction: 0.42, 12.64 or 30.
      */
     [[nodiscard]] std::string secondsText(double seconds);
 }  // namespace rpitx::cli

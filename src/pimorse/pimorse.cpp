@@ -182,7 +182,7 @@ namespace pimorse {
 
         const auto characters{encodeMessage(params.message)};
         const auto symbolRate{params.wpm / rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR};
-        // sendCwOok keys every symbol of every character for OOK_UPSAMPLE samples at the pacing rate.
+        // On air every symbol lasts OOK_UPSAMPLE samples at the pacing rate, the late chain starts included.
         std::size_t symbolCount{0};
         for (const auto& cw: characters) {
             symbolCount += cw.size();
