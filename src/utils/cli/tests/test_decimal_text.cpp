@@ -1,0 +1,165 @@
+/**
+ * @file test_decimal_text.cpp
+ * @brief Unit tests for rpitx::cli::decimalText and rpitx::cli::secondsText.
+ *
+ * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+ * @date 16.12.2026
+ * @copyright GPL-3.0
+ * @see https://github.com/IgrikXD/rpitx-ui
+ * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ */
+
+#include <gtest/gtest.h>
+
+#include <ostream>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "cli_decimal_text.h"
+
+namespace {
+    struct FloatTextTestCase {
+        std::string_view name;
+        float value{};
+        std::string_view expectedText;
+    };
+
+    /**
+     * @brief Render a FloatTextTestCase as its name and the expected text for gtest listings and failure messages.
+     */
+    void PrintTo(const FloatTextTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedText=\"" << testCase.expectedText << "\"}";
+    }
+
+    /**
+     * @brief Values of the float options: whole numbers of six, seven and eight digits - the default stream format
+     *        writes the last two with an exponent -, fractions that it rounds to six significant digits or that a
+     *        float holds only approximately (0.1, 0.0005), a negative value and zero.
+     */
+    std::vector<FloatTextTestCase> makeFloatTextTestCases() {
+        return {
+            FloatTextTestCase{.name = "WholeNumber", .value = 100'000.0F, .expectedText = "100000"},
+            FloatTextTestCase{.name = "SevenDigits", .value = 1'500'000.0F, .expectedText = "1500000"},
+            FloatTextTestCase{
+                .name = "SevenDigitsWithOneSignificant", .value = 2'000'000.0F, .expectedText = "2000000"},
+            FloatTextTestCase{.name = "EightDigits", .value = 10'000'000.0F, .expectedText = "10000000"},
+            FloatTextTestCase{.name = "SevenSignificantDigits", .value = 123'456.7F, .expectedText = "123456.7"},
+            FloatTextTestCase{.name = "HalfBehindSixDigits", .value = 199'999.5F, .expectedText = "199999.5"},
+            FloatTextTestCase{.name = "TenthHeldApproximately", .value = 0.1F, .expectedText = "0.1"},
+            FloatTextTestCase{.name = "SmallFraction", .value = 0.0005F, .expectedText = "0.0005"},
+            FloatTextTestCase{.name = "NegativeFraction", .value = -6.5F, .expectedText = "-6.5"},
+            FloatTextTestCase{.name = "Zero", .value = 0.0F, .expectedText = "0"},
+        };
+    }
+}  // namespace
+
+class DecimalTextFloatTest : public ::testing::TestWithParam<FloatTextTestCase> {};
+
+/**
+ * @brief A float is written as the shortest decimal text without an exponent that reads back as the same float.
+ */
+TEST_P(DecimalTextFloatTest, WritesTheShortestTextOfTheValue) {
+    const auto& testCase{GetParam()};
+
+    EXPECT_EQ(rpitx::cli::decimalText(testCase.value), testCase.expectedText);
+}
+
+INSTANTIATE_TEST_SUITE_P(FloatValues, DecimalTextFloatTest, ::testing::ValuesIn(makeFloatTextTestCases()),
+                         [](const ::testing::TestParamInfo<FloatTextTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct DoubleTextTestCase {
+        std::string_view name;
+        double value{};
+        std::string_view expectedText;
+    };
+
+    /**
+     * @brief Render a DoubleTextTestCase as its name and the expected text for gtest listings and failure messages.
+     */
+    void PrintTo(const DoubleTextTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedText=\"" << testCase.expectedText << "\"}";
+    }
+
+    /**
+     * @brief Values of the double options: a whole number of seven digits, fractions of nine and of one significant
+     *        digit and a value below 0.0001, which the default stream format writes with an exponent.
+     */
+    std::vector<DoubleTextTestCase> makeDoubleTextTestCases() {
+        return {
+            DoubleTextTestCase{.name = "SevenDigits", .value = 1'000'000.0, .expectedText = "1000000"},
+            DoubleTextTestCase{.name = "NineSignificantDigits", .value = 123.456789, .expectedText = "123.456789"},
+            DoubleTextTestCase{.name = "TenthHeldApproximately", .value = 0.1, .expectedText = "0.1"},
+            DoubleTextTestCase{.name = "BelowATenThousandth", .value = 0.00001, .expectedText = "0.00001"},
+            DoubleTextTestCase{.name = "NegativeFraction", .value = -6.5, .expectedText = "-6.5"},
+        };
+    }
+}  // namespace
+
+class DecimalTextDoubleTest : public ::testing::TestWithParam<DoubleTextTestCase> {};
+
+/**
+ * @brief A double is written as the shortest decimal text without an exponent that reads back as the same double.
+ */
+TEST_P(DecimalTextDoubleTest, WritesTheShortestTextOfTheValue) {
+    const auto& testCase{GetParam()};
+
+    EXPECT_EQ(rpitx::cli::decimalText(testCase.value), testCase.expectedText);
+}
+
+INSTANTIATE_TEST_SUITE_P(DoubleValues, DecimalTextDoubleTest, ::testing::ValuesIn(makeDoubleTextTestCases()),
+                         [](const ::testing::TestParamInfo<DoubleTextTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct SecondsTextTestCase {
+        std::string_view name;
+        double seconds{};
+        std::string_view expectedText;
+    };
+
+    /**
+     * @brief Render a SecondsTextTestCase as its name and the expected text for gtest listings and failure messages.
+     */
+    void PrintTo(const SecondsTextTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedText=\"" << testCase.expectedText << "\"}";
+    }
+
+    /**
+     * @brief Times of a transmission: a fraction of a second, one that rounds up and one that rounds down at the
+     *        fourth digit behind the point, one with two digits behind it, a whole number of seconds before and after
+     *        the rounding, a time below half a millisecond and one of seven digits in front of the point.
+     */
+    std::vector<SecondsTextTestCase> makeSecondsTextTestCases() {
+        return {
+            SecondsTextTestCase{.name = "FractionOfASecond", .seconds = 0.42, .expectedText = "0.42"},
+            SecondsTextTestCase{.name = "RoundedUpAtTheFourthDigit", .seconds = 0.1656, .expectedText = "0.166"},
+            SecondsTextTestCase{.name = "RoundedDownAtTheFourthDigit", .seconds = 7.5 / 45.45, .expectedText = "0.165"},
+            SecondsTextTestCase{.name = "TwoDigitsBehindThePoint", .seconds = 12.64, .expectedText = "12.64"},
+            SecondsTextTestCase{.name = "WholeNumber", .seconds = 30.0, .expectedText = "30"},
+            SecondsTextTestCase{.name = "WholeNumberAfterRounding", .seconds = 29.9996, .expectedText = "30"},
+            SecondsTextTestCase{.name = "BelowHalfAMillisecond", .seconds = 0.0004, .expectedText = "0"},
+            SecondsTextTestCase{.name = "SevenDigitsInFront", .seconds = 1'234'567.8901, .expectedText = "1234567.89"},
+        };
+    }
+}  // namespace
+
+class SecondsTextTest : public ::testing::TestWithParam<SecondsTextTestCase> {};
+
+/**
+ * @brief A time is rounded to the millisecond and written without an exponent and without trailing zeros.
+ */
+TEST_P(SecondsTextTest, WritesTheTimeToTheMillisecond) {
+    const auto& testCase{GetParam()};
+
+    EXPECT_EQ(rpitx::cli::secondsText(testCase.seconds), testCase.expectedText);
+}
+
+INSTANTIATE_TEST_SUITE_P(TransmissionTimes, SecondsTextTest, ::testing::ValuesIn(makeSecondsTextTestCases()),
+                         [](const ::testing::TestParamInfo<SecondsTextTestCase>& info) {
+                             return std::string{info.param.name};
+                         });

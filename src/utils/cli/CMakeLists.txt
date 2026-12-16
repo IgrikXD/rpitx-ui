@@ -10,14 +10,16 @@
 # Provides the command-line front-end shared by every migrated transmitter
 # binary: a thin CLI11 wrapper that routes help to stdout and parse errors
 # to stderr, a frequency parser that accepts decimal and scientific notation
-# resolving to integer Hz, and reusable CLI11 validators bound to a uniform
-# ParseResult outcome enum.
+# resolving to integer Hz, reusable CLI11 validators bound to a uniform
+# ParseResult outcome enum, and the decimal text of the numbers that the
+# transmitters print.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_cli_utils)
 
 find_package(CLI11 CONFIG REQUIRED)
 add_library(${LIBRARY_NAME} STATIC
     cli_common.cpp
+    cli_decimal_text.cpp
     cli_validators.cpp
 )
 target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

@@ -8,6 +8,7 @@
 # Unit tests for the shared CLI parsing utility library
 # ----------------------------------------------------------
 add_executable(${LIBRARY_NAME}_tests
+    test_decimal_text.cpp
     test_parse_frequency.cpp
     test_parse_cli_app.cpp
     test_validators.cpp
