@@ -43,7 +43,7 @@ namespace pifsq {
         };
 
         /**
-         * @brief Printable characters of the FSQ varicode: the lower-case letters, the space and the full stop
+         * @brief Printable ASCII characters of the FSQ varicode: the lower-case letters, the space and the full stop
          *        take one symbol, every other character two.
          */
         // clang-format off

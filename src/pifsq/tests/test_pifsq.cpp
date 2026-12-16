@@ -104,8 +104,8 @@ namespace {
     /**
      * @brief Command lines the transmitter cannot run: without the frequency, the callsign or the message, with a
      *        frequency that carries a unit, with a sender or a destination that is no callsign, with an empty message
-     *        or one the varicode cannot carry, with a destination for an undirected message and with a value outside
-     *        the tables of --mode and --type.
+     *        or one with a character outside printable ASCII, with a destination for an undirected message and with a
+     *        value outside the tables of --mode and --type.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
