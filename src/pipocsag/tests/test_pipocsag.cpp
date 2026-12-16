@@ -449,10 +449,10 @@ TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
     const int status{runCommandLine(pipocsag::run, {"pipocsag", "--help"})};
 
     std::string help;
-    for (const char ch: capturedStdout()) {
-        const bool space{std::isspace(static_cast<unsigned char>(ch)) != 0};
-        if (space == false) {
-            help += ch;
+    for (const char character: capturedStdout()) {
+        const bool whiteSpace{std::isspace(static_cast<unsigned char>(character)) != 0};
+        if (whiteSpace == false) {
+            help += character;
         } else if (help.empty() == false && help.back() != ' ') {
             help += ' ';
         }

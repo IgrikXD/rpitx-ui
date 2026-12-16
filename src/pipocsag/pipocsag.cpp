@@ -92,7 +92,18 @@ namespace pipocsag {
             return static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / bitRate);
         }
 
-        // The first word goes in before the engine starts, while the whole ring counts as free.
+        /**
+         * @brief Values of a choice option as its help lists them: the names, separated by " | ".
+         */
+        [[nodiscard]] std::string valueList(const std::vector<std::string>& names) {
+            std::string list;
+            for (const std::string& name: names) {
+                list += (list.empty() ? "" : " | ") + name;
+            }
+            return list;
+        }
+
+        // Before the start librpitx counts the whole ring as free, so a word must not wrap onto the lead.
         static_assert(std::ranges::all_of(BIT_RATES,
                                           [](uint32_t bitRate) {
                                               return wordSamples(bitRate) <
@@ -141,13 +152,6 @@ namespace pipocsag {
         // The --mode, --type and --function values and their help lists are the names of their tables:
         // IsMember replaces a value with the spelling of the table, and its description is overridden
         // because the option descriptions already list the values.
-        const auto valueList{[](const std::vector<std::string>& names) {
-            std::string list;
-            for (const std::string& name: names) {
-                list += (list.empty() ? "" : " | ") + name;
-            }
-            return list;
-        }};
         std::vector<std::string> modeNames;
         modeNames.reserve(BIT_RATES.size());
         for (const uint32_t bitRate: BIT_RATES) {
