@@ -93,7 +93,7 @@ namespace pipocsag {
         }
 
         /**
-         * @brief Values of a choice option as its help lists them: the names, separated by " | ".
+         * @brief Names of the values of a choice option, separated by " | ".
          */
         [[nodiscard]] std::string valueList(const std::vector<std::string>& names) {
             std::string list;

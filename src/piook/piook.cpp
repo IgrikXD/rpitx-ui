@@ -133,7 +133,7 @@ namespace piook {
                                      "sequence"};
         }};
 
-        // Nothing more than a run longer than the chain is laid out, so the sample positions below stay in range.
+        // A transmission longer than the chain and one run is refused, so the sample positions below stay in range.
         double transmissionTime{(repeat - 1) * pause};
         for (const KeyingInterval& interval: sequence) {
             transmissionTime += repeat * interval.duration;
