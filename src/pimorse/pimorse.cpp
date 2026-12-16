@@ -27,7 +27,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <iomanip>
@@ -39,6 +38,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
@@ -147,11 +147,7 @@ namespace pimorse {
         rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
         // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.
         const std::size_t maxSamples{longestCharacterSymbols * OOK_UPSAMPLE};
-        // librpitx truncates the pacing rate to whole Hz, so it is rounded to the nearest whole Hz first.
-        ookburst ook{transmissionFrequency,
-                     std::round(symbolRate * static_cast<float>(OOK_UPSAMPLE)),
-                     DMA_CHANNEL,
-                     static_cast<uint32_t>(maxSamples)};
+        ookburst ook{transmissionFrequency, pacingRate(symbolRate), DMA_CHANNEL, static_cast<uint32_t>(maxSamples)};
 
         // One DMA chain per character: SetSymbols returns once it is sent, so a stop request ends the message there.
         std::vector<unsigned char> samples;
@@ -186,20 +182,21 @@ namespace pimorse {
 
         const auto characters{encodeMessage(params.message)};
         const auto symbolRate{params.wpm / rpitx::morse::WPM_TO_SYMBOL_RATE_DIVISOR};
-        // sendCwOok keys every symbol of every character, each for 1 / symbolRate seconds.
+        // On air every symbol lasts OOK_UPSAMPLE samples at the pacing rate, the late chain starts included.
         std::size_t symbolCount{0};
         for (const auto& cw: characters) {
             symbolCount += cw.size();
         }
-        const double transmissionSeconds{static_cast<double>(symbolCount) / symbolRate};
+        const double transmissionSeconds{static_cast<double>(symbolCount * OOK_UPSAMPLE) / pacingRate(symbolRate)};
 
         // Wrap the OOK setup in a try / catch: checkCarrierPll refuses the PLL
         // settings the board cannot run with an exception. A stray throw escaping
         // main would terminate via std::terminate without the destructor of
         // ookburst stopping the clock generator.
         try {
-            std::cout << "pimorse: carrier=" << params.transmissionFrequency << " Hz, wpm=" << params.wpm
-                      << ", transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
+            std::cout << "pimorse: carrier=" << params.transmissionFrequency
+                      << " Hz, wpm=" << rpitx::cli::decimalText(params.wpm)
+                      << ", transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

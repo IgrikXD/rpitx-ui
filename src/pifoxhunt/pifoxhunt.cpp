@@ -48,6 +48,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
@@ -265,7 +266,7 @@ namespace pifoxhunt {
         // destructor of iqdmasync stopping the DMA engine and the clock generator.
         try {
             std::cout << "pifoxhunt: carrier=" << params.transmissionFrequency << " Hz, code=" << transmitter.code
-                      << ", mode=" << modeText(mode) << ", wpm=" << params.wpm
+                      << ", mode=" << modeText(mode) << ", wpm=" << rpitx::cli::decimalText(params.wpm)
                       << ", schedule=" << scheduleText(transmitter)
                       << (params.callsign.empty() ? "" : ", callsign=" + params.callsign) << std::endl;
 

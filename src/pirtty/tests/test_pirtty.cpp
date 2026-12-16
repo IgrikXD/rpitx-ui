@@ -254,6 +254,15 @@ TEST(PirttyAppendCharacterTest, GivesACharacterSevenAndAHalfBits) {
 }
 
 /**
+ * @brief The stop bit lasts one and a half bits and drops the half sample of an odd bit: 1584 samples for the 1056
+ *        of a bit of the RTTY 45 mode, 4 for 3.
+ */
+TEST(PirttyStopSamplesTest, CutsTheFractionOfASample) {
+    EXPECT_EQ(pirtty::stopSamples(1'056), 1'584U);
+    EXPECT_EQ(pirtty::stopSamples(3), 4U);
+}
+
+/**
  * @brief The samples of a character go behind the ones the destination already holds.
  *
  * With two samples per bit a character of five units at the mark is two samples at the space for the start bit

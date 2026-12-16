@@ -66,6 +66,14 @@ namespace pirtty {
     inline constexpr double STOP_BITS{1.5};
 
     /**
+     * @brief Number of samples of the stop bit at bitSamples samples a bit: STOP_BITS bits, a fraction of a sample
+     *        cut off.
+     */
+    [[nodiscard]] inline std::size_t stopSamples(std::size_t bitSamples) noexcept {
+        return static_cast<std::size_t>(STOP_BITS * static_cast<double>(bitSamples));
+    }
+
+    /**
      * @brief RTTY mode: the signalling rate of the frequency shift keying.
      */
     struct RttyMode {

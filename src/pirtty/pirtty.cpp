@@ -29,7 +29,6 @@
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -42,6 +41,7 @@
 #include "baudot_encoder.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "pll_step_feedback.h"
@@ -69,12 +69,11 @@ namespace pirtty {
     }
 
     void appendCharacter(std::uint8_t code, std::size_t bitSamples, std::vector<float>& samples) {
-        const auto stopSamples{static_cast<std::size_t>(STOP_BITS * static_cast<double>(bitSamples))};
         samples.insert(samples.end(), bitSamples, SPACE_TONE_HZ);
         for (int bit{0}; bit < BAUDOT_CODE_BITS; ++bit) {
             samples.insert(samples.end(), bitSamples, ((code >> bit) & 1U) != 0 ? MARK_TONE_HZ : SPACE_TONE_HZ);
         }
-        samples.insert(samples.end(), stopSamples, MARK_TONE_HZ);
+        samples.insert(samples.end(), stopSamples(bitSamples), MARK_TONE_HZ);
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params) {
@@ -150,9 +149,9 @@ namespace pirtty {
 
         const auto codes{encodeMessage(params.message)};
         const std::size_t bitSamples{samplesPerBit(mode)};
-        // A character is the start bit, the data bits and the stop bit.
-        const double transmissionSeconds{static_cast<double>(codes.size()) * (1.0 + BAUDOT_CODE_BITS + STOP_BITS) /
-                                         mode.baudRate};
+        // A character is the start bit, the data bits and the stop bit, as appendCharacter() sends them.
+        const std::size_t characterSamples{((1 + BAUDOT_CODE_BITS) * bitSamples) + stopSamples(bitSamples)};
+        const double transmissionSeconds{static_cast<double>(codes.size() * characterSamples) / SAMPLE_RATE};
 
         // Wrap DMA construction and the transmission loop in a try / catch:
         // checkCarrierPll refuses the PLL settings the board cannot run and
@@ -163,7 +162,7 @@ namespace pirtty {
         try {
             std::cout << "pirtty: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name << " ("
                       << mode.baudRate << " baud), space=" << SPACE_TONE_HZ << " Hz, mark=" << MARK_TONE_HZ
-                      << " Hz, transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
+                      << " Hz, transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

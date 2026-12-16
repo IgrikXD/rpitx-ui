@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -21,12 +22,20 @@
 
 namespace pimorse {
     /**
-     * @brief DMA samples per symbol (symbol duration = 1 / symbolRate seconds).
+     * @brief DMA samples per symbol, sent at pacingRate().
      *
      * Few enough that up to MAX_WPM the gaps behind the characters stay within 0.05 dits on BCM2711, and enough
      * that MIN_WPM keeps the pacing rate within the range of the PCM clock divider.
      */
     inline constexpr std::size_t OOK_UPSAMPLE{500};
+
+    /**
+     * @brief Pacing rate of the DMA engine in Hz for symbolRate symbols a second: OOK_UPSAMPLE samples a symbol,
+     *        rounded to the nearest whole Hz, as librpitx truncates the rate to whole Hz.
+     */
+    [[nodiscard]] inline float pacingRate(float symbolRate) noexcept {
+        return std::round(symbolRate * static_cast<float>(OOK_UPSAMPLE));
+    }
 
     /**
      * @brief Requested DMA channel; librpitx overrides it (channel 7 on BCM2711, 14 on the earlier SoCs).

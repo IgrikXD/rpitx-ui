@@ -46,6 +46,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "pnm_reader.h"
@@ -164,8 +165,8 @@ namespace pispectrumpaint {
         }
 
         if (params.bandwidth > static_cast<float>(MAX_BANDWIDTH)) {
-            std::cerr << "[ERROR] --bandwidth (" << params.bandwidth << " Hz) must not exceed " << MAX_BANDWIDTH
-                      << " Hz!" << std::endl;
+            std::cerr << "[ERROR] --bandwidth (" << rpitx::cli::decimalText(params.bandwidth) << " Hz) must not exceed "
+                      << MAX_BANDWIDTH << " Hz!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -176,8 +177,9 @@ namespace pispectrumpaint {
 
         // The painted band spans --freq +- bandwidth / 2 and has to stay above 0 Hz.
         if (params.bandwidth / 2.0 >= static_cast<double>(params.transmissionFrequency)) {
-            std::cerr << "[ERROR] --bandwidth (" << params.bandwidth << " Hz) must be below twice --freq ("
-                      << params.transmissionFrequency << " Hz) so the painted band stays above 0 Hz!" << std::endl;
+            std::cerr << "[ERROR] --bandwidth (" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz) must be below twice --freq (" << params.transmissionFrequency
+                      << " Hz) so the painted band stays above 0 Hz!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -234,8 +236,8 @@ namespace pispectrumpaint {
         // generator.
         try {
             std::cout << "pispectrumpaint: center=" << params.transmissionFrequency
-                      << " Hz, bandwidth=" << params.bandwidth << " Hz, rate=" << params.sampleRate
-                      << " Hz, format=" << reader->description()
+                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz, rate=" << params.sampleRate << " Hz, format=" << reader->description()
                       << ", line_time=" << lineTimeMs(announcedHeader.width, params.sampleRate)
                       << " ms, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
