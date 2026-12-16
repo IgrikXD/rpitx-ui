@@ -19,6 +19,7 @@
 #include <string>
 #include <system_error>
 
+#include "stop_signals.h"
 #include "transmitter_lock.h"
 
 namespace {
@@ -121,6 +122,24 @@ TEST_F(TransmitterLockTest, IsFreeAfterTheActiveTransmitterWasKilled) {
         "");
 
     EXPECT_NO_THROW(rpitx::runtime::TransmitterLock{lockFile()});
+}
+
+/**
+ * @brief A transmitter started without stdin keeps the lock when its stop signal handler ends the stdin input.
+ *
+ * The handler puts /dev/null in the place of descriptor 0, the lowest free one when the lock file is opened. The child
+ * process of the exit assertion ends with status 1 when a second transmitter is still refused behind that.
+ */
+TEST_F(TransmitterLockTest, OutlastsTheEndOfTheInputOfATransmitterStartedWithoutStdin) {
+    EXPECT_EXIT(
+        {
+            close(STDIN_FILENO);
+            const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
+            rpitx::runtime::endStdinInput();
+            _exit(refusalOf(lockFile()).empty() ? 0 : 1);
+        },
+        ::testing::ExitedWithCode(1),
+        "");
 }
 
 /**

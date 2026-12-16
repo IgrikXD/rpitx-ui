@@ -48,6 +48,6 @@ namespace rpitx::runtime {
         TransmitterLock& operator=(TransmitterLock&&)      = delete;
 
     private:
-        int descriptor_;  ///< Open lock file: the lock is released when it is closed.
+        int descriptor_{-1};  ///< Open lock file: the lock is released when it is closed.
     };
 }  // namespace rpitx::runtime
