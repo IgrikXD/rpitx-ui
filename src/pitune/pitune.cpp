@@ -95,7 +95,7 @@ namespace pitune {
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
-            // Taking over the DMA channel stops the engine that a killed transmitter has left writing to the PLL.
+            // Taking over the DMA channel stops the engine that a killed transmitter has left running.
             const dma dmaChannel{DMA_CHANNEL, 0, 0};
             clkgpio carrier;
             // The PLL multiplier is programmed directly; the core and SD card clocks leave the PLL first.
