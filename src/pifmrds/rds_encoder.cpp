@@ -123,7 +123,8 @@ namespace {
     constexpr char DOLLAR_SIGN_CODE{static_cast<char>(0xAB)};
 
     /**
-     * @brief Code of a text character in figure E.1: its ASCII code, the dollar sign's own one apart.
+     * @brief Code in figure E.1 of a printable ASCII character other than [ ] ^ ` { } ~: its ASCII code, except for
+     *        the dollar sign.
      */
     [[nodiscard]] constexpr char rdsCharacterCode(char character) {
         return character == '$' ? DOLLAR_SIGN_CODE : character;
@@ -174,6 +175,11 @@ namespace {
      * EN 50067:1998 3.1.5.6 note 2 limits the offset to -12 h .. +12 h.
      */
     constexpr int CT_LOCAL_OFFSET_MAX_HALF_HOURS{24};
+
+    /**
+     * @brief RDS bit rate in bit/s: the 57 kHz subcarrier divided by 48 (EN 50067:1998 1.5).
+     */
+    constexpr double RDS_BIT_RATE{57'000.0 / 48.0};
 
     /**
      * @brief Time from the start of a group to half a group after its end.

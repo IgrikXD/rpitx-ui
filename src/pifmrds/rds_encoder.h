@@ -19,11 +19,6 @@
 #include <string_view>
 
 /**
- * @brief RDS bit rate in bit/s: the 57 kHz subcarrier divided by 48 (EN 50067:1998 1.5).
- */
-inline constexpr double RDS_BIT_RATE{57'000.0 / 48.0};
-
-/**
  * @brief Number of 16-bit information blocks in an RDS group.
  *
  * EN 50067: every group is 4 blocks of 16 information bits, each followed
@@ -181,10 +176,11 @@ public:
      *   2. Otherwise advance the 5-step state machine: four 0A (PS)
      *      groups followed by one 2A (RT) group.
      *
-     * Configuration setters (setPi / setPs / setRt / setStereo) may be called
-     * at any time, including between groups, and updates take effect on
-     * the next call to nextGroupBits(). The encoder owns no synchronisation,
-     * so concurrent calls from another thread require external locking.
+     * Configuration setters (setPi / setPs / setRt / setStereo /
+     * setTransmissionDelay) may be called at any time, including between
+     * groups, and updates take effect on the next call to nextGroupBits().
+     * The encoder owns no synchronisation, so concurrent calls from another
+     * thread require external locking.
      *
      * @param bits Output buffer of exactly RDS_BITS_PER_GROUP entries.
      *             Each entry is 0 or 1.

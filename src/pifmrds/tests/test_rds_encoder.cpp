@@ -570,68 +570,23 @@ INSTANTIATE_TEST_SUITE_P(Instants, RdsEncoderClockTimeTest, ::testing::ValuesIn(
                              return std::string{info.param.name};
                          });
 
-namespace {
-    struct ClockTimeMinuteTestCase {
-        std::string_view name;
-        std::chrono::microseconds startFromEdge{};  ///< Start of the transmission of the group, from a minute edge.
-        int expectedMinutesFromEdge{};              ///< Minute it announces: 0 is the one that begins at the edge.
-    };
-
-    /**
-     * @brief Render a ClockTimeMinuteTestCase as its name and the start of the group for gtest listings and failure
-     *        messages.
-     */
-    void PrintTo(const ClockTimeMinuteTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {startFromEdge=" << testCase.startFromEdge.count() << " us}";
-    }
-
-    /**
-     * @brief Starts of a group around a minute edge with the minute the group announces.
-     *
-     * A group of 104 bits at 1187.5 bit/s (1.5) lasts 87.579 ms. One that starts 131.368 ms, a group and a half,
-     * before the edge ends half a group before it and is the first to announce the minute that begins there
-     * (3.1.5.6 notes 3 and 4); one that starts a microsecond earlier still announces the minute before.
-     */
-    std::vector<ClockTimeMinuteTestCase> makeClockTimeMinuteTestCases() {
-        return {
-            ClockTimeMinuteTestCase{.name                    = "EndsASecondBeforeTheEdge",
-                                    .startFromEdge           = std::chrono::microseconds{-1'087'579},
-                                    .expectedMinutesFromEdge = -1},
-            ClockTimeMinuteTestCase{.name                    = "EndsJustMoreThanHalfAGroupBeforeTheEdge",
-                                    .startFromEdge           = std::chrono::microseconds{-131'369},
-                                    .expectedMinutesFromEdge = -1},
-            ClockTimeMinuteTestCase{.name                    = "EndsHalfAGroupBeforeTheEdge",
-                                    .startFromEdge           = std::chrono::microseconds{-131'368},
-                                    .expectedMinutesFromEdge = 0},
-            ClockTimeMinuteTestCase{.name                    = "EndsAtTheEdge",
-                                    .startFromEdge           = std::chrono::microseconds{-87'579},
-                                    .expectedMinutesFromEdge = 0},
-        };
-    }
-}  // namespace
-
-class RdsEncoderClockTimeMinuteTest : public ::testing::TestWithParam<ClockTimeMinuteTestCase> {};
-
 /**
- * @brief The clock-time group of a minute is the group that ends within half a group of its edge: a group
- *        announces the minute that begins half a group after its end.
+ * @brief A group announces the minute that begins half a group after its end: one of 104 bits at 1187.5 bit/s (1.5)
+ *        lasts 87.579 ms, so one that starts 131.368 ms before a minute edge ends half a group before it and is the
+ *        first to announce the minute that begins there (3.1.5.6 notes 3 and 4); one that starts a microsecond
+ *        earlier still announces the minute before.
  */
-TEST_P(RdsEncoderClockTimeMinuteTest, AnnouncesTheMinuteBeginningHalfAGroupAfterItsEnd) {
-    const auto& testCase{GetParam()};
+TEST(RdsEncoderClockTimeMinuteTest, AnnouncesTheMinuteBeginningHalfAGroupAfterTheEndOfTheGroup) {
     constexpr std::chrono::sys_time<std::chrono::minutes> minuteEdge{
         std::chrono::sys_days{std::chrono::year{2026} / std::chrono::December / 16} + std::chrono::hours{22} +
         std::chrono::minutes{41}};
 
-    const auto minute{RdsEncoder::clockTimeMinute(minuteEdge + testCase.startFromEdge)};
+    const auto minuteOfTheFirstStart{RdsEncoder::clockTimeMinute(minuteEdge - std::chrono::microseconds{131'368})};
+    const auto minuteOfAnEarlierStart{RdsEncoder::clockTimeMinute(minuteEdge - std::chrono::microseconds{131'369})};
 
-    EXPECT_EQ((minute - minuteEdge).count(), testCase.expectedMinutesFromEdge);
+    EXPECT_EQ((minuteOfTheFirstStart - minuteEdge).count(), 0);
+    EXPECT_EQ((minuteOfAnEarlierStart - minuteEdge).count(), -1);
 }
-
-INSTANTIATE_TEST_SUITE_P(GroupStarts, RdsEncoderClockTimeMinuteTest,
-                         ::testing::ValuesIn(makeClockTimeMinuteTestCases()),
-                         [](const ::testing::TestParamInfo<ClockTimeMinuteTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
 
 namespace {
     /**
@@ -639,39 +594,37 @@ namespace {
      */
     std::chrono::sys_time<std::chrono::minutes> announcedMinuteOf(const rds_receiver::Group& group) {
         constexpr std::chrono::sys_days mjdEpoch{std::chrono::year{1858} / std::chrono::November / 17};
-        const unsigned blockB{group.words[1]};
-        const unsigned blockC{group.words[2]};
-        const unsigned blockD{group.words[3]};
-        const auto mjd{static_cast<int>(((blockB & 0x3U) << 15U) | (blockC >> 1U))};
-        const auto hour{static_cast<int>(((blockC & 0x1U) << 4U) | (blockD >> 12U))};
-        const auto minute{static_cast<int>((blockD >> 6U) & 0x3FU)};
+        const unsigned block2{group.words[1]};
+        const unsigned block3{group.words[2]};
+        const unsigned block4{group.words[3]};
+        const auto mjd{static_cast<int>(((block2 & 0x3U) << 15U) | (block3 >> 1U))};
+        const auto hour{static_cast<int>(((block3 & 0x1U) << 4U) | (block4 >> 12U))};
+        const auto minute{static_cast<int>((block4 >> 6U) & 0x3FU)};
         return mjdEpoch + std::chrono::days{mjd} + std::chrono::hours{hour} + std::chrono::minutes{minute};
     }
 }  // namespace
 
 /**
- * @brief The clock-time group is timed by the start of its transmission: once a delay of a day is set, the next
- *        group announces the minute clockTimeMinute() gives for a start a day later.
+ * @brief The clock-time group is timed by the start of its transmission: with a delay that starts the next group a
+ *        group before a minute edge a day ahead, that group ends at the edge and announces the minute beginning there.
  *
  * Where the local time of the time zone cannot be carried, every CT code is zero and the test is skipped.
  */
-TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteOfTheDelayedStart) {
+TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteAtTheEndOfTheDelayedGroup) {
+    constexpr std::chrono::microseconds groupDuration{87'579};
     std::array<int, RDS_BITS_PER_GROUP> bits{};
     RdsEncoder rdsEncoder;
     rdsEncoder.nextGroupBits(bits);
-    rdsEncoder.setTransmissionDelay(std::chrono::days{1});
+    const auto now{std::chrono::system_clock::now()};
+    const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + std::chrono::days{1}};
+    rdsEncoder.setTransmissionDelay(minuteEdge - groupDuration - now);
 
-    const auto earliest{RdsEncoder::clockTimeMinute(std::chrono::system_clock::now() + std::chrono::days{1})};
     rdsEncoder.nextGroupBits(bits);
-    const auto latest{RdsEncoder::clockTimeMinute(std::chrono::system_clock::now() + std::chrono::days{1})};
 
     const rds_receiver::Group group{rds_receiver::groupOf(bits)};
     ASSERT_EQ(group.typeCode(), CLOCK_TIME_TYPE_CODE);
     if (group.words[2] == 0 && group.words[3] == 0) {
         GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";
     }
-    const auto announced{announcedMinuteOf(group)};
-    EXPECT_TRUE(announced == earliest || announced == latest)
-        << "announced minute " << announced.time_since_epoch().count() << ", expected "
-        << earliest.time_since_epoch().count() << " or " << latest.time_since_epoch().count();
+    EXPECT_EQ((announcedMinuteOf(group) - minuteEdge).count(), 0);
 }

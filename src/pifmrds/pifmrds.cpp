@@ -185,9 +185,10 @@ namespace pifmrds {
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         std::string piText;
-        app.add_option("--rds-pi",
-                       piText,
-                       "RDS Programme Identification, 1-4 hex digits with optional 0x prefix (default 0x1234)");
+        const auto* piOption{
+            app.add_option("--rds-pi",
+                           piText,
+                           "RDS Programme Identification, 1-4 hex digits with optional 0x prefix (default 0x1234)")};
 
         app.add_option("--rds-ps", params.ps, "RDS Programme Service name, 1-8 ASCII chars (default \"rpitx-ui\")")
             ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH, "PS"));
@@ -225,7 +226,7 @@ namespace pifmrds {
         // --rds-pi was captured as a string so we can validate the hex format
         // with a meaningful diagnostic; the default is left in place when the
         // option is not supplied.
-        if (app.count("--rds-pi") > 0) {
+        if (piOption->count() > 0) {
             const auto parsed{parseRdsPi(piText)};
             if (parsed == std::nullopt) {
                 std::cerr << "[ERROR] Invalid --rds-pi: '" << piText
