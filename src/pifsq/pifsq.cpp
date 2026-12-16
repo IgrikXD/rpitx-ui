@@ -46,6 +46,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "pll_step_feedback.h"
@@ -198,7 +199,8 @@ namespace pifsq {
                       << ", symbol=" << symbolMs(mode) << " ms, type=" << typeName(params.type)
                       << ", callsign=" << params.callsign << (directed ? ", to=" + params.destination : "")
                       << ", transmission_time="
-                      << std::lround(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s" << std::endl;
+                      << rpitx::cli::secondsText(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s"
+                      << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

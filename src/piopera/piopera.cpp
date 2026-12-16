@@ -29,7 +29,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <cmath>
 #include <complex>
 #include <cstddef>
 #include <exception>
@@ -39,6 +38,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "opera_encoder.h"
@@ -143,7 +143,8 @@ namespace piopera {
 
             std::cout << "piopera: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name
                       << ", symbol=" << mode.symbolMs << " ms, callsign=" << params.callsign << ", transmission_time="
-                      << std::lround(static_cast<double>(SYMBOL_COUNT * mode.symbolMs) / 1'000.0) << " s" << std::endl;
+                      << rpitx::cli::secondsText(static_cast<double>(SYMBOL_COUNT * mode.symbolMs) / 1'000.0) << " s"
+                      << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

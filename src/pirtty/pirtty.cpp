@@ -29,7 +29,6 @@
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -42,6 +41,7 @@
 #include "baudot_encoder.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "pll_step_feedback.h"
@@ -163,7 +163,7 @@ namespace pirtty {
         try {
             std::cout << "pirtty: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name << " ("
                       << mode.baudRate << " baud), space=" << SPACE_TONE_HZ << " Hz, mark=" << MARK_TONE_HZ
-                      << " Hz, transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
+                      << " Hz, transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

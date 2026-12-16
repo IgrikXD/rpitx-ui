@@ -48,6 +48,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "realtime_scheduling.h"
@@ -229,8 +230,8 @@ namespace pipocsag {
             std::cout << "pipocsag: carrier=" << params.transmissionFrequency << " Hz, mode=" << params.bitRate
                       << " bit/s, type=" << typeName(params.type) << ", address=" << params.address
                       << ", function=" << functionName(params.function)
-                      << ", polarity=" << (params.invert ? "inverted" : "normal")
-                      << ", transmission_time=" << words.size() * WORD_BITS * 1000 / params.bitRate << " ms"
+                      << ", polarity=" << (params.invert ? "inverted" : "normal") << ", transmission_time="
+                      << rpitx::cli::secondsText(static_cast<double>(words.size() * WORD_BITS) / params.bitRate) << " s"
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.

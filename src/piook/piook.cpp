@@ -38,7 +38,6 @@
 #include <cmath>
 #include <cstddef>
 #include <exception>
-#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <optional>
@@ -51,6 +50,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "stop_signals.h"
@@ -310,14 +310,14 @@ namespace piook {
                 transmissionSamples += run.samples;
             }
 
-            // The durations are printed with up to 15 digits: 1000000, not 1e+06.
-            std::cout << std::setprecision(std::numeric_limits<double>::digits10)
-                      << "piook: carrier=" << params.transmissionFrequency << " Hz, type=" << typeName(params.type);
+            std::cout << "piook: carrier=" << params.transmissionFrequency << " Hz, type=" << typeName(params.type);
             if (params.type == MessageType::Symbols) {
-                std::cout << ", symbol_time=" << params.symbolTime << " us";
+                std::cout << ", symbol_time=" << rpitx::cli::decimalText(params.symbolTime) << " us";
             }
-            std::cout << ", repeat=" << params.repeat << ", pause=" << params.pause
-                      << " us, transmission_time=" << transmissionSamples * SAMPLE_TIME_US << " us" << std::endl;
+            std::cout << ", repeat=" << params.repeat << ", pause=" << rpitx::cli::decimalText(params.pause)
+                      << " us, transmission_time="
+                      << rpitx::cli::secondsText(static_cast<double>(transmissionSamples) / SAMPLE_RATE) << " s"
+                      << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

@@ -35,7 +35,6 @@
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -46,6 +45,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "pll_step_feedback.h"
@@ -242,7 +242,7 @@ namespace pisstv {
         try {
             std::cout << "pisstv: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name
                       << ", format=" << reader->description()
-                      << ", picture_time=" << std::lround(pictureTimeMs(mode) / 1000.0)
+                      << ", picture_time=" << rpitx::cli::secondsText(pictureTimeMs(mode) / 1000.0)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.

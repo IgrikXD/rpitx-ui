@@ -39,6 +39,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
@@ -199,7 +200,7 @@ namespace pimorse {
         // ookburst stopping the clock generator.
         try {
             std::cout << "pimorse: carrier=" << params.transmissionFrequency << " Hz, wpm=" << params.wpm
-                      << ", transmission_time=" << std::lround(transmissionSeconds) << " s" << std::endl;
+                      << ", transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

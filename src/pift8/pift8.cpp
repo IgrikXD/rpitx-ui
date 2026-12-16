@@ -48,6 +48,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "ft8_encoder.h"
@@ -291,7 +292,8 @@ namespace pift8 {
         try {
             std::cout << "pift8: carrier=" << params.transmissionFrequency << " Hz, offset=" << params.offset
                       << " Hz, slot=" << params.slot->name << ", message=\"" << params.message
-                      << "\", type=" << typeName(params.packed.type) << ", transmission_time=" << TRANSMISSION_SECONDS
+                      << "\", type=" << typeName(params.packed.type)
+                      << ", transmission_time=" << rpitx::cli::secondsText(TRANSMISSION_SECONDS)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // The transmissions start at the times of the system clock, which FT8 expects to keep UTC.
