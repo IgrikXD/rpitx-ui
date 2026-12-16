@@ -421,9 +421,7 @@ TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheNameWithItsCodeOfFigureE1) 
  * @brief A dollar sign of the RadioText is sent with its code of figure E.1 as well.
  */
 TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheTextWithItsCodeOfFigureE1) {
-    std::string expectedText{
-        "\xAB"
-        "5\r"};
+    std::string expectedText{'\xAB', '5', '\r'};
     expectedText.resize(64, ' ');
     RdsEncoder rdsEncoder;
     rdsEncoder.setRt("$5");
