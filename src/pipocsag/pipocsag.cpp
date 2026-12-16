@@ -17,7 +17,7 @@
  *   - --message   Message to transmit (quote multi-word strings); none for a tone-only call
  *   - --mode      POCSAG mode, the bit rate in bit/s: 512 (default) | 1200 | 2400
  *   - --type      Message type: alphanumeric (default) | numeric | tone-only
- *   - --function  Function A - D of the pager: a (default) | b | c | d (default for an alphanumeric message)
+ *   - --function  Function A - D of the pager: a | b | c | d (d by default with --type alphanumeric, a with the others)
  *   - --invert    Swap the two tones for a pager that decodes the inverted polarity
  *   - -h, --help  Print this help message and exit
  *
@@ -84,6 +84,22 @@ namespace pipocsag {
             }
             return address;
         }
+
+        /**
+         * @brief Samples of a word at bitRate, the block in which a word goes to the DMA engine.
+         */
+        [[nodiscard]] constexpr std::size_t wordSamples(uint32_t bitRate) noexcept {
+            return static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / bitRate);
+        }
+
+        // The first word goes in before the engine starts, while the whole ring counts as free.
+        static_assert(std::ranges::all_of(BIT_RATES,
+                                          [](uint32_t bitRate) {
+                                              return wordSamples(bitRate) <
+                                                     DMA_FIFO_SIZE -
+                                                         rpitx::dma::leadSamples(SAMPLE_RATE, DMA_FIFO_SIZE);
+                                          }),
+                      "a word must be shorter than the DMA ring without the lead");
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -257,15 +273,7 @@ namespace pipocsag {
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, oneDeviation);
 
             // Queue the transmission in the DMA engine word by word, until a stop is requested.
-            std::vector<float> samples(static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / params.bitRate));
-            // The first word goes in before the engine starts, while the whole ring counts as free.
-            static_assert(std::ranges::all_of(BIT_RATES,
-                                              [](uint32_t bitRate) {
-                                                  return static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / bitRate) <
-                                                         DMA_FIFO_SIZE -
-                                                             rpitx::dma::leadSamples(SAMPLE_RATE, DMA_FIFO_SIZE);
-                                              }),
-                          "a word must be shorter than the DMA ring without the lead");
+            std::vector<float> samples(wordSamples(params.bitRate));
             for (const uint32_t word: words) {
                 if (running.load(std::memory_order_relaxed) == 0) {
                     break;
