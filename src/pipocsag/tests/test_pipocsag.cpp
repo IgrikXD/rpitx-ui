@@ -440,6 +440,19 @@ TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
 }
 
 /**
+ * @brief The help lists the values of --mode, --type and --function with the ones they take by default.
+ */
+TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
+    const int status{runCommandLine(pipocsag::run, {"pipocsag", "--help"})};
+
+    EXPECT_EQ(status, 0);
+    EXPECT_NE(capturedStdout().find("512 by default: 512 | 1200 | 2400"), std::string::npos);
+    EXPECT_NE(capturedStdout().find("alphanumeric by default: alphanumeric | numeric | tone-only"), std::string::npos);
+    EXPECT_NE(capturedStdout().find("d by default with --type alphanumeric and a with the other types: a | b | c | d"),
+              std::string::npos);
+}
+
+/**
  * @brief A command line that parseArgs refuses ends run with status 1 before the start-up line.
  *
  * Stdout, where the start-up line goes, stays empty, and stderr holds a single [ERROR]: nothing ran behind

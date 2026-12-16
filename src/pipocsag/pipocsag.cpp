@@ -122,29 +122,38 @@ namespace pipocsag {
             "--type alphanumeric, digits, space, U, - and the brackets [ ] or ( ) with --type numeric, none with "
             "--type tone-only")};
 
-        // The --mode, --type and --function values are the names of their tables: IsMember replaces a
-        // value with the spelling of the table, and its description is overridden because the option
-        // descriptions already list the values.
+        // The --mode, --type and --function values and their help lists are the names of their tables:
+        // IsMember replaces a value with the spelling of the table, and its description is overridden
+        // because the option descriptions already list the values.
+        const auto valueList{[](const std::vector<std::string>& names) {
+            std::string list;
+            for (const std::string& name: names) {
+                list += (list.empty() ? "" : " | ") + name;
+            }
+            return list;
+        }};
         std::vector<std::string> modeNames;
-        std::string modeList;
         for (const uint32_t bitRate: BIT_RATES) {
             modeNames.push_back(std::to_string(bitRate));
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back();
         }
         std::string mode{std::to_string(params.bitRate)};
-        app.add_option("--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + modeList)
+        app.add_option(
+               "--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + valueList(modeNames))
             ->transform(CLI::IsMember(modeNames).description(""));
         const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
         std::string type{typeName(params.type)};
-        app.add_option("--type", type, "Message type: alphanumeric (default) | numeric | tone-only (no message)")
+        app.add_option("--type", type, "Message type, " + type + " by default: " + valueList(typeNames))
             ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
         const std::vector<std::string> functionNames{FUNCTION_NAMES.begin(), FUNCTION_NAMES.end()};
         std::string function;
         const auto* functionOption{
             app.add_option("--function",
                            function,
-                           "Function, the address A - D of the pager: a (default) | b | c | d (default with --type "
-                           "alphanumeric)")
+                           "Function, the address A - D of the pager, " +
+                               std::string{functionName(defaultFunction(MessageType::Alphanumeric))} +
+                               " by default with --type alphanumeric and " +
+                               std::string{functionName(defaultFunction(MessageType::Numeric))} +
+                               " with the other types: " + valueList(functionNames))
                 ->transform(CLI::IsMember(functionNames, CLI::ignore_case).description(""))};
         app.add_flag("--invert",
                      params.invert,
@@ -249,6 +258,14 @@ namespace pipocsag {
 
             // Queue the transmission in the DMA engine word by word, until a stop is requested.
             std::vector<float> samples(static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / params.bitRate));
+            // The first word goes in before the engine starts, while the whole ring counts as free.
+            static_assert(std::ranges::all_of(BIT_RATES,
+                                              [](uint32_t bitRate) {
+                                                  return static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / bitRate) <
+                                                         DMA_FIFO_SIZE -
+                                                             rpitx::dma::leadSamples(SAMPLE_RATE, DMA_FIFO_SIZE);
+                                              }),
+                          "a word must be shorter than the DMA ring without the lead");
             for (const uint32_t word: words) {
                 if (running.load(std::memory_order_relaxed) == 0) {
                     break;
