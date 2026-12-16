@@ -71,6 +71,7 @@ private:
  */
 TEST_F(TransmitterLockTest, RefusesTheTransmitterOfAnotherProcess) {
     const pid_t activeTransmitter{fork()};
+    ASSERT_NE(activeTransmitter, -1);
     if (activeTransmitter == 0) {
         const rpitx::runtime::TransmitterLock transmitterLock{lockFile()};
         std::raise(SIGSTOP);
@@ -78,7 +79,7 @@ TEST_F(TransmitterLockTest, RefusesTheTransmitterOfAnotherProcess) {
     }
     waitpid(activeTransmitter, nullptr, WUNTRACED);
 
-    EXPECT_FALSE(refusalOf(lockFile()).empty());
+    EXPECT_NE(refusalOf(lockFile()).find("another transmitter is active"), std::string::npos);
 
     kill(activeTransmitter, SIGKILL);
     waitpid(activeTransmitter, nullptr, 0);
