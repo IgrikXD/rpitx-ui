@@ -12,8 +12,8 @@
 # duration of a test (used by every test that asserts on user-visible
 # diagnostics), helpers that drive parseArgs() / run() of a transmitter module
 # with an inline argument list, and a stand-in for an active transmitter, next
-# to which run() has to refuse. Test executables link this as an INTERFACE dep
-# so the include directory propagates without an artifact to link, together with
+# to which run() has to refuse. Test executables link this as an INTERFACE dep:
+# the include directory propagates without an artifact of its own, together with
 # the runtime library, whose lock file the stand-in locks.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_common_test_utils)
