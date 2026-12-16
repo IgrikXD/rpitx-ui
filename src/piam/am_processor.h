@@ -91,8 +91,8 @@ private:
     /**
      * @brief AM modulation depth (m), canonical voice-AM value.
      *
-     * Envelope = 0.5 * (1 + m * a), with a the output of the AGC. The gain of
-     * the AGC is its target of 0.8 over its envelope estimate, and for a
+     * Envelope = 0.5 * (1 + m * a), where a is the output of the AGC. The gain
+     * of the AGC is its target of 0.8 over its envelope estimate, and for a
      * steady tone the estimate settles a little below the peaks, so a reaches
      * up to about +-0.86 and the envelope stays in [0.11, 0.89] for m = 0.9 -
      * clear of both zero-crossing (over-modulation carrier phase flip) and
