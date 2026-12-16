@@ -36,6 +36,7 @@
 #include "carrier_pll.h"
 #include "chirp_generator.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "realtime_scheduling.h"
@@ -92,8 +93,9 @@ namespace pichirp {
             std::round(static_cast<double>(params.sweepTime) * static_cast<double>(SAMPLE_RATE))};
         if (samplesPerCycle < static_cast<double>(MIN_PERIOD_SAMPLES) ||
             samplesPerCycle > static_cast<double>(MAX_PERIOD_SAMPLES)) {
-            std::cerr << "[ERROR] --sweep-time (" << params.sweepTime << " s) must yield [" << MIN_PERIOD_SAMPLES
-                      << ", " << MAX_PERIOD_SAMPLES << "] samples at " << SAMPLE_RATE << " Hz!" << std::endl;
+            std::cerr << "[ERROR] --sweep-time (" << rpitx::cli::decimalText(params.sweepTime) << " s) must yield ["
+                      << MIN_PERIOD_SAMPLES << ", " << MAX_PERIOD_SAMPLES << "] samples at " << SAMPLE_RATE << " Hz!"
+                      << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         params.periodSamples = static_cast<int>(samplesPerCycle);
@@ -102,8 +104,8 @@ namespace pichirp {
         // within sampleRate/2. Equivalently, bandwidth must stay below sampleRate;
         // equality sits exactly on the aliasing boundary and is disallowed.
         if (params.bandwidth >= static_cast<double>(SAMPLE_RATE)) {
-            std::cerr << "[ERROR] --bandwidth (" << params.bandwidth << " Hz) must be below sample rate ("
-                      << SAMPLE_RATE << " Hz) - Nyquist limit!" << std::endl;
+            std::cerr << "[ERROR] --bandwidth (" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz) must be below sample rate (" << SAMPLE_RATE << " Hz) - Nyquist limit!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -136,8 +138,9 @@ namespace pichirp {
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {
-            std::cout << "pichirp: center=" << params.transmissionFrequency << " Hz, bandwidth=" << params.bandwidth
-                      << " Hz, sweep_time=" << params.sweepTime << " s" << std::endl;
+            std::cout << "pichirp: center=" << params.transmissionFrequency
+                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz, sweep_time=" << rpitx::cli::decimalText(params.sweepTime) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

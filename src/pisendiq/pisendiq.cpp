@@ -50,6 +50,7 @@
 #include "audio_pipeline.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
@@ -264,7 +265,8 @@ namespace pisendiq {
 
             std::cout << "pisendiq: carrier=" << params.transmissionFrequency << " Hz, iq_rate=" << fmt.sampleRate
                       << " Hz, dma_rate=" << dmaRate << " Hz, format=" << source->description()
-                      << ", gain=" << params.gain << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
+                      << ", gain=" << rpitx::cli::decimalText(params.gain)
+                      << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             PolarConverter converter{dmaRate, static_cast<float>(std::pow(10.0, params.gain / 20.0))};
             // Stop signals: end the transmission cleanly, also when the terminal closes.

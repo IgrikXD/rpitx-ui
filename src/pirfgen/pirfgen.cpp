@@ -38,6 +38,7 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "realtime_scheduling.h"
@@ -129,8 +130,9 @@ namespace pirfgen {
         // widened to double by the usual arithmetic conversions; double's
         // 53-bit mantissa represents both sides exactly.
         if (params.bandwidth >= static_cast<double>(params.sampleRate)) {
-            std::cerr << "[ERROR] --bandwidth (" << params.bandwidth << " Hz) must be below --sample-rate ("
-                      << params.sampleRate << " Hz) - Nyquist limit!" << std::endl;
+            std::cerr << "[ERROR] --bandwidth (" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz) must be below --sample-rate (" << params.sampleRate << " Hz) - Nyquist limit!"
+                      << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
@@ -182,7 +184,8 @@ namespace pirfgen {
         // destructor of ngfmdmasync stopping the DMA engine and the clock
         // generator.
         try {
-            std::cout << "pirfgen: center=" << params.transmissionFrequency << " Hz, bandwidth=" << params.bandwidth
+            std::cout << "pirfgen: center=" << params.transmissionFrequency
+                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, mode=" << modeName(params.mode) << ", rate=" << params.sampleRate << " Hz";
             if (params.mode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();
