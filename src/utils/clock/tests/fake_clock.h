@@ -25,8 +25,8 @@
  * GetMasterFrac() rounds a deviation to the PLL fraction as clkgpio::GetMasterFrac does: the
  * multiplier of the carrier over the corrected crystal frequency is cut down to whole units of
  * the fraction, of which only the 20 bits of the fraction are kept.
- * gpioreg holds the words of the clock manager a test sets; SetPLLMasterLoop() replaces the gain fields of
- * A2W_PLLC_ANA1 in it as clkgpio::SetPLLMasterLoop does.
+ * gpioreg holds the words of the clock manager a test sets; SetPLLMasterLoop() replaces the gain
+ * fields of A2W_PLLC_ANA1 in it as clkgpio::SetPLLMasterLoop does.
  */
 struct FakeClock {
     static constexpr std::size_t CLOCK_MANAGER_WORDS{CLK_LEN / 4};  ///< Words of the clock manager librpitx maps.

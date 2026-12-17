@@ -16,7 +16,7 @@
 # IQ engine are delivered finer than the frequency step of the PLL
 # (PllStepFeedback, header-only), and every transmission runs the PLL
 # with the same loop gains and leaves the ones it found behind
-# (CarrierPllLoopGains).
+# (ScopedCarrierPllLoopGains).
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_clock_utils)
 

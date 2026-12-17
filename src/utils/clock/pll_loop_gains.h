@@ -49,10 +49,6 @@ namespace rpitx::clock {
 
     /**
      * @brief Loop gains of the carrier PLL during every transmission.
-     *
-     * Measured on BCM2711: the PLL kept its lock at the 40 carriers tried from 0.5 to 1000 MHz, also under fraction
-     * steps of +-75 kHz, where an integral gain of 5 loses it between 200 and 700 MHz; 5 kHz and more off the
-     * carrier, its noise is lower than with the gains the board starts with.
      */
     inline constexpr PllLoopGains CARRIER_PLL_LOOP_GAINS{.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 0};
 
@@ -111,9 +107,9 @@ namespace rpitx::clock {
      *
      * Constructed after checkCarrierPll() and before the engine of the transmission, so that the gains change while
      * the carrier is off at both ends. The constructor first takes the carrier PLL over as the constructor of every
-     * engine does: taking the DMA channel over stops, for the whole transmission, the engine a killed transmitter has
-     * left running, whose writes of the PLL fraction make a read-modify-write of the PLL registers go wrong; the
-     * advanced PLL mode moves the core and SD card clocks away from the PLL.
+     * engine does: taking the DMA channel over stops the engine a killed transmitter has left running, so that no PLL
+     * fraction is written while the gains change; the advanced PLL mode moves the core and SD card clocks away from
+     * the PLL.
      */
     class ScopedCarrierPllLoopGains {
     public:

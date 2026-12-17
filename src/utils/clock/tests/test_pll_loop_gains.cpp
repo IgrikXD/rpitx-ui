@@ -37,7 +37,7 @@ namespace {
     constexpr std::size_t ANA1_INDEX{A2W_PLLC_ANA0 + 1};
 
     /**
-     * @brief A2W_PLLC_ANA1 as the board starts: integral gain 2, proportional gain 3, the pre-divider bit set.
+     * @brief A2W_PLLC_ANA1 the tests start with: integral gain 2, proportional gain 3, the pre-divider bit set.
      */
     constexpr uint32_t STARTING_ANA1{0x0011C000U};
 
@@ -76,7 +76,7 @@ namespace {
      */
     std::vector<ReadTestCase> makeReadTestCases() {
         return {
-            {.name = "BoardStart", .ana1 = STARTING_ANA1, .expected = STARTING_GAINS},
+            {.name = "StartingValue", .ana1 = STARTING_ANA1, .expected = STARTING_GAINS},
             {.name     = "ProjectSetting",
              .ana1     = 0x001A4000U,
              .expected = {.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 0}},
