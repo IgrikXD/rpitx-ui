@@ -12,14 +12,17 @@
 # before the transmitter engine is constructed, a modulated band that
 # crosses an integer step of the PLL multiplier is refused before the first
 # sample, the transmitters that program the PLL themselves get its divider
-# chosen for the whole modulated band, and the frequency samples of an FM or
+# chosen for the whole modulated band, the frequency samples of an FM or
 # IQ engine are delivered finer than the frequency step of the PLL
-# (PllStepFeedback, header-only).
+# (PllStepFeedback, header-only), and every transmission runs the PLL
+# with the same loop gains and leaves the ones it found behind
+# (CarrierPllLoopGains).
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_clock_utils)
 
 add_library(${LIBRARY_NAME} STATIC
     carrier_pll.cpp
+    pll_loop_gains.cpp
 )
 target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(${LIBRARY_NAME} PUBLIC librpitx::librpitx)

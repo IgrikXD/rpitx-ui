@@ -52,6 +52,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "ft8_encoder.h"
+#include "pll_loop_gains.h"
 #include "pll_step_feedback.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
@@ -308,6 +309,8 @@ namespace pift8 {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
 
             // One engine for the whole run, its carrier off between the transmissions: the carrier frequency moves
             // for seconds after the clock generator starts, and its constructor switches the carrier on briefly.

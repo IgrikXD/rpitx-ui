@@ -55,6 +55,7 @@
 #include "dma_transmission.h"
 #include "dvbs2_encoder.h"
 #include "dvbs_encoder.h"
+#include "pll_loop_gains.h"
 #include "qpsk_modulator.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
@@ -245,6 +246,8 @@ namespace pidvb {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, symbolRate);
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, modulator.maxDeviation());

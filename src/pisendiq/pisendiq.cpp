@@ -54,6 +54,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
+#include "pll_loop_gains.h"
 #include "pll_step_feedback.h"
 #include "polar_converter.h"
 #include "realtime_scheduling.h"
@@ -273,13 +274,14 @@ namespace pisendiq {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(dmaRate));
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
-            // The constructor switched the carrier on; keep it off while the PLL is set up and checked.
+            // The constructor switched the carrier on; keep it off while the PLL is checked.
             dma.disableclk(rpitx::dma::CARRIER_GPIO);
             // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
-            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(dmaRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
