@@ -51,8 +51,8 @@ namespace rpitx::clock {
      * @brief Loop gains of the carrier PLL during every transmission.
      *
      * Measured on BCM2711: the PLL kept its lock at the 40 carriers tried from 0.5 to 1000 MHz, also under fraction
-     * steps of +-75 kHz, where an integral gain of 5 loses it between 200 and 700 MHz; the carrier is less noisy than
-     * with the gains the board starts with.
+     * steps of +-75 kHz, where an integral gain of 5 loses it between 200 and 700 MHz; 5 kHz and more off the
+     * carrier, its noise is lower than with the gains the board starts with.
      */
     inline constexpr PllLoopGains CARRIER_PLL_LOOP_GAINS{.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 0};
 
