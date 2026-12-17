@@ -52,6 +52,11 @@ namespace rpitx::clock {
      */
     inline constexpr PllLoopGains CARRIER_PLL_LOOP_GAINS{.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 0};
 
+    static_assert(CARRIER_PLL_LOOP_GAINS.integralGain >= 0 && CARRIER_PLL_LOOP_GAINS.integralGain <= 7 &&
+                      CARRIER_PLL_LOOP_GAINS.proportionalGain >= 0 && CARRIER_PLL_LOOP_GAINS.proportionalGain <= 15 &&
+                      CARRIER_PLL_LOOP_GAINS.thirdLoopGain >= 0 && CARRIER_PLL_LOOP_GAINS.thirdLoopGain <= 7,
+                  "every loop gain must fit its field of A2W_PLLC_ANA1");
+
     /**
      * @brief Loop gains the carrier PLL of clock runs with.
      *
@@ -59,7 +64,7 @@ namespace rpitx::clock {
      * @param clock  Clock that maps the clock manager.
      */
     template <typename Clock>
-    [[nodiscard]] PllLoopGains readPllLoopGains(const Clock& clock) {
+    [[nodiscard]] PllLoopGains readPllLoopGains(const Clock& clock) noexcept {
         const uint32_t ana1{clock.gpioreg[A2W_PLLC_ANA0 + 1]};
         return {.integralGain     = static_cast<int>((ana1 >> A2W_PLL_KI_SHIFT) & 0x7U),
                 .proportionalGain = static_cast<int>((ana1 >> A2W_PLL_KP_SHIFT) & 0xFU),
@@ -105,11 +110,11 @@ namespace rpitx::clock {
      * @brief CARRIER_PLL_LOOP_GAINS for one transmission: set at the construction, the found gains set again at the
      *        destruction.
      *
-     * Constructed after checkCarrierPll() and before the engine of the transmission, so that the gains change while
-     * the carrier is off at both ends. The constructor first takes the carrier PLL over as the constructor of every
-     * engine does: taking the DMA channel over stops the engine a killed transmitter has left running, so that no PLL
-     * fraction is written while the gains change; the advanced PLL mode moves the core and SD card clocks away from
-     * the PLL.
+     * Constructed while the transmitter lock is held, before the engine of the transmission or the clock of a carrier
+     * programmed without one, and destroyed after it, so that the gains change while the carrier is off at both ends.
+     * The constructor first takes the carrier PLL over as the constructors of the engines do: taking the DMA channel
+     * over stops the engine a killed transmitter has left running, so that no PLL fraction is written while the gains
+     * change; the advanced PLL mode moves the core and SD card clocks away from the PLL.
      */
     class ScopedCarrierPllLoopGains {
     public:

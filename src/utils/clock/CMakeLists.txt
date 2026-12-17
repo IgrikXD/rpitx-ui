@@ -15,7 +15,7 @@
 # chosen for the whole modulated band, the frequency samples of an FM or
 # IQ engine are delivered finer than the frequency step of the PLL
 # (PllStepFeedback, header-only), and every transmission runs the PLL
-# with the same loop gains and leaves the ones it found behind
+# with the same loop gains and sets the ones it found again at its end
 # (ScopedCarrierPllLoopGains).
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_clock_utils)

@@ -14,11 +14,11 @@
 namespace rpitx::clock {
     namespace {
         /**
-         * @brief Take the carrier PLL over for clock as the constructor of an engine does, and hand clock on.
+         * @brief Take the carrier PLL over for clock as the constructor of an engine does, and return clock.
          *
          * The DMA channel is taken over first, which stops the engine a killed transmitter has left running on it;
-         * the advanced PLL mode then moves the core and SD card clocks away from the PLL and sets the source the
-         * destructor of clock writes back.
+         * the advanced PLL mode then moves the core and SD card clocks away from the PLL and sets the PLL source and
+         * MASH that the destructor of clock writes when it stops the clock generator.
          */
         clkgpio& takeOverCarrierPll(clkgpio& clock, int dmaChannel) {
             const ::dma channel{dmaChannel, 0, 0};

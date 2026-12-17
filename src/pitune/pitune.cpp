@@ -99,7 +99,7 @@ namespace pitune {
             // Stops a killed transmitter's engine and sets the loop gains of the carrier PLL until the carrier ends.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             clkgpio carrier;
-            // The PLL multiplier is programmed directly; the core and SD card clocks leave the PLL first.
+            // The PLL multiplier is programmed directly, so this clock works in the advanced PLL mode too.
             carrier.SetAdvancedPllMode(true);
             // Programs the PLL and starts the clock generator; the carrier GPIO is still an input.
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);

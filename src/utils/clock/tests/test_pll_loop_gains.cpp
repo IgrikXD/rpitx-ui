@@ -76,7 +76,7 @@ namespace {
      */
     std::vector<ReadTestCase> makeReadTestCases() {
         return {
-            {.name = "StartingValue", .ana1 = STARTING_ANA1, .expected = STARTING_GAINS},
+            {.name = "StartingSetting", .ana1 = STARTING_ANA1, .expected = STARTING_GAINS},
             {.name     = "ProjectSetting",
              .ana1     = 0x001A4000U,
              .expected = {.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 0}},
@@ -113,7 +113,7 @@ INSTANTIATE_TEST_SUITE_P(RegisterValues, ReadPllLoopGainsTest, ::testing::Values
 /**
  * @brief The constructor sets the given gains.
  *
- * The register starts with other numbers in every field, so a scope that set no gain, or not all of them, fails.
+ * The register starts with other numbers in every field.
  */
 TEST(ScopedPllLoopGainsTest, AppliesTheRequestedSetting) {
     FakeClock fakeClock;
@@ -125,8 +125,7 @@ TEST(ScopedPllLoopGainsTest, AppliesTheRequestedSetting) {
 /**
  * @brief The destructor sets the found gains again and leaves the other bits of the register as they were.
  *
- * The stand-in writes the gains into the register as librpitx does, so a scope that read the gains after setting
- * them would leave SET_GAINS behind and fail.
+ * The stand-in writes the gains into the register as librpitx does.
  */
 TEST(ScopedPllLoopGainsTest, RestoresTheFoundSettingAtItsEnd) {
     FakeClock fakeClock;

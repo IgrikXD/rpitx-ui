@@ -284,7 +284,7 @@ namespace pifoxhunt {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
-            // Built with the first code, so the carrier the engine switches on falls into the period; the gains first.
+            // Gains and engine built with the first code, so the carrier the engine switches on falls into the period.
             std::optional<rpitx::clock::ScopedCarrierPllLoopGains> loopGains;
             std::optional<iqdmasync> dma;
 
