@@ -46,15 +46,6 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64)")
 endif()
 
 # ----------------------------------------------------------
-# Build parameters
-# ----------------------------------------------------------
-# Common compile options (optimization and -g handled by CMAKE_BUILD_TYPE)
-add_compile_options(
-    -Wall
-    -Wno-unused-variable
-)
-
-# ----------------------------------------------------------
 # Local third-party dependencies build configuration
 # ----------------------------------------------------------
 set(THIRD_PARTY_DIR "${CMAKE_BINARY_DIR}/third-party")
@@ -74,6 +65,16 @@ if(ENABLE_TESTING)
     enable_testing()
     include(cmake/googletest-build.cmake)
 endif()
+
+# ----------------------------------------------------------
+# Compile options of the project code
+# ----------------------------------------------------------
+# Set behind the third-party includes, so that GoogleTest keeps its own options;
+# optimization and -g come from CMAKE_BUILD_TYPE.
+add_compile_options(
+    -Wall
+    -Wextra
+)
 
 add_subdirectory(src)
 
