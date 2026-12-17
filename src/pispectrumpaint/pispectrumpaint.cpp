@@ -49,6 +49,7 @@
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
+#include "pll_loop_gains.h"
 #include "pnm_reader.h"
 #include "realtime_scheduling.h"
 #include "spectrum_painter.h"
@@ -245,6 +246,8 @@ namespace pispectrumpaint {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(params.sampleRate));
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency,
                           static_cast<uint32_t>(params.sampleRate),
                           DMA_CHANNEL,

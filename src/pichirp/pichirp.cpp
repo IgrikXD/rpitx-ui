@@ -39,6 +39,7 @@
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
 #include "dma_transmission.h"
+#include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
@@ -146,6 +147,8 @@ namespace pichirp {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, params.bandwidth / 2.0);

@@ -33,6 +33,7 @@
 #include "carrier_pll.h"
 #include "cli_common.h"
 #include "cli_validators.h"
+#include "pll_loop_gains.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
 
@@ -95,10 +96,10 @@ namespace pitune {
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
-            // Taking over the DMA channel stops the engine that a killed transmitter has left running.
-            const dma dmaChannel{DMA_CHANNEL, 0, 0};
+            // Stops a killed transmitter's engine and sets the loop gains of the carrier PLL until the carrier ends.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             clkgpio carrier;
-            // The PLL multiplier is programmed directly; the core and SD card clocks leave the PLL first.
+            // The PLL multiplier is programmed directly, so this clock works in the advanced PLL mode too.
             carrier.SetAdvancedPllMode(true);
             // Programs the PLL and starts the clock generator; the carrier GPIO is still an input.
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);

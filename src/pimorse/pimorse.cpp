@@ -42,6 +42,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
+#include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
@@ -145,6 +146,8 @@ namespace pimorse {
 
         // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
         rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
+        // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+        const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
         // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.
         const std::size_t maxSamples{longestCharacterSymbols * OOK_UPSAMPLE};
         ookburst ook{transmissionFrequency, pacingRate(symbolRate), DMA_CHANNEL, static_cast<uint32_t>(maxSamples)};

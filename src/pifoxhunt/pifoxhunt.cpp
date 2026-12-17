@@ -52,6 +52,7 @@
 #include "cli_validators.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
+#include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
@@ -283,7 +284,8 @@ namespace pifoxhunt {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
-            // Constructed with the first code, so the carrier its constructor switches on falls into the period.
+            // Gains and engine built with the first code, so the carrier the engine switches on falls into the period.
+            std::optional<rpitx::clock::ScopedCarrierPllLoopGains> loopGains;
             std::optional<iqdmasync> dma;
 
             // Queue samples in the DMA engine block by block, until a stop is requested.
@@ -318,6 +320,7 @@ namespace pifoxhunt {
                     lastCode = slot.last;
                 }
                 if (dma.has_value() == false) {
+                    loopGains.emplace(DMA_CHANNEL);
                     dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
                     // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol
                     // reaches the air.

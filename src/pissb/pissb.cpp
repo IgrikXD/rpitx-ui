@@ -44,6 +44,7 @@
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
 #include "libsndfile_audio_source.h"
+#include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
@@ -179,6 +180,8 @@ namespace pissb {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency,
                           static_cast<uint32_t>(TARGET_SAMPLE_RATE),
                           DMA_CHANNEL,
@@ -186,7 +189,6 @@ namespace pissb {
                           MODE_IQ};
             // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
             rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
-            dma.SetPLLMasterLoop(PLL_INTEGRAL_GAIN, PLL_PROPORTIONAL_GAIN, PLL_THIRD_LOOP_GAIN);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
                 dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);

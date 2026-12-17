@@ -66,32 +66,6 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief Integral gain of the loop filter of the carrier PLL.
-     *
-     * The carrier comes from PLLC, and iqdmasync writes the fraction of its multiplier at every sample; the loop
-     * filter sets how the PLL settles on each new frequency. Its integral path accumulates the phase error between the
-     * divided VCO output and the crystal reference, so that no lasting error remains. Lands in the 3-bit field at bits
-     * 19 - 21 of the register A2W_PLLC_ANA1.
-     */
-    inline constexpr int PLL_INTEGRAL_GAIN{3};
-
-    /**
-     * @brief Proportional gain of the loop filter of the carrier PLL.
-     *
-     * The proportional path corrects the VCO in proportion to the momentary phase error and, with the integral gain,
-     * sets how fast the PLL settles. Lands in the 4-bit field at bits 15 - 18 of A2W_PLLC_ANA1.
-     */
-    inline constexpr int PLL_PROPORTIONAL_GAIN{4};
-
-    /**
-     * @brief Value passed as the third loop gain, next to the integral and the proportional gains of the carrier PLL.
-     *
-     * Lands in bits 7 - 9 of A2W_PLLC_ANA1, a field whose function is not documented (the Linux clock driver sets the
-     * third loop gain in A2W_PLLC_ANA3); 0 clears the field.
-     */
-    inline constexpr int PLL_THIRD_LOOP_GAIN{0};
-
-    /**
      * @brief SSB parameters extracted from argv.
      */
     struct PissbParameters {
