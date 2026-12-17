@@ -58,7 +58,7 @@ namespace {
      */
     struct ReadTestCase {
         std::string_view name;
-        uint32_t ana1;
+        uint32_t ana1{};
         rpitx::clock::PllLoopGains expected;
     };
 
