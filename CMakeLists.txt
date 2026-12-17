@@ -67,10 +67,8 @@ if(ENABLE_TESTING)
 endif()
 
 # ----------------------------------------------------------
-# Compile options of the project code
+# Source code compile options
 # ----------------------------------------------------------
-# Set behind the third-party includes, so that GoogleTest keeps its own options;
-# optimization and -g come from CMAKE_BUILD_TYPE.
 add_compile_options(
     -Wall
     -Wextra
