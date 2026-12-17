@@ -13,6 +13,7 @@ Checks:
   - readability-*
   - -bugprone-easily-swappable-parameters # Parameters of one type are told apart by their names
   - -bugprone-signed-bitwise # C++20 defines bitwise operations on signed integers
+  - -clang-diagnostic-asm-operand-widths # The FPCR macros of the glibc of the CI runner (flush_to_zero.h)
   - -cppcoreguidelines-pro-type-vararg # open() of POSIX is variadic
   - -modernize-avoid-c-arrays # argv of main is passed on to CLI11
   - -modernize-deprecated-headers # signal.h declares sigaction() of POSIX
@@ -24,8 +25,7 @@ Checks:
   - -readability-trailing-comma # A trailing comma makes clang-format put one element per line
 
 WarningsAsErrors:
-  - '*' # Every enabled check fails the analysis, except:
-  - -clang-diagnostic-* # Compiler warnings stay warnings, as in the build
+  - '*' # Every enabled check and compiler warning fails the analysis
 
 CheckOptions:
   bugprone-suspicious-stringview-data-usage.AllowedCallees: '::std::from_chars' # Takes the end of the range

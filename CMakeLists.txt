@@ -66,15 +66,6 @@ if(ENABLE_TESTING)
     include(cmake/googletest-build.cmake)
 endif()
 
-# ----------------------------------------------------------
-# Source code compile options
-# ----------------------------------------------------------
-# Optimization handled by CMAKE_BUILD_TYPE
-add_compile_options(
-    -Wall
-    -Wextra
-)
-
 add_subdirectory(src)
 
 # ----------------------------------------------------------
