@@ -161,7 +161,9 @@ namespace pifoxhunt {
         if (now + codeDuration + idDuration > periodEnd) {
             return {.fits = false, .last = false, .nextPeriod = operatingPeriodStart(transmitter, periodEnd)};
         }
-        return {.fits = true, .last = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd};
+        return {.fits       = true,
+                .last       = now + 2 * codeDuration + idDuration + NEXT_CODE_TOLERANCE > periodEnd,
+                .nextPeriod = {}};
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FoxhuntParameters& params) {
