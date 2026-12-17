@@ -30,8 +30,8 @@
 
 namespace {
     /**
-     * @brief Group type code of a clock-time group, which takes the place of the next group whenever the minute
-     *        of the system clock changes.
+     * @brief Group type code of a clock-time group, which takes the place of the next group once a minute of the
+     *        system clock.
      */
     constexpr int CLOCK_TIME_TYPE_CODE{4};
 
@@ -402,6 +402,34 @@ INSTANTIATE_TEST_SUITE_P(Lengths, RdsEncoderRadioTextTest, ::testing::ValuesIn(m
                          });
 
 /**
+ * @brief A dollar sign of the PS name is sent with its code of figure E.1, AB hex (column 10, line 11); its ASCII
+ *        code 24 hex is the currency sign there.
+ */
+TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheNameWithItsCodeOfFigureE1) {
+    constexpr std::array<uint16_t, 4> expectedSegments{0x5553, 0xAB35, 0x2020, 0x2020};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setPs("US$5");
+
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+
+    std::array<uint16_t, 4> segments{};
+    std::ranges::transform(groups, segments.begin(), [](const rds_receiver::Group& group) { return group.words[3]; });
+    EXPECT_EQ(segments, expectedSegments);
+}
+
+/**
+ * @brief A dollar sign of the RadioText is sent with its code of figure E.1 as well.
+ */
+TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheTextWithItsCodeOfFigureE1) {
+    std::string expectedText{'\xAB', '5', '\r'};
+    expectedText.resize(64, ' ');
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setRt("$5");
+
+    EXPECT_EQ(radioTextOf(rdsEncoder), expectedText);
+}
+
+/**
  * @brief Block 2 of the type 2A groups is the type code 0010, version A, and the segment address C3 .. C0,
  *        which counts the sixteen segments of the text over and over; TP, PTY and the text A/B flag stay 0
  *        (figure 16).
@@ -541,3 +569,62 @@ INSTANTIATE_TEST_SUITE_P(Instants, RdsEncoderClockTimeTest, ::testing::ValuesIn(
                          [](const ::testing::TestParamInfo<ClockTimeTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief A group announces the minute that begins half a group after its end: one of 104 bits at 1187.5 bit/s (1.5)
+ *        lasts 87.579 ms, so one that starts 131.368 ms before a minute edge ends half a group before it and is the
+ *        first to announce the minute that begins there (3.1.5.6 notes 3 and 4); one that starts a microsecond
+ *        earlier still announces the minute before.
+ */
+TEST(RdsEncoderClockTimeMinuteTest, AnnouncesTheMinuteBeginningHalfAGroupAfterTheEndOfTheGroup) {
+    constexpr std::chrono::sys_time<std::chrono::minutes> minuteEdge{
+        std::chrono::sys_days{std::chrono::year{2026} / std::chrono::December / 16} + std::chrono::hours{22} +
+        std::chrono::minutes{41}};
+
+    const auto minuteOfTheFirstStart{RdsEncoder::clockTimeMinute(minuteEdge - std::chrono::microseconds{131'368})};
+    const auto minuteOfAnEarlierStart{RdsEncoder::clockTimeMinute(minuteEdge - std::chrono::microseconds{131'369})};
+
+    EXPECT_EQ((minuteOfTheFirstStart - minuteEdge).count(), 0);
+    EXPECT_EQ((minuteOfAnEarlierStart - minuteEdge).count(), -1);
+}
+
+namespace {
+    /**
+     * @brief The UTC minute a clock-time group carries: its Modified Julian Day, hour and minute (figure 20).
+     */
+    std::chrono::sys_time<std::chrono::minutes> announcedMinuteOf(const rds_receiver::Group& group) {
+        constexpr std::chrono::sys_days mjdEpoch{std::chrono::year{1858} / std::chrono::November / 17};
+        const unsigned block2{group.words[1]};
+        const unsigned block3{group.words[2]};
+        const unsigned block4{group.words[3]};
+        const auto mjd{static_cast<int>(((block2 & 0x3U) << 15U) | (block3 >> 1U))};
+        const auto hour{static_cast<int>(((block3 & 0x1U) << 4U) | (block4 >> 12U))};
+        const auto minute{static_cast<int>((block4 >> 6U) & 0x3FU)};
+        return mjdEpoch + std::chrono::days{mjd} + std::chrono::hours{hour} + std::chrono::minutes{minute};
+    }
+}  // namespace
+
+/**
+ * @brief The clock-time group is timed by the start of its transmission: with a delay that starts the next group a
+ *        group before a minute edge a day ahead, that group ends at the edge and announces the minute beginning there.
+ *
+ * Where the local time of the time zone cannot be carried, every CT code is zero and the test is skipped.
+ */
+TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteAtTheEndOfTheDelayedGroup) {
+    constexpr std::chrono::microseconds groupDuration{87'579};
+    std::array<int, RDS_BITS_PER_GROUP> bits{};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.nextGroupBits(bits);
+    const auto now{std::chrono::system_clock::now()};
+    const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + std::chrono::days{1}};
+    rdsEncoder.setTransmissionDelay(minuteEdge - groupDuration - now);
+
+    rdsEncoder.nextGroupBits(bits);
+
+    const rds_receiver::Group group{rds_receiver::groupOf(bits)};
+    ASSERT_EQ(group.typeCode(), CLOCK_TIME_TYPE_CODE);
+    if (group.words[2] == 0 && group.words[3] == 0) {
+        GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";
+    }
+    EXPECT_EQ((announcedMinuteOf(group) - minuteEdge).count(), 0);
+}

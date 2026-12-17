@@ -11,8 +11,10 @@
 
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <ratio>
 #include <string>
 #include <string_view>
 
@@ -43,6 +45,15 @@ namespace pifmrds {
      * @brief Target MPX output frames per processing block (~18 ms at 228 kHz).
      */
     inline constexpr std::size_t TARGET_OUTPUT_FRAMES{4096};
+
+    /**
+     * @brief Mean time from the computation of an MPX sample to its transmission.
+     *
+     * librpitx writes a block when a quarter of the DMA buffer is left to play, so a block is computed while that
+     * quarter and the block before it wait, and a sample lies half a block into its own block on average.
+     */
+    inline constexpr std::chrono::duration<int64_t, std::ratio<1, MPX_SAMPLE_RATE>> MPX_OUTPUT_DELAY{
+        (DMA_FIFO_SIZE / 4) + TARGET_OUTPUT_FRAMES + (TARGET_OUTPUT_FRAMES / 2)};
 
     /**
      * @brief Peak FM deviation in Hz.

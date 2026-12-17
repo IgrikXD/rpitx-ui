@@ -14,6 +14,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <ctime>
 #include <optional>
 #include <string_view>
 
@@ -48,8 +49,8 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
  * 3.2.1.3, table 8).
  *
  * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
- * 2A (RT) groups with the 4A (CT) group inserted whenever the UTC minute
- * rolls over. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
+ * 2A (RT) groups with the 4A (CT) group inserted to end at every UTC
+ * minute edge. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
  * PiFmRds; EN 50067:1998 3.1.1 fixes no rhythm of repetition. At 1187.5 bit/s
  * the 5-group cycle lasts ~438 ms, so a full PS rotates in well under a
  * second (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments
@@ -100,6 +101,8 @@ public:
     RdsEncoder() {
         ps_.fill(' ');
         rt_.fill(' ');
+        // Load the time zone here, not with the first clock-time group in the transmit loop.
+        tzset();
     }
 
     RdsEncoder(const RdsEncoder&)            = delete;
@@ -125,6 +128,7 @@ public:
      * Strings shorter than PS_LENGTH are space-padded; longer strings are
      * truncated. The PS field is transmitted two characters at a time
      * across four consecutive 0A groups (4 segments x 2 chars = 8 chars).
+     * A dollar sign is sent with its code of figure E.1 (EN 50067:1998 annex E).
      *
      * @param ps Programme Service name; up to PS_LENGTH characters used.
      */
@@ -135,7 +139,8 @@ public:
      *
      * Strings shorter than RT_LENGTH are space-padded; longer strings are
      * truncated. The RT field is transmitted four characters at a time
-     * across 16 consecutive 2A groups.
+     * across 16 consecutive 2A groups. A dollar sign is sent with its code
+     * of figure E.1 (EN 50067:1998 annex E).
      *
      * @param rt RadioText string; up to RT_LENGTH characters used.
      */
@@ -150,18 +155,32 @@ public:
     }
 
     /**
+     * @brief Set how long a group takes from the nextGroupBits() call that builds it to the start of its transmission.
+     *
+     * The clock-time group is built that much earlier, so that its end on air meets the minute edge
+     * (EN 50067:1998 3.1.5.6 note 4). Zero until set.
+     *
+     * @param delay Time from building a group to the start of its transmission.
+     */
+    void setTransmissionDelay(std::chrono::duration<double> delay) {
+        transmissionDelay_ = std::chrono::round<std::chrono::system_clock::duration>(delay);
+    }
+
+    /**
      * @brief Generate the next RDS group as a flat bit sequence.
      *
      * Group selection rule, evaluated in order on each call:
-     *   1. If a CT (4A) group is due (UTC minute changed since the last
-     *      emitted CT), produce 4A.
+     *   1. If a CT (4A) group is due (clockTimeMinute() of the start of the
+     *      group's transmission differs from the minute of the last emitted
+     *      CT), produce 4A.
      *   2. Otherwise advance the 5-step state machine: four 0A (PS)
      *      groups followed by one 2A (RT) group.
      *
-     * Configuration setters (setPi / setPs / setRt / setStereo) may be called
-     * at any time, including between groups, and updates take effect on
-     * the next call to nextGroupBits(). The encoder owns no synchronisation,
-     * so concurrent calls from another thread require external locking.
+     * Configuration setters (setPi / setPs / setRt / setStereo /
+     * setTransmissionDelay) may be called at any time, including between
+     * groups, and updates take effect on the next call to nextGroupBits().
+     * The encoder owns no synchronisation, so concurrent calls from another
+     * thread require external locking.
      *
      * @param bits Output buffer of exactly RDS_BITS_PER_GROUP entries.
      *             Each entry is 0 or 1.
@@ -184,6 +203,19 @@ public:
     static void fillCtGroup(std::chrono::sys_days utcDay, int hourOfDay, int minuteOfHour,
                             std::optional<int> localOffsetHalfHours,
                             std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks);
+
+    /**
+     * @brief The UTC minute a clock-time group announces when its transmission starts at groupStart.
+     *
+     * That is the minute half a group after the end of the group: the first group for which it is a new minute
+     * ends within half a group of the minute edge (EN 50067:1998 3.1.5.6 note 4), and carries the minute that
+     * begins there (note 3).
+     *
+     * @param groupStart Start of the transmission of the group.
+     * @return The UTC minute half a group after the end of the group.
+     */
+    [[nodiscard]] static std::chrono::sys_time<std::chrono::minutes> clockTimeMinute(
+        std::chrono::system_clock::time_point groupStart);
 
 private:
     /**
@@ -279,4 +311,9 @@ private:
      * Used to gate CT emission to once per minute.
      */
     std::optional<std::chrono::sys_time<std::chrono::minutes>> lastCtUtcMinute_{std::nullopt};
+
+    /**
+     * @brief Time from building a group to the start of its transmission (setTransmissionDelay()).
+     */
+    std::chrono::system_clock::duration transmissionDelay_{};
 };
