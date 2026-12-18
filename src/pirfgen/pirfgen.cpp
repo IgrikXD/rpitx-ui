@@ -125,12 +125,7 @@ namespace pirfgen {
         // Nyquist: peak frequency deviation is bandwidth/2, which must fit strictly
         // within sampleRate/2. Equivalently, bandwidth must stay below sampleRate;
         // equality sits exactly on the aliasing boundary and is disallowed.
-        //
-        // sampleRate is cast to double so a 32-bit integer above ~16.7 MHz is not
-        // rounded into a 24-bit float mantissa (which would shift the Nyquist
-        // boundary by up to ~256 Hz). The float bandwidth is then implicitly
-        // widened to double by the usual arithmetic conversions; double's
-        // 53-bit mantissa represents both sides exactly.
+        // Compared as double, which holds the int sample rate and the float bandwidth exactly.
         if (params.bandwidth >= static_cast<double>(params.sampleRate)) {
             std::cerr << "[ERROR] --bandwidth (" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz) must be below --sample-rate (" << params.sampleRate << " Hz) - Nyquist limit!"
