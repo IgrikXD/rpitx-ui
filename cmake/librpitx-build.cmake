@@ -31,7 +31,7 @@ ExternalProject_Add(librpitx
     # We pin a known-good commit because upstream is effectively unmaintained.
     # UPDATE_DISCONNECTED avoids automatic update attempts against the remote.
     UPDATE_DISCONNECTED TRUE
-    # Keeps the core clock and the carrier of BCM2711 at their frequencies; the checkout lets the patches apply again.
+    # Keeps the core clock and carriers up to 600 MHz of BCM2711 at their rates; the checkout lets the patches reapply.
     PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
         COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CORE_CLOCK_PATCH}"
         COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CARRIER_DIVIDER_PATCH}"

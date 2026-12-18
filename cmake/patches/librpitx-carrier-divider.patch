@@ -1,12 +1,12 @@
 diff --git a/src/gpio.cpp b/src/gpio.cpp
-index 76151f4..b0ea175 100644
+index 76151f4..4ecd6b2 100644
 --- a/src/gpio.cpp
 +++ b/src/gpio.cpp
 @@ -331,6 +331,14 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
  	if(Frequency*2>MIN_PLL_RATE_USE_PDIV)
  	{ 
  		best_divider=1; // We will use PREDIV 2 for PLL
-+		// BCM2711 has no PREDIV, so divider 1 halves the carrier: divider 2 up to 600 MHz where its band crosses no integer step
++		// No PREDIV on BCM2711, so divider 1 halves the carrier: divider 2 up to 600 MHz unless the band crosses a step
 +		if(pi_is_2711 && Frequency<=1200e6)
 +		{
 +			max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * 2 * xtal_freq_recip));
@@ -21,7 +21,7 @@ index 76151f4..b0ea175 100644
  			{
  				continue;
  			}
-+			// BCM2711: an even divider above 2 loses cycles from about 670 MHz at its input, half the PLL rate
++			// BCM2711: even dividers above 2 lose cycles from about 670 MHz at their input (half the PLL rate): up to 600 MHz
 +			if (pi_is_2711 && divider > 2 && divider % 2 == 0 && Frequency * divider > 1200e6)
 +				continue;
  			max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * xtal_freq_recip));
@@ -32,7 +32,7 @@ index 76151f4..b0ea175 100644
  		}
  
 -		if(PllFixDivider==1) 
-+		// Bits 13:14 are a VCO range on BCM2711: bit 14 gives the carriers above 375 MHz the lower phase noise
++		// BCM2711 has no PREDIV: this bit selects a VCO range there, which lowers the phase noise above 375 MHz
 +		if(pi_is_2711?Frequency>375e6:PllFixDivider==1)
  		{
  			dbg_printf(1,"Use PLL Prediv\n");
