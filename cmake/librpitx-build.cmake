@@ -12,8 +12,8 @@ find_package(Threads REQUIRED)
 
 set(LIBRPITX_INSTALL_DIR "${THIRD_PARTY_INSTALL_DIR}/librpitx")
 set(LIBRPITX_LIBRARY "${LIBRPITX_INSTALL_DIR}/lib/librpitx.a")
-set(LIBRPITX_PATCH "${CMAKE_CURRENT_LIST_DIR}/patches/librpitx-core-clock.patch")
-file(SHA256 "${LIBRPITX_PATCH}" LIBRPITX_PATCH_SHA256)
+set(LIBRPITX_CORE_CLOCK_PATCH "${CMAKE_CURRENT_LIST_DIR}/patches/librpitx-core-clock.patch")
+file(SHA256 "${LIBRPITX_CORE_CLOCK_PATCH}" LIBRPITX_CORE_CLOCK_PATCH_SHA256)
 
 file(MAKE_DIRECTORY
     "${LIBRPITX_INSTALL_DIR}/include/librpitx"
@@ -31,9 +31,9 @@ ExternalProject_Add(librpitx
     UPDATE_DISCONNECTED TRUE
     # Keeps the core clock of BCM2711 at its rate; the checkout lets the patch apply again in an existing build tree.
     PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
-        COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_PATCH}"
+        COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CORE_CLOCK_PATCH}"
         # A changed patch changes the step, so that it runs again in an existing build tree.
-        COMMAND "${CMAKE_COMMAND}" -E echo "librpitx patch ${LIBRPITX_PATCH_SHA256}"
+        COMMAND "${CMAKE_COMMAND}" -E echo "librpitx core clock patch ${LIBRPITX_CORE_CLOCK_PATCH_SHA256}"
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
     CONFIGURE_COMMAND ""
