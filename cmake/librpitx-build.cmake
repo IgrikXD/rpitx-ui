@@ -28,7 +28,7 @@ ExternalProject_Add(librpitx
     # UPDATE_DISCONNECTED avoids automatic update attempts against the remote.
     UPDATE_DISCONNECTED TRUE
     # Keeps the core clock of BCM2711 at its rate; the checkout lets the patch apply again in an existing build tree.
-    PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- src/gpio.cpp
+    PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
         COMMAND "${GIT_EXECUTABLE}" apply "${CMAKE_CURRENT_LIST_DIR}/patches/librpitx-core-clock.patch"
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
