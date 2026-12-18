@@ -39,15 +39,19 @@ namespace rpitx::clock {
     inline constexpr uint64_t MAX_PLL_DIVIDER{4095};
 
     /**
-     * @brief Rate of the carrier PLL for a divider chosen by librpitx, in Hz.
+     * @brief Rate of the carrier PLL for the divider clkgpio::ComputeBestLO has chosen on clock, in Hz.
      *
-     * Divider 1 stands for the feedback pre-divider of the PLL, which doubles its rate.
+     * Divider 1 stands for the feedback pre-divider of the PLL on the earlier SoCs, which doubles its
+     * rate; BCM2711 has none.
      *
+     * @tparam Clock       clkgpio, or any type with its pi_is_2711 and PllFixDivider.
+     * @param clock        Carrier clock whose PLL divider has been chosen.
      * @param pllFrequency Frequency the divider was chosen for: the carrier, twice the carrier on BCM2711.
-     * @param divider      Divider chosen by clkgpio::ComputeBestLO (PllFixDivider).
      */
-    [[nodiscard]] constexpr uint64_t pllRateHz(uint64_t pllFrequency, int divider) noexcept {
-        return pllFrequency * static_cast<uint64_t>(divider == 1 ? 2 : divider);
+    template <typename Clock>
+    [[nodiscard]] constexpr uint64_t pllRateHz(const Clock& clock, uint64_t pllFrequency) noexcept {
+        const bool preDivider{clock.PllFixDivider == 1 && clock.pi_is_2711 == false};
+        return pllFrequency * static_cast<uint64_t>(preDivider ? 2 : clock.PllFixDivider);
     }
 
     /**
@@ -115,7 +119,7 @@ namespace rpitx::clock {
             throw std::runtime_error{"no PLL setting generates a " + std::to_string(frequency) +
                                      " Hz carrier on this board"};
         }
-        const uint64_t pllRate{pllRateHz(pllFrequency, clock.PllFixDivider)};
+        const uint64_t pllRate{pllRateHz(clock, pllFrequency)};
         if (pllRate < MIN_PLL_RATE_HZ) {
             // Smallest divider that runs the PLL at or above its minimum rate: its integer steps lie furthest apart.
             const uint64_t slowestDivider{(MIN_PLL_RATE_HZ + pllFrequency - 1) / pllFrequency};
