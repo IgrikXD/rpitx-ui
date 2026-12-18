@@ -54,7 +54,7 @@ namespace {
      */
     std::vector<PllDividerChoiceTestCase> makePllDividerChoiceTestCases() {
         return {
-            PllDividerChoiceTestCase{.name          = "AcceptedWithThePredividerOnBcm2711",
+            PllDividerChoiceTestCase{.name          = "AcceptedWithDividerOneOnBcm2711",
                                      .pi4           = true,
                                      .frequency     = 700'000'000,
                                      .guardBand     = 0,
@@ -293,15 +293,15 @@ namespace {
     }
 
     /**
-     * @brief The four ways clkgpio::GetMasterFrac turns a carrier into the PLL multiplier: with the
-     *        pre-divider (divider 1) and with a plain divider, on the 54 MHz crystal of BCM2711
-     *        and on the 19.2 MHz crystal of the earlier SoCs.
+     * @brief The four ways clkgpio::GetMasterFrac turns a carrier into the PLL multiplier: with divider 1
+     *        (the pre-divider of the earlier SoCs) and with a plain divider, on the 54 MHz crystal of
+     *        BCM2711 and on the 19.2 MHz crystal of the earlier SoCs.
      */
     std::vector<CarrierStepTestCase> makeCarrierStepTestCases() {
         return {
             // 700 MHz on BCM2711: multiplier = 2 * carrier / crystal.
             CarrierStepTestCase{
-                .name = "PredividerOnBcm2711", .pi4 = true, .divider = 1, .expectedStepHz = 54.0e6 / 2.0 / 1'048'576.0},
+                .name = "DividerOneOnBcm2711", .pi4 = true, .divider = 1, .expectedStepHz = 54.0e6 / 2.0 / 1'048'576.0},
             // 144.5 MHz on BCM2711: multiplier = 2 * 5 * carrier / crystal.
             CarrierStepTestCase{
                 .name = "DividerOnBcm2711", .pi4 = true, .divider = 5, .expectedStepHz = 54.0e6 / 10.0 / 1'048'576.0},
@@ -357,7 +357,7 @@ namespace {
     }
 
     /**
-     * @brief Ranges around the integer step at 432 MHz of BCM2711 with the pre-divider, whose steps lie
+     * @brief Ranges around the integer step at 432 MHz of BCM2711 with divider 1, whose steps lie
      *        27 MHz apart, and ranges as wide as and a little narrower than that distance and the 9.6 MHz
      *        of divider 2 on BCM2835.
      */

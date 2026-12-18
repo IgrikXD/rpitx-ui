@@ -30,7 +30,7 @@
 namespace {
     /**
      * @brief Carrier on an integer step of the PLL multiplier of the stand-in clock, which every test leaves
-     *        on BCM2711 with the pre-divider: 16 times half the crystal.
+     *        on BCM2711 with divider 1: 16 times half the crystal.
      */
     constexpr double INTEGER_STEP_CARRIER_HZ{432'000'000.0};
 
