@@ -48,6 +48,21 @@ namespace pirfgen {
     inline constexpr int DEFAULT_SAMPLE_RATE{500'000};
 
     /**
+     * @brief Minimum accepted DMA sample rate in Hz.
+     */
+    inline constexpr int MIN_SAMPLE_RATE{10'000};
+
+    /**
+     * @brief Maximum accepted DMA sample rate in Hz.
+     */
+    inline constexpr int MAX_SAMPLE_RATE{500'000};
+
+    /**
+     * @brief Minimum accepted RF bandwidth in Hz.
+     */
+    inline constexpr float MIN_BANDWIDTH{1.0F};
+
+    /**
      * @brief Maximum allowed multitone tone count.
      */
     inline constexpr int MAX_TONE_COUNT{1024};

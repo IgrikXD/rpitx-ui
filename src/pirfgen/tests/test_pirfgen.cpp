@@ -267,11 +267,14 @@ namespace {
     }
 
     /**
-     * @brief Bandwidths around a sample rate of 500000 Hz: the offsets reach half the bandwidth to either side of
-     *        the carrier and have to stay below half the sample rate.
+     * @brief The 1 Hz minimum, the bandwidth just below it and bandwidths around a sample rate of 500000 Hz: the
+     *        offsets reach half the bandwidth to either side of the carrier and have to stay below half the sample
+     *        rate.
      */
     std::vector<BandwidthTestCase> makeBandwidthTestCases() {
         return {
+            BandwidthTestCase{.name = "Minimum", .bandwidth = "1", .expectedAccepted = true},
+            BandwidthTestCase{.name = "BelowTheMinimum", .bandwidth = "0.999", .expectedAccepted = false},
             BandwidthTestCase{.name = "BelowTheSampleRate", .bandwidth = "499999", .expectedAccepted = true},
             BandwidthTestCase{.name = "TheSampleRate", .bandwidth = "500000", .expectedAccepted = false},
         };
@@ -281,10 +284,10 @@ namespace {
 class PirfgenBandwidthTest : public CapturedStreamsMixin<::testing::TestWithParam<BandwidthTestCase>> {};
 
 /**
- * @brief A bandwidth below the sample rate is accepted; one that reaches it is refused with a diagnostic that
+ * @brief A bandwidth from 1 Hz to below the sample rate is accepted; any other is refused with a diagnostic that
  *        names --bandwidth.
  */
-TEST_P(PirfgenBandwidthTest, AcceptsOnlyABandwidthBelowTheSampleRate) {
+TEST_P(PirfgenBandwidthTest, AcceptsOnlyABandwidthFromOneHertzToBelowTheSampleRate) {
     const auto& testCase{GetParam()};
     pirfgen::RfGenParameters params;
 
@@ -299,6 +302,60 @@ TEST_P(PirfgenBandwidthTest, AcceptsOnlyABandwidthBelowTheSampleRate) {
 
 INSTANTIATE_TEST_SUITE_P(Boundaries, PirfgenBandwidthTest, ::testing::ValuesIn(makeBandwidthTestCases()),
                          [](const ::testing::TestParamInfo<BandwidthTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct SampleRateTestCase {
+        std::string_view name;
+        std::string_view sampleRate;
+        bool expectedAccepted{};
+    };
+
+    /**
+     * @brief Render a SampleRateTestCase as its name, the sample rate and the expected outcome for gtest listings
+     *        and failure messages.
+     */
+    void PrintTo(const SampleRateTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {sampleRate=" << testCase.sampleRate
+            << ", expectedAccepted=" << testCase.expectedAccepted << "}";
+    }
+
+    /**
+     * @brief Both ends of the 10000 - 500000 Hz range of the transmitter and the sample rates just outside it.
+     */
+    std::vector<SampleRateTestCase> makeSampleRateTestCases() {
+        return {
+            SampleRateTestCase{.name = "Minimum", .sampleRate = "10000", .expectedAccepted = true},
+            SampleRateTestCase{.name = "Maximum", .sampleRate = "500000", .expectedAccepted = true},
+            SampleRateTestCase{.name = "BelowTheMinimum", .sampleRate = "9999", .expectedAccepted = false},
+            SampleRateTestCase{.name = "AboveTheMaximum", .sampleRate = "500001", .expectedAccepted = false},
+        };
+    }
+}  // namespace
+
+class PirfgenSampleRateTest : public CapturedStreamsMixin<::testing::TestWithParam<SampleRateTestCase>> {};
+
+/**
+ * @brief A sample rate of 10000 - 500000 Hz is accepted; any other is refused with a diagnostic that names
+ *        --sample-rate.
+ */
+TEST_P(PirfgenSampleRateTest, AcceptsOnlyTheSampleRateRangeOfTheTransmitter) {
+    const auto& testCase{GetParam()};
+    pirfgen::RfGenParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pirfgen::parseArgs,
+        {"pirfgen", "--freq", "434e6", "--bandwidth", "5000", "--sample-rate", std::string{testCase.sampleRate}},
+        params)};
+
+    EXPECT_EQ(result == rpitx::cli::ParseResult::Ok, testCase.expectedAccepted);
+    EXPECT_EQ(diagnosticOf(capturedStderr()).find("--sample-rate") == std::string_view::npos,
+              testCase.expectedAccepted);
+}
+
+INSTANTIATE_TEST_SUITE_P(Boundaries, PirfgenSampleRateTest, ::testing::ValuesIn(makeSampleRateTestCases()),
+                         [](const ::testing::TestParamInfo<SampleRateTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
