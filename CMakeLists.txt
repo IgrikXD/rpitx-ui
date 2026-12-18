@@ -46,15 +46,6 @@ if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm|aarch64)")
 endif()
 
 # ----------------------------------------------------------
-# Build parameters
-# ----------------------------------------------------------
-# Common compile options (optimization and -g handled by CMAKE_BUILD_TYPE)
-add_compile_options(
-    -Wall
-    -Wno-unused-variable
-)
-
-# ----------------------------------------------------------
 # Local third-party dependencies build configuration
 # ----------------------------------------------------------
 set(THIRD_PARTY_DIR "${CMAKE_BINARY_DIR}/third-party")

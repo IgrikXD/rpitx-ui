@@ -5,6 +5,17 @@
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
 # ----------------------------------------------------------
+# Source code compile options
+# ----------------------------------------------------------
+# Optimization handled by CMAKE_BUILD_TYPE
+add_compile_options(
+    -Wall
+    -Wextra
+    -Wimplicit-fallthrough
+    -Wtype-limits
+)
+
+# ----------------------------------------------------------
 # Project-specific shared utility libraries
 # ----------------------------------------------------------
 add_subdirectory(utils)
