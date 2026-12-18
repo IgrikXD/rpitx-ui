@@ -1,5 +1,5 @@
 diff --git a/src/gpio.cpp b/src/gpio.cpp
-index f9b72c3..b251203 100644
+index f9b72c3..76151f4 100644
 --- a/src/gpio.cpp
 +++ b/src/gpio.cpp
 @@ -517,7 +517,7 @@ void clkgpio::SetAdvancedPllMode(bool Advanced)
@@ -7,7 +7,7 @@ index f9b72c3..b251203 100644
  		//We must change Clk dependant from PLLC as we will modulate it
  		// switch the core over to PLLA
 -       gpioreg[CORECLK_DIV]  = (0x5a<<24) | (4<<12) ; // core div 4
-+       gpioreg[CORECLK_DIV]  = (0x5a<<24) | ((pi_is_2711 ? 1 : 4)<<12) ; // core div 4, 1 on BCM2711: its core already runs from PLLA at its rate
++       gpioreg[CORECLK_DIV]  = (0x5a<<24) | ((pi_is_2711 ? 1 : 4)<<12) ; // core div 4, 1 on BCM2711 to keep the core at its rate
         usleep(100);
         gpioreg[CORECLK_CNTL] = (0x5a<<24) | (1<<4) | (4); // run, src=PLLA
  

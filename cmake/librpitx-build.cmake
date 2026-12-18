@@ -32,7 +32,7 @@ ExternalProject_Add(librpitx
     # Keeps the core clock of BCM2711 at its rate; the checkout lets the patch apply again in an existing build tree.
     PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
         COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CORE_CLOCK_PATCH}"
-        # A changed patch changes the step, so that it runs again in an existing build tree.
+        # A changed patch changes the step at the next configure, so that it runs again in an existing build tree.
         COMMAND "${CMAKE_COMMAND}" -E echo "librpitx core clock patch ${LIBRPITX_CORE_CLOCK_PATCH_SHA256}"
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
