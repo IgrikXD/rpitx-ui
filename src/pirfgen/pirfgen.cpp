@@ -11,8 +11,8 @@
  * @note Usage: pirfgen --freq <Hz> --bandwidth <Hz> [--sample-rate <Hz>]
  *               [--mode noise|sweep|multitone] [--tone-count <count>] [-h | --help]
  *   - --freq         Carrier frequency in Hz
- *   - --bandwidth    RF bandwidth in Hz (must be below --sample-rate)
- *   - --sample-rate  DMA sample rate in Hz (default 500000)
+ *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
+ *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
  *   - --mode         RF generator mode: noise (default) | sweep | multitone
  *   - --tone-count   Number of equidistant tones (only valid with --mode multitone)
  *   - -h, --help     Print this help message and exit
@@ -86,10 +86,11 @@ namespace pirfgen {
             ->check(rpitx::cli::validators::frequencyHz());
         app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (must be below --sample-rate)")
             ->required()
-            ->check(rpitx::cli::validators::positiveFiniteFloat());
+            ->check(rpitx::cli::validators::positiveFiniteFloat())
+            ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
         app.add_option("--sample-rate", params.sampleRate, "DMA sample rate in Hz (default 500000)")
             ->transform(rpitx::cli::validators::decimalDigits())
-            ->check(CLI::PositiveNumber);
+            ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         const std::map<std::string, RfGenMode> modeMap{
             {"noise", RfGenMode::Noise},
