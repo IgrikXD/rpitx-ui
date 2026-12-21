@@ -218,8 +218,7 @@ namespace pift8 {
             ->required();
         app.add_option("--offset",
                        params.offset,
-                       "Audio frequency in Hz of the lowest tone, at which a receiver in USB mode hears the signal: " +
-                           std::to_string(MIN_OFFSET_HZ) + " - " + std::to_string(MAX_OFFSET_HZ) + ", " +
+                       "Audio frequency in Hz of the lowest tone, at which a receiver in USB mode hears the signal, " +
                            std::to_string(params.offset) + " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_OFFSET_HZ, MAX_OFFSET_HZ));
