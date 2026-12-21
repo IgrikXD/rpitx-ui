@@ -13,6 +13,9 @@ find_package(Threads REQUIRED)
 set(LIBRPITX_INSTALL_DIR "${THIRD_PARTY_INSTALL_DIR}/librpitx")
 set(LIBRPITX_LIBRARY "${LIBRPITX_INSTALL_DIR}/lib/librpitx.a")
 
+# --git-dir skips the ownership check of Git, which stops root in a source tree cloned by a normal user.
+set(LIBRPITX_GIT "${GIT_EXECUTABLE}" --git-dir=.git)
+
 # Every patch of the directory is applied, in the order of the file names.
 file(GLOB LIBRPITX_PATCHES CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/patches/librpitx/*.patch")
 if(NOT LIBRPITX_PATCHES)
@@ -22,7 +25,7 @@ foreach(LIBRPITX_PATCH IN LISTS LIBRPITX_PATCHES)
     cmake_path(GET LIBRPITX_PATCH STEM LIBRPITX_PATCH_NAME)
     file(SHA256 "${LIBRPITX_PATCH}" LIBRPITX_PATCH_SHA256)
     list(APPEND LIBRPITX_PATCH_COMMANDS
-        COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_PATCH}"
+        COMMAND ${LIBRPITX_GIT} apply "${LIBRPITX_PATCH}"
         # A changed patch changes the step at the next configure, so that it runs again in an existing build tree.
         COMMAND "${CMAKE_COMMAND}" -E echo "[PATCH] librpitx ${LIBRPITX_PATCH_NAME} ${LIBRPITX_PATCH_SHA256}"
     )
@@ -43,8 +46,8 @@ ExternalProject_Add(librpitx
     # UPDATE_DISCONNECTED avoids automatic update attempts against the remote.
     UPDATE_DISCONNECTED TRUE
     # An update reuses the build directory, so the patches of the earlier version and their objects are removed first.
-    PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
-        COMMAND "${GIT_EXECUTABLE}" clean -fdxq
+    PATCH_COMMAND ${LIBRPITX_GIT} checkout -- .
+        COMMAND ${LIBRPITX_GIT} clean -fdxq
         ${LIBRPITX_PATCH_COMMANDS}
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
