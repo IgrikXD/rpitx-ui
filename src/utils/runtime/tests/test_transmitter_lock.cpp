@@ -15,7 +15,6 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include <cerrno>
 #include <csignal>
 #include <filesystem>
 #include <random>
@@ -38,33 +37,6 @@ namespace {
         }
         return {};
     }
-
-    /**
-     * @brief Leaves the process a single free file descriptor for as long as it exists.
-     */
-    class SingleFreeDescriptor {
-    public:
-        SingleFreeDescriptor() {
-            const int freeDescriptor{dup(STDERR_FILENO)};
-            close(freeDescriptor);
-            getrlimit(RLIMIT_NOFILE, &environmentLimit_);
-            const rlimit limit{.rlim_cur = static_cast<rlim_t>(freeDescriptor) + 1,
-                               .rlim_max = environmentLimit_.rlim_max};
-            setrlimit(RLIMIT_NOFILE, &limit);
-        }
-
-        ~SingleFreeDescriptor() {
-            setrlimit(RLIMIT_NOFILE, &environmentLimit_);
-        }
-
-        SingleFreeDescriptor(const SingleFreeDescriptor&)            = delete;
-        SingleFreeDescriptor& operator=(const SingleFreeDescriptor&) = delete;
-        SingleFreeDescriptor(SingleFreeDescriptor&&)                 = delete;
-        SingleFreeDescriptor& operator=(SingleFreeDescriptor&&)      = delete;
-
-    private:
-        rlimit environmentLimit_{};
-    };
 }  // namespace
 
 /**
@@ -224,18 +196,22 @@ TEST_F(TransmitterLockTest, RefusesATransmitterThatCannotOpenTheLockFile) {
 /**
  * @brief A transmitter refused for want of a free file descriptor names this cause, not another transmitter.
  *
- * With a single descriptor left the lock file opens, but finds no place above the standard streams. The limit ends
- * ahead of the handler: UBSan needs descriptors of its own to check the exception.
+ * With a single descriptor left the lock file opens, but finds no place above the standard streams. The exception
+ * leaves a noexcept function, so the child process ends and prints its text. The path is copied ahead of the limit:
+ * UBSan needs descriptors of its own to check the fixture.
  */
 TEST_F(TransmitterLockTest, NamesTheLackOfDescriptorsAsTheCauseOfTheRefusal) {
     const std::string path{lockFile()};
-    std::string refusal;
-    try {
-        const SingleFreeDescriptor descriptorLimit;
-        const rpitx::runtime::TransmitterLock transmitterLock{path};
-    } catch (const std::runtime_error& error) {
-        refusal = error.what();
-    }
 
-    EXPECT_NE(refusal.find(std::system_category().message(EMFILE)), std::string::npos);
+    EXPECT_DEATH(
+        {
+            const int freeDescriptor{dup(STDERR_FILENO)};
+            close(freeDescriptor);
+            rlimit limit{};
+            getrlimit(RLIMIT_NOFILE, &limit);
+            limit.rlim_cur = static_cast<rlim_t>(freeDescriptor) + 1;
+            setrlimit(RLIMIT_NOFILE, &limit);
+            [&path]() noexcept { const rpitx::runtime::TransmitterLock transmitterLock{path}; }();
+        },
+        "Too many open files");
 }
