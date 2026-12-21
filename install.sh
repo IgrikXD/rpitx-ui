@@ -202,9 +202,9 @@ if [ "${ENABLE_TESTING}" = true ]; then
 else
   CMAKE_TESTING=OFF
 fi
-# Hand an existing build tree to the user who runs the installation - files of another user stop CMake and Git
-if [ -d build ]; then
-  sudo chown -R "$(id -u):$(id -g)" build
+# Files of another user in an existing build tree stop CMake and Git - only root under sudo gets along with them
+if [ -d build ] && [ -z "${SUDO_UID:-}" ]; then
+  sudo chown -R "$(id -u):$(id -g)" build/
 fi
 cmake -B build \
   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
