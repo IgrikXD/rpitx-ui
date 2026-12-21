@@ -88,7 +88,9 @@ namespace pirfgen {
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
-        app.add_option("--sample-rate", params.sampleRate, "DMA sample rate in Hz (default 500000)")
+        app.add_option("--sample-rate",
+                       params.sampleRate,
+                       "DMA sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
@@ -108,10 +110,9 @@ namespace pirfgen {
         // so RfGenConfig never sees a stale value when a non-multitone mode
         // was paired with --tone-count.
         std::optional<int> toneCountOpt;
-        app.add_option(
-               "--tone-count", toneCountOpt, "Number of equidistant tones for --mode multitone (range [2, 1024])")
+        app.add_option("--tone-count", toneCountOpt, "Number of equidistant tones for --mode multitone")
             ->transform(rpitx::cli::validators::decimalDigits())
-            ->check(CLI::Range(2, MAX_TONE_COUNT));
+            ->check(CLI::Range(MIN_TONE_COUNT, MAX_TONE_COUNT));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -145,8 +146,8 @@ namespace pirfgen {
         // default (any fixed number would be arbitrary), and a single tone
         // degenerates to a plain carrier.
         if (params.mode == RfGenMode::Multitone && toneCountOpt == std::nullopt) {
-            std::cerr << "[ERROR] --mode multitone requires --tone-count <count> in [2, " << MAX_TONE_COUNT << "]!"
-                      << std::endl;
+            std::cerr << "[ERROR] --mode multitone requires --tone-count <count> in [" << MIN_TONE_COUNT << ", "
+                      << MAX_TONE_COUNT << "]!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 

@@ -74,7 +74,7 @@ namespace rpitx::audio {
             throw std::invalid_argument{"AudioBlockReader: channels must be positive, got " + std::to_string(channels)};
         }
         if (loop_ && crossfade_) {
-            crossfadeBuffer_.assign(kCrossfadeFrames * static_cast<std::size_t>(channels_), 0.0F);
+            crossfadeBuffer_.assign(CROSSFADE_FRAMES * static_cast<std::size_t>(channels_), 0.0F);
         }
     }
 
@@ -163,8 +163,8 @@ namespace rpitx::audio {
             // present in the buffer; on a block-aligned EOF there is no tail
             // and the block simply continues with the start of the file.
             // A file not longer than the crossfade loops without it: the head would be the whole file.
-            const bool blend{crossfade_ && passFrames_ > kCrossfadeFrames};
-            const std::size_t blendFrames{blend ? std::min(kCrossfadeFrames, filledSamples / chCount) : 0};
+            const bool blend{crossfade_ && passFrames_ > CROSSFADE_FRAMES};
+            const std::size_t blendFrames{blend ? std::min(CROSSFADE_FRAMES, filledSamples / chCount) : 0};
 
             if (source_.rewind() == false) {
                 return AudioPipelineStatus::Error;

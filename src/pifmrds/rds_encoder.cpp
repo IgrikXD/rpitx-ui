@@ -206,10 +206,10 @@ namespace {
      *         RDS CT field's 17-bit MJD range.
      */
     [[nodiscard]] int computeMjd(std::chrono::sys_days utcDay) {
-        constexpr std::chrono::sys_days mjdEpoch{std::chrono::year{1858} / std::chrono::month{11} /
-                                                 std::chrono::day{17}};
+        constexpr std::chrono::sys_days MJD_EPOCH{std::chrono::year{1858} / std::chrono::month{11} /
+                                                  std::chrono::day{17}};
 
-        return static_cast<int>((utcDay - mjdEpoch).count());
+        return static_cast<int>((utcDay - MJD_EPOCH).count());
     }
 
     /**

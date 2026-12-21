@@ -83,7 +83,7 @@ std::span<const float> rdsPulse() noexcept {
 float rdsBiphasePulseOverlapPeak() noexcept {
     // Lambda evaluated exactly once on first call (function-local static is
     // thread-safe initialised); cached float lookup thereafter.
-    static const float kPeak{[] {
+    static const float PEAK{[] {
         // Number of consecutive pulses that overlap at any given output
         // sample: the pulse spans three RDS bit periods and is stamped with
         // a one-bit stride, so three tails always coexist in the buffer.
@@ -105,5 +105,5 @@ float rdsBiphasePulseOverlapPeak() noexcept {
         }
         return worstCasePeak;
     }()};
-    return kPeak;
+    return PEAK;
 }

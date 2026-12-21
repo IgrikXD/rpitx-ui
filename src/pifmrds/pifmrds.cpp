@@ -18,10 +18,10 @@
  *   - --audio         Path to the audio file (libsndfile-supported format)
  *   - --stdin         Read audio from stdin (pipe-friendly; --loop unsupported)
  *   - --loop          Loop the audio file (replay from the start on EOF)
- *   - --rds-pi        RDS Programme Identification, 1-4 hex digits with optional 0x prefix (default 0x1234)
- *   - --rds-ps        RDS Programme Service name, 1-8 ASCII chars (default "rpitx-ui")
+ *   - --rds-pi        RDS Programme Identification, 1-4 hex digits with optional 0x prefix, 0x1234 by default
+ *   - --rds-ps        RDS Programme Service name, 1-8 ASCII chars, "rpitx-ui" by default
  *   - --rds-rt        RDS RadioText, 1-64 ASCII chars
- *   - --pre-emphasis  FM pre-emphasis in microseconds: 50 | 75 (default 50)
+ *   - --pre-emphasis  FM pre-emphasis in microseconds: 50 (default) | 75
  *   - -h, --help      Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -42,6 +42,7 @@
 #include <exception>
 #include <iostream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -186,15 +187,16 @@ namespace pifmrds {
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         std::string piText;
-        const auto* piOption{
-            app.add_option("--rds-pi",
-                           piText,
-                           "RDS Programme Identification, 1-4 hex digits with optional 0x prefix (default 0x1234)")};
+        std::ostringstream defaultPi;
+        defaultPi << "0x" << std::hex << DEFAULT_RDS_PI;
+        const auto* piOption{app.add_option("--rds-pi",
+                                            piText,
+                                            "RDS Programme Identification, 1-4 hex digits with optional 0x prefix, " +
+                                                defaultPi.str() + " by default")};
 
-        app.add_option("--rds-ps", params.ps, "RDS Programme Service name, 1-8 ASCII chars (default \"rpitx-ui\")")
+        app.add_option("--rds-ps", params.ps, "RDS Programme Service name, \"" + params.ps + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH, "PS"));
-        app.add_option(
-               "--rds-rt", params.rt, "RDS RadioText, 1-64 ASCII chars (default \"rpitx-ui Broadcast WFM with RDS\")")
+        app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
 
         const std::map<std::string, PreEmphasisMode> preEmphMap{
