@@ -168,6 +168,14 @@ set -e
 
 print_banner "$COLOR_GREEN" "Installing rpitx-ui-${PACKAGE_VERSION}!"
 
+# The normal user installs - the script asks for root rights where it needs them, root would build in the user's tree
+if [ "${EUID}" -eq 0 ]; then
+  print_banner "$COLOR_RED" 'Started as root - installation aborted!'
+  echo "${INFO} Run rpitx-ui installation as a normal user, without sudo: it asks for the password where it needs root rights."
+  echo "${INFO} No changes have been made to the system."
+  exit 1
+fi
+
 # Hardware compatibility check - runs before any change is made to the system
 print_banner "$COLOR_CYAN" 'Checking hardware compatibility...'
 if [ "${SKIP_HARDWARE_CHECK}" = true ]; then
@@ -202,8 +210,8 @@ if [ "${ENABLE_TESTING}" = true ]; then
 else
   CMAKE_TESTING=OFF
 fi
-# Files of another user in an existing build tree stop CMake and Git - only root under sudo gets along with them
-if [ -d build ] && [ -z "${SUDO_UID:-}" ]; then
+# Files that an installation as root of an earlier version left in the build tree would stop CMake
+if [ -d build ]; then
   sudo chown -R "$(id -u):$(id -g)" build/
 fi
 cmake -B build \

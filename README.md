@@ -41,7 +41,7 @@ cd rpitx-ui
 ```
 Optionally, you can add any resource files you need to the [`src/resources`](./src/resources/) directory before installation. They will be copied to the system resource directory `/usr/share/rpitx-ui` during the installation process.
 
-Install the **rpitx-ui** package:
+Install the **rpitx-ui** package as a normal user, without `sudo` - the script asks for the password where it needs root rights and refuses to run as root:
 ```sh
 ./install.sh
 ```
