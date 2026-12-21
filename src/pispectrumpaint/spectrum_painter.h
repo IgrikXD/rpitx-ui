@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <complex>
 #include <cstddef>
 #include <cstdint>
@@ -20,23 +21,19 @@
 
 namespace pispectrumpaint {
     /**
-     * @brief Number of carrier amplitude steps above "off".
-     *
-     * The GPIO pad has eight drive strengths; the two weakest ones proved unusable
-     * for the carrier (one emits nothing, the other more than the next one), so
-     * only strengths 2..7 are used.
+     * @brief Number of carrier amplitude steps above "off": the drive strengths of the GPIO pads.
      */
-    inline constexpr int AMPLITUDE_LEVELS{6};
-
-    /**
-     * @brief Pad drive strength of the weakest carrier-on level.
-     */
-    inline constexpr int WEAKEST_DRIVE_STRENGTH{2};
+    inline constexpr int AMPLITUDE_LEVELS{8};
 
     /**
      * @brief Largest 8-bit gray value (white).
      */
     inline constexpr int GRAY_MAX{255};
+
+    /**
+     * @brief Darkest gray value painted with the carrier on; the noise of black areas lies below it.
+     */
+    inline constexpr int DARKEST_PAINTED_GRAY{32};
 
     /**
      * @brief Sample that switches the carrier off at the centre frequency.
@@ -46,15 +43,19 @@ namespace pispectrumpaint {
     /**
      * @brief Map an 8-bit gray value to the amplitude value of an iqdmasync MODE_FREQ_A sample.
      *
-     * Rounds gray / 255 * AMPLITUDE_LEVELS to the nearest step: black (level 0)
-     * switches the carrier off, white selects the strongest pad drive. iqdmasync
-     * turns an amplitude value of 0 into "pin off" and a value of n + 1 into pad
-     * drive strength n, so level 1 becomes WEAKEST_DRIVE_STRENGTH and level
-     * AMPLITUDE_LEVELS the strongest drive, 7.
+     * Rounds (gray / 255)^2 * AMPLITUDE_LEVELS to the nearest step, at least 1; only
+     * the grays below DARKEST_PAINTED_GRAY switch the carrier off. iqdmasync turns
+     * an amplitude value of 0 into "pin off" and a value of n + 1 into pad drive
+     * strength n. A waterfall shows the amplitude in dB, where equal steps of it
+     * would bring the middle grays close to white; the square corrects that.
      */
     [[nodiscard]] constexpr float amplitudeLevel(std::uint8_t gray) noexcept {
-        const int level{((gray * AMPLITUDE_LEVELS) + (GRAY_MAX / 2)) / GRAY_MAX};
-        return level == 0 ? 0.0F : static_cast<float>(level + WEAKEST_DRIVE_STRENGTH);
+        if (gray < DARKEST_PAINTED_GRAY) {
+            return 0.0F;
+        }
+        constexpr int WHITE_SQUARED{GRAY_MAX * GRAY_MAX};
+        const int level{((gray * gray * AMPLITUDE_LEVELS) + (WHITE_SQUARED / 2)) / WHITE_SQUARED};
+        return static_cast<float>(std::max(level, 1));
     }
 
     /**
