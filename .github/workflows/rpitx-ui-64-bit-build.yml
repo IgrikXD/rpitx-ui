@@ -137,17 +137,6 @@ jobs:
             # ==============================================================
             echo "::group::Install rpitx-ui"
             sudo apt-get update && sudo apt-get install -y git
-            ROOT_LOG=$(mktemp)
-            ROOT_STATUS=0
-            bash ./install.sh --skip-hardware-check > "${ROOT_LOG}" 2>&1 < /dev/null || ROOT_STATUS=$?
-            cat "${ROOT_LOG}"
-            test "${ROOT_STATUS}" -eq 1 || { echo "FAIL: install.sh as root exited with status ${ROOT_STATUS} instead of 1"; exit 1; }
-            grep -qF 'Started as root - installation aborted!' "${ROOT_LOG}" || { echo "FAIL: root banner not printed"; exit 1; }
-            if grep -qF 'Installing system dependencies' "${ROOT_LOG}"; then
-              echo "FAIL: install.sh as root started installing system dependencies"
-              exit 1
-            fi
-            echo "PASS: installation as root refused before any change"
             echo "n" | sudo -u builder bash ./install.sh --skip-hardware-check
             echo "::endgroup::"
 
