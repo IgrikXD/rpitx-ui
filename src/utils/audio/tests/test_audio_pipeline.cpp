@@ -699,8 +699,8 @@ TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorFlagIsSet) {
  * @brief read() returns Error when the source surfaces error()=true on the same call that
  *        returned a positive partial sample count.
  *
- * AudioSource's contract (audio_source.h) permits a backend to report a fatal failure after
- * a positive short read. ReportsErrorWhenSourceErrorFlagIsSet covers the orthogonal
+ * AudioSource's contract permits a backend to report a fatal failure after a positive
+ * short read. ReportsErrorWhenSourceErrorFlagIsSet covers the orthogonal
  * zero-sample-then-error branch; this one covers the positive-then-error variant.
  */
 TEST(AudioPipelineReadTest, ReportsErrorWhenSourceErrorsAfterPositiveRead) {

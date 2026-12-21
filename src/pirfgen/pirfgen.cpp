@@ -193,8 +193,8 @@ namespace pirfgen {
                 .mode       = params.mode,
                 .bandwidth  = params.bandwidth,
                 .sampleRate = params.sampleRate,
-                // RfGenConfig::toneCount is ignored outside Multitone (see rfgen_processor.h),
-                // so the 0 fallback is inert there; Multitone guarantees the optional is engaged.
+                // RfGenConfig::toneCount is ignored outside Multitone, so the 0 fallback
+                // is inert there; Multitone guarantees the optional is engaged.
                 .toneCount = params.toneCount.value_or(0),
             }};
 

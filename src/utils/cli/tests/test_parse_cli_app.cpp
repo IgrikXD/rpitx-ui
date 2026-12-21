@@ -195,7 +195,7 @@ namespace {
 
     /**
      * @brief Five representative rejection categories - empty, negative, zero, trailing garbage,
-     *        non-numeric. Exhaustive parser-level coverage lives in test_parse_frequency.cpp;
+     *        non-numeric. The tests of parseFrequencyHz() cover the parser exhaustively;
      *        this sweep verifies the wrapper produces the same Error-return + preserved-out
      *        behaviour across each distinct rejection class.
      */

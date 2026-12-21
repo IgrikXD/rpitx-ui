@@ -63,7 +63,7 @@ jobs:
             # 1. Verify the hardware compatibility check
             # ==============================================================
             echo "::group::Verify hardware compatibility check"
-            # Sourcing install.sh only defines its constants and functions
+            # Sourced, the installation script only defines its constants and functions
             HW_CHECK_FIXTURE_DIR=$(mktemp -d)
             expect_hardware_check() {
               local expected_status=$1
