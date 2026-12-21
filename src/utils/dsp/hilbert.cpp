@@ -42,7 +42,6 @@ namespace rpitx::dsp {
         // Hilbert FIR coefficients with Blackman window. Even-indexed taps
         // (relative to the centre) are zero by definition of the ideal Hilbert
         // response, leaving only odd-indexed taps to carry the 2/(pi*k) kernel.
-        constexpr float pi{std::numbers::pi_v<float>};
         const float denom{static_cast<float>(taps_ - 1)};
 
         for (int n{0}; n < taps_; ++n) {
@@ -52,9 +51,9 @@ namespace rpitx::dsp {
                 continue;
             }
 
-            const float w{0.42F - (0.5F * std::cos(2.0F * pi * static_cast<float>(n) / denom)) +
-                          (0.08F * std::cos(4.0F * pi * static_cast<float>(n) / denom))};
-            coeffs_[n] = (2.0F / (pi * static_cast<float>(k))) * w;
+            const float w{0.42F - (0.5F * std::cos(2.0F * std::numbers::pi_v<float> * static_cast<float>(n) / denom)) +
+                          (0.08F * std::cos(4.0F * std::numbers::pi_v<float> * static_cast<float>(n) / denom))};
+            coeffs_[n] = (2.0F / (std::numbers::pi_v<float> * static_cast<float>(k))) * w;
         }
     }
 
