@@ -236,7 +236,7 @@ TEST_P(Dvbs2EncoderTest, FillsTheFrameWithTheParityBitsOfTheLdpcCode) {
     for (const std::vector<uint8_t>& frame: frames | std::views::take(2)) {
         const std::span<const uint8_t> information{std::span{frame}.first(informationBits)};
         const std::span<const uint8_t> parity{std::span{frame}.subspan(informationBits)};
-        // The parity bit addresses of the rate are checked against annex C in test_dvbs2_code_rate.cpp
+        // The tests of the code rates check the parity bit addresses of the rate against annex C
         EXPECT_TRUE(
             std::ranges::equal(parity,
                                dvb_receiver::ldpcParityOf(information,

@@ -59,11 +59,17 @@ jobs:
             cat /etc/os-release
             echo "::endgroup::"
 
+            # The installation refuses root: a normal user with sudo rights installs, as on a Raspberry Pi
+            useradd --create-home builder
+            echo 'builder ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/builder
+            chmod 0440 /etc/sudoers.d/builder
+            chown -R builder: .
+
             # ==============================================================
             # 1. Verify the hardware compatibility check
             # ==============================================================
             echo "::group::Verify hardware compatibility check"
-            # Sourcing install.sh only defines its constants and functions
+            # Sourced, the installation script only defines its constants and functions
             HW_CHECK_FIXTURE_DIR=$(mktemp -d)
             expect_hardware_check() {
               local expected_status=$1
@@ -84,7 +90,7 @@ jobs:
 
             HW_CHECK_LOG=$(mktemp)
             HW_CHECK_STATUS=0
-            bash ./install.sh > "${HW_CHECK_LOG}" 2>&1 < /dev/null || HW_CHECK_STATUS=$?
+            sudo -u builder bash ./install.sh > "${HW_CHECK_LOG}" 2>&1 < /dev/null || HW_CHECK_STATUS=$?
             cat "${HW_CHECK_LOG}"
             test "${HW_CHECK_STATUS}" -eq 1 || { echo "FAIL: install.sh exited with status ${HW_CHECK_STATUS} instead of 1"; exit 1; }
             grep -qF 'Unsupported hardware detected - installation aborted!' "${HW_CHECK_LOG}" || { echo "FAIL: unsupported hardware banner not printed"; exit 1; }
@@ -131,7 +137,7 @@ jobs:
             # ==============================================================
             echo "::group::Install rpitx-ui"
             sudo apt-get update && sudo apt-get install -y git
-            echo "n" | bash ./install.sh --skip-hardware-check
+            echo "n" | sudo -u builder bash ./install.sh --skip-hardware-check
             echo "::endgroup::"
 
             # ==============================================================

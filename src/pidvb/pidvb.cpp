@@ -10,8 +10,8 @@
  *
  * The carrier is a clock output with a fixed amplitude, and its frequency is all
  * that librpitx::ngfmdmasync can set. Every symbol is therefore sent as one
- * frequency sample that turns the carrier by the phase step between two symbols
- * (see qpsk_modulator.h), so the DMA sample rate is the symbol rate.
+ * frequency sample that turns the carrier by the phase step between two symbols,
+ * so the DMA sample rate is the symbol rate.
  * Transmission ends with the input (or runs forever when --loop is set), or on a
  * stop signal.
  *

@@ -10,6 +10,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -190,4 +191,27 @@ TEST_F(TransmitterLockTest, RefusesATransmitterThatCannotOpenTheLockFile) {
 
     EXPECT_NE(refusalOf(unreachableLockFile).find("cannot open the lock file " + unreachableLockFile),
               std::string::npos);
+}
+
+/**
+ * @brief A transmitter refused for want of a free file descriptor names this cause, not another transmitter.
+ *
+ * With a single descriptor left the lock file opens, but finds no place above the standard streams. The exception
+ * leaves a noexcept function, so the child process ends and prints its text. The path is copied ahead of the limit:
+ * UBSan needs descriptors of its own to check the fixture.
+ */
+TEST_F(TransmitterLockTest, NamesTheLackOfDescriptorsAsTheCauseOfTheRefusal) {
+    const std::string path{lockFile()};
+
+    EXPECT_DEATH(
+        {
+            const int freeDescriptor{dup(STDERR_FILENO)};
+            close(freeDescriptor);
+            rlimit limit{};
+            getrlimit(RLIMIT_NOFILE, &limit);
+            limit.rlim_cur = static_cast<rlim_t>(freeDescriptor) + 1;
+            setrlimit(RLIMIT_NOFILE, &limit);
+            [&path]() noexcept { const rpitx::runtime::TransmitterLock transmitterLock{path}; }();
+        },
+        "Too many open files");
 }

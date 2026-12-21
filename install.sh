@@ -168,6 +168,14 @@ set -e
 
 print_banner "$COLOR_GREEN" "Installing rpitx-ui-${PACKAGE_VERSION}!"
 
+# The normal user installs - the script calls sudo itself where it needs root rights, root would build in the user's tree
+if [ "$(id -u)" -eq 0 ]; then
+  print_banner "$COLOR_RED" 'Started as root - installation aborted!'
+  echo "${INFO} Run rpitx-ui installation as a normal user, without sudo: it calls sudo itself where it needs root rights."
+  echo "${INFO} No changes have been made to the system."
+  exit 1
+fi
+
 # Hardware compatibility check - runs before any change is made to the system
 print_banner "$COLOR_CYAN" 'Checking hardware compatibility...'
 if [ "${SKIP_HARDWARE_CHECK}" = true ]; then
