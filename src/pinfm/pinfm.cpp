@@ -6,8 +6,8 @@
  * downmixes to mono, resamples to 48 kHz if needed, produces a per-sample
  * frequency-deviation stream (+-2.5 kHz narrow or +-5 kHz wide peak), and
  * drives librpitx::ngfmdmasync directly at the requested carrier frequency.
- * Replaces the legacy csdr-based testnfm.sh pipeline, which routed audio
- * through an IQ pipe and gave no bandwidth containment or level control.
+ * Replaces the legacy csdr-based pipeline, which routed audio through an
+ * IQ pipe and gave no bandwidth containment or level control.
  * Transmission runs until the audio ends (or forever when --loop is set),
  * or until a stop signal (the rpitx-ui launcher stops the process
  * centrally via killall when the user dismisses the dialog).

@@ -9,8 +9,8 @@
 # Invokes: pispectrumpaint --freq <Hz> --bandwidth <Hz> --image <path>
 #   A 320x256 snapshot is taken with the camera tool of the installed OS
 #   (rpicam-still, libcamera-still or the legacy raspistill), converted into a
-#   binary PGM by ImageMagick and painted once; see testspectrum.sh for the
-#   conversion flags. The bandwidth is 100 kHz.
+#   binary PGM by ImageMagick - flipped for the waterfall, its contrast
+#   stretched for dark scenes - and painted once. The bandwidth is 100 kHz.
 FREQ="$1"
 BANDWIDTH=100000
 
