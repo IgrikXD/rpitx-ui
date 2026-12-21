@@ -36,8 +36,8 @@ ExternalProject_Add(librpitx
         COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CORE_CLOCK_PATCH}"
         COMMAND "${GIT_EXECUTABLE}" apply "${LIBRPITX_CARRIER_DIVIDER_PATCH}"
         # A changed patch changes the step at the next configure, so that it runs again in an existing build tree.
-        COMMAND "${CMAKE_COMMAND}" -E echo "librpitx core clock patch ${LIBRPITX_CORE_CLOCK_PATCH_SHA256}"
-        COMMAND "${CMAKE_COMMAND}" -E echo "librpitx carrier divider patch ${LIBRPITX_CARRIER_DIVIDER_PATCH_SHA256}"
+        COMMAND "${CMAKE_COMMAND}" -E echo "[PATCH] librpitx core clock ${LIBRPITX_CORE_CLOCK_PATCH_SHA256}"
+        COMMAND "${CMAKE_COMMAND}" -E echo "[PATCH] librpitx carrier divider ${LIBRPITX_CARRIER_DIVIDER_PATCH_SHA256}"
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
     CONFIGURE_COMMAND ""
