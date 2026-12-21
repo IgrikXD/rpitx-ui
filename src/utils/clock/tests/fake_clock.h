@@ -53,7 +53,7 @@ struct FakeClock {
         const double crystal{static_cast<double>(XOSC_FREQUENCY) * (1.0 - (clockCorrectionPpm * 1e-6))};
         double multiplier{0.0};
         if (PllFixDivider == 1) {
-            // Pre-divider: carrier * 2 / crystal on BCM2711, carrier / (2 * crystal) on the earlier SoCs.
+            // Divider 1: carrier * 2 / crystal on BCM2711, carrier / (2 * crystal) with the earlier SoCs' pre-divider.
             multiplier = pi_is_2711 ? (carrier + frequency) * 2.0 / crystal : (carrier + frequency) / (2.0 * crystal);
         } else {
             multiplier = (carrier + frequency) * PllFixDivider * (pi_is_2711 ? 2.0 : 1.0) / crystal;

@@ -37,7 +37,7 @@ namespace {
     constexpr std::size_t ANA1_INDEX{A2W_PLLC_ANA0 + 1};
 
     /**
-     * @brief A2W_PLLC_ANA1 the tests start with: integral gain 2, proportional gain 3, the pre-divider bit set.
+     * @brief A2W_PLLC_ANA1 the tests start with: integral gain 2, proportional gain 3, the VCO range bit 14 set.
      */
     constexpr uint32_t STARTING_ANA1{0x0011C000U};
 
@@ -83,7 +83,7 @@ namespace {
             {.name     = "NonzeroThird",
              .ana1     = 0x001A4100U,
              .expected = {.integralGain = 3, .proportionalGain = 4, .thirdLoopGain = 2}},
-            {.name     = "PreDividerOnly",
+            {.name     = "VcoRangeBitOnly",
              .ana1     = 0x00004000U,
              .expected = {.integralGain = 0, .proportionalGain = 0, .thirdLoopGain = 0}},
             {.name     = "AllOnes",
