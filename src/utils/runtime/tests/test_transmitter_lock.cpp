@@ -10,10 +10,12 @@
  */
 
 #include <gtest/gtest.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <csignal>
 #include <filesystem>
 #include <random>
@@ -36,6 +38,33 @@ namespace {
         }
         return {};
     }
+
+    /**
+     * @brief Leaves the process a single free file descriptor for as long as it exists.
+     */
+    class SingleFreeDescriptor {
+    public:
+        SingleFreeDescriptor() {
+            const int freeDescriptor{dup(STDERR_FILENO)};
+            close(freeDescriptor);
+            getrlimit(RLIMIT_NOFILE, &environmentLimit_);
+            const rlimit limit{.rlim_cur = static_cast<rlim_t>(freeDescriptor) + 1,
+                               .rlim_max = environmentLimit_.rlim_max};
+            setrlimit(RLIMIT_NOFILE, &limit);
+        }
+
+        ~SingleFreeDescriptor() {
+            setrlimit(RLIMIT_NOFILE, &environmentLimit_);
+        }
+
+        SingleFreeDescriptor(const SingleFreeDescriptor&)            = delete;
+        SingleFreeDescriptor& operator=(const SingleFreeDescriptor&) = delete;
+        SingleFreeDescriptor(SingleFreeDescriptor&&)                 = delete;
+        SingleFreeDescriptor& operator=(SingleFreeDescriptor&&)      = delete;
+
+    private:
+        rlimit environmentLimit_{};
+    };
 }  // namespace
 
 /**
@@ -190,4 +219,23 @@ TEST_F(TransmitterLockTest, RefusesATransmitterThatCannotOpenTheLockFile) {
 
     EXPECT_NE(refusalOf(unreachableLockFile).find("cannot open the lock file " + unreachableLockFile),
               std::string::npos);
+}
+
+/**
+ * @brief A transmitter refused for want of a free file descriptor names this cause, not another transmitter.
+ *
+ * With a single descriptor left the lock file opens, but finds no place above the standard streams. The limit ends
+ * ahead of the handler: UBSan needs descriptors of its own to check the exception.
+ */
+TEST_F(TransmitterLockTest, NamesTheLackOfDescriptorsAsTheCauseOfTheRefusal) {
+    const std::string path{lockFile()};
+    std::string refusal;
+    try {
+        const SingleFreeDescriptor descriptorLimit;
+        const rpitx::runtime::TransmitterLock transmitterLock{path};
+    } catch (const std::runtime_error& error) {
+        refusal = error.what();
+    }
+
+    EXPECT_NE(refusal.find(std::system_category().message(EMFILE)), std::string::npos);
 }

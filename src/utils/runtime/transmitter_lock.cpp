@@ -30,9 +30,17 @@ namespace rpitx::runtime {
         }
         // Above the standard streams: without stdin the file opens as descriptor 0, which endStdinInput() replaces.
         descriptor_ = fcntl(openedFile, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
+        const int duplicationError{errno};
         close(openedFile);
+        if (descriptor_ < 0) {
+            throw std::system_error{duplicationError, std::system_category(), "cannot open the lock file " + lockFile};
+        }
         if (flock(descriptor_, LOCK_EX | LOCK_NB) != 0) {
+            const int lockError{errno};
             close(descriptor_);
+            if (lockError != EWOULDBLOCK) {
+                throw std::system_error{lockError, std::system_category(), "cannot lock the file " + lockFile};
+            }
             throw std::runtime_error{"another transmitter is active and holds the lock file " + lockFile +
                                      "; stop it first"};
         }
