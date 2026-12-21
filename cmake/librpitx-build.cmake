@@ -42,7 +42,7 @@ ExternalProject_Add(librpitx
     # We pin a known-good commit because upstream is effectively unmaintained.
     # UPDATE_DISCONNECTED avoids automatic update attempts against the remote.
     UPDATE_DISCONNECTED TRUE
-    # The checkout and the clean undo the patches of an earlier build, so that they apply again.
+    # An update reuses the build directory, so the patches of the earlier version are undone first.
     PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
         COMMAND "${GIT_EXECUTABLE}" clean -fd
         ${LIBRPITX_PATCH_COMMANDS}
