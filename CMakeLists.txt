@@ -17,8 +17,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 # ----------------------------------------------------------
 # Compiler version check
 # ----------------------------------------------------------
-# Floating-point std::from_chars (used in src/utils/cli/cli_common.cpp) requires
-# libstdc++ >= 11, which ships with GCC 11+.
+# Floating-point std::from_chars requires libstdc++ >= 11, which ships with GCC 11+.
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 11)
         message(FATAL_ERROR
@@ -57,9 +56,8 @@ include(cmake/librpitx-build.cmake)
 # ----------------------------------------------------------
 # Test infrastructure
 # ----------------------------------------------------------
-# Tests are opt-in: production users running install.sh must not pay the
-# GoogleTest FetchContent cost, but contributors building locally enable the
-# suite via -DENABLE_TESTING=ON.
+# Tests are opt-in: an installation must not pay the GoogleTest FetchContent cost,
+# contributors enable the suite via -DENABLE_TESTING=ON.
 option(ENABLE_TESTING "Build unit tests for the shared utility libraries and the transmitter modules" OFF)
 if(ENABLE_TESTING)
     enable_testing()
