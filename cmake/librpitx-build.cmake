@@ -42,9 +42,9 @@ ExternalProject_Add(librpitx
     # We pin a known-good commit because upstream is effectively unmaintained.
     # UPDATE_DISCONNECTED avoids automatic update attempts against the remote.
     UPDATE_DISCONNECTED TRUE
-    # An update reuses the build directory, so the patches of the earlier version are undone first.
+    # An update reuses the build directory, so the patches of the earlier version and their objects are removed first.
     PATCH_COMMAND "${GIT_EXECUTABLE}" checkout -- .
-        COMMAND "${GIT_EXECUTABLE}" clean -fd
+        COMMAND "${GIT_EXECUTABLE}" clean -fdxq
         ${LIBRPITX_PATCH_COMMANDS}
     SOURCE_DIR "${THIRD_PARTY_SOURCE_DIR}/librpitx"
     BUILD_IN_SOURCE TRUE
