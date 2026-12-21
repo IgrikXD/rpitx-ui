@@ -134,7 +134,7 @@ namespace pifoxhunt {
 
     /**
      * @brief Emission mode of the IARU ARDF rules: the pad drive of a key-down symbol in the two half periods of the
-     *        AF tone, as an iqdmasync MODE_FREQ_A amplitude (0 keys the carrier off, 1 - 8 drive 2 - 16 mA).
+     *        AF tone, as an iqdmasync MODE_FREQ_A amplitude (0 keys the carrier off, 1 - 8 set drive strength 0 - 7).
      */
     struct EmissionMode {
         std::string_view name;  ///< --mode value.
@@ -143,8 +143,8 @@ namespace pifoxhunt {
     };
 
     /**
-     * @brief Keyed carrier (A1A) of the 3.5 MHz band at 16 mA, and keyed carrier modulated by the AF tone (A2A) of
-     *        the 144 MHz band at 14 mA and 2 mA: a modulation depth of about 77 % at 144 MHz.
+     * @brief Keyed carrier (A1A) of the 3.5 MHz band at drive strength 7, and keyed carrier modulated by the AF tone
+     *        (A2A) of the 144 MHz band at drive strengths 6 and 0: a modulation depth of about 77 % at 144 MHz.
      */
     inline constexpr std::array<EmissionMode, 2> EMISSION_MODES{{
         {.name = "A1A", .firstHalfLevel = 8, .secondHalfLevel = 8},

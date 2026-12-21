@@ -1,13 +1,13 @@
 diff --git a/src/iqdmasync.cpp b/src/iqdmasync.cpp
-index 9dc82fa..eaea911 100644
+index 9dc82fa..ff2c70b 100644
 --- a/src/iqdmasync.cpp
 +++ b/src/iqdmasync.cpp
 @@ -32,6 +32,8 @@ iqdmasync::iqdmasync(uint64_t TuneFrequency,uint32_t SR,int Channel,uint32_t Fif
  	ModeIQ=Mode;
  	SampleRate=SR;
  	tunefreq=TuneFrequency;
-+	// BCM2711: the set slew bit slows the edges of the carrier: at 434 MHz it loses 16 dB, up to 70 MHz less than 0.5 dB
-+	PadSlewBit=(clkgpio::pi_is_2711 && TuneFrequency>200e6 ? 0 : 1)<<4;
++	// BCM2711: the set slew bit slows the edges, although documented as the opposite: 16 dB less at 434 MHz; up to 145 MHz at most 3 dB less, but weaker harmonics
++	PadSlewBit=clkgpio::pi_is_2711 && TuneFrequency>200e6 ? 0 : 1<<4;
  	clkgpio::SetAdvancedPllMode(true);
  	clkgpio::SetCenterFrequency(TuneFrequency,SampleRate); // Write Mult Int and Frac : FixMe carrier is already there
  	clkgpio::SetFrequency(0);

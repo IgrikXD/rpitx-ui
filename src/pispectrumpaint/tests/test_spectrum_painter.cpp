@@ -41,15 +41,15 @@ namespace {
     /**
      * @brief The first and the last gray value of every amplitude step.
      *
-     * A gray value takes the level nearest to 8 * (gray / 255)^2: level n begins at 255 * sqrt((n - 0.5) / 8), at
-     * the gray values 64, 111, 143, 169, 192, 212, 230 and 247. The engine turns level n into pad drive strength
-     * n - 1; below level 1 the carrier is off, amplitude value 0.
+     * The carrier is off, amplitude value 0, below a gray value of 32. From there on a gray value takes the level
+     * nearest to 8 * (gray / 255)^2, but at least 1: level n > 1 begins at 255 * sqrt((n - 0.5) / 8), at the gray
+     * values 111, 143, 169, 192, 212, 230 and 247. The engine turns level n into pad drive strength n - 1.
      */
     std::vector<AmplitudeLevelTestCase> makeAmplitudeLevelTestCases() {
         return {
             AmplitudeLevelTestCase{.name = "Black", .gray = 0, .expectedAmplitude = 0.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfCarrierOff", .gray = 63, .expectedAmplitude = 0.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength0", .gray = 64, .expectedAmplitude = 1.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfCarrierOff", .gray = 31, .expectedAmplitude = 0.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength0", .gray = 32, .expectedAmplitude = 1.0F},
             AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength0", .gray = 110, .expectedAmplitude = 1.0F},
             AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength1", .gray = 111, .expectedAmplitude = 2.0F},
             AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength1", .gray = 142, .expectedAmplitude = 2.0F},
@@ -163,10 +163,10 @@ INSTANTIATE_TEST_SUITE_P(Columns, SpectrumPainterFrequencyOffsetTest,
  *        the real part and the amplitude value of its gray as the imaginary part.
  *
  * Four pixels over 1000 Hz lie at -375, -125, 125 and 375 Hz. Black is carrier off, white drive strength 7
- * (amplitude value 8), the gray value 128 drive strength 1 (2) and the gray value 64 drive strength 0 (1).
+ * (amplitude value 8), the gray value 128 drive strength 1 (2) and the gray value 32 drive strength 0 (1).
  */
 TEST(SpectrumPainterPaintRowTest, PaintsEveryPixelAtItsFrequencyWithItsAmplitude) {
-    const std::vector<uint8_t> row{0, 255, 128, 64};
+    const std::vector<uint8_t> row{0, 255, 128, 32};
     const std::vector<std::complex<float>> expectedSamples{
         {-375.0F, 0.0F}, {-125.0F, 8.0F}, {125.0F, 2.0F}, {375.0F, 1.0F}};
     std::vector<std::complex<float>> samples(row.size());

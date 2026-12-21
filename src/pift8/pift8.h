@@ -52,7 +52,7 @@ namespace pift8 {
     inline constexpr std::complex<float> CARRIER_OFF_SAMPLE{0.0F, 0.0F};
 
     /**
-     * @brief iqdmasync MODE_FREQ_A amplitude of the carrier during a transmission: the strongest pad drive (16 mA).
+     * @brief iqdmasync MODE_FREQ_A amplitude of the carrier during a transmission: the strongest pad drive.
      */
     inline constexpr float CARRIER_ON_LEVEL{8.0F};
 
