@@ -29,6 +29,6 @@ fi
 PGM_IMAGE=$(mktemp --suffix=.pgm)
 trap 'rm -f "$PGM_IMAGE"' EXIT
 
-# Up to 0.2 % of the pixels clip: a lamp in a dark picture does not prevent the stretch, small white text stays clean
+# Clip 0.2 % at each end: with more, small white text gets a halo of JPEG noise; with less, a lamp keeps a dark picture dark
 convert "$IMAGE" -flip -resize '320x256>' -colorspace Gray -contrast-stretch 0.2% -depth 8 "pgm:${PGM_IMAGE}" || exit 1
 sudo pispectrumpaint --freq "$FREQ" --bandwidth "$BANDWIDTH" --image "$PGM_IMAGE" $LOOP_FLAG
