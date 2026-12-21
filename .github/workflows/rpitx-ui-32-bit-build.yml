@@ -6,7 +6,9 @@ on:
   push:
     branches: [master]
     paths:
-      - 'src/**'
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
+      - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
       - '**/CMakeLists.txt'
@@ -16,7 +18,9 @@ on:
   pull_request:
     branches: [ "**" ]
     paths:
-      - 'src/**'
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
+      - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
       - '**/CMakeLists.txt'
