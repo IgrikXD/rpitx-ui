@@ -56,7 +56,7 @@ include(cmake/librpitx-build.cmake)
 # ----------------------------------------------------------
 # Test infrastructure
 # ----------------------------------------------------------
-# Tests are opt-in: an installation must not pay the GoogleTest FetchContent cost,
+# Tests are opt-in: an installation must not pay the GoogleTest FetchContent cost;
 # contributors enable the suite via -DENABLE_TESTING=ON.
 option(ENABLE_TESTING "Build unit tests for the shared utility libraries and the transmitter modules" OFF)
 if(ENABLE_TESTING)
