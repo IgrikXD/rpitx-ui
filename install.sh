@@ -169,7 +169,7 @@ set -e
 print_banner "$COLOR_GREEN" "Installing rpitx-ui-${PACKAGE_VERSION}!"
 
 # The normal user installs - the script calls sudo itself where it needs root rights, root would build in the user's tree
-if [ "${EUID}" -eq 0 ]; then
+if [ "$(id -u)" -eq 0 ]; then
   print_banner "$COLOR_RED" 'Started as root - installation aborted!'
   echo "${INFO} Run rpitx-ui installation as a normal user, without sudo: it calls sudo itself where it needs root rights."
   echo "${INFO} No changes have been made to the system."
