@@ -8,9 +8,10 @@
 
 # Invokes: pispectrumpaint --freq <Hz> --bandwidth <Hz> --image <path> [--loop]
 #   --image : binary PGM converted from the selected picture by ImageMagick;
-#             pictures larger than 320x256 are scaled down, and the picture is
-#             flipped because a waterfall scrolls downwards (the bottom row is
-#             painted first).
+#             pictures larger than 320x256 are scaled down, the contrast is
+#             stretched so that dark pictures use all drive strengths, and the
+#             picture is flipped because a waterfall scrolls downwards (the
+#             bottom row is painted first).
 #   --loop  : repaint the picture continuously.
 #   The bandwidth is 100 kHz.
 FREQ="$1"
@@ -28,5 +29,6 @@ fi
 PGM_IMAGE=$(mktemp --suffix=.pgm)
 trap 'rm -f "$PGM_IMAGE"' EXIT
 
-convert "$IMAGE" -flip -resize '320x256>' -colorspace Gray -depth 8 "pgm:${PGM_IMAGE}" || exit 1
+# Up to 0.2 % of the pixels clip: a lamp in a dark picture does not prevent the stretch, small white text stays clean
+convert "$IMAGE" -flip -resize '320x256>' -colorspace Gray -contrast-stretch 0.2% -depth 8 "pgm:${PGM_IMAGE}" || exit 1
 sudo pispectrumpaint --freq "$FREQ" --bandwidth "$BANDWIDTH" --image "$PGM_IMAGE" $LOOP_FLAG

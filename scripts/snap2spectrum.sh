@@ -32,5 +32,5 @@ if [ -z "$CAMERA_TOOL" ]; then
 fi
 
 "$CAMERA_TOOL" -n -t 1 --width 320 --height 256 -o "$SNAPSHOT" || exit 1
-convert "$SNAPSHOT" -flip -colorspace Gray -depth 8 "pgm:${PGM_IMAGE}" || exit 1
+convert "$SNAPSHOT" -flip -colorspace Gray -contrast-stretch 0.2% -depth 8 "pgm:${PGM_IMAGE}" || exit 1
 sudo pispectrumpaint --freq "$FREQ" --bandwidth "$BANDWIDTH" --image "$PGM_IMAGE"
