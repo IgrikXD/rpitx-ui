@@ -1,41 +1,39 @@
 diff --git a/src/gpio.cpp b/src/gpio.cpp
-index 76151f4..b819c26 100644
+index 76151f4..b689ad1 100644
 --- a/src/gpio.cpp
 +++ b/src/gpio.cpp
-@@ -331,6 +331,16 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
- 	if(Frequency*2>MIN_PLL_RATE_USE_PDIV)
- 	{ 
- 		best_divider=1; // We will use PREDIV 2 for PLL
-+		// No PREDIV on BCM2711, so divider 1 halves the carrier: divider 2 up to 600 MHz unless the band crosses a step
-+		if(pi_is_2711 && Frequency<=1200e6)
-+		{
-+			// With the PPM correction that the carrier gets, which moves the steps
-+			const double corrected_xtal_freq_recip = xtal_freq_recip / (1 - clk_ppm * 1e-6);
-+			max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * 2 * corrected_xtal_freq_recip));
-+			min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * 2 * corrected_xtal_freq_recip));
-+			if (min_int_multiplier == max_int_multiplier)
-+				best_divider=2;
-+		}
- 	}	
- 	else
- 	{
-@@ -342,6 +352,9 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
- 			{
- 				continue;
- 			}
-+			// BCM2711: even dividers above 2 lose cycles from about 670 MHz at their input (half the PLL rate): up to 600 MHz
-+			if (pi_is_2711 && divider > 2 && divider % 2 == 0 && Frequency * divider > 1200e6)
-+				continue;
- 			max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * xtal_freq_recip));
- 			min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * divider * xtal_freq_recip));
- 			if (min_int_multiplier != max_int_multiplier)
-@@ -445,7 +458,8 @@ int clkgpio::SetCenterFrequency(uint64_t Frequency, int Bandwidth)
- 			ana[i] &= ~(1<<14);
- 		}
+@@ -360,6 +360,24 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
  
--		if(PllFixDivider==1) 
-+		// BCM2711 has no PREDIV: this bit selects a VCO range there, which lowers the phase noise above 375 MHz
-+		if(pi_is_2711?Frequency>375e6:PllFixDivider==1)
- 		{
- 			dbg_printf(1,"Use PLL Prediv\n");
- 			ana[1] |= (1 << 14); // use prediv means Frequency*2
+ 			
+ 		}
++		// BCM2711: even dividers above 2 lose cycles from about 670 MHz at their input (half the PLL rate): above 600 MHz another one whose band crosses no step, if there is one
++		if (pi_is_2711 && best_divider > 2 && best_divider % 2 == 0 && Frequency * best_divider > 1200e6)
++		{
++			// The PPM correction that the carrier gets moves the steps
++			const double corrected_xtal_freq_recip = xtal_freq_recip / (1 - clk_ppm * 1e-6);
++			for (divider = 4095; divider > 1 && Frequency * divider >= 600e6; divider--)
++			{
++				if (Frequency * divider > MIN_PLL_RATE_USE_PDIV || (divider % 2 == 0 && Frequency * divider > 1200e6))
++					continue;
++				max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * corrected_xtal_freq_recip));
++				min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * divider * corrected_xtal_freq_recip));
++				if (min_int_multiplier == max_int_multiplier)
++				{
++					best_divider=divider;
++					break;
++				}
++			}
++		}
+ 	}
+ 	if (best_divider!=0)
+ 	{
+@@ -434,6 +452,9 @@ int clkgpio::SetCenterFrequency(uint64_t Frequency, int Bandwidth)
+ 			SetClkDivFrac(PllFixDivider, 0x0); // NO MASH !!!!
+ 			
+ 		}
++		// BCM2711: divider 1 with the PLL channel undivided generates the carrier itself up to 600 MHz, else half of it
++		if(pi_is_2711)
++			gpioreg[PLLC_PER] = 0x5A000000 | ((PllFixDivider==1 && Frequency<=600e6) ? 1 : 2);
+ 
+ 		// Apply PREDIV for PLL or not
+ 		uint32_t ana[4];

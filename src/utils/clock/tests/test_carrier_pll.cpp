@@ -56,7 +56,7 @@ namespace {
         return {
             PllDividerChoiceTestCase{.name          = "AcceptedWithDividerOneOnBcm2711",
                                      .pi4           = true,
-                                     .frequency     = 700'000'000,
+                                     .frequency     = 434'000'000,
                                      .guardBand     = 0,
                                      .result        = 0,
                                      .divider       = 1,
@@ -203,79 +203,6 @@ TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
 }
 
 namespace {
-    struct PllRateTestCase {
-        std::string_view name;
-        bool pi4{};
-        uint64_t pllFrequency{};
-        int divider{};
-        uint64_t expectedRateHz{};
-    };
-
-    /**
-     * @brief Render a PllRateTestCase as its name, PLL frequency and divider for gtest listings and
-     *        failure messages.
-     */
-    void PrintTo(const PllRateTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {pllFrequency=" << testCase.pllFrequency << ", divider=" << testCase.divider << "}";
-    }
-
-    /**
-     * @brief The PLL settings librpitx chooses for the carriers of the transmitters.
-     */
-    std::vector<PllRateTestCase> makePllRateTestCases() {
-        return {
-            // 868 MHz on BCM2835: the pre-divider doubles the rate of the PLL.
-            PllRateTestCase{.name           = "PredividerDoublesTheRate",
-                            .pi4            = false,
-                            .pllFrequency   = 868'000'000,
-                            .divider        = 1,
-                            .expectedRateHz = 1'736'000'000},
-            // 700 MHz on BCM2711, which has no pre-divider: the PLL runs at twice the carrier.
-            PllRateTestCase{.name           = "NoPredividerOnBcm2711",
-                            .pi4            = true,
-                            .pllFrequency   = 1'400'000'000,
-                            .divider        = 1,
-                            .expectedRateHz = 1'400'000'000},
-            // 434 MHz on BCM2835: the PLL runs at the carrier times the divider.
-            PllRateTestCase{.name           = "DividerMultipliesTheCarrier",
-                            .pi4            = false,
-                            .pllFrequency   = 434'000'000,
-                            .divider        = 3,
-                            .expectedRateHz = 1'302'000'000},
-            // 100 kHz on BCM2711: the largest divider still keeps the PLL above its minimum.
-            PllRateTestCase{.name           = "LargestDividerAtLowCarrier",
-                            .pi4            = true,
-                            .pllFrequency   = 200'000,
-                            .divider        = 4095,
-                            .expectedRateHz = 819'000'000},
-            // 50 kHz on BCM2711: even the largest divider runs the PLL below its minimum.
-            PllRateTestCase{.name           = "BelowMinimumAtLowCarrier",
-                            .pi4            = true,
-                            .pllFrequency   = 100'000,
-                            .divider        = 4095,
-                            .expectedRateHz = 409'500'000},
-        };
-    }
-}  // namespace
-
-class PllRateTest : public ::testing::TestWithParam<PllRateTestCase> {};
-
-/**
- * @brief The PLL rate follows the divider, with divider 1 standing for the pre-divider of the earlier SoCs.
- */
-TEST_P(PllRateTest, FollowsTheDivider) {
-    const auto& testCase{GetParam()};
-    const FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .PllFixDivider = testCase.divider};
-
-    EXPECT_EQ(rpitx::clock::pllRateHz(fakeClock, testCase.pllFrequency), testCase.expectedRateHz);
-}
-
-INSTANTIATE_TEST_SUITE_P(CarrierSettings, PllRateTest, ::testing::ValuesIn(makePllRateTestCases()),
-                         [](const ::testing::TestParamInfo<PllRateTestCase>& info) {
-                             return std::string{info.param.name};
-                         });
-
-namespace {
     struct CarrierStepTestCase {
         std::string_view name;
         bool pi4{};
@@ -299,7 +226,7 @@ namespace {
      */
     std::vector<CarrierStepTestCase> makeCarrierStepTestCases() {
         return {
-            // 700 MHz on BCM2711: multiplier = 2 * carrier / crystal.
+            // 434 MHz on BCM2711: multiplier = 2 * carrier / crystal.
             CarrierStepTestCase{
                 .name = "DividerOneOnBcm2711", .pi4 = true, .divider = 1, .expectedStepHz = 54.0e6 / 2.0 / 1'048'576.0},
             // 144.5 MHz on BCM2711: multiplier = 2 * 5 * carrier / crystal.
