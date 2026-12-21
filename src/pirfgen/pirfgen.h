@@ -63,7 +63,12 @@ namespace pirfgen {
     inline constexpr float MIN_BANDWIDTH{1.0F};
 
     /**
-     * @brief Maximum allowed multitone tone count.
+     * @brief Minimum accepted multitone tone count: a single tone would be a plain carrier.
+     */
+    inline constexpr int MIN_TONE_COUNT{2};
+
+    /**
+     * @brief Maximum accepted multitone tone count.
      */
     inline constexpr int MAX_TONE_COUNT{1024};
 

@@ -14,7 +14,7 @@
  *               [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz
  *   - --bandwidth    Painted RF bandwidth in Hz
- *   - --sample-rate  DMA sample rate in Hz, one pixel per sample (default 10000)
+ *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
  *   - --image        Path to the picture (binary PGM, P5)
  *   - --stdin        Read the picture from stdin (pipe-friendly; --loop unsupported)
  *   - --loop         Repaint the picture on EOF
@@ -138,8 +138,8 @@ namespace pispectrumpaint {
             ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sample-rate",
                        params.sampleRate,
-                       "DMA sample rate in Hz, one picture pixel per sample (default " +
-                           std::to_string(DEFAULT_SAMPLE_RATE) + ")")
+                       "DMA sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
+                           " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
         // --image and --stdin are mutually exclusive and exactly one is

@@ -148,7 +148,7 @@ namespace rpitx::audio {
              *
              * In loop mode reads are gap-free: on EOF the source is rewound
              * in place and the same block keeps filling. A short linear
-             * crossfade (kCrossfadeFrames) smooths mid-block seams; a
+             * crossfade (CROSSFADE_FRAMES) smooths mid-block seams; a
              * block-aligned EOF continues with the first frames of the file
              * without one, as every seam does when the crossfade is off or
              * the file is not longer than it.
@@ -167,7 +167,7 @@ namespace rpitx::audio {
             /// 32 frames maps to ~0.17 ms @ 192 kHz and ~4 ms @ 8 kHz: long
             /// enough to mask the filter discontinuity, short enough to be
             /// inaudible against the surrounding signal.
-            static constexpr std::size_t kCrossfadeFrames{32};
+            static constexpr std::size_t CROSSFADE_FRAMES{32};
 
             /**
              * @brief Read from the source, the samples clamped to [-1, 1] when the pipeline asks for it.
