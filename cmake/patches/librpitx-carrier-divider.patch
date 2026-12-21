@@ -1,19 +1,19 @@
 diff --git a/src/gpio.cpp b/src/gpio.cpp
-index 76151f4..b689ad1 100644
+index 76151f4..c56ad6a 100644
 --- a/src/gpio.cpp
 +++ b/src/gpio.cpp
 @@ -360,6 +360,24 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
  
  			
  		}
-+		// BCM2711: even dividers above 2 lose cycles from about 670 MHz at their input (half the PLL rate): above 600 MHz another one whose band crosses no step, if there is one
++		// BCM2711: an even divider above 2 loses cycles from about 670 MHz at its input (half the PLL rate): above 600 MHz replace it
 +		if (pi_is_2711 && best_divider > 2 && best_divider % 2 == 0 && Frequency * best_divider > 1200e6)
 +		{
 +			// The PPM correction that the carrier gets moves the steps
 +			const double corrected_xtal_freq_recip = xtal_freq_recip / (1 - clk_ppm * 1e-6);
-+			for (divider = 4095; divider > 1 && Frequency * divider >= 600e6; divider--)
++			for (divider = best_divider - 1; divider > 1 && Frequency * divider >= 600e6; divider--)
 +			{
-+				if (Frequency * divider > MIN_PLL_RATE_USE_PDIV || (divider % 2 == 0 && Frequency * divider > 1200e6))
++				if (divider % 2 == 0 && Frequency * divider > 1200e6)
 +					continue;
 +				max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * corrected_xtal_freq_recip));
 +				min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * divider * corrected_xtal_freq_recip));
@@ -27,13 +27,13 @@ index 76151f4..b689ad1 100644
  	}
  	if (best_divider!=0)
  	{
-@@ -434,6 +452,9 @@ int clkgpio::SetCenterFrequency(uint64_t Frequency, int Bandwidth)
- 			SetClkDivFrac(PllFixDivider, 0x0); // NO MASH !!!!
- 			
- 		}
-+		// BCM2711: divider 1 with the PLL channel undivided generates the carrier itself up to 600 MHz, else half of it
+@@ -478,6 +496,9 @@ int clkgpio::SetCenterFrequency(uint64_t Frequency, int Bandwidth)
+ 		*/
+ 		SetFrequency(0);
+ 		usleep(100);
++		// BCM2711: with divider 1 the undivided PLL channel gives the carrier (up to 600 MHz), the one divided by 2 gives half of it
 +		if(pi_is_2711)
 +			gpioreg[PLLC_PER] = 0x5A000000 | ((PllFixDivider==1 && Frequency<=600e6) ? 1 : 2);
- 
- 		// Apply PREDIV for PLL or not
- 		uint32_t ana[4];
+ 		if ((gpioreg[CM_LOCK] & CM_LOCK_FLOCKC) > 0)
+ 			dbg_printf(1, "Master PLLC Locked\n");
+ 		else

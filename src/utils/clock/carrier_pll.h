@@ -71,7 +71,7 @@ namespace rpitx::clock {
      * @brief Choose the PLL divider of clock for a carrier, refusing the settings the board cannot run.
      *
      * ComputeBestLO is called as clkgpio::SetCenterFrequency calls it: with the PLL frequency, twice
-     * the carrier on BCM2711 (fixed post-divider), and the half-span guard band of librpitx.
+     * the carrier on BCM2711, and the half-span guard band of librpitx.
      *
      * The diagnostic of a PLL rate below the minimum names its cause. The integer steps of the PLL
      * multiplier lie the furthest apart for the smallest divider that keeps the PLL at or above its
