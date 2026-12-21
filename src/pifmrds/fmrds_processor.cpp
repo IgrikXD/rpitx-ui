@@ -21,12 +21,11 @@ namespace {
     /**
      * @brief Per-section pole-pair Q for an N-th order Butterworth cascade.
      *
-     * Same derivation as nfm_processor.cpp: poles are evenly spaced on a
-     * semicircle of radius omega_c in the LHP and the k-th pair sits at
-     * angle theta_k = pi * (2k - 1) / (2N) measured from the negative real
-     * axis. Q_k = 1 / (2 * cos(theta_k)) cascades to the correct N-th order
-     * Butterworth response. Computed at run time because std::cos is not
-     * constexpr in C++20.
+     * The poles are evenly spaced on a semicircle of radius omega_c in the
+     * LHP and the k-th pair sits at angle theta_k = pi * (2k - 1) / (2N)
+     * measured from the negative real axis. Q_k = 1 / (2 * cos(theta_k))
+     * cascades to the correct N-th order Butterworth response. Computed at
+     * run time because std::cos is not constexpr in C++20.
      *
      * @param order   Target Butterworth order N (must be even and >= 2).
      * @param section Section index k in [1, N/2].

@@ -17,7 +17,7 @@ PACKAGE_VERSION='1.69'
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
 
-# Markers of the boot configuration block written by install.sh
+# Markers of the boot configuration block written by the installation script
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
 BOOT_CONFIG_END_MARKER='# END rpitx-ui related configuration'
 

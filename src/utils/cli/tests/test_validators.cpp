@@ -194,11 +194,11 @@ class FrequencyHzValidatorTest : public ::testing::TestWithParam<ValidFrequencyH
  * @brief Valid frequency text resolves to an empty diagnostic.
  *
  * The frequencyHz() validator delegates to parseFrequencyHz, so the input matrix here is
- * a representative subset of the parser's accept axis - exhaustive parser-level
- * coverage lives in test_parse_frequency.cpp. The cases span integer notation,
- * scientific notation, and decimal-mantissa scientific resolving to integer Hz,
- * across magnitudes from 1 Hz to 1.5 GHz, verifying that each parser-level admit
- * class survives the wrapper's std::nullopt-to-empty-string translation.
+ * a representative subset of the parser's accept axis, which the tests of the parser
+ * cover exhaustively. The cases span integer notation, scientific notation, and
+ * decimal-mantissa scientific resolving to integer Hz, across magnitudes from 1 Hz to
+ * 1.5 GHz, verifying that each parser-level admit class survives the wrapper's
+ * std::nullopt-to-empty-string translation.
  */
 TEST_P(FrequencyHzValidatorTest, ReturnsEmptyDiagnostic) {
     const auto& testCase{GetParam()};
@@ -257,8 +257,8 @@ class FrequencyHzValidatorRejectionTest : public ::testing::TestWithParam<Invali
  *
  * The frequencyHz() wrapper collapses every parseFrequencyHz nullopt return into a single
  * diagnostic, so the matrix carries one named case per distinct parser rejection class.
- * Exhaustive coverage with multiple cases per gate lives in test_parse_frequency.cpp;
- * here this fan-out suffices because the wrapper has a single nullopt-branch.
+ * The tests of the parser cover every gate with multiple cases; here this fan-out
+ * suffices because the wrapper has a single nullopt-branch.
  */
 TEST_P(FrequencyHzValidatorRejectionTest, ReturnsDiagnostic) {
     const auto& testCase{GetParam()};
