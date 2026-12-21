@@ -1,0 +1,43 @@
+diff --git a/src/iqdmasync.cpp b/src/iqdmasync.cpp
+index 9dc82fa..eaea911 100644
+--- a/src/iqdmasync.cpp
++++ b/src/iqdmasync.cpp
+@@ -32,6 +32,8 @@ iqdmasync::iqdmasync(uint64_t TuneFrequency,uint32_t SR,int Channel,uint32_t Fif
+ 	ModeIQ=Mode;
+ 	SampleRate=SR;
+ 	tunefreq=TuneFrequency;
++	// BCM2711: the set slew bit slows the edges of the carrier: at 434 MHz it loses 16 dB, up to 70 MHz less than 0.5 dB
++	PadSlewBit=(clkgpio::pi_is_2711 && TuneFrequency>200e6 ? 0 : 1)<<4;
+ 	clkgpio::SetAdvancedPllMode(true);
+ 	clkgpio::SetCenterFrequency(TuneFrequency,SampleRate); // Write Mult Int and Frac : FixMe carrier is already there
+ 	clkgpio::SetFrequency(0);
+@@ -116,7 +118,7 @@ void iqdmasync::SetIQSample(uint32_t Index,std::complex<float> sample,int Harmon
+ 	int IntAmplitudePAD=IntAmplitude;
+ 	if(IntAmplitude>7) IntAmplitudePAD=7;
+ 	if(IntAmplitude<0) {IntAmplitudePAD=0;IntAmplitude=-1;}
+-	sampletab[Index*registerbysample+1]=(0x5A<<24) + (IntAmplitudePAD&0x7) + (1<<4) + (0<<3); // Amplitude PAD
++	sampletab[Index*registerbysample+1]=(0x5A<<24) + (IntAmplitudePAD&0x7) + PadSlewBit + (0<<3); // Amplitude PAD
+ 
+ 	//sampletab[Index*registerbysample+2]=(Originfsel & ~(7 << 12)) | (4 << 12); //Alternate is CLK
+ 	if(IntAmplitude==-1)
+@@ -142,7 +144,7 @@ void iqdmasync::SetFreqAmplitudeSample(uint32_t Index,std::complex<float> sample
+ 	int IntAmplitudePAD=IntAmplitude;
+ 	if(IntAmplitude>7) IntAmplitudePAD=7;
+ 	if(IntAmplitude<0) {IntAmplitudePAD=0;IntAmplitude=-1;}
+-	sampletab[Index*registerbysample+1]=(0x5A<<24) + (IntAmplitudePAD&0x7) + (1<<4) + (0<<3); // Amplitude PAD
++	sampletab[Index*registerbysample+1]=(0x5A<<24) + (IntAmplitudePAD&0x7) + PadSlewBit + (0<<3); // Amplitude PAD
+ 
+ 	//dbg_printf(1,"amp%d PAD %d\n",IntAmplitude,IntAmplitudePAD);
+ 
+diff --git a/src/iqdmasync.h b/src/iqdmasync.h
+index 24a78df..54dd1b3 100644
+--- a/src/iqdmasync.h
++++ b/src/iqdmasync.h
+@@ -18,6 +18,7 @@ class iqdmasync:public bufferdma,public clkgpio,public pwmgpio,public pcmgpio
+ 	dsp mydsp;
+ 	uint32_t	Originfsel; //Save the original FSEL GPIO
+ 	uint32_t SampleRate;
++	uint32_t PadSlewBit; //Bit 4 of the pad control in every sample
+ 	public:
+ 	int ModeIQ=MODE_IQ;
+ 	iqdmasync(uint64_t TuneFrequency,uint32_t SR,int Channel,uint32_t FifoSize,int Mode);

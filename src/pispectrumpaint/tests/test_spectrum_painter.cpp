@@ -41,26 +41,29 @@ namespace {
     /**
      * @brief The first and the last gray value of every amplitude step.
      *
-     * The six carrier-on levels divide the 255 gray steps into parts of 42.5, and a gray value takes the nearest
-     * level: level n begins at 42.5 * n - 21.25, at the gray values 22, 64, 107, 149, 192 and 234. Level n is
-     * the amplitude value n + 2, which the engine turns into pad drive strength n + 1; below level 1 the carrier
-     * is off, amplitude value 0.
+     * A gray value takes the level nearest to 8 * (gray / 255)^2: level n begins at 255 * sqrt((n - 0.5) / 8), at
+     * the gray values 64, 111, 143, 169, 192, 212, 230 and 247. The engine turns level n into pad drive strength
+     * n - 1; below level 1 the carrier is off, amplitude value 0.
      */
     std::vector<AmplitudeLevelTestCase> makeAmplitudeLevelTestCases() {
         return {
             AmplitudeLevelTestCase{.name = "Black", .gray = 0, .expectedAmplitude = 0.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfCarrierOff", .gray = 21, .expectedAmplitude = 0.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength2", .gray = 22, .expectedAmplitude = 3.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength2", .gray = 63, .expectedAmplitude = 3.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength3", .gray = 64, .expectedAmplitude = 4.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength3", .gray = 106, .expectedAmplitude = 4.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength4", .gray = 107, .expectedAmplitude = 5.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength4", .gray = 148, .expectedAmplitude = 5.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength5", .gray = 149, .expectedAmplitude = 6.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength5", .gray = 191, .expectedAmplitude = 6.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength6", .gray = 192, .expectedAmplitude = 7.0F},
-            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength6", .gray = 233, .expectedAmplitude = 7.0F},
-            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength7", .gray = 234, .expectedAmplitude = 8.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfCarrierOff", .gray = 63, .expectedAmplitude = 0.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength0", .gray = 64, .expectedAmplitude = 1.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength0", .gray = 110, .expectedAmplitude = 1.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength1", .gray = 111, .expectedAmplitude = 2.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength1", .gray = 142, .expectedAmplitude = 2.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength2", .gray = 143, .expectedAmplitude = 3.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength2", .gray = 168, .expectedAmplitude = 3.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength3", .gray = 169, .expectedAmplitude = 4.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength3", .gray = 191, .expectedAmplitude = 4.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength4", .gray = 192, .expectedAmplitude = 5.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength4", .gray = 211, .expectedAmplitude = 5.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength5", .gray = 212, .expectedAmplitude = 6.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength5", .gray = 229, .expectedAmplitude = 6.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength6", .gray = 230, .expectedAmplitude = 7.0F},
+            AmplitudeLevelTestCase{.name = "LastGrayOfDriveStrength6", .gray = 246, .expectedAmplitude = 7.0F},
+            AmplitudeLevelTestCase{.name = "FirstGrayOfDriveStrength7", .gray = 247, .expectedAmplitude = 8.0F},
             AmplitudeLevelTestCase{.name = "White", .gray = 255, .expectedAmplitude = 8.0F},
         };
     }
@@ -69,10 +72,10 @@ namespace {
 class SpectrumPainterAmplitudeLevelTest : public ::testing::TestWithParam<AmplitudeLevelTestCase> {};
 
 /**
- * @brief The gray values nearest to black switch the carrier off and the others take the nearest of the six
- *        strongest pad drive strengths, white the strongest one.
+ * @brief The gray values nearest to black switch the carrier off and the others take the one of the eight pad
+ *        drive strengths that is nearest to their square, white the strongest one.
  */
-TEST_P(SpectrumPainterAmplitudeLevelTest, MapsAGrayValueToTheNearestOfTheSixDriveStrengths) {
+TEST_P(SpectrumPainterAmplitudeLevelTest, MapsTheSquareOfAGrayValueToTheNearestOfTheEightDriveStrengths) {
     const auto& testCase{GetParam()};
 
     EXPECT_FLOAT_EQ(pispectrumpaint::amplitudeLevel(testCase.gray), testCase.expectedAmplitude);
@@ -160,12 +163,12 @@ INSTANTIATE_TEST_SUITE_P(Columns, SpectrumPainterFrequencyOffsetTest,
  *        the real part and the amplitude value of its gray as the imaginary part.
  *
  * Four pixels over 1000 Hz lie at -375, -125, 125 and 375 Hz. Black is carrier off, white drive strength 7
- * (amplitude value 8), the gray value 128 drive strength 4 (5) and the gray value 22 drive strength 2 (3).
+ * (amplitude value 8), the gray value 128 drive strength 1 (2) and the gray value 64 drive strength 0 (1).
  */
 TEST(SpectrumPainterPaintRowTest, PaintsEveryPixelAtItsFrequencyWithItsAmplitude) {
-    const std::vector<uint8_t> row{0, 255, 128, 22};
+    const std::vector<uint8_t> row{0, 255, 128, 64};
     const std::vector<std::complex<float>> expectedSamples{
-        {-375.0F, 0.0F}, {-125.0F, 8.0F}, {125.0F, 5.0F}, {375.0F, 3.0F}};
+        {-375.0F, 0.0F}, {-125.0F, 8.0F}, {125.0F, 2.0F}, {375.0F, 1.0F}};
     std::vector<std::complex<float>> samples(row.size());
 
     pispectrumpaint::paintRow(row, 1'000.0F, samples);
