@@ -160,13 +160,15 @@ namespace rpitx::dma {
      * that long. The clock generator of the carrier is stopped first: without it nothing reaches
      * the air, whatever the engine still writes.
      *
-     * @tparam Engine iqdmasync, ngfmdmasync or ookburst.
+     * @tparam Clock  clkgpio, the base of the engine that runs the clock generator, or any type with its
+     *                SetPllNumber().
+     * @tparam Engine iqdmasync, ngfmdmasync or ookburst, or any type with their stop() that converts to Clock&.
      * @param dma     Engine, started or not.
      */
-    template <typename Engine>
+    template <typename Clock = clkgpio, typename Engine>
     void stopEngine(Engine& dma) {
         // The source and MASH the engines run the clock generator with, written without its enable bit.
-        dma.clkgpio::SetPllNumber(clk_pllc, 0);
+        static_cast<Clock&>(dma).SetPllNumber(clk_pllc, 0);
         dma.stop();
     }
 
