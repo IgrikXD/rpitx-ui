@@ -12,6 +12,7 @@ on:
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-64-bit-build.yml'
+      - '!src/**/tests/**'
   pull_request:
     branches: [ "**" ]
     paths:
@@ -21,6 +22,7 @@ on:
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-64-bit-build.yml'
+      - '!src/**/tests/**'
   workflow_dispatch:
 
 concurrency:
@@ -31,7 +33,7 @@ jobs:
   build-and-test:
     name: Build on latest Raspberry Pi OS 64-bit
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
