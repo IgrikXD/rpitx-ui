@@ -4,7 +4,8 @@ on:
   pull_request:
     branches: [ "**" ]
     paths:
-      - 'src/**'
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
       - 'cmake/**'
       - '**/CMakeLists.txt'
       - '.github/workflows/unit-tests.yml'

@@ -6,21 +6,27 @@ on:
   push:
     branches: [master]
     paths:
-      - 'src/**'
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
+      - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-64-bit-build.yml'
+      - '!src/**/tests/**'
   pull_request:
     branches: [ "**" ]
     paths:
-      - 'src/**'
+      - 'src/**/*.cpp'
+      - 'src/**/*.h'
+      - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-64-bit-build.yml'
+      - '!src/**/tests/**'
   workflow_dispatch:
 
 concurrency:
@@ -31,7 +37,7 @@ jobs:
   build-and-test:
     name: Build on latest Raspberry Pi OS 64-bit
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -120,12 +126,12 @@ jobs:
             echo "::endgroup::"
 
             # ==============================================================
-            # 3. Install rpitx-ui with --enable-testing flag
+            # 3. Install rpitx-ui
             #    (--skip-hardware-check: no physical Raspberry Pi in CI)
             # ==============================================================
             echo "::group::Install rpitx-ui"
             sudo apt-get update && sudo apt-get install -y git
-            echo "n" | bash ./install.sh --enable-testing --skip-hardware-check
+            echo "n" | bash ./install.sh --skip-hardware-check
             echo "::endgroup::"
 
             # ==============================================================
