@@ -286,7 +286,7 @@ namespace pisstv {
 
                 if (sendPictureRows(*reader, mode, rows, rowSize, tones, transmit) == false) {
                     std::cerr << "[ERROR] pisstv: " << reader->lastError() << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
 
@@ -301,7 +301,7 @@ namespace pisstv {
                 status = readNextPictureHeader(*reader, mode, params.loop);
             }
             if (status == rpitx::image::PnmReadStatus::Error) {
-                dma.stop();
+                rpitx::dma::stopEngine(dma);
                 return 1;
             }
 

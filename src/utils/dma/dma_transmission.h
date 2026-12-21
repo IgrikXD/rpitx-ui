@@ -94,12 +94,10 @@ namespace rpitx::dma {
      * starting with ring slot 0, which librpitx never writes before the start;
      * slot 0 and a lead of leadSamples() get the idle sample, so the first sample
      * of the transmission is the first one held for a whole sample period. Every
-     * other slot of the ring gets it as well (fillRingWithSlotZero()). The engine
-     * rewrites the function of the carrier GPIO with every sample, so the carrier
-     * that the constructor switched on is switched off here and returns with the
-     * first carrier-on sample. Before the start librpitx counts the whole ring as
-     * free, so the input goes in blocks shorter than the ring without the lead: a
-     * longer first block wraps onto lead slots the engine has not played yet.
+     * other slot of the ring gets it as well (fillRingWithSlotZero()). Before the
+     * start librpitx counts the whole ring as free, so the input goes in blocks
+     * shorter than the ring without the lead: a longer first block wraps onto lead
+     * slots the engine has not played yet.
      *
      * @param dma        iqdmasync engine before its first sample.
      * @param sampleRate Sample rate the engine was constructed with, in Hz.
@@ -155,10 +153,29 @@ namespace rpitx::dma {
     }
 
     /**
+     * @brief Switch the carrier off and stop a DMA engine.
+     *
+     * librpitx stops an engine by resetting its DMA channel and then waits about 1.3 ms with
+     * the registers as the last sample left them, so a carrier-on sample would stay on the air
+     * that long. The clock generator of the carrier is stopped first: without it nothing reaches
+     * the air, whatever the engine still writes.
+     *
+     * @tparam Engine iqdmasync, ngfmdmasync or ookburst, or any type with their SetPllNumber() and stop().
+     * @param dma     Engine, started or not.
+     */
+    template <typename Engine>
+    void stopEngine(Engine& dma) {
+        // The source and MASH the engines run the clock generator with, written without its enable bit.
+        dma.SetPllNumber(clk_pllc, 0);
+        dma.stop();
+    }
+
+    /**
      * @brief Stop the DMA engine of an IQ transmission.
      *
      * When the input ended by itself, the samples still queued in the ring are
      * transmitted first; on a stop request they are discarded so the stop is immediate.
+     * The carrier is switched off before the engine stops (stopEngine()).
      *
      * @param dma        iqdmasync engine, started or not.
      * @param idleSample Sample the drain tail is filled with ({0, 0} switches the carrier off).
@@ -172,6 +189,7 @@ namespace rpitx::dma {
      *
      * When the input ended by itself, the samples still queued in the ring are
      * transmitted first; on a stop request they are discarded so the stop is immediate.
+     * The carrier is switched off before the engine stops (stopEngine()).
      *
      * @param dma        ngfmdmasync engine, started or not.
      * @param idleSample Frequency deviation of the drain tail in Hz (0 keeps the unmodulated carrier).

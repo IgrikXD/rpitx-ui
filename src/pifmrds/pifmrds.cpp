@@ -335,7 +335,7 @@ namespace pifmrds {
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
                     std::cerr << "[ERROR] pifmrds: failed to read audio block; aborting." << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
                 proc.process({audioBuf.data(), audioBuf.size()}, {mpxBuf.data(), mpxBuf.size()});

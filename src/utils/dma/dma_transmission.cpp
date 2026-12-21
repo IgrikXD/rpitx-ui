@@ -13,7 +13,6 @@
 
 namespace rpitx::dma {
     void startTransmission(iqdmasync& dma, uint32_t sampleRate, std::complex<float> idleSample, int harmonic) {
-        dma.disableclk(CARRIER_GPIO);
         if (dma.ModeIQ == MODE_IQ) {
             dma.SetIQSample(0, idleSample, harmonic);
         } else {
@@ -37,7 +36,7 @@ namespace rpitx::dma {
                 dma.SetIQSamples(tail.data(), tail.size(), harmonic);
             });
         }
-        dma.stop();
+        stopEngine(dma);
     }
 
     void stopTransmission(ngfmdmasync& dma, float idleSample, bool inputEnded) {
@@ -46,6 +45,6 @@ namespace rpitx::dma {
                 dma.SetFrequencySamples(tail.data(), tail.size());
             });
         }
-        dma.stop();
+        stopEngine(dma);
     }
 }  // namespace rpitx::dma

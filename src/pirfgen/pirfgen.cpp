@@ -224,7 +224,7 @@ namespace pirfgen {
                 dma.SetFrequencySamples(sampleBuf.data(), sampleBuf.size());
             }
 
-            dma.stop();
+            rpitx::dma::stopEngine(dma);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pirfgen: " << e.what() << std::endl;
             return 1;

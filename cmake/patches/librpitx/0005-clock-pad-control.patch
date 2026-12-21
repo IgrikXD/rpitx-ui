@@ -1,0 +1,33 @@
+diff --git a/src/gpio.cpp b/src/gpio.cpp
+index c56ad6a..fd6d13d 100644
+--- a/src/gpio.cpp
++++ b/src/gpio.cpp
+@@ -124,6 +124,7 @@ clkgpio::clkgpio() : gpio(CLK_BASE, CLK_LEN)
+ {
+ 	SetppmFromNTP();
+ 	padgpio level;
++	OriginPads=level.gpioreg[PADS_GPIO_0];
+ 	level.setlevel(7); //MAX Power 
+ }
+ 
+@@ -132,6 +133,8 @@ clkgpio::~clkgpio()
+ 	gpioreg[GPCLK_CNTL] = 0x5A000000 | (Mash << 9) | pllnumber | (0 << 4); //4 is START CLK
+ 	//gpioreg[GPCLK_CNTL_2] = 0x5A000000 | (Mash << 9) | pllnumber | (0 << 4); //4 is START CLK
+ 	usleep(100);
++	padgpio level;
++	level.gpioreg[PADS_GPIO_0]=(0x5a<<24)|(OriginPads&0x1F); // Drive strength, hysteresis and slew bit
+ }
+ 
+ int clkgpio::SetPllNumber(int PllNo, int MashType)
+diff --git a/src/gpio.h b/src/gpio.h
+index 746c495..0d60248 100644
+--- a/src/gpio.h
++++ b/src/gpio.h
+@@ -280,6 +280,7 @@ class clkgpio : public gpio
+ 	uint64_t CentralFrequency = 0;
+ 	generalgpio gengpio;
+ 	double clk_ppm = 0;
++	uint32_t OriginPads; //Pad control of GPIO 0-27 as found, written back by the destructor
+ 
+   public:
+ 	int PllFixDivider = 8; //Fix divider from the master clock in advanced mode

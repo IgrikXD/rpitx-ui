@@ -312,7 +312,7 @@ namespace pift8 {
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
 
             // One engine for the whole run, its carrier off between the transmissions: the carrier frequency moves
-            // for seconds after the clock generator starts, and its constructor switches the carrier on briefly.
+            // for seconds after the clock generator starts.
             iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma,

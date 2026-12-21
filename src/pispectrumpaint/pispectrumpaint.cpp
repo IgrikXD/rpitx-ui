@@ -253,8 +253,6 @@ namespace pispectrumpaint {
                           DMA_CHANNEL,
                           DMA_FIFO_SIZE,
                           MODE_FREQ_A};
-            // The constructor switched the carrier on; keep it off while the PLL setup is checked.
-            dma.disableclk(rpitx::dma::CARRIER_GPIO);
             // The constructor chose the PLL divider for the sample rate; the painted band is far wider.
             rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
 
@@ -273,7 +271,7 @@ namespace pispectrumpaint {
                     }
                     const auto rewound{rewindInput(*reader)};
                     if (rewound == std::nullopt) {
-                        dma.stop();
+                        rpitx::dma::stopEngine(dma);
                         return 1;
                     }
                     status = *rewound;
@@ -281,7 +279,7 @@ namespace pispectrumpaint {
                 }
                 if (status == rpitx::image::PnmReadStatus::Error) {
                     std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
 
@@ -296,7 +294,7 @@ namespace pispectrumpaint {
 
                 if (paintRows(dma, *reader, params.bandwidth, row, rowSamples) == false) {
                     std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
                 // Stop before the next header: skipping the rest of a picture could block on stdin.
