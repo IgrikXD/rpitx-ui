@@ -319,12 +319,12 @@ uint16_t RdsEncoder::crc(uint16_t block) {
 }
 
 bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
-    // CT (clock time, group 4A) is emitted at most once per UTC minute, by
-    // the group that ends at its edge. We reach for the system clock every
-    // group call (~11 Hz at 1187.5 bit/s and 104 bits per group, negligible
-    // cost) rather than maintaining a parallel timer. UTC fields are derived
-    // with std::chrono; local-offset lookup still goes through the platform
-    // time-zone database via the localUtcOffsetHalfHours() helper.
+    // CT (clock time, group 4A) is emitted by the first group of a UTC
+    // minute when that group ends at the minute edge. We reach for the system
+    // clock every group call (~11 Hz at 1187.5 bit/s and 104 bits per group,
+    // negligible cost) rather than maintaining a parallel timer. UTC fields
+    // are derived with std::chrono; local-offset lookup still goes through
+    // the platform time-zone database via the localUtcOffsetHalfHours() helper.
     const auto groupStart{std::chrono::system_clock::now() + transmissionDelay_};
     const auto minutePoint{clockTimeMinute(groupStart)};
 
@@ -340,7 +340,8 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
     }
     lastGroupMinute_ = minutePoint;
     // After a step of the system clock or a stalled input the minute began before this group: its edge has passed.
-    if (groupStart + RDS_GROUP_DURATION - minutePoint > CT_LATEST_END_BEHIND_EDGE) {
+    const auto groupEnd{groupStart + RDS_GROUP_DURATION};
+    if (groupEnd - minutePoint > CT_LATEST_END_BEHIND_EDGE) {
         return false;
     }
 

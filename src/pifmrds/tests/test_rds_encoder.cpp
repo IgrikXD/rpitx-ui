@@ -36,7 +36,7 @@ namespace {
     constexpr int CLOCK_TIME_TYPE_CODE{4};
 
     /**
-     * @brief Duration of one group to the microsecond: 104 bits at 1187.5 bit/s (EN 50067:1998 1.5).
+     * @brief Duration of one group to the microsecond: 104 bits at 1187.5 bit/s (1.5).
      */
     constexpr std::chrono::microseconds GROUP_DURATION{87'579};
 
@@ -638,43 +638,43 @@ namespace {
         std::string_view name;
         std::chrono::days step{};
         std::chrono::milliseconds endBehindTheEdge{};
-        bool announcesTheMinute{};
+        bool expectedClockTime{};
     };
 
     /**
-     * @brief Render a ClockStepTestCase as its name, the step and the end of the first group behind it for gtest
-     *        listings and failure messages.
+     * @brief Render a ClockStepTestCase as its name, the step, the end of the first group behind it and whether that
+     *        group is a clock-time group, for gtest listings and failure messages.
      */
     void PrintTo(const ClockStepTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {step=" << testCase.step.count() << " d, end=" << testCase.endBehindTheEdge.count()
-            << " ms behind the minute edge}";
+            << " ms behind the minute edge, clock time=" << (testCase.expectedClockTime ? "yes" : "no") << "}";
     }
 
     /**
      * @brief Steps of the system clock by a day, with the end of the first group behind them.
      *
-     * A group that ends 20 s or 40 s into a minute, or 150 ms behind its edge, follows a step that carried the
+     * A group that ends 20 s or 40 s into a minute, or 110 ms behind its edge, follows a step that carried the
      * clock past the edge; one that ends 50 ms behind the edge is the group of the edge (3.1.5.6 note 4: within
      * 0.1 s).
      */
     std::vector<ClockStepTestCase> makeClockStepTestCases() {
         return {
-            ClockStepTestCase{.name               = "ForwardToTwentySecondsIntoAMinute",
-                              .step               = std::chrono::days{1},
-                              .endBehindTheEdge   = std::chrono::milliseconds{20'000},
-                              .announcesTheMinute = false},
-            ClockStepTestCase{.name               = "BackToFortySecondsIntoAMinute",
-                              .step               = std::chrono::days{-1},
-                              .endBehindTheEdge   = std::chrono::milliseconds{40'000},
-                              .announcesTheMinute = false},
-            ClockStepTestCase{.name               = "ForwardToHundredFiftyMillisecondsBehindAnEdge",
-                              .step               = std::chrono::days{1},
-                              .endBehindTheEdge   = std::chrono::milliseconds{150},
-                              .announcesTheMinute = false},
-            ClockStepTestCase{.name               = "ForwardToFiftyMillisecondsBehindAnEdge",
-                              .step               = std::chrono::days{1},
-                              .endBehindTheEdge   = std::chrono::milliseconds{50},
-                              .announcesTheMinute = true},
+            ClockStepTestCase{.name              = "ForwardTwentySecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{20'000},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "BackFortySecondsLate",
+                              .step              = std::chrono::days{-1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{40'000},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "ForwardHundredTenMillisecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{110},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "ForwardFiftyMillisecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{50},
+                              .expectedClockTime = true},
         };
     }
 }  // namespace
@@ -683,7 +683,7 @@ class RdsEncoderClockStepTest : public ::testing::TestWithParam<ClockStepTestCas
 
 /**
  * @brief Behind a step of the system clock a minute is announced only by a group that ends within 0.1 s behind
- *        its edge (EN 50067:1998 3.1.5.6 note 4), and the next minute edge has its clock-time group.
+ *        its edge (3.1.5.6 note 4), and the next minute edge has its clock-time group.
  *
  * The encoder starts a group at the system clock plus the transmission delay, so a delay set a day ahead or back
  * stands for a step of the clock. A group that ends seconds into a minute would announce the start of that
@@ -708,7 +708,7 @@ TEST_P(RdsEncoderClockStepTest, AnnouncesAMinuteOnlyByTheGroupAtItsEdge) {
     rdsEncoder.nextGroupBits(bits);
     const rds_receiver::Group groupOfTheNextEdge{rds_receiver::groupOf(bits)};
 
-    EXPECT_EQ(groupBehindTheStep.typeCode() == CLOCK_TIME_TYPE_CODE, testCase.announcesTheMinute);
+    EXPECT_EQ(groupBehindTheStep.typeCode() == CLOCK_TIME_TYPE_CODE, testCase.expectedClockTime);
     ASSERT_EQ(groupOfTheNextEdge.typeCode(), CLOCK_TIME_TYPE_CODE);
     if (groupOfTheNextEdge.words[2] == 0 && groupOfTheNextEdge.words[3] == 0) {
         GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";

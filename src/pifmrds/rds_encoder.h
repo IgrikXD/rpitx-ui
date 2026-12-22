@@ -208,9 +208,9 @@ public:
     /**
      * @brief The UTC minute a clock-time group announces when its transmission starts at groupStart.
      *
-     * That is the minute half a group after the end of the group: the first group for which it is a new minute
-     * ends within half a group of the minute edge (EN 50067:1998 3.1.5.6 note 4), and carries the minute that
-     * begins there (note 3).
+     * That is the minute half a group after the end of the group: of groups sent back to back, the first one for which
+     * it is a new minute ends within half a group of the minute edge (EN 50067:1998 3.1.5.6 note 4), and carries the
+     * minute that begins there (note 3).
      *
      * @param groupStart Start of the transmission of the group.
      * @return The UTC minute half a group after the end of the group.
@@ -233,8 +233,8 @@ private:
     /**
      * @brief Try to populate the four blocks with a CT (clock-time, 4A) group.
      *
-     * Side-effect: updates lastGroupMinute_ when the minute changes, so a
-     * minute is announced at most once, and only by a group that ends within
+     * Side-effect: updates lastGroupMinute_ when the minute changes, so only
+     * the first group of a minute can announce it, and only if it ends within
      * 0.1 s of its edge (EN 50067:1998 3.1.5.6 note 4). CT is the
      * only RDS group with a wall-clock dependency, so the time read is
      * performed inline here rather than in the caller.
@@ -308,7 +308,7 @@ private:
     int rtSegment_{0};
 
     /**
-     * @brief UTC minute of the last group (clockTimeMinute()); a CT group is due where it changes.
+     * @brief UTC minute of the last group (clockTimeMinute()); a CT group can only be due where it changes.
      */
     std::optional<std::chrono::sys_time<std::chrono::minutes>> lastGroupMinute_{std::nullopt};
 
