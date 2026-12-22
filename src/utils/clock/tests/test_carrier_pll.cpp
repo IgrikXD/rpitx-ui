@@ -193,12 +193,13 @@ TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
 
     try {
         rpitx::clock::choosePllDivider(
-            fakeClock, 2'500'000, 228'000, "sweeps a 456000 Hz band at 2500000 Hz", " or a smaller band");
+            fakeClock, 2'500'000, 228'000, "modulates a 228000 Hz band at 2500000 Hz", " or a smaller bandwidth");
         FAIL() << "the setting was accepted";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(),
-                     "no PLL setting sweeps a 456000 Hz band at 2500000 Hz on this board (the PLL would run at "
-                     "515000000 Hz, below its 600000000 Hz minimum); use a higher carrier frequency or a smaller band");
+                     "no PLL setting modulates a 228000 Hz band at 2500000 Hz on this board (the PLL would run at "
+                     "515000000 Hz, below its 600000000 Hz minimum); use a higher carrier frequency or a smaller "
+                     "bandwidth");
     }
 }
 
