@@ -420,7 +420,8 @@ TEST(PnmReaderTest, ReadRowThrowsOnContractViolations) {
  *
  * After consuming the only image to End, a seekable reader rewinds and yields the same
  * raster again, which is the loop-playback path; a reader constructed as non-seekable
- * refuses the rewind so the caller can fail fast instead of reading past the end forever.
+ * refuses the rewind so the caller can fail fast instead of reading past the end forever,
+ * and leaves the cause in lastError() for the diagnostic the caller prints.
  */
 TEST(PnmReaderTest, RewindRestartsSeekableStreamOnly) {
     const std::string pgm{makePgm(2, 1, 255, {5, 6})};
@@ -437,6 +438,7 @@ TEST(PnmReaderTest, RewindRestartsSeekableStreamOnly) {
 
     EXPECT_FALSE(streamReader->seekable());
     EXPECT_FALSE(streamReader->rewind());
+    EXPECT_EQ(streamReader->lastError(), std::string_view{"the PGM stream is not seekable"});
     ASSERT_EQ(streamReader->readHeader(), rpitx::image::PnmReadStatus::Ok);
     EXPECT_EQ(streamReader->description(), "stdin / PGM 2x1, 8-bit");
 }

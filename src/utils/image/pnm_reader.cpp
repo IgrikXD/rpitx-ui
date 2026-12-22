@@ -206,6 +206,7 @@ namespace rpitx::image {
 
     bool PnmReader::rewind() {
         if (seekable_ == false) {
+            lastError_ = "the " + formatName_ + " stream is not seekable";
             return false;
         }
         stream_->clear();
