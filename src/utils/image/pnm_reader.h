@@ -154,7 +154,7 @@ namespace rpitx::image {
         }
 
         /**
-         * @brief Message describing the last Error result or the last rewind() that returned false.
+         * @brief Message describing the last failure: an Error result or a rewind() that returned false.
          */
         [[nodiscard]] std::string_view lastError() const noexcept {
             return lastError_;
