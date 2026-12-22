@@ -21,8 +21,8 @@ namespace rpitx::dsp {
         /**
          * @brief Validate the FIR tap count for the Hilbert transformer.
          * @param taps Requested number of taps.
-         * @return @p taps unchanged on success.
-         * @throws std::invalid_argument When @p taps is even or smaller than 3.
+         * @return taps unchanged on success.
+         * @throws std::invalid_argument When taps is even or smaller than 3.
          */
         int validateTaps(int taps) {
             if (taps < 3 || taps % 2 == 0) {
