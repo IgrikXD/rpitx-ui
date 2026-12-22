@@ -15,6 +15,7 @@ on:
       - '*.sh'
       - '.github/workflows/rpitx-ui-32-bit-build.yml'
       - '!src/**/tests/**'
+      - '!cmake/googletest-build.cmake'
   pull_request:
     branches: [ "**" ]
     paths:
@@ -27,6 +28,7 @@ on:
       - '*.sh'
       - '.github/workflows/rpitx-ui-32-bit-build.yml'
       - '!src/**/tests/**'
+      - '!cmake/googletest-build.cmake'
   workflow_dispatch:
 
 concurrency:
