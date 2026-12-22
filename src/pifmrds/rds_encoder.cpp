@@ -320,11 +320,12 @@ uint16_t RdsEncoder::crc(uint16_t block) {
 
 bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
     // CT (clock time, group 4A) is emitted by the first group of a UTC
-    // minute when that group ends at the minute edge. We reach for the system
-    // clock every group call (~11 Hz at 1187.5 bit/s and 104 bits per group,
-    // negligible cost) rather than maintaining a parallel timer. UTC fields
-    // are derived with std::chrono; local-offset lookup still goes through
-    // the platform time-zone database via the localUtcOffsetHalfHours() helper.
+    // minute when that group ends at most 0.1 s behind the minute edge. We
+    // reach for the system clock every group call (~11 Hz at 1187.5 bit/s and
+    // 104 bits per group, negligible cost) rather than maintaining a parallel
+    // timer. UTC fields are derived with std::chrono; local-offset lookup still
+    // goes through the platform time-zone database via the
+    // localUtcOffsetHalfHours() helper.
     const auto groupStart{std::chrono::system_clock::now() + transmissionDelay_};
     const auto minutePoint{clockTimeMinute(groupStart)};
 
