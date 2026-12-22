@@ -235,9 +235,9 @@ private:
      *
      * Side-effect: updates lastGroupMinute_ when the minute changes, so only
      * the first group of a minute can announce it, and only if it ends within
-     * 0.1 s of its edge (EN 50067:1998 3.1.5.6 note 4). CT is the
-     * only RDS group with a wall-clock dependency, so the time read is
-     * performed inline here rather than in the caller.
+     * 0.1 s of its edge (EN 50067:1998 3.1.5.6 note 4). CT is the only RDS
+     * group with a wall-clock dependency, so the time read is performed
+     * inline here rather than in the caller.
      *
      * @param blocks Output - blocks[1..3] populated when a CT group is due.
      * @return true if a CT group was generated, false otherwise.
