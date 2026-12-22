@@ -142,7 +142,7 @@ namespace rpitx::image {
 
         /**
          * @brief Seek back to the first image of the stream.
-         * @return false when the stream is not seekable or the seek fails.
+         * @return false when the stream is not seekable or the seek fails; lastError() then names the cause.
          */
         [[nodiscard]] bool rewind();
 
@@ -154,7 +154,7 @@ namespace rpitx::image {
         }
 
         /**
-         * @brief Message describing the last Error result.
+         * @brief Message describing the last failure: an Error result or a rewind() that returned false.
          */
         [[nodiscard]] std::string_view lastError() const noexcept {
             return lastError_;
