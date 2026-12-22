@@ -36,6 +36,11 @@ namespace {
     constexpr int CLOCK_TIME_TYPE_CODE{4};
 
     /**
+     * @brief Duration of one group to the microsecond: 104 bits at 1187.5 bit/s (1.5).
+     */
+    constexpr std::chrono::microseconds GROUP_DURATION{87'579};
+
+    /**
      * @brief The next count groups of rdsEncoder that are not clock-time groups.
      */
     std::vector<rds_receiver::Group> programmeGroupsOf(RdsEncoder& rdsEncoder, std::size_t count) {
@@ -611,13 +616,12 @@ namespace {
  * Where the local time of the time zone cannot be carried, every CT code is zero and the test is skipped.
  */
 TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteAtTheEndOfTheDelayedGroup) {
-    constexpr std::chrono::microseconds groupDuration{87'579};
     std::array<int, RDS_BITS_PER_GROUP> bits{};
     RdsEncoder rdsEncoder;
     rdsEncoder.nextGroupBits(bits);
     const auto now{std::chrono::system_clock::now()};
     const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + std::chrono::days{1}};
-    rdsEncoder.setTransmissionDelay(minuteEdge - groupDuration - now);
+    rdsEncoder.setTransmissionDelay(minuteEdge - GROUP_DURATION - now);
 
     rdsEncoder.nextGroupBits(bits);
 
@@ -627,4 +631,130 @@ TEST(RdsEncoderTransmissionDelayTest, AnnouncesTheMinuteAtTheEndOfTheDelayedGrou
         GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";
     }
     EXPECT_EQ((announcedMinuteOf(group) - minuteEdge).count(), 0);
+}
+
+namespace {
+    struct ClockStepTestCase {
+        std::string_view name;
+        std::chrono::days step{};
+        std::chrono::milliseconds endBehindTheEdge{};
+        bool expectedClockTime{};
+    };
+
+    /**
+     * @brief Render a ClockStepTestCase as its name, the step, the end of the first group behind it and whether that
+     *        group is a clock-time group, for gtest listings and failure messages.
+     */
+    void PrintTo(const ClockStepTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {step=" << testCase.step.count()
+            << " d, endBehindTheEdge=" << testCase.endBehindTheEdge.count()
+            << " ms, expectedClockTime=" << testCase.expectedClockTime << "}";
+    }
+
+    /**
+     * @brief Steps of the system clock by a day and a stall of the input across one minute edge, with the end of the
+     *        first group behind them.
+     *
+     * The group before them ends a second before a minute edge. A group that ends 20 s or 40 s into a minute, or
+     * 110 ms behind its edge, follows a step or a stall that carried the clock past the edge; one that ends 50 ms
+     * behind the edge is the group of the edge (3.1.5.6 note 4: within 0.1 s).
+     */
+    std::vector<ClockStepTestCase> makeClockStepTestCases() {
+        return {
+            ClockStepTestCase{.name              = "StalledTwentySecondsLate",
+                              .step              = std::chrono::days{0},
+                              .endBehindTheEdge  = std::chrono::milliseconds{20'000},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "ForwardTwentySecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{20'000},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "BackFortySecondsLate",
+                              .step              = std::chrono::days{-1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{40'000},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "ForwardHundredTenMillisecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{110},
+                              .expectedClockTime = false},
+            ClockStepTestCase{.name              = "ForwardFiftyMillisecondsLate",
+                              .step              = std::chrono::days{1},
+                              .endBehindTheEdge  = std::chrono::milliseconds{50},
+                              .expectedClockTime = true},
+        };
+    }
+}  // namespace
+
+class RdsEncoderClockStepTest : public ::testing::TestWithParam<ClockStepTestCase> {};
+
+/**
+ * @brief Behind a step of the system clock or a stall of the input a minute is announced only by a group that ends
+ *        within 0.1 s behind its edge (3.1.5.6 note 4), and the next minute edge has its clock-time group.
+ *
+ * The encoder starts a group at the system clock plus the transmission delay, so a delay set a day ahead or back
+ * stands for a step of the clock, and one that moves the group from before a minute edge to 20 s behind it for a
+ * stalled input. A group that ends seconds into a minute would announce the start of that minute (note 3) and set
+ * the clocks of receivers behind by as much. The group after it is moved to end at the next minute edge, which it
+ * announces.
+ *
+ * Where the local time of the time zone cannot be carried, every CT code is zero and the announced minute is not
+ * checked.
+ */
+TEST_P(RdsEncoderClockStepTest, AnnouncesAMinuteOnlyByTheGroupAtItsEdge) {
+    const auto& testCase{GetParam()};
+    std::array<int, RDS_BITS_PER_GROUP> bits{};
+    RdsEncoder rdsEncoder;
+    const auto now{std::chrono::system_clock::now()};
+    const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + testCase.step};
+    rdsEncoder.setTransmissionDelay(minuteEdge - testCase.step - std::chrono::seconds{1} - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+
+    rdsEncoder.setTransmissionDelay(minuteEdge + testCase.endBehindTheEdge - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupBehindTheStep{rds_receiver::groupOf(bits)};
+    rdsEncoder.setTransmissionDelay(minuteEdge + std::chrono::minutes{1} - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupOfTheNextEdge{rds_receiver::groupOf(bits)};
+
+    EXPECT_EQ(groupBehindTheStep.typeCode() == CLOCK_TIME_TYPE_CODE, testCase.expectedClockTime);
+    ASSERT_EQ(groupOfTheNextEdge.typeCode(), CLOCK_TIME_TYPE_CODE);
+    if (groupOfTheNextEdge.words[2] == 0 && groupOfTheNextEdge.words[3] == 0) {
+        GTEST_SKIP() << "the local time of this time zone cannot be carried: every CT code is zero";
+    }
+    EXPECT_EQ((announcedMinuteOf(groupOfTheNextEdge) - minuteEdge).count(), 1);
+}
+
+INSTANTIATE_TEST_SUITE_P(Landings, RdsEncoderClockStepTest, ::testing::ValuesIn(makeClockStepTestCases()),
+                         [](const ::testing::TestParamInfo<ClockStepTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief A minute edge that a step of the system clock back brings round again is announced again.
+ *
+ * The group that ends at an edge a day ahead announces its minute. A step back to 10 s before that edge lands 50 s
+ * into the minute before, which no group announces; the group that then ends at the edge again announces it again,
+ * so a receiver set from the clock before the step is corrected at once. Announcing the minute before right behind
+ * the step would set receivers 50 s behind.
+ */
+TEST(RdsEncoderClockStepBackTest, AnnouncesAnEdgeAgainThatTheClockReachesAgain) {
+    std::array<int, RDS_BITS_PER_GROUP> bits{};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.nextGroupBits(bits);
+    const auto now{std::chrono::system_clock::now()};
+    const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + std::chrono::days{1}};
+
+    rdsEncoder.setTransmissionDelay(minuteEdge - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupOfTheEdge{rds_receiver::groupOf(bits)};
+    rdsEncoder.setTransmissionDelay(minuteEdge - std::chrono::seconds{10} - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupBehindTheStep{rds_receiver::groupOf(bits)};
+    rdsEncoder.setTransmissionDelay(minuteEdge - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupOfTheEdgeAgain{rds_receiver::groupOf(bits)};
+
+    EXPECT_EQ(groupOfTheEdge.typeCode(), CLOCK_TIME_TYPE_CODE);
+    EXPECT_NE(groupBehindTheStep.typeCode(), CLOCK_TIME_TYPE_CODE);
+    EXPECT_EQ(groupOfTheEdgeAgain.typeCode(), CLOCK_TIME_TYPE_CODE);
 }
