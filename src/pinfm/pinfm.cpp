@@ -219,7 +219,7 @@ namespace pinfm {
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
                     std::cerr << "[ERROR] pinfm: failed to read audio block; aborting." << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
 

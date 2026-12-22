@@ -1,6 +1,7 @@
 /**
  * @file test_dma_transmission.cpp
- * @brief Unit tests for the start (ring fill, lead) and the end (drain tail) of a librpitx DMA transmission.
+ * @brief Unit tests for the start (ring fill, lead) and the end (drain tail, carrier off before the engine stops) of
+ *        a librpitx DMA transmission.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 10.11.2026
@@ -324,3 +325,38 @@ INSTANTIATE_TEST_SUITE_P(TransmitterRates, LeadSamplesTest, ::testing::ValuesIn(
                          [](const ::testing::TestParamInfo<LeadTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    /**
+     * @brief DMA engine that records the order in which its clock generator is set and its DMA channel stops.
+     */
+    struct FakeStoppingEngine {
+        std::vector<std::string_view> calls;
+        int source{-1};
+        int mash{-1};
+
+        void SetPllNumber(int pllNumber, int mashType) {
+            source = pllNumber;
+            mash   = mashType;
+            calls.emplace_back("SetPllNumber");
+        }
+
+        void stop() {
+            calls.emplace_back("stop");
+        }
+    };
+}  // namespace
+
+/**
+ * @brief The clock generator stops before the DMA channel, so no carrier-on sample stays on the air while the channel
+ *        stops.
+ */
+TEST(StopEngineTest, StopsTheClockGeneratorBeforeTheDmaChannel) {
+    FakeStoppingEngine engine;
+
+    rpitx::dma::stopEngine<FakeStoppingEngine>(engine);
+
+    EXPECT_EQ(engine.calls, (std::vector<std::string_view>{"SetPllNumber", "stop"}));
+    EXPECT_EQ(engine.source, clk_pllc);
+    EXPECT_EQ(engine.mash, 0);
+}

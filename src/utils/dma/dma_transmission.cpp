@@ -13,7 +13,6 @@
 
 namespace rpitx::dma {
     void startTransmission(iqdmasync& dma, uint32_t sampleRate, std::complex<float> idleSample, int harmonic) {
-        dma.disableclk(CARRIER_GPIO);
         if (dma.ModeIQ == MODE_IQ) {
             dma.SetIQSample(0, idleSample, harmonic);
         } else {
@@ -29,6 +28,9 @@ namespace rpitx::dma {
         fillRingWithSlotZero(dma);
         std::vector<float> lead(leadSamples(sampleRate, dma.buffersize), idleSample);
         dma.SetFrequencySamples(lead.data(), lead.size());
+        // The PLL holds the frequency of the constructor until the engine starts: the lead first, then the carrier.
+        dma.clkgpio::SetFrequency(idleSample);
+        dma.enableclk(CARRIER_GPIO);
     }
 
     void stopTransmission(iqdmasync& dma, std::complex<float> idleSample, int harmonic, bool inputEnded) {
@@ -37,7 +39,7 @@ namespace rpitx::dma {
                 dma.SetIQSamples(tail.data(), tail.size(), harmonic);
             });
         }
-        dma.stop();
+        stopEngine(dma);
     }
 
     void stopTransmission(ngfmdmasync& dma, float idleSample, bool inputEnded) {
@@ -46,6 +48,6 @@ namespace rpitx::dma {
                 dma.SetFrequencySamples(tail.data(), tail.size());
             });
         }
-        dma.stop();
+        stopEngine(dma);
     }
 }  // namespace rpitx::dma

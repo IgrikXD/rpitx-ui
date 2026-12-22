@@ -294,7 +294,7 @@ namespace pidvb {
                 }
                 if (status == TsReadStatus::Error) {
                     std::cerr << "[ERROR] pidvb: " << source->lastError() << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
                 transmit(status == TsReadStatus::Packet ? packet : NULL_PACKET);

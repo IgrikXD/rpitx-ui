@@ -278,8 +278,6 @@ namespace pisendiq {
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
-            // The constructor switched the carrier on; keep it off while the PLL is checked.
-            dma.disableclk(rpitx::dma::CARRIER_GPIO);
             // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
@@ -300,7 +298,7 @@ namespace pisendiq {
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
                     std::cerr << "[ERROR] pisendiq: failed to read IQ block; aborting." << std::endl;
-                    dma.stop();
+                    rpitx::dma::stopEngine(dma);
                     return 1;
                 }
 
