@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   unit-tests:
-    name: Unit tests with ASan and UBSan
+    name: Unit tests with ASan, UBSan and libstdc++ assertions
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:
@@ -32,11 +32,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libcli11-dev libsndfile1-dev libsoxr-dev
 
-      - name: Build with ASan and UBSan
+      - name: Build with ASan, UBSan and libstdc++ assertions
         run: |
+          # GCC leaves float-cast-overflow out of -fsanitize=undefined; _GLIBCXX_ASSERTIONS checks standard library preconditions
           cmake -B build \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS" \
             -DENABLE_TESTING=ON
           cmake --build build --parallel "$(nproc)"
 
