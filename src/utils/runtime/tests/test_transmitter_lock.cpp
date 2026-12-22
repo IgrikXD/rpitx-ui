@@ -141,7 +141,8 @@ TEST_F(TransmitterLockTest, IsFreeAfterTheActiveTransmitterWasKilled) {
  * @brief A transmitter started without stdin keeps the lock when its stop signal handler ends the stdin input.
  *
  * The handler puts /dev/null in the place of descriptor 0, the lowest free one when the lock file is opened. The child
- * process of the exit assertion ends with status 1 when a second transmitter is still refused behind that.
+ * process of the exit assertion ends with status 0 only when a second transmitter is still refused behind that: a
+ * sanitizer report or an abort ends it with another status.
  */
 TEST_F(TransmitterLockTest, OutlastsTheEndOfTheInputOfATransmitterStartedWithoutStdin) {
     EXPECT_EXIT(
@@ -149,9 +150,9 @@ TEST_F(TransmitterLockTest, OutlastsTheEndOfTheInputOfATransmitterStartedWithout
             close(STDIN_FILENO);
             const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
             rpitx::runtime::endStdinInput();
-            _exit(refusalOf(lockFile()).empty() ? 0 : 1);
+            _exit(refusalOf(lockFile()).empty() ? 1 : 0);
         },
-        ::testing::ExitedWithCode(1),
+        ::testing::ExitedWithCode(0),
         "");
 }
 
