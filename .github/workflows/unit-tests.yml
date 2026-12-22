@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 30
     env:
       UBSAN_OPTIONS: print_stacktrace=1
+      ASAN_OPTIONS: handle_abort=1
 
     steps:
       - name: Checkout repository
@@ -34,7 +35,7 @@ jobs:
 
       - name: Build with ASan, UBSan and libstdc++ assertions
         run: |
-          # GCC leaves float-cast-overflow out of -fsanitize=undefined; _GLIBCXX_ASSERTIONS checks standard library preconditions
+          # GCC leaves float-cast-overflow out of -fsanitize=undefined
           cmake -B build \
             -DCMAKE_BUILD_TYPE=Debug \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all -D_GLIBCXX_ASSERTIONS" \
