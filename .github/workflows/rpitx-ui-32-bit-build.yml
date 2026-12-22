@@ -11,11 +11,11 @@ on:
       - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
-      - '!cmake/googletest-build.cmake'
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-32-bit-build.yml'
       - '!src/**/tests/**'
+      - '!cmake/googletest-build.cmake'
   pull_request:
     branches: [ "**" ]
     paths:
@@ -24,11 +24,11 @@ on:
       - 'src/resources/**'
       - 'scripts/**'
       - 'cmake/**'
-      - '!cmake/googletest-build.cmake'
       - '**/CMakeLists.txt'
       - '*.sh'
       - '.github/workflows/rpitx-ui-32-bit-build.yml'
       - '!src/**/tests/**'
+      - '!cmake/googletest-build.cmake'
   workflow_dispatch:
 
 concurrency:
