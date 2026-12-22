@@ -339,7 +339,7 @@ bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& bloc
         return false;
     }
     lastGroupMinute_ = minutePoint;
-    // After a step of the system clock or a stalled input the minute began before this group: its edge has passed.
+    // After a step of the system clock or a stalled input the first group of a minute can end long after its edge.
     const auto groupEnd{groupStart + RDS_GROUP_DURATION};
     if (groupEnd - minutePoint > CT_LATEST_END_BEHIND_EDGE) {
         return false;

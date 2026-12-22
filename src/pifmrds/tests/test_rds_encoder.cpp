@@ -720,3 +720,33 @@ INSTANTIATE_TEST_SUITE_P(Landings, RdsEncoderClockStepTest, ::testing::ValuesIn(
                          [](const ::testing::TestParamInfo<ClockStepTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief A minute edge that a step of the system clock back brings round again is announced again.
+ *
+ * The group that ends at an edge a day ahead announces its minute. A step back to 10 s before that edge lands 50 s
+ * into the minute before, which no group announces; the group that then ends at the edge again announces it again,
+ * so a receiver set from the clock before the step is corrected at once. Announcing the minute before right behind
+ * the step would set receivers 50 s behind.
+ */
+TEST(RdsEncoderClockStepBackTest, AnnouncesAnEdgeAgainThatTheClockReachesAgain) {
+    std::array<int, RDS_BITS_PER_GROUP> bits{};
+    RdsEncoder rdsEncoder;
+    rdsEncoder.nextGroupBits(bits);
+    const auto now{std::chrono::system_clock::now()};
+    const auto minuteEdge{std::chrono::ceil<std::chrono::minutes>(now) + std::chrono::days{1}};
+
+    rdsEncoder.setTransmissionDelay(minuteEdge - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupOfTheEdge{rds_receiver::groupOf(bits)};
+    rdsEncoder.setTransmissionDelay(minuteEdge - std::chrono::seconds{10} - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupBehindTheStep{rds_receiver::groupOf(bits)};
+    rdsEncoder.setTransmissionDelay(minuteEdge - GROUP_DURATION - now);
+    rdsEncoder.nextGroupBits(bits);
+    const rds_receiver::Group groupOfTheEdgeAgain{rds_receiver::groupOf(bits)};
+
+    EXPECT_EQ(groupOfTheEdge.typeCode(), CLOCK_TIME_TYPE_CODE);
+    EXPECT_NE(groupBehindTheStep.typeCode(), CLOCK_TIME_TYPE_CODE);
+    EXPECT_EQ(groupOfTheEdgeAgain.typeCode(), CLOCK_TIME_TYPE_CODE);
+}
