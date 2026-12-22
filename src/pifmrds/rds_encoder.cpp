@@ -188,6 +188,17 @@ namespace {
         std::chrono::duration<double>{1.5 * RDS_BITS_PER_GROUP / RDS_BIT_RATE})};
 
     /**
+     * @brief Time from the start of a group to its end.
+     */
+    constexpr auto RDS_GROUP_DURATION{std::chrono::round<std::chrono::system_clock::duration>(
+        std::chrono::duration<double>{RDS_BITS_PER_GROUP / RDS_BIT_RATE})};
+
+    /**
+     * @brief Latest end of a clock-time group behind the minute edge (EN 50067:1998 3.1.5.6 note 4).
+     */
+    constexpr std::chrono::milliseconds CT_LATEST_END_BEHIND_EDGE{100};
+
+    /**
      * @brief UTC minute decomposed for CT group encoding.
      */
     struct UtcMinuteTime {
@@ -308,25 +319,30 @@ uint16_t RdsEncoder::crc(uint16_t block) {
 }
 
 bool RdsEncoder::tryFillCtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks) {
-    // CT (clock time, group 4A) is emitted exactly once per UTC minute. We
-    // reach for the system clock every group call (~11 Hz at 1187.5 bit/s
-    // and 104 bits per group, negligible cost) rather than maintaining a
-    // parallel timer. UTC fields are derived with std::chrono; local-offset
-    // lookup still goes through the platform time-zone database via the
-    // localUtcOffsetHalfHours() helper.
-    const auto minutePoint{clockTimeMinute(std::chrono::system_clock::now() + transmissionDelay_)};
+    // CT (clock time, group 4A) is emitted at most once per UTC minute, by
+    // the group that ends at its edge. We reach for the system clock every
+    // group call (~11 Hz at 1187.5 bit/s and 104 bits per group, negligible
+    // cost) rather than maintaining a parallel timer. UTC fields are derived
+    // with std::chrono; local-offset lookup still goes through the platform
+    // time-zone database via the localUtcOffsetHalfHours() helper.
+    const auto groupStart{std::chrono::system_clock::now() + transmissionDelay_};
+    const auto minutePoint{clockTimeMinute(groupStart)};
 
     // Skip the very first CT emission: receivers benefit from seeing PS as
-    // soon as possible, so we anchor lastCtUtcMinute_ to the minute this group
+    // soon as possible, so we anchor lastGroupMinute_ to the minute this group
     // would announce and let the next minute trigger the first 4A group.
-    if (lastCtUtcMinute_.has_value() == false) {
-        lastCtUtcMinute_ = minutePoint;
+    if (lastGroupMinute_.has_value() == false) {
+        lastGroupMinute_ = minutePoint;
         return false;
     }
-    if (lastCtUtcMinute_ == minutePoint) {
+    if (lastGroupMinute_ == minutePoint) {
         return false;
     }
-    lastCtUtcMinute_ = minutePoint;
+    lastGroupMinute_ = minutePoint;
+    // After a step of the system clock or a stalled input the minute began before this group: its edge has passed.
+    if (groupStart + RDS_GROUP_DURATION - minutePoint > CT_LATEST_END_BEHIND_EDGE) {
+        return false;
+    }
 
     // The group is built before the minute begins: take the local offset of the minute itself.
     const UtcMinuteTime utc{utcMinuteTime(minutePoint)};

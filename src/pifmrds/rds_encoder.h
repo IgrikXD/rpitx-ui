@@ -171,8 +171,9 @@ public:
      *
      * Group selection rule, evaluated in order on each call:
      *   1. If a CT (4A) group is due (clockTimeMinute() of the start of the
-     *      group's transmission differs from the minute of the last emitted
-     *      CT), produce 4A.
+     *      group's transmission differs from the one of the group before,
+     *      and the group ends at most 0.1 s behind the edge of that minute),
+     *      produce 4A.
      *   2. Otherwise advance the 5-step state machine: four 0A (PS)
      *      groups followed by one 2A (RT) group.
      *
@@ -232,8 +233,9 @@ private:
     /**
      * @brief Try to populate the four blocks with a CT (clock-time, 4A) group.
      *
-     * Side-effect: updates lastCtUtcMinute_ when a CT group is generated,
-     * so the same absolute UTC minute is not transmitted twice. CT is the
+     * Side-effect: updates lastGroupMinute_ when the minute changes, so a
+     * minute is announced at most once, and only by a group that ends within
+     * 0.1 s of its edge (EN 50067:1998 3.1.5.6 note 4). CT is the
      * only RDS group with a wall-clock dependency, so the time read is
      * performed inline here rather than in the caller.
      *
@@ -306,11 +308,9 @@ private:
     int rtSegment_{0};
 
     /**
-     * @brief Absolute UTC minute of the last CT group emitted.
-     *
-     * Used to gate CT emission to once per minute.
+     * @brief UTC minute of the last group (clockTimeMinute()); a CT group is due where it changes.
      */
-    std::optional<std::chrono::sys_time<std::chrono::minutes>> lastCtUtcMinute_{std::nullopt};
+    std::optional<std::chrono::sys_time<std::chrono::minutes>> lastGroupMinute_{std::nullopt};
 
     /**
      * @brief Time from building a group to the start of its transmission (setTransmissionDelay()).
