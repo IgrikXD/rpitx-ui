@@ -110,8 +110,8 @@ namespace rpitx::dma {
      * @brief Prepare an FM transmission so that its first sample is the first one on the air.
      *
      * Slot 0, the ring and the start-up burst are handled as for iqdmasync. The engine writes
-     * only the PLL fraction, so the carrier stays on from the constructor: a zero
-     * deviation keeps it unmodulated, which is silence in FM.
+     * only the PLL fraction, so the carrier is switched on here, at the frequency of the lead,
+     * once the lead is queued: a zero deviation keeps it unmodulated, which is silence in FM.
      *
      * @param dma        ngfmdmasync engine before its first sample.
      * @param sampleRate Sample rate the engine was constructed with, in Hz.

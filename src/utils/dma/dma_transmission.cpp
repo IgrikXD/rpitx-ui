@@ -28,6 +28,9 @@ namespace rpitx::dma {
         fillRingWithSlotZero(dma);
         std::vector<float> lead(leadSamples(sampleRate, dma.buffersize), idleSample);
         dma.SetFrequencySamples(lead.data(), lead.size());
+        // The PLL holds the frequency of the constructor until the engine starts: the lead first, then the carrier.
+        dma.clkgpio::SetFrequency(idleSample);
+        dma.enableclk(CARRIER_GPIO);
     }
 
     void stopTransmission(iqdmasync& dma, std::complex<float> idleSample, int harmonic, bool inputEnded) {
