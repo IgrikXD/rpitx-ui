@@ -229,7 +229,7 @@ namespace pidvb {
         }
 
         // Wrap encoder and DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll and checkCarrierBand refuse a carrier with an exception. A
+        // checkCarrierPll and programCarrierPll refuse a carrier with an exception. A
         // stray throw escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock generator.
         try {
@@ -249,8 +249,8 @@ namespace pidvb {
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};
-            // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
-            rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, modulator.maxDeviation());
+            // The constructor chose the PLL divider for the symbol rate; the modulated band is wider.
+            rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, modulator.maxDeviation());
             paceFrequencySamples(dma);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, symbolRate, IDLE_DEVIATION_HZ);

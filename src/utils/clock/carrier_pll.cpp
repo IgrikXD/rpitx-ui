@@ -51,7 +51,7 @@ namespace rpitx::clock {
         const int guardBand{static_cast<int>(std::ceil(halfBandwidth * static_cast<double>(pllFrequencyFactor)))};
         const std::string bandwidth{std::to_string(std::llround(2.0 * halfBandwidth))};
         const std::string subject{halfBandwidth > 0.0
-                                      ? "sweeps a " + bandwidth + " Hz band at " + std::to_string(frequency) + " Hz"
+                                      ? "modulates a " + bandwidth + " Hz band at " + std::to_string(frequency) + " Hz"
                                       : "generates a " + std::to_string(frequency) + " Hz carrier"};
         choosePllDivider(clock, frequency, guardBand, subject, halfBandwidth > 0.0 ? " or a smaller bandwidth" : "");
         // Stops the clock generator: a running one ignores a new divider. SetCenterFrequency starts it again.
