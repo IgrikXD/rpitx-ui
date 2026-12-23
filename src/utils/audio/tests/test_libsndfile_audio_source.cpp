@@ -116,16 +116,6 @@ namespace {
     };
 
     /**
-     * @brief Channel count of the raw fixture.
-     */
-    constexpr int RAW_FIXTURE_CHANNELS{2};
-
-    /**
-     * @brief Samples of the raw fixture, four stereo frames: values every raw encoding stores exactly.
-     */
-    constexpr std::array<float, 8> RAW_FIXTURE_SAMPLES{0.0F, 0.0F, 0.5F, 0.25F, -0.5F, -0.25F, -1.0F, 0.5F};
-
-    /**
      * @brief Write bytes to a unique temp path.
      *
      * @throws std::runtime_error When the file cannot be written.
@@ -143,6 +133,16 @@ namespace {
         }
         return path;
     }
+
+    /**
+     * @brief Channel count of the raw fixture.
+     */
+    constexpr int RAW_FIXTURE_CHANNELS{2};
+
+    /**
+     * @brief Samples of the raw fixture, four stereo frames: values every raw encoding stores exactly.
+     */
+    constexpr std::array<float, 8> RAW_FIXTURE_SAMPLES{0.0F, 0.0F, 0.5F, 0.25F, -0.5F, -0.25F, -1.0F, 0.5F};
 
     /**
      * @brief Write samples to a unique temp path in the given encoding, without a header.
@@ -687,11 +687,7 @@ TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
     const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
     ASSERT_NE(streamSource, nullptr);
-    const int directory{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
-    ASSERT_GE(directory, 0);
-    const bool replaced{dup2(directory, STDIN_FILENO) == STDIN_FILENO};
-    close(directory);
-    ASSERT_TRUE(replaced);
+    const StdinRedirect directoryRedirect{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
     std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
 
     const std::size_t samplesRead{streamSource->read(samples)};
