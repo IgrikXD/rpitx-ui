@@ -10,9 +10,10 @@
  * 1 below it, or the other way round with --invert. Transmission ends with the
  * last batch, or on a stop signal.
  *
- * @note Usage: pipocsag --freq <Hz> --address <address> [--message "<text>"] [--mode 512|1200|2400]
+ * @note Usage: pipocsag --freq <Hz> [--ppm <ppm>] --address <address> [--message "<text>"] [--mode 512|1200|2400]
  *               [--type alphanumeric|numeric|tone-only] [--function a|b|c|d] [--invert] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the centre of the two tones
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --address   Pager address (RIC) in decimal notation
  *   - --message   Message to transmit (quote multi-word strings); none for a tone-only call
  *   - --mode      POCSAG mode, the bit rate in bit/s: 512 (default) | 1200 | 2400
@@ -50,6 +51,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
@@ -134,6 +136,11 @@ namespace pipocsag {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the two tones")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         // Addresses a pager can have, as --help and the diagnostic name them.
         const auto frameAddresses{[](uint32_t first) {
             return std::to_string(first) + " - " + std::to_string(first | ((1U << FRAME_BITS) - 1U));
@@ -250,7 +257,8 @@ namespace pipocsag {
         }
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run and
         // checkCarrierBand a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
@@ -258,9 +266,12 @@ namespace pipocsag {
         try {
             const auto words{encodeTransmission(params.address, params.function, params.type, params.message)};
 
-            std::cout << "pipocsag: carrier=" << params.transmissionFrequency << " Hz, mode=" << params.bitRate
-                      << " bit/s, type=" << typeName(params.type) << ", address=" << params.address
-                      << ", function=" << functionName(params.function)
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pipocsag: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, mode=" << params.bitRate << " bit/s, type=" << typeName(params.type)
+                      << ", address=" << params.address << ", function=" << functionName(params.function)
                       << ", polarity=" << (params.invert ? "inverted" : "normal") << ", transmission_time="
                       << rpitx::cli::secondsText(static_cast<double>(words.size() * WORD_BITS) / params.bitRate) << " s"
                       << std::endl;

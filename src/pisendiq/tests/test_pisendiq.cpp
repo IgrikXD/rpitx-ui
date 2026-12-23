@@ -45,7 +45,24 @@ TEST_F(PisendiqParseArgsTest, StoresTheFrequencyAndTheIqPath) {
 }
 
 /**
- * @brief Without --format, --gain and --loop a sound file is sent once as it is.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PisendiqParseArgsTest, StoresTheCrystalError) {
+    pisendiq::SendIqParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --format, --gain and --loop a sound file is sent once as it is; without --ppm the crystal error stored
+ *        for the board applies.
  */
 TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
     pisendiq::SendIqParameters params;
@@ -57,6 +74,7 @@ TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
     EXPECT_EQ(params.format->name, "wav");
     EXPECT_DOUBLE_EQ(params.gain, 0.0);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -145,10 +163,10 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        input or with both, with an input that is no regular file, with a loop over stdin, with a format outside
-     *        the format table, with raw samples whose rate is not stated and with a rate stated for a sound file, whose
-     *        header carries it.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no input or with both, with an input that is no
+     *        regular file, with a loop over stdin, with a format outside the format table, with raw samples whose rate
+     *        is not stated and with a rate stated for a sound file, whose header carries it.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -158,6 +176,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pisendiq", "--freq", "434MHz", "--iq", "capture.wav"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pisendiq", "--freq", "434e6", "--iq", "capture.wav", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pisendiq", "--freq", "434e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",

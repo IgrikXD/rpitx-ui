@@ -13,9 +13,10 @@
  * decoders look for them by default. Transmission ends with the message, or on a
  * stop signal.
  *
- * @note Usage: pifsq --freq <Hz> --callsign <callsign> --message "<text>" [--mode 2|3|4.5|6]
+ * @note Usage: pifsq --freq <Hz> [--ppm <ppm>] --callsign <callsign> --message "<text>" [--mode 2|3|4.5|6]
  *               [--type directed|undirected] [--to <callsign>] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --callsign  Callsign of the sender: 1 - 19 letters, digits or /
  *   - --message   Message to transmit in printable ASCII characters (quote multi-word strings)
  *   - --mode      FSQ mode, the nominal baud rate: 2 (default) | 3 | 4.5 | 6
@@ -48,6 +49,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "pll_step_feedback.h"
@@ -90,6 +92,11 @@ namespace pifsq {
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         // Callsigns the encoder accepts, as --help and the diagnostics name them.
         const std::string callsignRule{"1 - " + std::to_string(MAX_CALLSIGN_LENGTH) + " letters, digits or /"};
         app.add_option("--callsign",
@@ -188,7 +195,8 @@ namespace pifsq {
         std::cout << "pifsq: message=\"" << params.message << "\"" << std::endl;
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
@@ -196,7 +204,10 @@ namespace pifsq {
         try {
             const auto tones{encodeTransmission(params.type, params.callsign, params.destination, params.message)};
 
-            std::cout << "pifsq: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pifsq: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
                       << ", symbol=" << symbolMs(mode) << " ms, type=" << typeName(params.type)
                       << ", callsign=" << params.callsign << (directed ? ", to=" + params.destination : "")
                       << ", transmission_time="

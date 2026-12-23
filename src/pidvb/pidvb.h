@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -116,6 +117,7 @@ namespace pidvb {
      */
     struct DvbParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;
         std::string tsPath;
         bool useStdin{false};
         bool loop{false};

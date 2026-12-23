@@ -13,6 +13,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <optional>
 
 #include "cli_parse_result.h"
 
@@ -42,6 +43,7 @@ namespace pitune {
      */
     struct TuneParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;
     };
 
     /**

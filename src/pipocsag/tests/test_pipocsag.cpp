@@ -15,6 +15,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -64,8 +65,26 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
 }
 
 /**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PipocsagParseArgsTest, StoresTheCrystalError) {
+    pipocsag::PocsagParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pipocsag::parseArgs,
+        {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--ppm", "-12.5"},
+        params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
  * @brief Without --mode, --type, --function and --invert the call is an alphanumeric message for function D at
- *        512 bit/s with the tones not swapped.
+ *        512 bit/s with the tones not swapped; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
     pipocsag::PocsagParameters params;
@@ -78,6 +97,7 @@ TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
     EXPECT_EQ(params.type, pipocsag::MessageType::Alphanumeric);
     EXPECT_EQ(params.function, pipocsag::Function::D);
     EXPECT_FALSE(params.invert);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -112,8 +132,9 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the address, with a frequency that
-     *        carries a unit, with an address no pager can have or not written in decimal digits, with a value outside
-     *        the tables of --mode, --type and --function, and with a message that does not fit the type.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with an address no pager can have
+     *        or not written in decimal digits, with a value outside the tables of --mode, --type and --function, and
+     *        with a message that does not fit the type.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -124,6 +145,16 @@ namespace {
                 .name               = "FrequencyWithAUnit",
                 .arguments          = {"pipocsag", "--freq", "434MHz", "--address", "1234567", "--message", "Hello"},
                 .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments =
+                    {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorInHexadecimal",
+                .arguments =
+                    {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingAddress",
                                        .arguments          = {"pipocsag", "--freq", "434e6", "--message", "Hello"},
                                        .expectedDiagnostic = "--address"},

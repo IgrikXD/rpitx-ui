@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "cli_parse_result.h"
@@ -69,6 +70,7 @@ namespace piam {
      */
     struct AmParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};

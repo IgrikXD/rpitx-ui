@@ -1,6 +1,6 @@
 /**
  * @file cli_decimal_text.cpp
- * @brief Implementation of the decimal text of the numbers on the console.
+ * @brief Implementation of the decimal text of the numbers on the console and of the parser of a decimal number.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 16.12.2026
@@ -12,6 +12,7 @@
 #include "cli_decimal_text.h"
 
 #include <charconv>
+#include <cmath>
 #include <cstddef>
 #include <system_error>
 
@@ -61,5 +62,19 @@ namespace rpitx::cli {
             text.pop_back();
         }
         return text;
+    }
+
+    std::optional<double> parseDecimalNumber(std::string_view text) noexcept {
+        // std::from_chars reads no plus sign in front of a number; one is skipped unless a minus sign follows it.
+        if (text.starts_with('+') && text.starts_with("+-") == false) {
+            text.remove_prefix(1);
+        }
+        double value{};
+        const auto* const last{text.data() + text.size()};
+        if (const auto [ptr, ec]{std::from_chars(text.data(), last, value)};
+            ec != std::errc{} || ptr != last || std::isfinite(value) == false) {
+            return std::nullopt;
+        }
+        return value;
     }
 }  // namespace rpitx::cli

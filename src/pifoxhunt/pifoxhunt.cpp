@@ -11,9 +11,10 @@
  * code of every minute the transmitter operates in, every minute of the system clock for
  * the finish beacon.
  *
- * @note Usage: pifoxhunt --freq <Hz> [--code <code>] [--mode <mode>] [--wpm <value>] [--callsign <callsign>]
- *               [-h | --help]
+ * @note Usage: pifoxhunt --freq <Hz> [--ppm <ppm>] [--code <code>] [--mode <mode>] [--wpm <value>]
+ *               [--callsign <callsign>] [-h | --help]
  *   - --freq      Carrier frequency in Hz
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --code      Transmitter code: MO (finish beacon, default) | MOE | MOI | MOS | MOH | MO5 (transmitters 1 - 5)
  *   - --mode      Emission mode: A1A (keyed carrier, default) | A2A (keyed carrier modulated by a 1000 Hz tone)
  *   - --wpm       Keying speed in words per minute (8 - 15, 8 by default)
@@ -50,6 +51,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
 #include "pll_loop_gains.h"
@@ -174,6 +176,11 @@ namespace pifoxhunt {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
 
         // The --code values and the operating period of every transmitter come from the transmitter table.
         std::vector<std::string> codes;
@@ -264,13 +271,17 @@ namespace pifoxhunt {
         rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap the rendering, DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run with an exception.
-        // A stray throw escaping main would terminate via std::terminate without the
-        // destructor of iqdmasync stopping the DMA engine and the clock generator.
+        // applyCrystalError refuses a crystal error file it cannot use and checkCarrierPll
+        // the PLL settings the board cannot run with an exception. A stray throw escaping
+        // main would terminate via std::terminate without the destructor of iqdmasync
+        // stopping the DMA engine and the clock generator.
         try {
-            std::cout << "pifoxhunt: carrier=" << params.transmissionFrequency << " Hz, code=" << transmitter.code
-                      << ", mode=" << modeText(mode) << ", wpm=" << rpitx::cli::decimalText(params.wpm)
-                      << ", schedule=" << scheduleText(transmitter)
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pifoxhunt: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, code=" << transmitter.code << ", mode=" << modeText(mode)
+                      << ", wpm=" << rpitx::cli::decimalText(params.wpm) << ", schedule=" << scheduleText(transmitter)
                       << (params.callsign.empty() ? "" : ", callsign=" + params.callsign) << std::endl;
 
             const std::size_t symbolSamples{samplesPerSymbol(params.wpm)};

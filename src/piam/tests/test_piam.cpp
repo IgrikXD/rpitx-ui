@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -27,7 +28,8 @@ class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
- *        diagnostic: the file is sent once and stdin is not read.
+ *        diagnostic: the file is sent once and stdin is not read; without --ppm the crystal error stored for the
+ *        board applies.
  */
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     piam::AmParameters params;
@@ -40,7 +42,24 @@ TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     EXPECT_EQ(params.audioPath, "voice.wav");
     EXPECT_FALSE(params.useStdin);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
+}
+
+/**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PiamParseArgsTest, StoresTheCrystalError) {
+    piam::AmParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
 }
 
 /**
@@ -85,8 +104,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        audio source or with both, with audio that is no regular file and with a loop over stdin.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no audio source or with both, with audio that is no
+     *        regular file and with a loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -96,6 +116,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"piam", "--freq", "7.1MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"piam", "--freq", "7.1e6", "--audio", "voice.wav", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"piam", "--freq", "7.1e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",

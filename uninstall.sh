@@ -12,10 +12,13 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = uninstall.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.75'
+PACKAGE_VERSION='1.76'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
+
+# File of the crystal error stored for the board
+CRYSTAL_ERROR_FILE='/etc/rpitx-ui-crystal-ppm'
 
 # Markers of the boot configuration block written by the installation script
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
@@ -99,6 +102,13 @@ print_banner "$COLOR_CYAN" 'Removing rpitx-ui resources...'
 if [ -d "${RESOURCE_INSTALL_DIR}" ]; then
   sudo rm -rf "${RESOURCE_INSTALL_DIR}"
   echo "${INFO} Resources removed from ${RESOURCE_INSTALL_DIR}"
+fi
+
+# Remove rpitx-ui crystal error file from /etc
+print_banner "$COLOR_CYAN" 'Removing rpitx-ui crystal error file...'
+if [ -f "${CRYSTAL_ERROR_FILE}" ]; then
+  sudo rm -f "${CRYSTAL_ERROR_FILE}"
+  echo "${INFO} Removed ${CRYSTAL_ERROR_FILE}"
 fi
 
 # Revert boot configuration changes

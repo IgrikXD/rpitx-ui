@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -42,7 +43,24 @@ TEST_F(PioperaParseArgsTest, StoresTheFrequencyAndTheCallsign) {
 }
 
 /**
- * @brief Without --mode the callsign is sent in the Op05 mode.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PioperaParseArgsTest, StoresTheCrystalError) {
+    piopera::OperaParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "QA1ABC", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode the callsign is sent in the Op05 mode; without --ppm the crystal error stored for the board
+ *        applies.
  */
 TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
     piopera::OperaParameters params;
@@ -52,6 +70,7 @@ TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "op05");
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -84,7 +103,8 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the callsign, with a frequency that
-     *        carries a unit, with a callsign the code cannot carry and with a mode the transmitter does not have.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with a callsign the code cannot
+     *        carry and with a mode the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -94,6 +114,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"piopera", "--freq", "434MHz", "--callsign", "Q0CAL"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"piopera", "--freq", "434e6", "--callsign", "QA1ABC", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"piopera", "--freq", "434e6", "--callsign", "QA1ABC", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingCallsign",
                                        .arguments          = {"piopera", "--freq", "434e6"},
                                        .expectedDiagnostic = "--callsign"},

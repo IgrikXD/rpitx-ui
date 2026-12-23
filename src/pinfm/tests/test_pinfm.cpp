@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -43,7 +44,24 @@ TEST_F(PinfmParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 }
 
 /**
- * @brief Without --mode and --loop the audio is sent once in the wide mode.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PinfmParseArgsTest, StoresTheCrystalError) {
+    pinfm::NfmParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode and --loop the audio is sent once in the wide mode; without --ppm the crystal error stored for
+ *        the board applies.
  */
 TEST_F(PinfmParseArgsTest, DefaultsToASingleTransmissionInTheWideMode) {
     pinfm::NfmParameters params;
@@ -54,6 +72,7 @@ TEST_F(PinfmParseArgsTest, DefaultsToASingleTransmissionInTheWideMode) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, pinfm::NfmMode::Wide);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -111,9 +130,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        audio source or with both, with audio that is no regular file, with a loop over stdin and with a mode the
-     *        transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no audio source or with both, with audio that is no
+     *        regular file, with a loop over stdin and with a mode the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -123,6 +142,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pinfm", "--freq", "145.5MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"pinfm", "--freq", "145.5e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",

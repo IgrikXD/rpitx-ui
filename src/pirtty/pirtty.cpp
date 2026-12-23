@@ -9,8 +9,9 @@
  * USB mode hears them at 1000 Hz and 1170 Hz; the mark is the higher frequency,
  * as in amateur RTTY. Transmission ends with the message, or on a stop signal.
  *
- * @note Usage: pirtty --freq <Hz> --message "<text>" [--mode 45|50|75] [-h | --help]
+ * @note Usage: pirtty --freq <Hz> [--ppm <ppm>] --message "<text>" [--mode 45|50|75] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --message   Message to transmit in the ITA2 alphabet (quote multi-word strings); letters are sent in upper case
  *   - --mode      RTTY mode: 45 (45.45 baud, default) | 50 (50 baud) | 75 (75 baud)
  *   - -h, --help  Print this help message and exit
@@ -43,6 +44,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "pll_step_feedback.h"
@@ -86,6 +88,11 @@ namespace pirtty {
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         app.add_option("--message",
                        params.message,
                        "Message to transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in the ITA2 "
@@ -155,14 +162,18 @@ namespace pirtty {
         const double transmissionSeconds{static_cast<double>(codes.size() * characterSamples) / SAMPLE_RATE};
 
         // Wrap DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {
-            std::cout << "pirtty: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name << " ("
-                      << mode.baudRate << " baud), space=" << SPACE_TONE_HZ << " Hz, mark=" << MARK_TONE_HZ
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pirtty: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
+                      << " (" << mode.baudRate << " baud), space=" << SPACE_TONE_HZ << " Hz, mark=" << MARK_TONE_HZ
                       << " Hz, transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.

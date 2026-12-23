@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -46,7 +47,26 @@ TEST_F(PispectrumpaintParseArgsTest, StoresTheFrequencyTheBandwidthAndThePicture
 }
 
 /**
- * @brief Without --sample-rate and --loop the picture is painted once at 10000 pixels a second.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PispectrumpaintParseArgsTest, StoresTheCrystalError) {
+    pispectrumpaint::SpectrumPaintParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pispectrumpaint::parseArgs,
+        {"pispectrumpaint", "--freq", "434e6", "--bandwidth", "100000", "--image", "picture.pgm", "--ppm", "-12.5"},
+        params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --sample-rate and --loop the picture is painted once at 10000 pixels a second; without --ppm the
+ *        crystal error stored for the board applies.
  */
 TEST_F(PispectrumpaintParseArgsTest, DefaultsToASinglePictureAtTenThousandPixelsASecond) {
     pispectrumpaint::SpectrumPaintParameters params;
@@ -59,6 +79,7 @@ TEST_F(PispectrumpaintParseArgsTest, DefaultsToASinglePictureAtTenThousandPixels
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.sampleRate, 10'000);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -132,8 +153,8 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency that
-     *        carries a unit, with no picture source or with both, with a picture that is no regular file and with a
-     *        loop over stdin.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with no picture source or with
+     *        both, with a picture that is no regular file and with a loop over stdin.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -145,6 +166,28 @@ namespace {
                 .name      = "FrequencyWithAUnit",
                 .arguments = {"pispectrumpaint", "--freq", "434MHz", "--bandwidth", "100000", "--image", "picture.pgm"},
                 .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorBeyondTheCorrectedRange",
+                                       .arguments          = {"pispectrumpaint",
+                                                              "--freq",
+                                                              "434e6",
+                                                              "--bandwidth",
+                                                              "100000",
+                                                              "--image",
+                                                              "picture.pgm",
+                                                              "--ppm",
+                                                              "200.5"},
+                                       .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorInHexadecimal",
+                                       .arguments          = {"pispectrumpaint",
+                                                              "--freq",
+                                                              "434e6",
+                                                              "--bandwidth",
+                                                              "100000",
+                                                              "--image",
+                                                              "picture.pgm",
+                                                              "--ppm",
+                                                              "0x10"},
+                                       .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name      = "MissingBandwidth",
                                        .arguments = {"pispectrumpaint", "--freq", "434e6", "--image", "picture.pgm"},
                                        .expectedDiagnostic = "--bandwidth"},

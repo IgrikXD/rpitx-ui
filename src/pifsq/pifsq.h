@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -113,6 +114,7 @@ namespace pifsq {
      */
     struct FsqParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;
         const FsqMode* mode{&FSQ_MODES.front()};  ///< Default to FSQ 2, the speed of the upstream binary.
         MessageType type{MessageType::Directed};  ///< Default to a directed message, as the upstream binary.
         std::string callsign;

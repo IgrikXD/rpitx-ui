@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <ostream>
 #include <random>
 #include <string>
@@ -270,6 +271,128 @@ INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, FrequencyHzValidatorRejectionTest
                          [](const ::testing::TestParamInfo<InvalidFrequencyHzValidatorTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    struct ValidCrystalErrorPpmValidatorTestCase {
+        std::string_view name;
+        std::string_view input;
+    };
+
+    /**
+     * @brief Render a ValidCrystalErrorPpmValidatorTestCase as its name plus the accepted input for gtest listings
+     *        and failure messages.
+     */
+    void PrintTo(const ValidCrystalErrorPpmValidatorTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\"}";
+    }
+
+    /**
+     * @brief A representative subset of the accept axis of parseCrystalError and of parseDecimalNumber behind it: a
+     *        crystal that runs fast and one that runs slow, a plus sign, scientific notation and both ends of the
+     *        200 ppm the transmitters correct.
+     */
+    std::vector<ValidCrystalErrorPpmValidatorTestCase> makeValidCrystalErrorPpmValidatorTestCases() {
+        return {
+            ValidCrystalErrorPpmValidatorTestCase{.name = "FastCrystal", .input = "10.4"},
+            ValidCrystalErrorPpmValidatorTestCase{.name = "SlowCrystal", .input = "-32.5"},
+            ValidCrystalErrorPpmValidatorTestCase{.name = "PlusSign", .input = "+10.4"},
+            ValidCrystalErrorPpmValidatorTestCase{.name = "Scientific", .input = "1.04e1"},
+            ValidCrystalErrorPpmValidatorTestCase{.name = "LargestErrorOfAFastCrystal", .input = "200"},
+            ValidCrystalErrorPpmValidatorTestCase{.name = "LargestErrorOfASlowCrystal", .input = "-200"},
+        };
+    }
+}  // namespace
+
+class CrystalErrorPpmValidatorTest : public ::testing::TestWithParam<ValidCrystalErrorPpmValidatorTestCase> {};
+
+/**
+ * @brief A crystal error the transmitters correct resolves to an empty diagnostic.
+ *
+ * The crystalErrorPpm() validator delegates to parseCrystalError, so the input matrix here is a representative
+ * subset of the accept axis of that parser and of parseDecimalNumber behind it, which their tests cover.
+ */
+TEST_P(CrystalErrorPpmValidatorTest, ReturnsEmptyDiagnostic) {
+    const auto& testCase{GetParam()};
+    EXPECT_EQ(runValidator(rpitx::cli::validators::crystalErrorPpm(), std::string{testCase.input}), "");
+}
+
+INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, CrystalErrorPpmValidatorTest,
+                         ::testing::ValuesIn(makeValidCrystalErrorPpmValidatorTestCases()),
+                         [](const ::testing::TestParamInfo<ValidCrystalErrorPpmValidatorTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct InvalidCrystalErrorPpmValidatorTestCase {
+        std::string_view name;
+        std::string_view input;
+    };
+
+    /**
+     * @brief Render an InvalidCrystalErrorPpmValidatorTestCase as its name plus the rejected input for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const InvalidCrystalErrorPpmValidatorTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\"}";
+    }
+
+    /**
+     * @brief Inputs the validator must refuse: no number, a number with a unit, the notations CLI11 would convert
+     *        by itself (hexadecimal, a digit separator, a leading space) and values just beyond either end of the
+     *        200 ppm the transmitters correct.
+     */
+    std::vector<InvalidCrystalErrorPpmValidatorTestCase> makeInvalidCrystalErrorPpmValidatorTestCases() {
+        return {
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "Empty", .input = ""},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "NonNumeric", .input = "fast"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "TrailingUnit", .input = "10.4ppm"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "Hexadecimal", .input = "0x10"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "DigitSeparator", .input = "1_0"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "LeadingSpace", .input = " 6"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "BeyondTheLargestErrorOfAFastCrystal", .input = "200.1"},
+            InvalidCrystalErrorPpmValidatorTestCase{.name = "BeyondTheLargestErrorOfASlowCrystal", .input = "-200.1"},
+        };
+    }
+}  // namespace
+
+class CrystalErrorPpmValidatorRejectionTest : public ::testing::TestWithParam<InvalidCrystalErrorPpmValidatorTestCase> {
+};
+
+/**
+ * @brief Text that is no crystal error the transmitters correct resolves to the diagnostic that names the range.
+ *
+ * CLI11 converts a number by itself once the validator has admitted its text, and it would read "0x10" as 16,
+ * "1_0" as 10 and " 6" as 6: one named case per such notation, so that --ppm takes a number only in the notations
+ * parseCrystalError reads.
+ */
+TEST_P(CrystalErrorPpmValidatorRejectionTest, ReturnsDiagnostic) {
+    const auto& testCase{GetParam()};
+    EXPECT_EQ(runValidator(rpitx::cli::validators::crystalErrorPpm(), std::string{testCase.input}),
+              "must be a decimal number within [-200, 200] ppm");
+}
+
+INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, CrystalErrorPpmValidatorRejectionTest,
+                         ::testing::ValuesIn(makeInvalidCrystalErrorPpmValidatorTestCases()),
+                         [](const ::testing::TestParamInfo<InvalidCrystalErrorPpmValidatorTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+/**
+ * @brief An option with the validator stores the crystal error its text states.
+ *
+ * CLI11 converts the text itself once the validator has admitted it: "+1.25e1" carries the plus sign and the
+ * exponent the validator admits and has to arrive as 12.5.
+ */
+TEST(CrystalErrorPpmOptionTest, StoresTheCrystalErrorTheTextStates) {
+    CLI::App app;
+    std::optional<double> crystalError;
+    app.add_option("--value", crystalError)->check(rpitx::cli::validators::crystalErrorPpm());
+
+    app.parse("--value +1.25e1", false);
+
+    ASSERT_TRUE(crystalError.has_value());
+    EXPECT_DOUBLE_EQ(crystalError.value(), 12.5);
+}
 
 namespace {
     /**

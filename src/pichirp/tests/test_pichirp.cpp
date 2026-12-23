@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -27,7 +28,7 @@ class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A complete command line is stored as given, with the cycle of the sweep in samples of the DMA rate and
- *        without a diagnostic.
+ *        without a diagnostic; without --ppm the crystal error stored for the board applies.
  *
  * Half a second at the 200 kHz DMA rate is 100 000 samples.
  */
@@ -42,7 +43,26 @@ TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
     EXPECT_FLOAT_EQ(params.bandwidth, 100'000.0F);
     EXPECT_FLOAT_EQ(params.sweepTime, 0.5F);
     EXPECT_EQ(params.periodSamples, 100'000);
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
+}
+
+/**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PichirpParseArgsTest, StoresTheCrystalError) {
+    pichirp::ChirpParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pichirp::parseArgs,
+        {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5", "--ppm", "-12.5"},
+        params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
 }
 
 /**
@@ -142,11 +162,11 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without one of its three options, with a frequency that carries
-     *        a unit, with a bandwidth that is zero, negative or not a number, with a sweep time that is not a number,
-     *        with a bandwidth that reaches the 200 kHz DMA rate, the limit of the transmitter for a peak deviation of
-     *        half the bandwidth, and with a sweep time whose cycle lies outside 100 - 1 000 000 000 samples (80 and
-     *        1 000 200 000 samples).
+     * @brief Command lines the transmitter cannot run: without one of its three required options, with a frequency that
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with a bandwidth that is zero,
+     *        negative or not a number, with a sweep time that is not a number, with a bandwidth that reaches the
+     *        200 kHz DMA rate, the limit of the transmitter for a peak deviation of half the bandwidth, and with a
+     *        sweep time whose cycle lies outside 100 - 1 000 000 000 samples (80 and 1 000 200 000 samples).
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -157,6 +177,16 @@ namespace {
                 .name               = "FrequencyWithAUnit",
                 .arguments          = {"pichirp", "--freq", "434MHz", "--bandwidth", "100000", "--sweep-time", "0.5"},
                 .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments =
+                    {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorInHexadecimal",
+                .arguments =
+                    {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingBandwidth",
                                        .arguments          = {"pichirp", "--freq", "434e6", "--sweep-time", "0.5"},
                                        .expectedDiagnostic = "--bandwidth"},

@@ -82,8 +82,24 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
 }
 
 /**
- * @brief Without --code, --mode, --wpm and --callsign the transmitter is the finish beacon in the A1A mode at
- *        8 WPM, without an identification.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PifoxhuntParseArgsTest, StoresTheCrystalError) {
+    pifoxhunt::FoxhuntParameters params;
+
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --code, --mode, --wpm and --callsign the transmitter is the finish beacon in the A1A mode at 8 WPM,
+ *        without an identification; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
     pifoxhunt::FoxhuntParameters params;
@@ -96,6 +112,7 @@ TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
     EXPECT_EQ(params.mode->name, "A1A");
     EXPECT_FLOAT_EQ(params.wpm, 8.0F);
     EXPECT_TRUE(params.callsign.empty());
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -150,7 +167,8 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
-     *        code or a mode outside the tables and with a callsign that is not 1 - 15 letters, digits or slashes.
+     *        crystal error beyond 200 ppm or in hexadecimal, with a code or a mode outside the tables and with a
+     *        callsign that is not 1 - 15 letters, digits or slashes.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -160,6 +178,12 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pifoxhunt", "--freq", "3.55MHz", "--code", "MOE"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorBeyondTheCorrectedRange",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--ppm", "200.5"},
+                                       .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorInHexadecimal",
+                                       .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--ppm", "0x10"},
+                                       .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "UnknownCode",
                                        .arguments          = {"pifoxhunt", "--freq", "3.55e6", "--code", "MOX"},
                                        .expectedDiagnostic = "--code"},

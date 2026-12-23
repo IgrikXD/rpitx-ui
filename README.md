@@ -15,7 +15,7 @@ The [`install.sh`](./install.sh) script installs all system dependencies, builds
 Your support helps me continue developing open-source projects like [WSPR-beacon](https://github.com/IgrikXD/WSPR-beacon) and [Easy-SDR](https://github.com/IgrikXD/Easy-SDR), while also enabling the creation of new tools that benefit the community.
 
 ## Current development progress
-[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.75-blue.svg?longCache=true&style=for-the-badge)
+[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.76-blue.svg?longCache=true&style=for-the-badge)
 
 ## Supported hardware
 **rpitx-ui** works only on Raspberry Pi boards built on the SoCs supported by the `librpitx` backend:
@@ -63,7 +63,7 @@ To remove **rpitx-ui** from the system, run the uninstallation script from the p
 ```sh
 ./uninstall.sh
 ```
-This will remove all **rpitx-ui** binaries, shell scripts, and resource files.
+This will remove all **rpitx-ui** binaries, shell scripts, resource files, and the stored crystal error of the board.
 
 ## Usage
 Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the best option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
@@ -72,6 +72,15 @@ Run the **rpitx-ui** application:
 ```sh
 rpitx-ui
 ```
+
+### Crystal error of the board
+**rpitx-ui** corrects the carrier and the sample rate of every mode for the crystal error of the board: a value within [-200, 200] ppm, above 0 when the board transmits too high. Select "_**Set crystal error**_" in the main menu, or store the value yourself:
+```sh
+echo 10.4 | sudo tee /etc/rpitx-ui-crystal-ppm
+```
+The `--ppm` option of a binary replaces the stored value for one transmission. While the file holds anything else, the binaries refuse to start without `--ppm`. Without the file no correction is made.
+
+To find the crystal error of your board, set it to 0, transmit an unmodulated carrier in the "_**Tune**_" mode and measure its frequency with a calibrated receiver: the crystal error is `(measured - requested) / requested * 1000000` ppm, e.g. 10.4 ppm for a 434 MHz carrier measured at 434.0045 MHz. Without such a receiver, a board whose clock systemd-timesyncd has kept synchronized for several hours gives an estimate: `timedatectl timesync-status` prints it as `Frequency`, with the opposite sign. The error changes with the temperature of the board, so measure it in the conditions the board transmits in.
 
 ## Differences from the original [rpitx] package
 
@@ -86,6 +95,8 @@ You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the 
 - "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selected mode
 
 After selecting a file for transmission, you can choose the playback mode: "_loop_" (_replay continuously_) or "_once_" (_play once and stop at end of file_).
+
+Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 
 Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your call sign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
@@ -152,6 +163,7 @@ Most transmit modes have been rewritten from scratch as standalone C++20 binarie
 - **Stop signals.** The new binaries stop cleanly on `SIGTERM` (_rpitx-ui or a service manager_), `SIGINT` (_Ctrl+C_), `SIGQUIT` (_Ctrl+\\_), `SIGPIPE` (_a write to a closed output pipe_) and `SIGHUP` (_a closed terminal or SSH session_), for which the shared [`runtime`](./src/utils/runtime/) helpers install their handler: the destructors stop the DMA engine and the clock generator, which the default action of these signals leaves running. Started under `nohup`, the binaries keep ignoring `SIGHUP`. A stop signal also ends a read of stdin that waits for its producer; `--audio`, `--image`, `--iq` and `--ts` take regular files, a pipe or a device is read through `--stdin`.
 - **Real-time operation.** The new binaries run with real-time scheduling, the audio ones also in flush-to-zero floating-point mode (_shared [`runtime`](./src/utils/runtime/) helpers_), so the DMA buffer stays fed while other processes load the CPU and during digital silence. On single-core boards those processes run only in the CPU time the transmitter leaves unused. A `--stdin` producer has to deliver its data at least as fast as it is transmitted: while a binary waits for input, the DMA engine repeats the samples it already holds.
 - **Carrier PLL setup.** The new binaries refuse the carriers for which `librpitx` would program a PLL setting the board cannot run (_no setting for the carrier, a PLL rate below its 600 MHz minimum_) or transmit a part of the modulated band a whole integer step of the PLL multiplier away. The binaries that program the carrier PLL themselves choose its divider for the whole modulated band through the same shared [`clock`](./src/utils/clock/) helpers, which stop the clock generator for it (_a running one ignores a new divider_) and warn when the PLL reports no lock. The new binaries run the carrier PLL with the same loop gains (_integral 3, proportional 4_), whatever ran before them, and set the gains they found again at their end.
+- **Crystal error of the board.** The new binaries correct the carrier and the sample rate for the [crystal error of the board](#crystal-error-of-the-board) (_shared [`clock`](./src/utils/clock/) and [`cli`](./src/utils/cli/) helpers_). The original binaries took the frequency correction of the system clock synchronization as their correction for the crystal at every start: the carrier and the sample rate of successive transmissions drifted by several ppm in the hour after a boot, and were not corrected at all while the clock was not synchronized.
 
 #### Per-mode changes
 

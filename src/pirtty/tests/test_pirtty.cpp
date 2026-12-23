@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -45,7 +46,24 @@ TEST_F(PirttyParseArgsTest, StoresTheFrequencyAndTheMessage) {
 }
 
 /**
- * @brief Without --mode the message is sent in the RTTY 45 mode.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PirttyParseArgsTest, StoresTheCrystalError) {
+    pirtty::RttyParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode the message is sent in the RTTY 45 mode; without --ppm the crystal error stored for the board
+ *        applies.
  */
 TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
     pirtty::RttyParameters params;
@@ -55,6 +73,7 @@ TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "45");
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 namespace {
@@ -74,8 +93,9 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
-     *        carries a unit, with an empty message, which would start a transmission of the framing alone, with a
-     *        character the ITA2 alphabet does not have and with the baud rate of a mode, 45.45, in place of its name.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with an empty message, which would
+     *        start a transmission of the framing alone, with a character the ITA2 alphabet does not have and with the
+     *        baud rate of a mode, 45.45, in place of its name.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -85,6 +105,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pirtty", "--freq", "14.08MHz", "--message", "RYRY"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pirtty", "--freq", "14.08e6", "--message", "RYRY Q0CAL 599", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"pirtty", "--freq", "14.08e6"},
                                        .expectedDiagnostic = "--message"},

@@ -10,8 +10,9 @@
  * launcher stops the process centrally via killall when the user dismisses
  * the dialog).
  *
- * @note Usage: piam --freq <Hz> (--audio <path> | --stdin) [--loop] [-h | --help]
+ * @note Usage: piam --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
  *   - --loop      Loop the audio file (replay from the start on EOF)
@@ -41,7 +42,9 @@
 #include "audio_pipeline.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
 #include "libsndfile_audio_source.h"
@@ -77,6 +80,11 @@ namespace piam {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         // --audio and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -138,11 +146,12 @@ namespace piam {
         }
 
         // Wrap resource construction and the streaming loop in a try / catch:
-        // AudioPipeline (libsoxr handle creation), AmProcessor (AGC
-        // configuration check) and checkCarrierPll all surface fatal failures
-        // as exceptions. A stray throw escaping main would terminate via
-        // std::terminate without the destructor of iqdmasync stopping the DMA
-        // engine and the clock generator.
+        // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
+        // error file it cannot use), AmProcessor (AGC configuration check) and
+        // checkCarrierPll all surface fatal failures as exceptions. A stray
+        // throw escaping main would terminate via std::terminate without the
+        // destructor of iqdmasync stopping the DMA engine and the clock
+        // generator.
         try {
             rpitx::audio::AudioPipeline audio{*source,
                                               {
@@ -152,9 +161,13 @@ namespace piam {
                                                   .channelMode        = rpitx::audio::AudioChannelMode::Mono,
                                               }};
 
-            std::cout << "piam: carrier=" << params.transmissionFrequency << " Hz, audio_rate=" << fmt.sampleRate
-                      << " Hz, dma_rate=" << TARGET_SAMPLE_RATE << " Hz, channels=" << fmt.channels
-                      << ", format=" << source->description() << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "piam: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, dma_rate=" << TARGET_SAMPLE_RATE
+                      << " Hz, channels=" << fmt.channels << ", format=" << source->description()
+                      << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             AmProcessor am{static_cast<float>(TARGET_SAMPLE_RATE)};
             // Stop signals: end the transmission cleanly, also when the terminal closes.

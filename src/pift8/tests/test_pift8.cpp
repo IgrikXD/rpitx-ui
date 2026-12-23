@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -59,8 +60,24 @@ TEST_F(Pift8ParseArgsTest, StoresTheFrequencyAndTheNormalizedMessage) {
 }
 
 /**
- * @brief Without --offset, --slot and --loop the message is sent once, 1500 Hz above the dial frequency in the
- *        next even period.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(Pift8ParseArgsTest, StoresTheCrystalError) {
+    pift8::Ft8Parameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pift8::parseArgs, {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --offset, --slot and --loop the message is sent once, 1500 Hz above the dial frequency in the next
+ *        even period; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) {
     pift8::Ft8Parameters params;
@@ -72,6 +89,7 @@ TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) 
     EXPECT_EQ(params.offset, 1'500U);
     EXPECT_EQ(params.slot->name, "even");
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -119,9 +137,10 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
-     *        carries a unit, with a message of spaces, with a message of which receivers print nothing, with a text or
-     *        a telemetry value receivers would print cut to 13 characters, with a text receivers would print with a
-     *        blank in place of its comma, and with a slot the transmitter does not have.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with a message of spaces, with a
+     *        message of which receivers print nothing, with a text or a telemetry value receivers would print cut to
+     *        13 characters, with a text receivers would print with a blank in place of its comma, and with a slot the
+     *        transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -131,6 +150,14 @@ namespace {
             RefusedCommandLineTestCase{.name      = "FrequencyWithAUnit",
                                        .arguments = {"pift8", "--freq", "14.074MHz", "--message", "CQ Q0CAL JO01"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"pift8", "--freq", "14.074e6"},
                                        .expectedDiagnostic = "--message"},

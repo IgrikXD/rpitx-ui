@@ -8,8 +8,9 @@
  * rpitx-ui launcher stops the process centrally via killall when the
  * user dismisses the dialog).
  *
- * @note Usage: pichirp --freq <Hz> --bandwidth <Hz> --sweep-time <seconds> [-h | --help]
+ * @note Usage: pichirp --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> --sweep-time <seconds> [-h | --help]
  *   - --freq         Carrier frequency in Hz
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    RF bandwidth in Hz (peak deviation = bandwidth / 2)
  *   - --sweep-time   Sweep time in seconds
  *   - -h, --help     Print this help message and exit
@@ -38,6 +39,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
@@ -70,6 +72,11 @@ namespace pichirp {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (peak deviation = bandwidth / 2)")
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat());
@@ -133,14 +140,18 @@ namespace pichirp {
         rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap DMA construction and the streaming loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run and
         // checkCarrierBand a carrier whose band crosses an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pichirp: center=" << params.transmissionFrequency
-                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, sweep_time=" << rpitx::cli::decimalText(params.sweepTime) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.

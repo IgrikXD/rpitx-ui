@@ -9,6 +9,7 @@
 # ----------------------------------------------------------
 add_executable(${LIBRARY_NAME}_tests
     test_carrier_pll.cpp
+    test_crystal_correction.cpp
     test_pll_loop_gains.cpp
     test_pll_step_feedback.cpp
 )

@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <ostream>
 #include <sstream>
 #include <stdexcept>
@@ -50,7 +51,24 @@ TEST_F(PisstvParseArgsTest, StoresTheFrequencyAndThePicturePath) {
 }
 
 /**
- * @brief Without --mode and --loop the picture is sent once in the Martin M1 mode.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PisstvParseArgsTest, StoresTheCrystalError) {
+    pisstv::SstvParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode and --loop the picture is sent once in the Martin M1 mode; without --ppm the crystal error
+ *        stored for the board applies.
  */
 TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
     pisstv::SstvParameters params;
@@ -61,6 +79,7 @@ TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "martin-m1");
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -105,9 +124,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        picture source or with both, with a picture that is no regular file, with a loop over stdin and with a
-     *        mode outside the mode table.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no picture source or with both, with a picture that
+     *        is no regular file, with a loop over stdin and with a mode outside the mode table.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -117,6 +136,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pisstv", "--freq", "14.23MHz", "--image", "picture.ppm"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "NoPictureSource",
                                        .arguments          = {"pisstv", "--freq", "14.23e6"},
                                        .expectedDiagnostic = "--stdin"},

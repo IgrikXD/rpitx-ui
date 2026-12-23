@@ -2,6 +2,7 @@
 abort_action=0
 
 OUTPUT_FREQ=434.0
+CRYSTAL_ERROR_FILE="/etc/rpitx-ui-crystal-ppm"
 RESOURCES_LOCATION="${RPITX_RESOURCES_LOCATION:-/usr/share/rpitx-ui}"
 DEFAULT_POCSAG_ADDRESS="1234567"
 DEFAULT_POCSAG_MESSAGE="Hello world from rpitx-ui"
@@ -68,6 +69,21 @@ do_freq_setup()
 
 if FREQ=$(whiptail --inputbox "Enter output frequency (in MHz). Current is $OUTPUT_FREQ MHz" 8 78 $OUTPUT_FREQ --title "rpitx-ui transmit frequency" 3>&1 1>&2 2>&3); then
 	OUTPUT_FREQ=$FREQ
+fi
+
+}
+
+do_crystal_error_setup()
+{
+
+if PPM=$(whiptail --inputbox "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 --title "rpitx-ui crystal error" -- "$CRYSTAL_ERROR" 3>&1 1>&2 2>&3); then
+	if ! printf '%s' "$PPM" | LC_ALL=C grep -Eq '^[+-]?0*((1[0-9]{2}|[0-9]{1,2})(\.[0-9]+)?|200(\.0+)?|\.[0-9]+)$'; then
+		whiptail --title "Error!" --msgbox "Crystal error must be a decimal number in [-200, 200] ppm!" 8 78
+	elif ! printf '%s\n' "$PPM" | sudo tee "$CRYSTAL_ERROR_FILE" >/dev/null || ! sudo chmod 644 "$CRYSTAL_ERROR_FILE"; then
+		whiptail --title "Error!" --msgbox "The crystal error could not be stored in $CRYSTAL_ERROR_FILE!" 8 78
+	else
+		CRYSTAL_ERROR=$PPM
+	fi
 fi
 
 }
@@ -870,6 +886,11 @@ do_status()
 # User interface initialization *
 #********************************
 
+# The crystal error stored for the board, 0 without the file
+CRYSTAL_ERROR=0
+if [ -f "$CRYSTAL_ERROR_FILE" ]; then
+	read -r CRYSTAL_ERROR < "$CRYSTAL_ERROR_FILE"
+fi
 do_freq_setup
 
  while [ true ]
@@ -877,6 +898,7 @@ do_freq_setup
 
 	menuchoice=$(whiptail --default-item "$LAST_ITEM" --title "rpitx-ui on ""$OUTPUT_FREQ"" MHz" --menu "Range frequency: 50kHz-1GHz. Choose your test:" 20 82 12 \
  	"F Set frequency" "Modify frequency (actual $OUTPUT_FREQ MHz)" \
+	"C Set crystal error" "Modify crystal error (actual $CRYSTAL_ERROR ppm)" \
 	"0 Tune" "Unmodulated carrier" \
     "1 Chirp" "Moving carrier" \
 	"2 Spectrum" "Spectrum painting" \
@@ -905,6 +927,9 @@ do_freq_setup
 			case "$menuchoice" in
 			
 			F\ *) do_freq_setup 
+			;;
+
+			C\ *) do_crystal_error_setup
 			;;
 			
 			0\ *) testtune.sh "$OUTPUT_FREQ""e6" >/dev/null 2>/dev/null &

@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -44,7 +45,24 @@ TEST_F(PissbParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 }
 
 /**
- * @brief Without --sideband and --loop the audio is sent once in the upper sideband.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PissbParseArgsTest, StoresTheCrystalError) {
+    pissb::PissbParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --sideband and --loop the audio is sent once in the upper sideband; without --ppm the crystal error
+ *        stored for the board applies.
  */
 TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
     pissb::PissbParameters params;
@@ -55,6 +73,7 @@ TEST_F(PissbParseArgsTest, DefaultsToASingleTransmissionInTheUpperSideband) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, SsbMode::USB);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -112,9 +131,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        audio source or with both, with audio that is no regular file, with a loop over stdin and with a sideband
-     *        the transmitter does not send.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no audio source or with both, with audio that is no
+     *        regular file, with a loop over stdin and with a sideband the transmitter does not send.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -124,6 +143,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pissb", "--freq", "14.2MHz", "--audio", "voice.wav"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{
                 .name = "NoAudioSource", .arguments = {"pissb", "--freq", "14.2e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",

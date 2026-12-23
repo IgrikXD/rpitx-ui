@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -57,8 +58,25 @@ TEST_F(PifmrdsParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
 }
 
 /**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PifmrdsParseArgsTest, StoresTheCrystalError) {
+    pifmrds::FmRdsParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pifmrds::parseArgs, {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
  * @brief Without --rds-pi, --rds-ps and --rds-rt the programme is identified as 1234 hex, named "rpitx-ui" and
- *        described by the text of the transmitter; without --pre-emphasis and --loop the audio is sent once with 50 us.
+ *        described by the text of the transmitter; without --pre-emphasis and --loop the audio is sent once with 50 us;
+ *        without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithFiftyMicroseconds) {
     pifmrds::FmRdsParameters params;
@@ -72,6 +90,7 @@ TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithF
     EXPECT_EQ(params.rt, "rpitx-ui Broadcast WFM with RDS");
     EXPECT_EQ(params.preEmph, pifmrds::PreEmphasisMode::Eu50);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -153,9 +172,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        audio source or with both, with audio that is no regular file, with a loop over stdin and with a
-     *        pre-emphasis FM broadcasting does not use.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no audio source or with both, with audio that is no
+     *        regular file, with a loop over stdin and with a pre-emphasis FM broadcasting does not use.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -165,6 +184,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pifmrds", "--freq", "100.1MHz", "--audio", "music.wav"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "NoAudioSource",
                                        .arguments          = {"pifmrds", "--freq", "100.1e6"},
                                        .expectedDiagnostic = "--stdin"},

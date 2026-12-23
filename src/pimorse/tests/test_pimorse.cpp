@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -30,7 +31,7 @@ class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency, the speed and the message of a complete command line are stored as given,
- *        without a diagnostic.
+ *        without a diagnostic; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     pimorse::PimorseParameters params;
@@ -42,7 +43,26 @@ TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.wpm, 20.0F);
     EXPECT_EQ(params.message, "CQ DE Q0CAL");
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
+}
+
+/**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PimorseParseArgsTest, StoresTheCrystalError) {
+    pimorse::PimorseParameters params;
+
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pimorse::parseArgs,
+                         {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL", "--ppm", "-12.5"},
+                         params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
 }
 
 namespace {
@@ -61,8 +81,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without one of its three options, with a frequency that carries
-     *        a unit and with an empty message, which would start a transmission that sends nothing.
+     * @brief Command lines the transmitter cannot run: without one of its three required options, with a frequency that
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal and with an empty message, which
+     *        would start a transmission that sends nothing.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -72,6 +93,15 @@ namespace {
             RefusedCommandLineTestCase{.name      = "FrequencyWithAUnit",
                                        .arguments = {"pimorse", "--freq", "434MHz", "--wpm", "20", "--message", "CQ"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments =
+                    {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name      = "CrystalErrorInHexadecimal",
+                .arguments = {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingSpeed",
                                        .arguments          = {"pimorse", "--freq", "434e6", "--message", "CQ"},
                                        .expectedDiagnostic = "--wpm"},
