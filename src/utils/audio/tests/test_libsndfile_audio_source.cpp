@@ -126,20 +126,35 @@ namespace {
     constexpr std::array<float, 8> RAW_FIXTURE_SAMPLES{0.0F, 0.0F, 0.5F, 0.25F, -0.5F, -0.25F, -1.0F, 0.5F};
 
     /**
+     * @brief Write bytes to a unique temp path.
+     *
+     * @throws std::runtime_error When the file cannot be written.
+     */
+    [[nodiscard]] std::string writeTempBytes(std::span<const char> bytes) {
+        std::random_device randomDevice;
+        const auto path{
+            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".bin"))
+                .string()};
+        std::ofstream file{path, std::ios::binary};
+        file.write(bytes.data(), std::ssize(bytes));
+        file.close();
+        if (file.good() == false) {
+            throw std::runtime_error{"writeTempBytes: failed to write " + path};
+        }
+        return path;
+    }
+
+    /**
      * @brief Write samples to a unique temp path in the given encoding, without a header.
      *
      * @throws std::runtime_error When the file cannot be written.
      */
     [[nodiscard]] std::string writeTempRaw(rpitx::audio::RawSampleFormat sampleFormat,
                                            std::span<const float> samples = RAW_FIXTURE_SAMPLES) {
-        std::random_device randomDevice;
-        const auto path{
-            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
-                .string()};
-        std::ofstream file{path, std::ios::binary};
-        const auto write{[&file](const auto value) {
-            const auto bytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
-            file.write(bytes.data(), std::ssize(bytes));
+        std::vector<char> bytes;
+        const auto write{[&bytes](const auto value) {
+            const auto valueBytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
+            bytes.insert(bytes.end(), valueBytes.begin(), valueBytes.end());
         }};
         for (const float sample: samples) {
             switch (sampleFormat) {
@@ -157,11 +172,7 @@ namespace {
                     break;
             }
         }
-        file.close();
-        if (file.good() == false) {
-            throw std::runtime_error{"writeTempRaw: failed to write " + path};
-        }
-        return path;
+        return writeTempBytes(bytes);
     }
 }  // namespace
 
@@ -664,6 +675,31 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
     EXPECT_EQ(readToEnd(*streamSource), fileSamples);
 }
 
+/**
+ * @brief A system error of the read fails the source.
+ *
+ * A WAV file takes the place of stdin and, once the source is open, a directory takes the place of the file: the
+ * read of its samples fails with EISDIR. Unlike data the decoder cannot read, that is no end of the audio: the
+ * source must deliver nothing and report the error.
+ */
+TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
+    const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+    ASSERT_NE(streamSource, nullptr);
+    const int directory{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
+    ASSERT_GE(directory, 0);
+    const bool replaced{dup2(directory, STDIN_FILENO) == STDIN_FILENO};
+    close(directory);
+    ASSERT_TRUE(replaced);
+    std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
+
+    const std::size_t samplesRead{streamSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(streamSource->error());
+}
+
 namespace {
     struct UnknownLengthTestCase {
         std::string_view name;
@@ -739,27 +775,6 @@ INSTANTIATE_TEST_SUITE_P(WavEncodings, MakeStdinAudioSourceUnknownLengthTest,
                              return std::string{info.param.name};
                          });
 
-namespace {
-    /**
-     * @brief Write bytes to a unique temp path.
-     *
-     * @throws std::runtime_error When the file cannot be written.
-     */
-    [[nodiscard]] std::string writeTempBytes(std::span<const char> bytes) {
-        std::random_device randomDevice;
-        const auto path{
-            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".bin"))
-                .string()};
-        std::ofstream file{path, std::ios::binary};
-        file.write(bytes.data(), std::ssize(bytes));
-        file.close();
-        if (file.good() == false) {
-            throw std::runtime_error{"writeTempBytes: failed to write " + path};
-        }
-        return path;
-    }
-}  // namespace
-
 class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
@@ -772,7 +787,7 @@ class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::tes
  */
 TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
     constexpr std::size_t undecodableBytes{4096};
-    constexpr std::string_view warning{"[WARNING] The audio input holds data that cannot be decoded"};
+    constexpr std::string_view warning{"[WARNING] The audio input cannot be decoded any further"};
     TempFileGuard audioGuard{
         writeTempWav(1, kCdAudioRateHz, kCdAudioRateHz, SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III)};
     const auto audioSource{rpitx::audio::makeFileAudioSource(audioGuard.path)};
@@ -798,29 +813,4 @@ TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
     const std::size_t firstWarning{capturedStderr().find(warning)};
     ASSERT_NE(firstWarning, std::string::npos);
     EXPECT_EQ(capturedStderr().find(warning, firstWarning + warning.size()), std::string::npos);
-}
-
-/**
- * @brief A system error of the read fails the source.
- *
- * A WAV file takes the place of stdin and, once the source is open, a directory takes the place of the file: the
- * read of its samples fails with EISDIR. Unlike data the decoder cannot read, that is no end of the audio: the
- * source must deliver nothing and report the error.
- */
-TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
-    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
-    const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
-    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
-    ASSERT_NE(streamSource, nullptr);
-    const int directory{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
-    ASSERT_GE(directory, 0);
-    const bool replaced{dup2(directory, STDIN_FILENO) == STDIN_FILENO};
-    close(directory);
-    ASSERT_TRUE(replaced);
-    std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
-
-    const std::size_t samplesRead{streamSource->read(samples)};
-
-    EXPECT_EQ(samplesRead, 0U);
-    EXPECT_TRUE(streamSource->error());
 }

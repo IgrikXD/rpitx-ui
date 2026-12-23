@@ -189,10 +189,11 @@ namespace rpitx::audio {
              * @brief Read interleaved float samples into dst.
              *
              * dst.size() must be a multiple of format().channels. Non-finite
-             * samples returned by the backend are replaced with silence. A system
-             * error makes error() sticky. A read that fails on data the decoder
-             * cannot read is a short read that leaves error() false, as at the end
-             * of the stream; the first one prints a warning on stderr.
+             * samples returned by the backend are replaced with silence. A read
+             * that libsndfile fails with a system error makes error() sticky. Any
+             * other failed read is a short read that leaves error() false, as at
+             * the end of the stream, and the first one prints a warning on stderr;
+             * libsndfile reports an I/O error of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -223,15 +224,14 @@ namespace rpitx::audio {
                     return 0;
                 }
 
-                // Only a system error fails the source; undecodable data ends the audio as the end of the stream does.
+                // A system error fails the source; any other failed read ends the audio as the end of the stream does.
                 if (framesRead < framesRequested) {
                     const int readError{sf_error(handle_.get())};
                     if (readError == SF_ERR_SYSTEM) {
                         error_ = true;
-                    } else if (readError != SF_ERR_NO_ERROR && undecodableDataReported_ == false) {
-                        undecodableDataReported_ = true;
-                        std::cerr << "[WARNING] The audio input holds data that cannot be decoded; the audio ends in "
-                                     "front of it."
+                    } else if (readError != SF_ERR_NO_ERROR && decoderFailureReported_ == false) {
+                        decoderFailureReported_ = true;
+                        std::cerr << "[WARNING] The audio input cannot be decoded any further; the audio ends there."
                                   << std::endl;
                     }
                 }
@@ -278,7 +278,7 @@ namespace rpitx::audio {
             AudioFormat format_;
             bool seekable_;
             bool error_{false};
-            bool undecodableDataReported_{false};
+            bool decoderFailureReported_{false};
             std::string description_;
         };
     }  // namespace
