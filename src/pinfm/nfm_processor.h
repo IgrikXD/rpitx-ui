@@ -135,6 +135,7 @@ private:
         .maxGain         = 10.0F,
         .gate            = 0.003F,
     };
+    static_assert(rpitx::dsp::isValid(NFM_AGC_CONFIG), "NFM_AGC_CONFIG must be a configuration that Agc accepts");
 
     rpitx::dsp::Biquad hpf_;  ///< DC block.
     /// Butterworth LPF realised as LPF_ORDER / 2 cascaded biquads.
