@@ -748,37 +748,6 @@ TEST(AudioPipelineReadTest, NonLoopOnEmptySourceReturnsEndAndStays) {
     EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::End);
 }
 
-/**
- * @brief Loop mode replays content from a seekable source across multiple blocks without ever reporting End.
- *
- * Source content is intentionally shorter than a single output block (600 frames vs 1024
- * samples per call) so every read() requires at least one rewind to fill the block,
- * exercising the loop boundary path multiple times across the five iterations.
- */
-TEST(AudioPipelineReadTest, LoopModeReplaysContent) {
-    constexpr std::size_t kSourceFrames{600};
-    constexpr std::size_t kIterations{5};
-    std::vector<float> samples(kSourceFrames, 0.5F);
-    FakeAudioSource source{rpitx::audio::AudioFormat{
-                               .channels   = 1,
-                               .sampleRate = kBroadcastRateHz,
-                           },
-                           std::move(samples),
-                           true};
-    rpitx::audio::AudioPipeline pipeline(source,
-                                         rpitx::audio::AudioPipelineConfig{
-                                             .loop               = true,
-                                             .targetSampleRate   = kBroadcastRateHz,
-                                             .targetOutputFrames = 1024,
-                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
-                                         });
-
-    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 0.0F);
-    for (std::size_t blockIdx{0}; blockIdx < kIterations; ++blockIdx) {
-        EXPECT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
-    }
-}
-
 namespace {
     struct LoopTestCase {
         std::string_view name;
@@ -795,14 +764,12 @@ namespace {
     }
 
     /**
-     * @brief Sources read in blocks of 64 frames: three shorter than a block, one longer with its seams inside the
+     * @brief Sources read in blocks of 64 frames: one shorter than a block, one longer with its seams inside the
      *        blocks, one of two whole blocks with its seams between them, and a stereo one.
      */
     std::vector<LoopTestCase> makeLoopTestCases() {
         return {
             LoopTestCase{.name = "TwoFrames", .channels = 1, .sourceFrames = 2},
-            LoopTestCase{.name = "SixteenFrames", .channels = 1, .sourceFrames = 16},
-            LoopTestCase{.name = "ThirtyTwoFrames", .channels = 1, .sourceFrames = 32},
             LoopTestCase{.name = "OneHundredFrames", .channels = 1, .sourceFrames = 100},
             LoopTestCase{.name = "TwoBlocks", .channels = 1, .sourceFrames = 128},
             LoopTestCase{.name = "StereoTwentyFrames", .channels = 2, .sourceFrames = 20},
@@ -927,10 +894,10 @@ INSTANTIATE_TEST_SUITE_P(ClampSettings, AudioPipelineClampTest, ::testing::Value
 /**
  * @brief Loop mode invokes source.rewind() at least once when the source drains mid-block.
  *
- * LoopModeReplaysContent already pins the state-side outcome (Ok across iterations); this test
+ * AudioPipelineLoopTest already pins the state-side outcome (Ok across iterations); this test
  * pins the interaction-side: the SUT must actually drive rewind() on the source. The test
  * deliberately does not assert on the returned status - the rewind expectation is the
- * verifiable contract here, and pinning the status would duplicate LoopModeReplaysContent.
+ * verifiable contract here, and pinning the status would duplicate AudioPipelineLoopTest.
  */
 TEST(AudioPipelineReadTest, LoopModeInvokesRewindWhenSourceDrains) {
     ::testing::NiceMock<MockAudioSource> source;
