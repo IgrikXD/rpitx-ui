@@ -13,9 +13,9 @@
 
 #include <librpitx/librpitx.h>
 
+#include <cerrno>
 #include <fstream>
 #include <stdexcept>
-#include <string>
 #include <system_error>
 
 #include "cli_crystal_error.h"
@@ -25,33 +25,35 @@ namespace rpitx::clock {
     static_assert(rpitx::cli::MAX_CRYSTAL_ERROR_PPM * 1e-6 <= MAX_CLOCK_CORRECTION,
                   "PllStepFeedback must keep room for the largest crystal error");
 
-    double readCrystalError(const std::filesystem::path& file) {
-        // The white space and the line ends around the number are skipped; a second word is looked for behind it.
-        std::ifstream stream{file};
-        std::string text;
-        std::string behindTheNumber;
-        stream >> text >> behindTheNumber;
-        if (stream.is_open() == false || stream.bad()) {
-            // A file that is not there stores no crystal error; any other one that cannot be read is refused.
-            std::error_code statusError;
-            if (std::filesystem::status(file, statusError).type() == std::filesystem::file_type::not_found) {
+    double readCrystalError(const std::string& crystalErrorFile) {
+        std::ifstream stream{crystalErrorFile};
+        if (stream.is_open() == false) {
+            const int openError{errno};
+            // A board without the file has no crystal error stored.
+            if (openError == ENOENT) {
                 return 0.0;
             }
-            throw std::runtime_error{"the crystal error file " + file.string() + " cannot be read"};
+            throw std::system_error{
+                openError, std::system_category(), "cannot open the crystal error file " + crystalErrorFile};
         }
 
+        // The white space and the line ends around the number are skipped; a second word is looked for behind it.
+        std::string text;
+        std::string trailingWord;
+        stream >> text >> trailingWord;
         const auto crystalError{rpitx::cli::parseCrystalError(text)};
-        if (crystalError == std::nullopt || behindTheNumber.empty() == false) {
-            throw std::runtime_error{"the crystal error file " + file.string() +
+        if (crystalError == std::nullopt || trailingWord.empty() == false) {
+            throw std::runtime_error{"the crystal error file " + crystalErrorFile +
                                      " must hold one decimal number within " + rpitx::cli::crystalErrorRangeText()};
         }
         return crystalError.value();
     }
 
-    double applyCrystalError(std::optional<double> crystalError, const std::filesystem::path& file) {
-        const double ppm{crystalError.has_value() ? crystalError.value() : readCrystalError(file)};
+    double applyCrystalError(std::optional<double> crystalError, const std::string& crystalErrorFile) {
+        const double appliedCrystalError{crystalError != std::nullopt ? crystalError.value()
+                                                                      : readCrystalError(crystalErrorFile)};
         // librpitx takes the part of its nominal frequency that the crystal lacks: the error with the other sign.
-        clkgpio::Setppm(-ppm);
-        return ppm;
+        clkgpio::Setppm(-appliedCrystalError);
+        return appliedCrystalError;
     }
 }  // namespace rpitx::clock

@@ -11,8 +11,8 @@
 
 #pragma once
 
-#include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace rpitx::clock {
@@ -22,15 +22,16 @@ namespace rpitx::clock {
     inline constexpr std::string_view CRYSTAL_ERROR_FILE{"/etc/rpitx-ui-crystal-ppm"};
 
     /**
-     * @brief Crystal error stored for the board, in ppm.
+     * @brief Read the crystal error stored for the board, in ppm.
      *
-     * @param file File that holds the crystal error as one number, written as --ppm takes it; white space and line
-     *             ends may stand around the number.
+     * @param crystalErrorFile Path of the file that holds the crystal error as one number, written as --ppm takes
+     *                         it; white space and line ends may stand around the number.
      * @return The stored crystal error; 0 when the file does not exist.
      *
-     * @throws std::runtime_error when the file cannot be read or holds anything but one such number.
+     * @throws std::system_error when the file exists and cannot be opened.
+     * @throws std::runtime_error when the file holds anything but one such number.
      */
-    [[nodiscard]] double readCrystalError(const std::filesystem::path& file);
+    [[nodiscard]] double readCrystalError(const std::string& crystalErrorFile);
 
     /**
      * @brief Correct the clocks of librpitx for the crystal error of the board.
@@ -39,13 +40,13 @@ namespace rpitx::clock {
      * nominal frequency; with the crystal error set, both come out as requested. The correction holds for every
      * frequency that a clock or engine of librpitx in this process computes afterwards.
      *
-     * @param crystalError Crystal error of this transmission in ppm, above 0 for a crystal that runs fast (--ppm);
-     *                     without one the crystal error stored for the board applies.
-     * @param file         File that stores the crystal error of the board.
+     * @param crystalError     Crystal error of this transmission in ppm, above 0 for a crystal that runs fast
+     *                         (--ppm); without one the crystal error stored for the board applies.
+     * @param crystalErrorFile Path of the file that stores the crystal error of the board.
      * @return The crystal error applied, in ppm, for the start-up line of the transmitter.
      *
-     * @throws std::runtime_error as readCrystalError() does.
+     * @throws std::system_error and std::runtime_error as readCrystalError() does.
      */
     [[nodiscard]] double applyCrystalError(std::optional<double> crystalError,
-                                           const std::filesystem::path& file = CRYSTAL_ERROR_FILE);
+                                           const std::string& crystalErrorFile = std::string{CRYSTAL_ERROR_FILE});
 }  // namespace rpitx::clock
