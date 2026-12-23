@@ -73,11 +73,10 @@ namespace rpitx::dsp {
         [[nodiscard]] IqSample process(float in) noexcept;
 
     private:
-        int taps_;                        ///< Number of FIR filter taps.
-        int delay_;                       ///< Group delay in samples.
-        std::vector<float> coeffs_;       ///< Hilbert FIR coefficients.
-        std::vector<float> hilbertLine_;  ///< Circular buffer for Q FIR convolution.
-        std::vector<float> delayLine_;    ///< Circular buffer for I delay line.
-        int pos_{};                       ///< Current write position in circular buffers.
+        int taps_;                      ///< Number of FIR filter taps.
+        int delay_;                     ///< Group delay in samples.
+        std::vector<float> coeffs_;     ///< Hilbert FIR coefficients.
+        std::vector<float> delayLine_;  ///< Circular buffer of the input: the I delay line and the Q FIR window.
+        int pos_{};                     ///< Current write position in the circular buffer.
     };
 }  // namespace rpitx::dsp
