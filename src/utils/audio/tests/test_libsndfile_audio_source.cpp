@@ -771,27 +771,44 @@ INSTANTIATE_TEST_SUITE_P(WavEncodings, MakeStdinAudioSourceUnknownLengthTest,
                              return std::string{info.param.name};
                          });
 
+namespace {
+    /**
+     * @brief Frames of the audio that the damaged MP3 fixture is written from: one second of mono audio.
+     */
+    constexpr int DAMAGED_MP3_FRAMES{kCdAudioRateHz};
+
+    /**
+     * @brief Write an MP3 file with 4096 zero bytes in its middle to a unique temp path.
+     *
+     * The zero bytes are more than the MPEG decoder skips, so libsndfile fails the read that reaches them.
+     *
+     * @throws std::runtime_error When a file cannot be written or read.
+     */
+    [[nodiscard]] std::string writeTempDamagedMp3() {
+        constexpr std::size_t undecodableBytes{4096};
+        TempFileGuard audioGuard{
+            writeTempWav(1, kCdAudioRateHz, DAMAGED_MP3_FRAMES, SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III)};
+        std::vector<char> damagedBytes{fileBytes(audioGuard.path)};
+        damagedBytes.insert(damagedBytes.begin() + (std::ssize(damagedBytes) / 2), undecodableBytes, '\0');
+        return writeTempBytes(damagedBytes);
+    }
+}  // namespace
+
 class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief A read that fails on data the decoder cannot read is a short read without an error, with one warning.
+ * @brief A read that fails on data the decoder cannot read ends the audio without an error, with one warning.
  *
- * 4096 zero bytes in the middle of an MP3 file are more than its decoder skips, so libsndfile fails the read that
- * reaches them. The source must deliver audio up to that read and report no error, so that a loop goes on: a
- * second pass behind a rewind delivers as many samples, error() stays false and the warning is printed once. The
- * samples of the passes are not compared: the MPEG decoder rounds some of them differently behind a seek.
+ * The source must deliver the audio in front of the zero bytes of the damaged MP3 file and report no error, so that
+ * a loop goes on: a second pass behind a rewind delivers as many samples and error() stays false. The source ends
+ * that pass in front of the zero bytes by itself, so neither the warning nor a message of the decoder comes again:
+ * the warning ends the output. The samples of the passes are not compared: the MPEG decoder rounds some of them
+ * differently behind a seek.
  */
 TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
-    constexpr std::size_t undecodableBytes{4096};
-    constexpr std::string_view warning{"[WARNING] The audio input cannot be decoded any further"};
-    TempFileGuard audioGuard{
-        writeTempWav(1, kCdAudioRateHz, kCdAudioRateHz, SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III)};
-    const auto audioSource{rpitx::audio::makeFileAudioSource(audioGuard.path)};
-    ASSERT_NE(audioSource, nullptr);
-    const std::vector<float> audioSamples{readToEnd(*audioSource)};
-    std::vector<char> damagedBytes{fileBytes(audioGuard.path)};
-    damagedBytes.insert(damagedBytes.begin() + (std::ssize(damagedBytes) / 2), undecodableBytes, '\0');
-    TempFileGuard damagedGuard{writeTempBytes(damagedBytes)};
+    constexpr std::string_view warning{
+        "[WARNING] The audio input cannot be decoded any further; the audio ends there.\n"};
+    TempFileGuard damagedGuard{writeTempDamagedMp3()};
     const auto damagedSource{rpitx::audio::makeFileAudioSource(damagedGuard.path)};
     ASSERT_NE(damagedSource, nullptr);
 
@@ -804,9 +821,29 @@ TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
     EXPECT_TRUE(rewound);
     EXPECT_FALSE(damagedSource->error());
     EXPECT_GT(firstPass.size(), 0U);
-    EXPECT_LT(firstPass.size(), audioSamples.size());
+    EXPECT_LT(firstPass.size(), static_cast<std::size_t>(DAMAGED_MP3_FRAMES));
     EXPECT_EQ(secondPass.size(), firstPass.size());
     const std::size_t firstWarning{capturedStderr().find(warning)};
     ASSERT_NE(firstWarning, std::string::npos);
-    EXPECT_EQ(capturedStderr().find(warning, firstWarning + warning.size()), std::string::npos);
+    EXPECT_EQ(firstWarning + warning.size(), capturedStderr().size());
+}
+
+/**
+ * @brief A read that fails before the source has delivered a frame fails the source.
+ *
+ * One block as long as the audio of the damaged MP3 file reaches its zero bytes in the first read, and libsndfile
+ * delivers no frame of a read that it fails. Audio that never starts does not end: the source must deliver nothing
+ * and report the error, without the warning.
+ */
+TEST_F(MakeFileAudioSourceUndecodableDataTest, FailsWithoutAudioInFrontOfIt) {
+    TempFileGuard damagedGuard{writeTempDamagedMp3()};
+    const auto damagedSource{rpitx::audio::makeFileAudioSource(damagedGuard.path)};
+    ASSERT_NE(damagedSource, nullptr);
+    std::vector<float> samples(static_cast<std::size_t>(DAMAGED_MP3_FRAMES), 0.0F);
+
+    const std::size_t samplesRead{damagedSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(damagedSource->error());
+    EXPECT_EQ(capturedStderr().find("[WARNING]"), std::string::npos);
 }
