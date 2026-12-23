@@ -74,13 +74,13 @@ rpitx-ui
 ```
 
 ### Crystal error of the board
-Every carrier and every sample rate is derived from the crystal of the board, which runs a few parts per million (_ppm_) off its nominal frequency: with a crystal 10 ppm fast, a 434 MHz carrier comes out 4.34 kHz too high. **rpitx-ui** corrects the carrier and the sample rate for the crystal error you set - select "_**Set crystal error**_" in the main menu, or store the value yourself:
+**rpitx-ui** corrects the carrier and the sample rate of every mode for the crystal error of the board: a value within [-200, 200] ppm, above 0 when the board transmits too high. Select "_**Set crystal error**_" in the main menu, or store the value yourself:
 ```sh
 echo 10.4 | sudo tee /etc/rpitx-ui-crystal-ppm
 ```
-The stored value - one number within [-200, 200] ppm, with a point as its decimal separator - applies to every mode, and the `--ppm` option of a binary replaces it for one transmission. While the file holds anything else, the binaries refuse to start without `--ppm`. Without the file no correction is made.
+The `--ppm` option of a binary replaces the stored value for one transmission. While the file holds anything else, the binaries refuse to start without `--ppm`. Without the file no correction is made.
 
-To find the crystal error of your board, set it to 0, transmit an unmodulated carrier in the "_**Tune**_" mode and measure its frequency with a calibrated receiver: the crystal error is `(measured - requested) / requested * 1000000` ppm, e.g. 10.4 ppm for a 434 MHz carrier measured at 434.0045 MHz. Without such a receiver, a board whose clock systemd-timesyncd has kept synchronized for several hours gives an estimate: `timedatectl timesync-status` prints it as `Frequency`, with the opposite sign (_`-10.400ppm` for a crystal error of 10.4 ppm_). The error changes with the temperature of the board, so measure it in the conditions the board transmits in.
+To find the crystal error of your board, set it to 0, transmit an unmodulated carrier in the "_**Tune**_" mode and measure its frequency with a calibrated receiver: the crystal error is `(measured - requested) / requested * 1000000` ppm, e.g. 10.4 ppm for a 434 MHz carrier measured at 434.0045 MHz. Without such a receiver, a board whose clock systemd-timesyncd has kept synchronized for several hours gives an estimate: `timedatectl timesync-status` prints it as `Frequency`, with the opposite sign. The error changes with the temperature of the board, so measure it in the conditions the board transmits in.
 
 ## Differences from the original [rpitx] package
 
