@@ -105,10 +105,10 @@ if [ -d "${RESOURCE_INSTALL_DIR}" ]; then
 fi
 
 # Remove rpitx-ui crystal error file from /etc
-print_banner "$COLOR_CYAN" 'Removing rpitx-ui crystal error...'
+print_banner "$COLOR_CYAN" 'Removing rpitx-ui crystal error file...'
 if [ -f "${CRYSTAL_ERROR_FILE}" ]; then
   sudo rm -f "${CRYSTAL_ERROR_FILE}"
-  echo "${INFO} Stored crystal error removed from ${CRYSTAL_ERROR_FILE}"
+  echo "${INFO} Removed ${CRYSTAL_ERROR_FILE}"
 fi
 
 # Revert boot configuration changes
