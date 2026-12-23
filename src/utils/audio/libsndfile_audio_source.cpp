@@ -190,8 +190,9 @@ namespace rpitx::audio {
              *
              * dst.size() must be a multiple of format().channels. Non-finite
              * samples returned by the backend are replaced with silence. A system
-             * error makes error() sticky. Data the decoder cannot read ends the
-             * stream in front of it, with one warning on stderr.
+             * error makes error() sticky. A read that fails on data the decoder
+             * cannot read is a short read that leaves error() false, as at the end
+             * of the stream; the first one prints a warning on stderr.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -222,8 +223,7 @@ namespace rpitx::audio {
                     return 0;
                 }
 
-                // A short read is normal at the end of the stream. A system error fails the source; data the
-                // decoder cannot read ends the audio in front of it, as the end of the stream does.
+                // Only a system error fails the source; undecodable data ends the audio as the end of the stream does.
                 if (framesRead < framesRequested) {
                     const int readError{sf_error(handle_.get())};
                     if (readError == SF_ERR_SYSTEM) {
