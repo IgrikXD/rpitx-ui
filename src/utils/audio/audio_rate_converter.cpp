@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 namespace rpitx::audio {
@@ -61,6 +62,16 @@ namespace rpitx::audio {
             return;
         }
 
+        // An output block that takes less than one input frame would start
+        // with an empty input block, as the input blocks follow the rate ratio
+        // rounded down, and libsoxr takes an empty one for the end of the
+        // stream.
+        if (static_cast<long long>(targetOutputFrames) * sourceRateHz < targetRateHz) {
+            throw std::invalid_argument{"AudioRateConverter: an output block of " + std::to_string(targetOutputFrames) +
+                                        " frames takes less than one input frame at " + std::to_string(sourceRateHz) +
+                                        " -> " + std::to_string(targetRateHz) + " Hz"};
+        }
+
         maxInputFrames_ = alignedMaxInputFrames(targetOutputFrames, sourceRateHz, targetRateHz);
 
         // Staging buffer: the output maxInputFrames_ inputs amount to at the rate
@@ -73,11 +84,12 @@ namespace rpitx::audio {
         }
         stagingBuffer_.assign(static_cast<std::size_t>(maxStagingLL) + STAGING_HEADROOM_SAMPLES, 0.0F);
 
-        // The queue holds the start-up reserve plus the latest burst - up to
-        // 3.2 staging buffers measured across the supported rates; reserve
-        // for that up front so it does not reallocate while the transmission
-        // runs.
-        pendingOutput_.reserve(4 * stagingBuffer_.size());
+        // The queue never holds more output blocks than there were input blocks
+        // without one, plus the block being completed. With the block sizes of
+        // the transmitters there are at most eight such input blocks (11.9 kHz
+        // -> 48 kHz in blocks of 1024 frames); reserve for them up front so
+        // the queue does not reallocate while the transmission runs.
+        pendingOutput_.reserve(9 * stagingBuffer_.size());
 
         resampler_.emplace(sourceRateHz, targetRateHz);
     }
@@ -125,12 +137,7 @@ namespace rpitx::audio {
 
     AudioRateConverterStatus AudioRateConverter::process(std::span<const float> in, std::span<float> out) {
         const std::size_t expectedIn{peekNextInputFrames()};
-        // expectedIn must be strictly positive: a zero-sized input span would
-        // dispatch to libsoxr's documented end-of-stream flush form, desynchronising
-        // the resampler for any subsequent calls. The audio_pipeline rate range
-        // (>= 8000 Hz input, output frames >= 1024) makes this unreachable, but
-        // the explicit guard documents the invariant.
-        if (expectedIn == 0 || in.size() != expectedIn || out.size() != outputFrames_) {
+        if (in.size() != expectedIn || out.size() != outputFrames_) {
             return AudioRateConverterStatus::Error;
         }
 
@@ -146,8 +153,8 @@ namespace rpitx::audio {
         // soxr call below succeeds so a mid-process failure leaves the converter
         // in its prior state and a retry would request the same expectedIn.
         // Net effect once committed: accumulator stays in [0, targetRate_), and
-        // over K calls the cumulative input matches K * outputFrames *
-        // sourceRate / targetRate exactly.
+        // over K calls the cumulative input is K * outputFrames * sourceRate /
+        // targetRate rounded down.
         const long long nextAccumulator{inputAccumulator_ + (static_cast<long long>(outputFrames_) * sourceRate_) -
                                         (static_cast<long long>(expectedIn) * static_cast<long long>(targetRate_))};
 
