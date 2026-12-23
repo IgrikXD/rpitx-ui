@@ -1115,7 +1115,7 @@ namespace {
     /**
      * @brief Sources of whole periods of the tone, converted to 48 kHz in blocks of 1024 frames: 512 frames at 8 kHz
      *        are exactly three input blocks, so every seam lies between two of them; 441 frames at 44.1 kHz are less
-     *        than half an input block, so the seams fall inside the blocks.
+     *        than half an input block, so every input block holds a seam inside it.
      */
     std::vector<LoopedToneTestCase> makeLoopedToneTestCases() {
         return {
