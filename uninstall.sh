@@ -104,8 +104,9 @@ if [ -d "${RESOURCE_INSTALL_DIR}" ]; then
   echo "${INFO} Resources removed from ${RESOURCE_INSTALL_DIR}"
 fi
 
-# Remove the crystal error stored for the board
-if [ -e "${CRYSTAL_ERROR_FILE}" ]; then
+# Remove rpitx-ui crystal error file from /etc
+print_banner "$COLOR_CYAN" 'Removing rpitx-ui crystal error...'
+if [ -f "${CRYSTAL_ERROR_FILE}" ]; then
   sudo rm -f "${CRYSTAL_ERROR_FILE}"
   echo "${INFO} Stored crystal error removed from ${CRYSTAL_ERROR_FILE}"
 fi
