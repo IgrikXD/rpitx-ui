@@ -1119,7 +1119,7 @@ namespace {
      */
     std::vector<LoopedToneTestCase> makeLoopedToneTestCases() {
         return {
-            LoopedToneTestCase{.name = "SeamsBetweenBlocks", .sourceRate = 8'000, .sourceFrames = 512},
+            LoopedToneTestCase{.name = "SeamsBetweenBlocks", .sourceRate = kMinSampleRateHz, .sourceFrames = 512},
             LoopedToneTestCase{.name = "SeamsInsideBlocks", .sourceRate = kCdAudioRateHz, .sourceFrames = 441},
         };
     }
@@ -1133,8 +1133,8 @@ class AudioPipelineLoopedToneTest : public ::testing::TestWithParam<LoopedToneTe
  * The converters see one endless periodic tone. Each of the 200 reads (4.3 s) has to deliver a block, and after
  * the start transient every sample has to match the tone. A pipeline that empties its converters at a seam either
  * never completes a block again - the input-block limit turns that into a logic_error instead of a hang - or cuts
- * the end of the source out of every pass; one that overlaps the passes shortens each of them. Both shift the
- * phase of the tone.
+ * the end of the source out of every pass; one that overlaps the passes shortens each of them. A cut or a
+ * shortened pass shifts the phase of the tone.
  */
 TEST_P(AudioPipelineLoopedToneTest, KeepsDeliveringTheTone) {
     const auto& testCase{GetParam()};

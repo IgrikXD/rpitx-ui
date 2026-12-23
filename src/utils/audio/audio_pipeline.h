@@ -146,8 +146,8 @@ namespace rpitx::audio {
              * rate-agnostic and only enforces channel alignment.
              *
              * In loop mode reads are gap-free: on EOF the source is rewound
-             * in place and the same block keeps filling with its first
-             * frames, so the source repeats sample for sample.
+             * in place and the same block keeps filling with the first frames
+             * of the source, so the source repeats sample for sample.
              *
              * @param dst Destination buffer; size must be a positive multiple
              *            of the channel count established at construction.
