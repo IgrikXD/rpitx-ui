@@ -76,14 +76,13 @@ fi
 do_crystal_error_setup()
 {
 
-local crystal_error
-if crystal_error=$(whiptail --inputbox "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 --title "rpitx-ui crystal error" -- "$CRYSTAL_ERROR" 3>&1 1>&2 2>&3); then
-	if ! printf '%s' "$crystal_error" | LC_ALL=C grep -Eq '^[+-]?0*((1[0-9]{2}|[0-9]{1,2})(\.[0-9]+)?|200(\.0+)?|\.[0-9]+)$'; then
+if PPM=$(whiptail --inputbox "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 --title "rpitx-ui crystal error" -- "$CRYSTAL_ERROR" 3>&1 1>&2 2>&3); then
+	if ! printf '%s' "$PPM" | LC_ALL=C grep -Eq '^[+-]?0*((1[0-9]{2}|[0-9]{1,2})(\.[0-9]+)?|200(\.0+)?|\.[0-9]+)$'; then
 		whiptail --title "Error!" --msgbox "Crystal error must be a decimal number in [-200, 200] ppm!" 8 78
-	elif ! printf '%s\n' "$crystal_error" | sudo tee "$CRYSTAL_ERROR_FILE" >/dev/null || ! sudo chmod 644 "$CRYSTAL_ERROR_FILE"; then
+	elif ! printf '%s\n' "$PPM" | sudo tee "$CRYSTAL_ERROR_FILE" >/dev/null || ! sudo chmod 644 "$CRYSTAL_ERROR_FILE"; then
 		whiptail --title "Error!" --msgbox "The crystal error could not be stored in $CRYSTAL_ERROR_FILE!" 8 78
 	else
-		CRYSTAL_ERROR=$crystal_error
+		CRYSTAL_ERROR=$PPM
 	fi
 fi
 

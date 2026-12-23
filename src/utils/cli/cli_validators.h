@@ -49,7 +49,7 @@ namespace rpitx::cli::validators {
      * @brief Build the validator that accepts only a crystal error of the board in ppm.
      *
      * Backs --ppm across all transmitter binaries. Defers to parseCrystalError so the accepted/rejected set
-     * stays in lock-step with the crystal error stored for the board.
+     * stays in lock-step with the numbers the crystal error file may hold.
      *
      * @return The validator, for check() of an option.
      */

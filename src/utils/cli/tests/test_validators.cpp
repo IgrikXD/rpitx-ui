@@ -362,8 +362,8 @@ class CrystalErrorPpmValidatorRejectionTest : public ::testing::TestWithParam<In
  * @brief Text that is no crystal error the transmitters correct resolves to the diagnostic that names the range.
  *
  * CLI11 converts a number by itself once the validator has admitted its text, and it would read "0x10" as 16,
- * "1_0" as 10 and " 6" as 6: one named case per such notation, so that the stored crystal error and --ppm keep
- * taking the same texts.
+ * "1_0" as 10 and " 6" as 6: one named case per such notation, so that --ppm takes a number only in the notations
+ * parseCrystalError reads.
  */
 TEST_P(CrystalErrorPpmValidatorRejectionTest, ReturnsDiagnostic) {
     const auto& testCase{GetParam()};

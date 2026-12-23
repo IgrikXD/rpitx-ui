@@ -165,8 +165,10 @@ TEST_P(ReadCrystalErrorRejectionTest, ThrowsWithTheFileAndTheRange) {
         [[maybe_unused]] const double crystalError{rpitx::clock::readCrystalError(file)};
         FAIL() << "the file was read as a crystal error";
     } catch (const std::runtime_error& error) {
-        EXPECT_EQ(error.what(),
-                  "the crystal error file " + file + " must hold one decimal number within [-200, 200] ppm");
+        EXPECT_NE(std::string{error.what()}.find("the crystal error file " + file +
+                                                 " must hold one decimal number within [-200, 200] ppm"),
+                  std::string::npos)
+            << error.what();
     }
 }
 

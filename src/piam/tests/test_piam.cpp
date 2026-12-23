@@ -28,7 +28,8 @@ class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
- *        diagnostic: the file is sent once, stdin is not read and the crystal error stored for the board applies.
+ *        diagnostic: the file is sent once and stdin is not read; without --ppm the crystal error stored for the
+ *        board applies.
  */
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     piam::AmParameters params;
