@@ -136,7 +136,11 @@ namespace pipocsag {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the two tones")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
-        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         // Addresses a pager can have, as --help and the diagnostic name them.
         const auto frameAddresses{[](uint32_t first) {
             return std::to_string(first) + " - " + std::to_string(first | ((1U << FRAME_BITS) - 1U));

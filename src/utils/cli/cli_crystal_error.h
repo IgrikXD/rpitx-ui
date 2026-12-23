@@ -28,7 +28,7 @@ namespace rpitx::cli {
      * @return Crystal error in ppm, or std::nullopt if text is not one number in decimal or scientific notation
      *         within MAX_CRYSTAL_ERROR_PPM of 0.
      */
-    [[nodiscard]] std::optional<double> parseCrystalError(std::string_view text) noexcept;
+    [[nodiscard]] std::optional<double> parseCrystalError(std::string_view text);
 
     /**
      * @brief Range of the crystal errors the transmitters correct, as a diagnostic names it: "[-200, 200] ppm".

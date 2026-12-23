@@ -203,7 +203,11 @@ namespace pift8 {
                        "Frequency in Hz a receiver is tuned to in USB mode: the dial frequency, e.g. 14074000")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
-        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         std::string message;
         app.add_option(
                "--message",

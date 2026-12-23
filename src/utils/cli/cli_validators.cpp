@@ -19,6 +19,7 @@
 #include <system_error>
 
 #include "cli_common.h"
+#include "cli_crystal_error.h"
 
 namespace rpitx::cli::validators {
     // CLI::Validator(callback, desc, name): the callback returns "" on success
@@ -48,6 +49,16 @@ namespace rpitx::cli::validators {
         const auto validate{[](const std::string& text) -> std::string {
             if (parseFrequencyHz(text) == std::nullopt) {
                 return "must be a positive integer Hz value (decimal or scientific notation, e.g. 100000000 or 100e6)";
+            }
+            return {};
+        }};
+        return CLI::Validator{validate, ""};
+    }
+
+    CLI::Validator crystalErrorPpm() {
+        const auto validate{[](const std::string& text) -> std::string {
+            if (parseCrystalError(text) == std::nullopt) {
+                return "must be a decimal number within " + crystalErrorRangeText();
             }
             return {};
         }};

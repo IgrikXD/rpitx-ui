@@ -14,10 +14,7 @@
 #include <charconv>
 #include <cmath>
 #include <iostream>
-#include <string>
 #include <system_error>
-
-#include "cli_crystal_error.h"
 
 namespace rpitx::cli {
     std::optional<std::uint64_t> parseFrequencyHz(std::string_view text) noexcept {
@@ -51,21 +48,6 @@ namespace rpitx::cli {
         }
 
         return static_cast<std::uint64_t>(value);
-    }
-
-    void addCrystalErrorOption(CLI::App& app, std::optional<double>& crystalError) {
-        // The check and the conversion go through the parser that also reads the stored crystal error.
-        const auto validate{[](const std::string& text) -> std::string {
-            if (parseCrystalError(text) == std::nullopt) {
-                return "must be a decimal number within " + crystalErrorRangeText();
-            }
-            return {};
-        }};
-        app.add_option_function<std::string>(
-               "--ppm",
-               [&crystalError](const std::string& text) { crystalError = parseCrystalError(text); },
-               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
-            ->check(CLI::Validator{validate, ""});
     }
 
     ParseResult parseCliApp(CLI::App& app, int argc, char* argv[]) {

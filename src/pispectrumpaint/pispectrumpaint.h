@@ -72,7 +72,7 @@ namespace pispectrumpaint {
      */
     struct SpectrumPaintParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         float bandwidth{0.0F};
         int sampleRate{DEFAULT_SAMPLE_RATE};
         std::string imagePath;

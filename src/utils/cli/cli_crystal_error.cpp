@@ -16,9 +16,9 @@
 #include "cli_decimal_text.h"
 
 namespace rpitx::cli {
-    std::optional<double> parseCrystalError(std::string_view text) noexcept {
+    std::optional<double> parseCrystalError(std::string_view text) {
         const auto crystalError{parseDecimalNumber(text)};
-        if (crystalError == std::nullopt || std::abs(*crystalError) > MAX_CRYSTAL_ERROR_PPM) {
+        if (crystalError == std::nullopt || std::abs(crystalError.value()) > MAX_CRYSTAL_ERROR_PPM) {
             return std::nullopt;
         }
         return crystalError;

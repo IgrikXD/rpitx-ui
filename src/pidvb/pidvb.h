@@ -117,7 +117,7 @@ namespace pidvb {
      */
     struct DvbParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         std::string tsPath;
         bool useStdin{false};
         bool loop{false};

@@ -103,7 +103,7 @@ namespace pirtty {
      */
     struct RttyParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;         ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         const RttyMode* mode{&RTTY_MODES.front()};  ///< Default to RTTY 45, the mode of the upstream binary.
         std::string message;
     };

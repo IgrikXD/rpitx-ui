@@ -88,7 +88,11 @@ namespace pirtty {
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
-        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         app.add_option("--message",
                        params.message,
                        "Message to transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in the ITA2 "

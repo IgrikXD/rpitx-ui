@@ -92,7 +92,11 @@ namespace pifsq {
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
-        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         // Callsigns the encoder accepts, as --help and the diagnostics name them.
         const std::string callsignRule{"1 - " + std::to_string(MAX_CALLSIGN_LENGTH) + " letters, digits or /"};
         app.add_option("--callsign",

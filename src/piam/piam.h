@@ -70,7 +70,7 @@ namespace piam {
      */
     struct AmParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};

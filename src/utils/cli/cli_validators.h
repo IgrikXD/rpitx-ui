@@ -46,6 +46,16 @@ namespace rpitx::cli::validators {
     [[nodiscard]] CLI::Validator frequencyHz();
 
     /**
+     * @brief Build the validator that accepts only a crystal error of the board in ppm.
+     *
+     * Backs --ppm across all transmitter binaries. Defers to parseCrystalError so the accepted/rejected set
+     * stays in lock-step with the crystal error stored for the board.
+     *
+     * @return The validator, for check() of an option.
+     */
+    [[nodiscard]] CLI::Validator crystalErrorPpm();
+
+    /**
      * @brief Build the validator that refuses a path naming anything but a regular file: a pipe, a device or a
      *        directory.
      *

@@ -64,7 +64,7 @@ namespace pisstv {
      */
     struct SstvParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;         ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         const SstvMode* mode{&SSTV_MODES.front()};  ///< Default to Martin M1, the mode of the upstream binary.
         std::string imagePath;
         bool useStdin{false};

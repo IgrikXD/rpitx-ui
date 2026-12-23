@@ -8,9 +8,7 @@
  *   - parse errors go to stderr,
  *   - --freq is parsed via parseFrequencyHz so that decimal/scientific
  *     notation that resolves to integer Hz is accepted while fractional Hz
- *     and out-of-range values are rejected,
- *   - --ppm is added by addCrystalErrorOption, so that every binary takes
- *     the crystal error of the board in the same way.
+ *     and out-of-range values are rejected.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 28.04.2026
@@ -45,16 +43,6 @@ namespace rpitx::cli {
      * @return Parsed value in Hz on success, std::nullopt on failure.
      */
     [[nodiscard]] std::optional<std::uint64_t> parseFrequencyHz(std::string_view text) noexcept;
-
-    /**
-     * @brief Add --ppm to the options of a transmitter: the crystal error of the board for this transmission.
-     *
-     * A value that parseCrystalError refuses is refused with a diagnostic that names --ppm and the range.
-     *
-     * @param app          CLI11 application of the transmitter.
-     * @param crystalError Assigned the crystal error in ppm when --ppm is given, left as it is otherwise.
-     */
-    void addCrystalErrorOption(CLI::App& app, std::optional<double>& crystalError);
 
     /**
      * @brief Parse a configured CLI11 application and translate the outcome into a ParseResult.

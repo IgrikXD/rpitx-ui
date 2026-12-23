@@ -10,10 +10,10 @@
 # Provides the command-line front-end shared by every migrated transmitter
 # binary: a thin CLI11 wrapper that routes help to stdout and parse errors
 # to stderr, a frequency parser that accepts decimal and scientific notation
-# resolving to integer Hz, the --ppm option and the parser of the crystal
-# error of the board, reusable CLI11 validators bound to a uniform
-# ParseResult outcome enum, and the decimal text of the numbers that the
-# transmitters print together with the parser of a decimal number.
+# resolving to integer Hz, the parser of the crystal error of the board,
+# reusable CLI11 validators bound to a uniform ParseResult outcome enum,
+# and the decimal text of the numbers that the transmitters print together
+# with the parser of a decimal number.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_cli_utils)
 

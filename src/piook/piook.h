@@ -84,7 +84,7 @@ namespace piook {
      */
     struct OokParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;      ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         MessageType type{MessageType::Symbols};  ///< Default to a message of 1 and 0, as the upstream binary.
         std::string message;
         std::vector<KeyingInterval> sequence;  ///< Keying sequence of the message.

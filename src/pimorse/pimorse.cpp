@@ -85,7 +85,11 @@ namespace pimorse {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
-        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
+        app.add_option(
+               "--ppm",
+               params.crystalError,
+               "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
+            ->check(rpitx::cli::validators::crystalErrorPpm());
         app.add_option("--wpm", params.wpm, "Speed in words per minute")
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat())

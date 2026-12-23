@@ -169,7 +169,7 @@ namespace pifoxhunt {
      */
     struct FoxhuntParameters {
         uint64_t transmissionFrequency{0};
-        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
+        std::optional<double> crystalError;
         const FoxTransmitter* transmitter{&FOX_TRANSMITTERS.front()};  ///< Default to the finish beacon.
         const EmissionMode* mode{&EMISSION_MODES.front()};             ///< Default to A1A.
         float wpm{MIN_WPM};                                            ///< Default to the lowest speed of the rules.
