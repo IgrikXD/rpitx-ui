@@ -6,8 +6,9 @@
  * at the specified RF frequency and words-per-minute rate. Transmission ends with
  * the message, or after the character in progress on a stop signal.
  *
- * @note Usage: pimorse --freq <Hz> --wpm <value> --message "<text>" [-h | --help]
+ * @note Usage: pimorse --freq <Hz> [--ppm <ppm>] --wpm <value> --message "<text>" [-h | --help]
  *   - --freq      Carrier frequency in Hz
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --wpm       Speed in words per minute (1 - 200)
  *   - --message   Message to encode and transmit (quote multi-word strings)
  *   - -h, --help  Print this help message and exit
@@ -40,6 +41,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
 #include "pll_loop_gains.h"
@@ -83,6 +85,7 @@ namespace pimorse {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         app.add_option("--wpm", params.wpm, "Speed in words per minute")
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat())
@@ -192,13 +195,17 @@ namespace pimorse {
         }
         const double transmissionSeconds{static_cast<double>(symbolCount * OOK_UPSAMPLE) / pacingRate(symbolRate)};
 
-        // Wrap the OOK setup in a try / catch: checkCarrierPll refuses the PLL
-        // settings the board cannot run with an exception. A stray throw escaping
-        // main would terminate via std::terminate without the destructor of
-        // ookburst stopping the clock generator.
+        // Wrap the OOK setup in a try / catch: applyCrystalError refuses a
+        // crystal error file it cannot use and checkCarrierPll the PLL settings
+        // the board cannot run with an exception. A stray throw escaping main
+        // would terminate via std::terminate without the destructor of ookburst
+        // stopping the clock generator.
         try {
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pimorse: carrier=" << params.transmissionFrequency
-                      << " Hz, wpm=" << rpitx::cli::decimalText(params.wpm)
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, wpm=" << rpitx::cli::decimalText(params.wpm)
                       << ", transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.

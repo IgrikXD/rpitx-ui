@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <span>
 #include <stdexcept>
@@ -48,8 +49,24 @@ TEST_F(PidvbParseArgsTest, StoresTheFrequencyAndTheTransportStreamPath) {
 }
 
 /**
- * @brief Without --mode, --fec, --symbol-rate and --loop the stream is sent once as DVB-S with the code rate
- *        1/2 at 125000 symbols a second.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PidvbParseArgsTest, StoresTheCrystalError) {
+    pidvb::DvbParameters params;
+
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode, --fec, --symbol-rate and --loop the stream is sent once as DVB-S with the code rate 1/2 at
+ *        125000 symbols a second; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) {
     pidvb::DvbParameters params;
@@ -62,6 +79,7 @@ TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) 
     EXPECT_EQ(params.fec, "1/2");
     EXPECT_EQ(params.symbolRate, 125'000);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -134,9 +152,9 @@ namespace {
     }
 
     /**
-     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with no
-     *        input or with both, with an input that is no regular file, with a loop over stdin and with a standard the
-     *        transmitter does not have.
+     * @brief Command lines the transmitter cannot run: without the frequency or with one that carries a unit, with a
+     *        crystal error beyond 200 ppm or in hexadecimal, with no input or with both, with an input that is no
+     *        regular file, with a loop over stdin and with a standard the transmitter does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -145,6 +163,12 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pidvb", "--freq", "437MHz", "--ts", "video.ts"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name      = "CrystalErrorBeyondTheCorrectedRange",
+                                       .arguments = {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--ppm", "200.5"},
+                                       .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{.name      = "CrystalErrorInHexadecimal",
+                                       .arguments = {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--ppm", "0x10"},
+                                       .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{
                 .name = "NoInput", .arguments = {"pidvb", "--freq", "437e6"}, .expectedDiagnostic = "--stdin"},
             RefusedCommandLineTestCase{.name      = "FileAndStdin",

@@ -8,8 +8,9 @@
  * The carrier stays on until a stop signal (the rpitx-ui launcher stops
  * the process centrally via killall when the user dismisses the dialog).
  *
- * @note Usage: pitune --freq <Hz> [-h | --help]
+ * @note Usage: pitune --freq <Hz> [--ppm <ppm>] [-h | --help]
  *   - --freq      Carrier frequency in Hz
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -32,7 +33,9 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
 #include "transmitter_lock.h"
@@ -63,6 +66,7 @@ namespace pitune {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -87,12 +91,16 @@ namespace pitune {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        // Wrap the carrier setup in a try / catch: programCarrierPll refuses the
-        // PLL settings the board cannot run with an exception, and a stray throw
-        // escaping main would terminate via std::terminate without the destructor
-        // of clkgpio stopping the clock generator.
+        // Wrap the carrier setup in a try / catch: applyCrystalError refuses a
+        // crystal error file it cannot use and programCarrierPll the PLL settings
+        // the board cannot run with an exception, and a stray throw escaping main
+        // would terminate via std::terminate without the destructor of clkgpio
+        // stopping the clock generator.
         try {
-            std::cout << "pitune: carrier=" << params.transmissionFrequency << " Hz" << std::endl;
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pitune: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);

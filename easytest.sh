@@ -2,6 +2,7 @@
 abort_action=0
 
 OUTPUT_FREQ=434.0
+CRYSTAL_ERROR_FILE="/etc/rpitx-ui-crystal-ppm"
 RESOURCES_LOCATION="${RPITX_RESOURCES_LOCATION:-/usr/share/rpitx-ui}"
 DEFAULT_POCSAG_ADDRESS="1234567"
 DEFAULT_POCSAG_MESSAGE="Hello world from rpitx-ui"
@@ -68,6 +69,31 @@ do_freq_setup()
 
 if FREQ=$(whiptail --inputbox "Enter output frequency (in MHz). Current is $OUTPUT_FREQ MHz" 8 78 $OUTPUT_FREQ --title "rpitx-ui transmit frequency" 3>&1 1>&2 2>&3); then
 	OUTPUT_FREQ=$FREQ
+fi
+
+}
+
+# Succeeds for a crystal error the dialog takes: a decimal number within [-200, 200] ppm.
+is_crystal_error()
+{
+
+# With -z a text of several lines stays one text, which the pattern refuses; its digit counts keep awk comparing numbers.
+printf '%s' "$1" | LC_ALL=C grep -Eqz '^[+-]?([0-9]{1,3}(\.[0-9]{1,15})?|\.[0-9]{1,15})$' && awk -v ppm="$1" 'BEGIN { exit !(ppm >= -200 && ppm <= 200) }'
+
+}
+
+do_crystal_error_setup()
+{
+
+local crystal_error
+if crystal_error=$(whiptail --title "rpitx-ui crystal error" --inputbox "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 -- "$CRYSTAL_ERROR" 3>&1 1>&2 2>&3); then
+	if ! is_crystal_error "$crystal_error"; then
+		whiptail --title "Error!" --msgbox "Crystal error must be a decimal number in [-200, 200] ppm!" 8 78
+	elif ! printf '%s\n' "$crystal_error" | sudo tee "$CRYSTAL_ERROR_FILE" >/dev/null || ! sudo chmod 644 "$CRYSTAL_ERROR_FILE"; then
+		whiptail --title "Error!" --msgbox "The crystal error could not be stored in $CRYSTAL_ERROR_FILE!" 8 78
+	else
+		CRYSTAL_ERROR=$crystal_error
+	fi
 fi
 
 }
@@ -870,6 +896,14 @@ do_status()
 # User interface initialization *
 #********************************
 
+# The crystal error stored for the board: 0 without the file, none known when the dialog would not take its content.
+# cat -v shows the bytes that are no text, so that the check refuses them.
+if [ -e "$CRYSTAL_ERROR_FILE" ]; then
+	CRYSTAL_ERROR=$(cat -v "$CRYSTAL_ERROR_FILE" 2>/dev/null)
+	is_crystal_error "$CRYSTAL_ERROR" || CRYSTAL_ERROR=""
+else
+	CRYSTAL_ERROR=0
+fi
 do_freq_setup
 
  while [ true ]
@@ -877,6 +911,7 @@ do_freq_setup
 
 	menuchoice=$(whiptail --default-item "$LAST_ITEM" --title "rpitx-ui on ""$OUTPUT_FREQ"" MHz" --menu "Range frequency: 50kHz-1GHz. Choose your test:" 20 82 12 \
  	"F Set frequency" "Modify frequency (actual $OUTPUT_FREQ MHz)" \
+	"C Set crystal error" "Modify crystal error (actual ${CRYSTAL_ERROR:-unknown} ppm)" \
 	"0 Tune" "Unmodulated carrier" \
     "1 Chirp" "Moving carrier" \
 	"2 Spectrum" "Spectrum painting" \
@@ -905,6 +940,9 @@ do_freq_setup
 			case "$menuchoice" in
 			
 			F\ *) do_freq_setup 
+			;;
+
+			C\ *) do_crystal_error_setup
 			;;
 			
 			0\ *) testtune.sh "$OUTPUT_FREQ""e6" >/dev/null 2>/dev/null &

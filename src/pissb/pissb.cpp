@@ -8,8 +8,9 @@
  * carrier frequency. Transmission runs until the audio ends (or forever when
  * --loop is set), or until a stop signal.
  *
- * @note Usage: pissb --freq <Hz> (--audio <path> | --stdin) [--loop] [--sideband usb|lsb] [-h | --help]
+ * @note Usage: pissb --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [--sideband usb|lsb] [-h | --help]
  *   - --freq      Carrier frequency in Hz
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
  *   - --loop      Loop the audio file (replay from the start on EOF)
@@ -40,7 +41,9 @@
 #include "audio_pipeline.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
 #include "libsndfile_audio_source.h"
@@ -86,6 +89,7 @@ namespace pissb {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         // --audio and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -156,7 +160,8 @@ namespace pissb {
         }
 
         // Wrap resource construction and the streaming loop in a try / catch:
-        // AudioPipeline (libsoxr handle creation), SsbProcessor (filter setup),
+        // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
+        // error file it cannot use), SsbProcessor (filter setup),
         // checkCarrierPll and checkCarrierBand all surface fatal failures as
         // exceptions. A stray throw escaping main would terminate via
         // std::terminate without the destructor of iqdmasync stopping the DMA
@@ -170,10 +175,14 @@ namespace pissb {
                                                   .channelMode        = rpitx::audio::AudioChannelMode::Mono,
                                               }};
 
-            std::cout << "pissb: carrier=" << params.transmissionFrequency << " Hz, audio_rate=" << fmt.sampleRate
-                      << " Hz, iq_rate=" << TARGET_SAMPLE_RATE << " Hz, channels=" << fmt.channels
-                      << ", format=" << source->description() << ", sideband=" << modeName(params.mode)
-                      << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pissb: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, iq_rate=" << TARGET_SAMPLE_RATE
+                      << " Hz, channels=" << fmt.channels << ", format=" << source->description()
+                      << ", sideband=" << modeName(params.mode) << ", loop=" << (params.loop ? "yes" : "no")
+                      << std::endl;
 
             SsbProcessor ssb{params.mode};
             // Stop signals: end the transmission cleanly, also when the terminal closes.

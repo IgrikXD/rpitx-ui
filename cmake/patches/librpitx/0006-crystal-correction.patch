@@ -1,0 +1,51 @@
+diff --git a/src/gpio.cpp b/src/gpio.cpp
+index fd6d13d..b888577 100644
+--- a/src/gpio.cpp
++++ b/src/gpio.cpp
+@@ -122,7 +122,6 @@ dmagpio::dmagpio() : gpio( DMA_BASE, DMA_LEN)
+ // ***************** CLK Registers *****************************************
+ clkgpio::clkgpio() : gpio(CLK_BASE, CLK_LEN)
+ {
+-	SetppmFromNTP();
+ 	padgpio level;
+ 	OriginPads=level.gpioreg[PADS_GPIO_0];
+ 	level.setlevel(7); //MAX Power 
+@@ -160,7 +159,6 @@ int clkgpio::SetPllNumber(int PllNo, int MashType)
+ uint64_t clkgpio::GetPllFrequency(int PllNo)
+ {
+ 	uint64_t Freq = 0;
+-	SetppmFromNTP();
+ 	switch (PllNo)
+ 	{
+ 	case clk_osc:
+@@ -727,6 +725,8 @@ void clkgpio::disableclk(int gpio)
+ 	gengpio.setmode(gpio, fsel_input);
+ }
+ 
++double clkgpio::clk_ppm = 0;
++
+ void clkgpio::Setppm(double ppm)
+ {
+ 	clk_ppm = ppm ; // -2 is empiric : FixMe
+diff --git a/src/gpio.h b/src/gpio.h
+index 0d60248..56ff33f 100644
+--- a/src/gpio.h
++++ b/src/gpio.h
+@@ -279,7 +279,7 @@ class clkgpio : public gpio
+ 	bool ModulateFromMasterPLL = false;
+ 	uint64_t CentralFrequency = 0;
+ 	generalgpio gengpio;
+-	double clk_ppm = 0;
++	static double clk_ppm; //Part of its nominal frequency the crystal lacks, in ppm, for every clock: the carrier and the pacing clocks of an engine
+ 	uint32_t OriginPads; //Pad control of GPIO 0-27 as found, written back by the destructor
+ 
+   public:
+@@ -302,7 +302,7 @@ class clkgpio : public gpio
+ 	uint32_t GetMasterFrac(double Frequency);
+ 	void enableclk(int gpio);
+ 	void disableclk(int gpio);
+-	void Setppm(double ppm);
++	static void Setppm(double ppm);
+ 	void SetppmFromNTP();
+ 	void SetPLLMasterLoop(int Ki, int Kp, int Ka);
+ };

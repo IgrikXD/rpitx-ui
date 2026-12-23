@@ -36,7 +36,7 @@ struct FakeClock {
     std::uint64_t XOSC_FREQUENCY{pi_is_2711 ? 54'000'000U : 19'200'000U};
     int PllFixDivider{1};
     double carrier{434'000'000.0};   ///< Unmodulated carrier in Hz (CentralFrequency of clkgpio).
-    double clockCorrectionPpm{0.0};  ///< Clock correction as clkgpio takes it from NTP (clk_ppm).
+    double clockCorrectionPpm{0.0};  ///< Clock correction as clkgpio is given it (clk_ppm).
     int result{0};                   ///< Value ComputeBestLO() returns.
     int divider{8};                  ///< Divider ComputeBestLO() leaves in PllFixDivider.
     std::uint64_t requestedFrequency{0};

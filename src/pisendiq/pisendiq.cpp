@@ -10,9 +10,10 @@
  * sample and handed to librpitx::iqdmasync. Transmission runs until the input
  * ends (or forever when --loop is set), or until a stop signal.
  *
- * @note Usage: pisendiq --freq <Hz> (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64] [--sample-rate <Hz>]
- *               [--gain <dB>] [--loop] [-h | --help]
+ * @note Usage: pisendiq --freq <Hz> [--ppm <ppm>] (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64]
+ *               [--sample-rate <Hz>] [--gain <dB>] [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the 0 Hz of the IQ samples
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
  *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
@@ -35,7 +36,6 @@
 #include <CLI/CLI.hpp>
 #include <algorithm>
 #include <atomic>
-#include <charconv>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -43,8 +43,6 @@
 #include <iostream>
 #include <optional>
 #include <string>
-#include <string_view>
-#include <system_error>
 #include <vector>
 
 #include "audio_pipeline.h"
@@ -52,6 +50,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
 #include "pll_loop_gains.h"
@@ -81,28 +80,6 @@ namespace pisendiq {
         [[nodiscard]] double decibels(float magnitude) {
             return std::round(200.0 * std::log10(magnitude)) / 10.0;
         }
-
-        /**
-         * @brief Parse a gain in dB written in decimal or scientific notation.
-         *
-         * A plus sign may stand in front of it, as in +6 dB. The conversion of CLI11 would also read hexadecimal
-         * numbers, digit separators and leading white space, and an empty value as 0 dB.
-         *
-         * @return Gain, or std::nullopt if text is not one finite number in decimal or scientific notation.
-         */
-        [[nodiscard]] std::optional<double> parseGain(std::string_view text) noexcept {
-            // std::from_chars reads no plus sign in front of a number; one is skipped unless a minus sign follows it.
-            if (text.starts_with('+') && text.starts_with("+-") == false) {
-                text.remove_prefix(1);
-            }
-            double gain{};
-            const auto* const last{text.data() + text.size()};
-            if (const auto [ptr, ec]{std::from_chars(text.data(), last, gain)};
-                ec != std::errc{} || ptr != last || std::isfinite(gain) == false) {
-                return std::nullopt;
-            }
-            return gain;
-        }
     }  // namespace
 
     void handleSignal([[maybe_unused]] int sig) {
@@ -117,6 +94,7 @@ namespace pisendiq {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the 0 Hz of the IQ samples")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         // --iq and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -169,7 +147,7 @@ namespace pisendiq {
         }
 
         if (gainOption->count() > 0) {
-            const auto gain{parseGain(gainText)};
+            const auto gain{rpitx::cli::parseDecimalNumber(gainText)};
             if (gain == std::nullopt || std::abs(gain.value()) > MAX_GAIN_DB) {
                 std::cerr << "[ERROR] --gain must be a decimal number within [" << -MAX_GAIN_DB << ", " << MAX_GAIN_DB
                           << "] dB!" << std::endl;
@@ -246,11 +224,11 @@ namespace pisendiq {
         const float zeroOffset{params.format->zeroOffset};
 
         // Wrap resource construction and the streaming loop in a try / catch:
-        // AudioPipeline (libsoxr handle creation), checkCarrierPll and
-        // PllStepFeedback all surface fatal failures as exceptions. A stray
-        // throw escaping main would terminate via std::terminate without the
-        // destructor of iqdmasync stopping the DMA engine and the clock
-        // generator.
+        // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
+        // error file it cannot use), checkCarrierPll and PllStepFeedback all
+        // surface fatal failures as exceptions. A stray throw escaping main
+        // would terminate via std::terminate without the destructor of
+        // iqdmasync stopping the DMA engine and the clock generator.
         try {
             // The file loops sample for sample, and I and Q are not clamped: the converter limits the magnitude of a
             // sample above full scale and keeps its phase.
@@ -264,9 +242,12 @@ namespace pisendiq {
                                                .clampToFullScale   = false,
                                            }};
 
-            std::cout << "pisendiq: carrier=" << params.transmissionFrequency << " Hz, iq_rate=" << fmt.sampleRate
-                      << " Hz, dma_rate=" << dmaRate << " Hz, format=" << source->description()
-                      << ", gain=" << rpitx::cli::decimalText(params.gain)
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pisendiq: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, iq_rate=" << fmt.sampleRate << " Hz, dma_rate=" << dmaRate
+                      << " Hz, format=" << source->description() << ", gain=" << rpitx::cli::decimalText(params.gain)
                       << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             PolarConverter converter{dmaRate, static_cast<float>(std::pow(10.0, params.gain / 20.0))};

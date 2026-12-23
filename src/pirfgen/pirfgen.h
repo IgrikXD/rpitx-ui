@@ -78,6 +78,7 @@ namespace pirfgen {
     struct RfGenParameters {
         RfGenMode mode{RfGenMode::Noise};
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         float bandwidth{0.0F};
         int sampleRate{DEFAULT_SAMPLE_RATE};
         std::optional<int> toneCount;  ///< Engaged iff --tone-count was given on the CLI.

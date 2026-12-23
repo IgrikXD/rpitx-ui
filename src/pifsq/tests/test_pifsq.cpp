@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -57,7 +58,26 @@ TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
 }
 
 /**
- * @brief Without --mode, --type and --to the message is a directed one for all stations in the FSQ 2 mode.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PifsqParseArgsTest, StoresTheCrystalError) {
+    pifsq::FsqParameters params;
+
+    const rpitx::cli::ParseResult result{
+        parseCommandLine(pifsq::parseArgs,
+                         {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--ppm", "-12.5"},
+                         params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode, --type and --to the message is a directed one for all stations in the FSQ 2 mode; without
+ *        --ppm the crystal error stored for the board applies.
  */
 TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
     pifsq::FsqParameters params;
@@ -69,6 +89,7 @@ TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
     EXPECT_EQ(params.mode->name, "2");
     EXPECT_EQ(params.type, pifsq::MessageType::Directed);
     EXPECT_EQ(params.destination, "allcall");
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -103,9 +124,9 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency, the callsign or the message, with a
-     *        frequency that carries a unit, with a sender or a destination that is no callsign, with an empty message
-     *        or one with a character outside printable ASCII, with a destination for an undirected message and with a
-     *        value outside the tables of --mode and --type.
+     *        frequency that carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with a sender or a
+     *        destination that is no callsign, with an empty message or one with a character outside printable ASCII,
+     *        with a destination for an undirected message and with a value outside the tables of --mode and --type.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -116,6 +137,16 @@ namespace {
                 .name               = "FrequencyWithAUnit",
                 .arguments          = {"pifsq", "--freq", "7.105MHz", "--callsign", "q0cal", "--message", "hello"},
                 .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments =
+                    {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorInHexadecimal",
+                .arguments =
+                    {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingCallsign",
                                        .arguments          = {"pifsq", "--freq", "7.105e6", "--message", "hello"},
                                        .expectedDiagnostic = "--callsign"},

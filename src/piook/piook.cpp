@@ -10,9 +10,10 @@
  * engine times the whole transmission on a grid of 10 us. Transmission ends with the last
  * repetition, or on a stop signal.
  *
- * @note Usage: piook --freq <Hz> --message "<sequence>" [--type symbols|timings] [--symbol-time <us>]
+ * @note Usage: piook --freq <Hz> [--ppm <ppm>] --message "<sequence>" [--type symbols|timings] [--symbol-time <us>]
  *               [--repeat <count>] [--pause <us>] [-h | --help]
  *   - --freq         Carrier frequency in Hz
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --message      Keying sequence of the carrier, written as --type says (quote it)
  *   - --type         Message type: symbols (default, 1 and 0) | timings (durations in microseconds)
  *   - --symbol-time  Duration of a symbol of --type symbols in microseconds
@@ -52,6 +53,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
@@ -181,6 +183,7 @@ namespace piook {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         app.add_option("--message",
                        params.message,
                        "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "
@@ -302,10 +305,11 @@ namespace piook {
         std::cout << "piook: message=\"" << params.message << "\"" << std::endl;
 
         // Wrap the DMA chain setup and the transmission in a try / catch: keyingRuns
-        // refuses a transmission the DMA chain cannot hold and checkCarrierPll the PLL
-        // settings the board cannot run with an exception. A stray throw escaping main
-        // would terminate via std::terminate without the destructor of ookburst stopping
-        // the DMA engine and the clock generator.
+        // refuses a transmission the DMA chain cannot hold, applyCrystalError a crystal
+        // error file it cannot use and checkCarrierPll the PLL settings the board cannot
+        // run with an exception. A stray throw escaping main would terminate via
+        // std::terminate without the destructor of ookburst stopping the DMA engine and
+        // the clock generator.
         try {
             const auto runs{keyingRuns(params.sequence, params.repeat, params.pause)};
             uint64_t transmissionSamples{0};
@@ -313,7 +317,11 @@ namespace piook {
                 transmissionSamples += run.samples;
             }
 
-            std::cout << "piook: carrier=" << params.transmissionFrequency << " Hz, type=" << typeName(params.type);
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "piook: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, type=" << typeName(params.type);
             if (params.type == MessageType::Symbols) {
                 std::cout << ", symbol_time=" << rpitx::cli::decimalText(params.symbolTime) << " us";
             }

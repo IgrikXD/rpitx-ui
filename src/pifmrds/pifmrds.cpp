@@ -11,10 +11,11 @@
  * set), or until a stop signal (the rpitx-ui launcher stops the process
  * centrally via killall when the user dismisses the dialog).
  *
- * @note Usage: pifmrds --freq <Hz> (--audio <path> | --stdin) [--loop]
+ * @note Usage: pifmrds --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop]
  *               [--rds-pi <hex>] [--rds-ps <text>] [--rds-rt <text>]
  *               [--pre-emphasis 50|75] [-h | --help]
  *   - --freq          Carrier frequency in Hz
+ *   - --ppm           Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio         Path to the audio file (libsndfile-supported format)
  *   - --stdin         Read audio from stdin (pipe-friendly; --loop unsupported)
  *   - --loop          Loop the audio file (replay from the start on EOF)
@@ -50,7 +51,9 @@
 #include "audio_pipeline.h"
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
 #include "fmrds_processor.h"
@@ -174,6 +177,7 @@ namespace pifmrds {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         // --audio and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -275,11 +279,12 @@ namespace pifmrds {
         }
 
         // Wrap resource construction and the streaming loop in a try / catch:
-        // AudioPipeline (libsoxr handle creation), FmRdsProcessor (config
-        // contract checks), checkCarrierPll and checkCarrierBand all surface
-        // fatal failures as exceptions. A stray throw escaping main would
-        // terminate via std::terminate without the destructor of ngfmdmasync
-        // stopping the DMA engine and the clock generator.
+        // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
+        // error file it cannot use), FmRdsProcessor (config contract checks),
+        // checkCarrierPll and checkCarrierBand all surface fatal failures as
+        // exceptions. A stray throw escaping main would terminate via
+        // std::terminate without the destructor of ngfmdmasync stopping the
+        // DMA engine and the clock generator.
         try {
             rpitx::audio::AudioPipeline audio{*source,
                                               {
@@ -289,8 +294,11 @@ namespace pifmrds {
                                                   .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
                                               }};
 
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifmrds: carrier=" << params.transmissionFrequency
-                      << " Hz, audio_rate=" << audioFormat.sampleRate << " Hz, channels=" << audioFormat.channels
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, audio_rate=" << audioFormat.sampleRate << " Hz, channels=" << audioFormat.channels
                       << ", mpx_rate=" << MPX_SAMPLE_RATE << " Hz, format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
             std::cout << "pifmrds: PI=0x" << std::hex << params.pi << std::dec << ", PS=\"" << params.ps << "\", RT=\""

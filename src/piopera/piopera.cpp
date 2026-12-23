@@ -8,8 +8,9 @@
  * 1500 Hz tone, with the receiver tuned 1500 Hz below the carrier. Transmission
  * ends with the last symbol, or on a stop signal.
  *
- * @note Usage: piopera --freq <Hz> --callsign <callsign> [--mode <name>] [-h | --help]
+ * @note Usage: piopera --freq <Hz> [--ppm <ppm>] --callsign <callsign> [--mode <name>] [-h | --help]
  *   - --freq      Carrier frequency in Hz, 1500 Hz above the dial frequency of a USB receiver
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --callsign  Callsign to transmit: one or two letters or digits, a digit and one to three letters
  *   - --mode      Opera mode: op05 (default) | op1 | op2 | op4 | op8 | op16 | op32
  *   - -h, --help  Print this help message and exit
@@ -40,6 +41,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "opera_encoder.h"
 #include "pll_loop_gains.h"
@@ -75,6 +77,7 @@ namespace piopera {
                        "Carrier frequency in Hz, 1500 Hz above the dial frequency of a USB receiver")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         app.add_option("--callsign",
                        params.callsign,
                        "Callsign to transmit: one or two letters or digits, a digit and one to three letters (e.g. "
@@ -136,13 +139,17 @@ namespace piopera {
         rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run with an exception.
-        // A stray throw escaping main would terminate via std::terminate without the
-        // destructor of iqdmasync stopping the DMA engine and the clock generator.
+        // applyCrystalError refuses a crystal error file it cannot use and checkCarrierPll
+        // the PLL settings the board cannot run with an exception. A stray throw escaping
+        // main would terminate via std::terminate without the destructor of iqdmasync
+        // stopping the DMA engine and the clock generator.
         try {
             const auto symbols{encodeTransmission(params.callsign)};
 
-            std::cout << "piopera: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "piopera: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
                       << ", symbol=" << mode.symbolMs << " ms, callsign=" << params.callsign << ", transmission_time="
                       << rpitx::cli::secondsText(static_cast<double>(SYMBOL_COUNT * mode.symbolMs) / 1'000.0) << " s"
                       << std::endl;

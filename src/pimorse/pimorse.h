@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -57,6 +58,7 @@ namespace pimorse {
      */
     struct PimorseParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         float wpm{0.0F};
         std::string message;
     };

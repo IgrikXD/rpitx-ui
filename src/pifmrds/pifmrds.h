@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ratio>
 #include <string>
 #include <string_view>
@@ -98,6 +99,7 @@ namespace pifmrds {
      */
     struct FmRdsParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};

@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -42,8 +43,24 @@ TEST_F(PirfgenParseArgsTest, StoresTheFrequencyAndTheBandwidth) {
 }
 
 /**
- * @brief Without --mode and --sample-rate noise is generated at 500000 samples a second, with no number of
- *        tones.
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PirfgenParseArgsTest, StoresTheCrystalError) {
+    pirfgen::RfGenParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--ppm", "-12.5"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
+ * @brief Without --mode and --sample-rate noise is generated at 500000 samples a second, with no number of tones;
+ *        without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond) {
     pirfgen::RfGenParameters params;
@@ -55,6 +72,7 @@ TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond)
     EXPECT_EQ(params.mode, RfGenMode::Noise);
     EXPECT_EQ(params.sampleRate, 500'000);
     EXPECT_FALSE(params.toneCount.has_value());
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -113,9 +131,9 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the bandwidth, with a frequency that
-     *        carries a unit, with a bandwidth or a sample rate of zero, with a sample rate that is not a whole number,
-     *        with a mode it does not have, with a tone comb whose number of tones is not given and with a number of
-     *        tones for a mode without a comb.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with a bandwidth or a sample rate
+     *        of zero, with a sample rate that is not a whole number, with a mode it does not have, with a tone comb
+     *        whose number of tones is not given and with a number of tones for a mode without a comb.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -125,6 +143,14 @@ namespace {
             RefusedCommandLineTestCase{.name               = "FrequencyWithAUnit",
                                        .arguments          = {"pirfgen", "--freq", "434MHz", "--bandwidth", "100000"},
                                        .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments          = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name               = "CrystalErrorInHexadecimal",
+                .arguments          = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingBandwidth",
                                        .arguments          = {"pirfgen", "--freq", "434e6"},
                                        .expectedDiagnostic = "--bandwidth"},

@@ -12,8 +12,9 @@
  * Transmission ends with the picture (or runs forever when --loop is set), or
  * on a stop signal.
  *
- * @note Usage: pisstv --freq <Hz> (--image <path> | --stdin) [--mode <name>] [--loop] [-h | --help]
+ * @note Usage: pisstv --freq <Hz> [--ppm <ppm>] (--image <path> | --stdin) [--mode <name>] [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --image     Path to the picture (binary PPM, P6)
  *   - --stdin     Read the picture from stdin (pipe-friendly; --loop unsupported)
  *   - --mode      SSTV mode: martin-m1 (default) | martin-m2 | scottie-s1 | scottie-s2 |
@@ -47,6 +48,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "pll_step_feedback.h"
@@ -151,6 +153,7 @@ namespace pisstv {
                        "Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         // --image and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -234,14 +237,18 @@ namespace pisstv {
         }
 
         // Wrap DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run,
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run,
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier, and appendSequence / PnmReader throw on contract
         // violations. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {
-            std::cout << "pisstv: carrier=" << params.transmissionFrequency << " Hz, mode=" << mode.name
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pisstv: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
                       << ", format=" << reader->description()
                       << ", picture_time=" << rpitx::cli::secondsText(pictureTimeMs(mode) / 1000.0)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;

@@ -13,9 +13,10 @@
  * Transmission ends with the message (or runs in every period when --loop is set), or on a
  * stop signal.
  *
- * @note Usage: pift8 --freq <Hz> --message "<text>" [--offset <Hz>] [--slot even|odd|any] [--loop]
+ * @note Usage: pift8 --freq <Hz> [--ppm <ppm>] --message "<text>" [--offset <Hz>] [--slot even|odd|any] [--loop]
  *               [-h | --help]
  *   - --freq      Frequency in Hz a receiver is tuned to in USB mode (the dial frequency)
+ *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --message   Message to transmit (quote multi-word strings)
  *   - --offset    Audio frequency of the lowest tone in Hz, 200 - 3000 (1500 by default)
  *   - --slot      Periods to transmit in: even (default) | odd | any
@@ -50,6 +51,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "ft8_encoder.h"
 #include "pll_loop_gains.h"
@@ -201,6 +203,7 @@ namespace pift8 {
                        "Frequency in Hz a receiver is tuned to in USB mode: the dial frequency, e.g. 14074000")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         std::string message;
         app.add_option(
                "--message",
@@ -284,15 +287,19 @@ namespace pift8 {
         rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
-        // checkCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // checkCarrierPll the PLL settings the board cannot run and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of iqdmasync stopping the
         // DMA engine and the clock generator.
         try {
-            std::cout << "pift8: carrier=" << params.transmissionFrequency << " Hz, offset=" << params.offset
-                      << " Hz, slot=" << params.slot->name << ", message=\"" << params.message
-                      << "\", type=" << typeName(params.packed.type)
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pift8: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, offset=" << params.offset << " Hz, slot=" << params.slot->name << ", message=\""
+                      << params.message << "\", type=" << typeName(params.packed.type)
                       << ", transmission_time=" << rpitx::cli::secondsText(TRANSMISSION_SECONDS)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 

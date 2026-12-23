@@ -14,6 +14,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 #include "cli_parse_result.h"
@@ -70,6 +71,7 @@ namespace pissb {
      */
     struct PissbParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};

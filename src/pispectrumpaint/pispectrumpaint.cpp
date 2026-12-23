@@ -10,9 +10,10 @@
  * Transmission ends with the picture (or runs forever when --loop is set), or
  * on a stop signal.
  *
- * @note Usage: pispectrumpaint --freq <Hz> --bandwidth <Hz> [--sample-rate <Hz>] (--image <path> | --stdin)
- *               [--loop] [-h | --help]
+ * @note Usage: pispectrumpaint --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> [--sample-rate <Hz>]
+ *               (--image <path> | --stdin) [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    Painted RF bandwidth in Hz
  *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
  *   - --image        Path to the picture (binary PGM, P5)
@@ -48,6 +49,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "pnm_reader.h"
@@ -132,6 +134,7 @@ namespace pispectrumpaint {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         app.add_option(
                "--bandwidth", params.bandwidth, "Painted RF bandwidth in Hz (the picture width is spread over it)")
             ->required()
@@ -230,14 +233,18 @@ namespace pispectrumpaint {
         rpitx::image::PnmHeader announcedHeader{reader->header()};
 
         // Wrap DMA construction and the painting loop in a try / catch:
-        // programCarrierPll refuses the PLL settings the board cannot run and
+        // applyCrystalError refuses a crystal error file it cannot use,
+        // programCarrierPll the PLL settings the board cannot run and
         // paintRow / PnmReader throw on contract violations. A stray throw
         // escaping main would terminate via std::terminate without the
         // destructor of iqdmasync stopping the DMA engine and the clock
         // generator.
         try {
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pispectrumpaint: center=" << params.transmissionFrequency
-                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, rate=" << params.sampleRate << " Hz, format=" << reader->description()
                       << ", line_time=" << lineTimeMs(announcedHeader.width, params.sampleRate)
                       << " ms, loop=" << (params.loop ? "yes" : "no") << std::endl;

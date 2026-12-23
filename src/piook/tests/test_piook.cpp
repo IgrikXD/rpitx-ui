@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <ostream>
 #include <stdexcept>
 #include <string>
@@ -87,6 +88,24 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
 }
 
 /**
+ * @brief --ppm is stored as the crystal error of the board for this transmission.
+ *
+ * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
+ */
+TEST_F(PiookParseArgsTest, StoresTheCrystalError) {
+    piook::OokParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        piook::parseArgs,
+        {"piook", "--freq", "433.92e6", "--message", "1010 1100", "--symbol-time", "350", "--ppm", "-12.5"},
+        params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    ASSERT_TRUE(params.crystalError.has_value());
+    EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
+}
+
+/**
  * @brief A message of timings, the type named in either case of its letters, is stored with one interval per
  *        duration.
  */
@@ -102,7 +121,8 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
 }
 
 /**
- * @brief Without --type, --repeat and --pause the message is one of symbols, sent once without a pause.
+ * @brief Without --type, --repeat and --pause the message is one of symbols, sent once without a pause; without --ppm
+ *        the crystal error stored for the board applies.
  */
 TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
     piook::OokParameters params;
@@ -114,6 +134,7 @@ TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
     EXPECT_EQ(params.type, piook::MessageType::Symbols);
     EXPECT_EQ(params.repeat, 1U);
     EXPECT_DOUBLE_EQ(params.pause, 0.0);
+    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**
@@ -163,10 +184,10 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without the frequency or the message, with a frequency that
-     *        carries a unit, with an unknown type, with a symbol time that is not a number, with a symbol time, a pause
-     *        or a pulse below the 10 us grid, with a pause below zero, with a repeat count that is no whole decimal
-     *        number from 1 on, with a symbol time where the type has none or without one where it needs it, and with a
-     *        message outside its notation or without a pulse.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with an unknown type, with a symbol
+     *        time that is not a number, with a symbol time, a pause or a pulse below the 10 us grid, with a pause below
+     *        zero, with a repeat count that is no whole decimal number from 1 on, with a symbol time where the type has
+     *        none or without one where it needs it, and with a message outside its notation or without a pulse.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -177,6 +198,16 @@ namespace {
                 .name               = "FrequencyWithAUnit",
                 .arguments          = {"piook", "--freq", "433.92MHz", "--message", "101", "--symbol-time", "350"},
                 .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorBeyondTheCorrectedRange",
+                .arguments =
+                    {"piook", "--freq", "433.92e6", "--message", "1010 1100", "--symbol-time", "350", "--ppm", "200.5"},
+                .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{
+                .name = "CrystalErrorInHexadecimal",
+                .arguments =
+                    {"piook", "--freq", "433.92e6", "--message", "1010 1100", "--symbol-time", "350", "--ppm", "0x10"},
+                .expectedDiagnostic = "--ppm"},
             RefusedCommandLineTestCase{.name               = "MissingMessage",
                                        .arguments          = {"piook", "--freq", "433.92e6", "--symbol-time", "350"},
                                        .expectedDiagnostic = "--message"},

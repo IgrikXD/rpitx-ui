@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -63,6 +64,7 @@ namespace pipocsag {
      */
     struct PocsagParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;   ///< Crystal error of the board in ppm, when --ppm gives one.
         uint32_t bitRate{BIT_RATES.front()};  ///< Default to POCSAG 512, the original bit rate of the code.
         uint32_t address{0};
         MessageType type{MessageType::Alphanumeric};  ///< Default to an alphanumeric message, as the upstream binary.

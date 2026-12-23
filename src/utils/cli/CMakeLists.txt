@@ -10,15 +10,17 @@
 # Provides the command-line front-end shared by every migrated transmitter
 # binary: a thin CLI11 wrapper that routes help to stdout and parse errors
 # to stderr, a frequency parser that accepts decimal and scientific notation
-# resolving to integer Hz, reusable CLI11 validators bound to a uniform
+# resolving to integer Hz, the --ppm option and the parser of the crystal
+# error of the board, reusable CLI11 validators bound to a uniform
 # ParseResult outcome enum, and the decimal text of the numbers that the
-# transmitters print.
+# transmitters print together with the parser of a decimal number.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_cli_utils)
 
 find_package(CLI11 CONFIG REQUIRED)
 add_library(${LIBRARY_NAME} STATIC
     cli_common.cpp
+    cli_crystal_error.cpp
     cli_decimal_text.cpp
     cli_validators.cpp
 )

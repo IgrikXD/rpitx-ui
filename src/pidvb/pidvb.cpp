@@ -15,9 +15,10 @@
  * Transmission ends with the input (or runs forever when --loop is set), or on a
  * stop signal.
  *
- * @note Usage: pidvb --freq <Hz> (--ts <path> | --stdin) [--mode dvb-s|dvb-s2] [--fec <code rate>]
+ * @note Usage: pidvb --freq <Hz> [--ppm <ppm>] (--ts <path> | --stdin) [--mode dvb-s|dvb-s2] [--fec <code rate>]
  *               [--symbol-rate <symbols/s>] [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the centre of the signal
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --ts           Path to the MPEG transport stream (188-byte packets)
  *   - --stdin        Read the transport stream from stdin (pipe-friendly; --loop unsupported)
  *   - --mode         Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)
@@ -51,7 +52,9 @@
 
 #include "carrier_pll.h"
 #include "cli_common.h"
+#include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "dvbs2_encoder.h"
 #include "dvbs_encoder.h"
@@ -143,6 +146,7 @@ namespace pidvb {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the signal")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         // --ts and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -229,6 +233,7 @@ namespace pidvb {
         }
 
         // Wrap encoder and DMA construction and the transmission loop in a try / catch:
+        // applyCrystalError refuses a crystal error file it cannot use, and
         // checkCarrierPll and programCarrierPll refuse a carrier with an exception. A
         // stray throw escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock generator.
@@ -236,8 +241,12 @@ namespace pidvb {
             const auto encoder{makeEncoder(params.mode, params.fec)};
             QpskModulator modulator{symbolRate};
 
-            std::cout << "pidvb: carrier=" << params.transmissionFrequency << " Hz, mode=" << modeName(params.mode)
-                      << ", fec=" << params.fec << ", symbol_rate=" << symbolRate
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
+            std::cout << "pidvb: carrier=" << params.transmissionFrequency
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, mode=" << modeName(params.mode) << ", fec=" << params.fec
+                      << ", symbol_rate=" << symbolRate
                       << " symbols/s, bit_rate=" << std::lround(encoder->bitsPerSymbol() * symbolRate)
                       << " bit/s, format=" << (params.useStdin ? "stdin / " : "")
                       << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;

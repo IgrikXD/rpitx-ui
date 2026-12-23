@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "cli_parse_result.h"
 
@@ -60,6 +61,7 @@ namespace pichirp {
      */
     struct ChirpParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         float bandwidth{0.0F};
         float sweepTime{0.0F};
         int periodSamples{0};  ///< Derived: sweepTime * SAMPLE_RATE to the nearest sample, validated in parseArgs.

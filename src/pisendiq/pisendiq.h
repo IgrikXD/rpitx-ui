@@ -103,6 +103,7 @@ namespace pisendiq {
      */
     struct SendIqParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;  ///< Crystal error of the board in ppm, when --ppm gives one.
         std::string iqPath;
         bool useStdin{false};
         bool loop{false};

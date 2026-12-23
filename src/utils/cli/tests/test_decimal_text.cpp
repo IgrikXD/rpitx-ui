@@ -1,6 +1,6 @@
 /**
  * @file test_decimal_text.cpp
- * @brief Unit tests for rpitx::cli::decimalText and rpitx::cli::secondsText.
+ * @brief Unit tests for rpitx::cli::decimalText, rpitx::cli::secondsText and rpitx::cli::parseDecimalNumber.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 16.12.2026
@@ -12,6 +12,7 @@
 #include <gtest/gtest.h>
 
 #include <limits>
+#include <optional>
 #include <ostream>
 #include <string>
 #include <string_view>
@@ -171,5 +172,115 @@ TEST_P(SecondsTextTest, WritesTheTimeToTheMillisecond) {
 
 INSTANTIATE_TEST_SUITE_P(TransmissionTimes, SecondsTextTest, ::testing::ValuesIn(makeSecondsTextTestCases()),
                          [](const ::testing::TestParamInfo<SecondsTextTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct DecimalNumberTestCase {
+        std::string_view name;
+        std::string_view input;
+        double expectedNumber{};
+    };
+
+    /**
+     * @brief Render a DecimalNumberTestCase as its name, the input text and the expected number for gtest listings
+     *        and failure messages.
+     */
+    void PrintTo(const DecimalNumberTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\", expectedNumber=" << testCase.expectedNumber
+            << "}";
+    }
+
+    /**
+     * @brief Notations the parser reads: zero, a whole number, a fraction below zero, a plus sign in front of a
+     *        number, a fraction without a digit in front of its point and scientific notation with an exponent of
+     *        either sign.
+     */
+    std::vector<DecimalNumberTestCase> makeDecimalNumberTestCases() {
+        return {
+            DecimalNumberTestCase{.name = "Zero", .input = "0", .expectedNumber = 0.0},
+            DecimalNumberTestCase{.name = "WholeNumber", .input = "6", .expectedNumber = 6.0},
+            DecimalNumberTestCase{.name = "NegativeFraction", .input = "-6.5", .expectedNumber = -6.5},
+            DecimalNumberTestCase{.name = "PlusSign", .input = "+6", .expectedNumber = 6.0},
+            DecimalNumberTestCase{.name = "FractionWithoutALeadingDigit", .input = ".25", .expectedNumber = 0.25},
+            DecimalNumberTestCase{.name = "ScientificNotation", .input = "1e1", .expectedNumber = 10.0},
+            DecimalNumberTestCase{.name = "NegativeExponent", .input = "-25e-1", .expectedNumber = -2.5},
+        };
+    }
+}  // namespace
+
+class ParseDecimalNumberTest : public ::testing::TestWithParam<DecimalNumberTestCase> {};
+
+/**
+ * @brief A number in decimal or scientific notation resolves to its value.
+ */
+TEST_P(ParseDecimalNumberTest, ResolvesToTheNumber) {
+    const auto& testCase{GetParam()};
+    const auto parsed{rpitx::cli::parseDecimalNumber(testCase.input)};
+
+    ASSERT_TRUE(parsed.has_value());
+    EXPECT_DOUBLE_EQ(parsed.value(), testCase.expectedNumber);
+}
+
+INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, ParseDecimalNumberTest, ::testing::ValuesIn(makeDecimalNumberTestCases()),
+                         [](const ::testing::TestParamInfo<DecimalNumberTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
+    struct MalformedNumberTestCase {
+        std::string_view name;
+        std::string_view input;
+    };
+
+    /**
+     * @brief Render a MalformedNumberTestCase as its name and the rejected input for gtest listings and failure
+     *        messages.
+     */
+    void PrintTo(const MalformedNumberTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {input=\"" << testCase.input << "\"}";
+    }
+
+    /**
+     * @brief Texts the parser must reject: no number at all, a sign without a number or in front of another sign,
+     *        values that are not finite, a hexadecimal number, a digit separator, white space around the number and
+     *        a number with anything behind it.
+     */
+    std::vector<MalformedNumberTestCase> makeMalformedNumberTestCases() {
+        return {
+            MalformedNumberTestCase{.name = "Empty", .input = ""},
+            MalformedNumberTestCase{.name = "NonNumeric", .input = "ppm"},
+            MalformedNumberTestCase{.name = "PlusSignAlone", .input = "+"},
+            MalformedNumberTestCase{.name = "PlusSignInFrontOfAMinusSign", .input = "+-6"},
+            MalformedNumberTestCase{.name = "TwoPlusSigns", .input = "++6"},
+            MalformedNumberTestCase{.name = "NanLiteral", .input = "nan"},
+            MalformedNumberTestCase{.name = "InfinityLiteral", .input = "inf"},
+            MalformedNumberTestCase{.name = "ExponentOverflowsDouble", .input = "1e999"},
+            MalformedNumberTestCase{.name = "Hexadecimal", .input = "0x10"},
+            MalformedNumberTestCase{.name = "HexadecimalWithAnExponent", .input = "0x1p4"},
+            MalformedNumberTestCase{.name = "DigitSeparator", .input = "1_0"},
+            MalformedNumberTestCase{.name = "LeadingSpace", .input = " 6"},
+            MalformedNumberTestCase{.name = "TrailingSpace", .input = "6 "},
+            MalformedNumberTestCase{.name = "TrailingUnit", .input = "6ppm"},
+            MalformedNumberTestCase{.name = "DecimalComma", .input = "6,5"},
+        };
+    }
+}  // namespace
+
+class ParseDecimalNumberRejectionTest : public ::testing::TestWithParam<MalformedNumberTestCase> {};
+
+/**
+ * @brief A text that is not one finite number in decimal or scientific notation resolves to std::nullopt.
+ */
+TEST_P(ParseDecimalNumberRejectionTest, ReturnsNullopt) {
+    const auto& testCase{GetParam()};
+    const auto parsed{rpitx::cli::parseDecimalNumber(testCase.input)};
+
+    EXPECT_EQ(parsed, std::nullopt);
+}
+
+INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, ParseDecimalNumberRejectionTest,
+                         ::testing::ValuesIn(makeMalformedNumberTestCases()),
+                         [](const ::testing::TestParamInfo<MalformedNumberTestCase>& info) {
                              return std::string{info.param.name};
                          });

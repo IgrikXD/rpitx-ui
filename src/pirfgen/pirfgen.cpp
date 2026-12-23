@@ -8,9 +8,10 @@
  * Transmission runs until a stop signal (the rpitx-ui launcher stops
  * the process centrally via killall when the user dismisses the dialog).
  *
- * @note Usage: pirfgen --freq <Hz> --bandwidth <Hz> [--sample-rate <Hz>]
+ * @note Usage: pirfgen --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> [--sample-rate <Hz>]
  *               [--mode noise|sweep|multitone] [--tone-count <count>] [-h | --help]
  *   - --freq         Carrier frequency in Hz
+ *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
  *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
  *   - --mode         RF generator mode: noise (default) | sweep | multitone
@@ -40,6 +41,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
@@ -84,6 +86,7 @@ namespace pirfgen {
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
             ->required()
             ->check(rpitx::cli::validators::frequencyHz());
+        rpitx::cli::addCrystalErrorOption(app, params.crystalError);
         app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (must be below --sample-rate)")
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat())
@@ -175,15 +178,19 @@ namespace pirfgen {
         rpitx::runtime::enableRealtimeScheduling();
 
         // Wrap RfGenProcessor and DMA construction plus the streaming loop in
-        // a try / catch: RfGenProcessor validates its config (and inner
+        // a try / catch: applyCrystalError refuses a crystal error file it
+        // cannot use, RfGenProcessor validates its config (and inner
         // generators may throw on bad parameters), and checkCarrierPll and
         // checkCarrierBand refuse a carrier with an exception. A stray throw
         // escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock
         // generator.
         try {
+            // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
+            const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pirfgen: center=" << params.transmissionFrequency
-                      << " Hz, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
+                      << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, mode=" << modeName(params.mode) << ", rate=" << params.sampleRate << " Hz";
             if (params.mode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();

@@ -16,6 +16,7 @@
 #include <complex>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -100,6 +101,7 @@ namespace piopera {
      */
     struct OperaParameters {
         uint64_t transmissionFrequency{0};
+        std::optional<double> crystalError;           ///< Crystal error of the board in ppm, when --ppm gives one.
         const OperaMode* mode{&OPERA_MODES.front()};  ///< Default to Op05, the mode of the upstream UI.
         std::string callsign;
     };
