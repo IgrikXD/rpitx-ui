@@ -738,3 +738,88 @@ INSTANTIATE_TEST_SUITE_P(WavEncodings, MakeStdinAudioSourceUnknownLengthTest,
                          [](const ::testing::TestParamInfo<UnknownLengthTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    /**
+     * @brief Write bytes to a unique temp path.
+     *
+     * @throws std::runtime_error When the file cannot be written.
+     */
+    [[nodiscard]] std::string writeTempBytes(std::span<const char> bytes) {
+        std::random_device randomDevice;
+        const auto path{
+            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".bin"))
+                .string()};
+        std::ofstream file{path, std::ios::binary};
+        file.write(bytes.data(), std::ssize(bytes));
+        file.close();
+        if (file.good() == false) {
+            throw std::runtime_error{"writeTempBytes: failed to write " + path};
+        }
+        return path;
+    }
+}  // namespace
+
+class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::testing::Test> {};
+
+/**
+ * @brief Data the decoder cannot read ends the audio in front of it, with one warning and without an error.
+ *
+ * 4096 zero bytes in the middle of an MP3 file are more than its decoder skips, so libsndfile fails the read that
+ * reaches them. The source must deliver audio up to them and then end as a file does, so that a loop goes on: a
+ * second pass behind a rewind delivers the same samples, error() stays false and the warning is printed once.
+ */
+TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
+    constexpr std::size_t undecodableBytes{4096};
+    constexpr std::string_view warning{"[WARNING] The audio input holds data that cannot be decoded"};
+    TempFileGuard audioGuard{
+        writeTempWav(1, kCdAudioRateHz, kCdAudioRateHz, SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(audioGuard.path)};
+    ASSERT_NE(audioSource, nullptr);
+    const std::vector<float> audioSamples{readToEnd(*audioSource)};
+    std::vector<char> damagedBytes{fileBytes(audioGuard.path)};
+    damagedBytes.insert(damagedBytes.begin() + (std::ssize(damagedBytes) / 2), undecodableBytes, '\0');
+    TempFileGuard damagedGuard{writeTempBytes(damagedBytes)};
+    const auto damagedSource{rpitx::audio::makeFileAudioSource(damagedGuard.path)};
+    ASSERT_NE(damagedSource, nullptr);
+
+    const std::vector<float> firstPass{readToEnd(*damagedSource)};
+    const bool errorAfterFirstPass{damagedSource->error()};
+    const bool rewound{damagedSource->rewind()};
+    const std::vector<float> secondPass{readToEnd(*damagedSource)};
+
+    EXPECT_FALSE(errorAfterFirstPass);
+    EXPECT_TRUE(rewound);
+    EXPECT_FALSE(damagedSource->error());
+    EXPECT_GT(firstPass.size(), 0U);
+    EXPECT_LT(firstPass.size(), audioSamples.size());
+    EXPECT_EQ(secondPass, firstPass);
+    const std::size_t firstWarning{capturedStderr().find(warning)};
+    ASSERT_NE(firstWarning, std::string::npos);
+    EXPECT_EQ(capturedStderr().find(warning, firstWarning + warning.size()), std::string::npos);
+}
+
+/**
+ * @brief A system error of the read fails the source.
+ *
+ * A WAV file takes the place of stdin and, once the source is open, a directory takes the place of the file: the
+ * read of its samples fails with EISDIR. Unlike data the decoder cannot read, that is no end of the audio: the
+ * source must deliver nothing and report the error.
+ */
+TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
+    const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+    ASSERT_NE(streamSource, nullptr);
+    const int directory{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
+    ASSERT_GE(directory, 0);
+    const bool replaced{dup2(directory, STDIN_FILENO) == STDIN_FILENO};
+    close(directory);
+    ASSERT_TRUE(replaced);
+    std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
+
+    const std::size_t samplesRead{streamSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(streamSource->error());
+}

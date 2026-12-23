@@ -189,12 +189,13 @@ namespace rpitx::audio {
              * @brief Read interleaved float samples into dst.
              *
              * dst.size() must be a multiple of format().channels. Non-finite
-             * samples returned by the backend are replaced with silence. A fatal
-             * read or decoder error makes error() sticky.
+             * samples returned by the backend are replaced with silence. A system
+             * error makes error() sticky. Data the decoder cannot read ends the
+             * stream in front of it, with one warning on stderr.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
-             *         immediate read failure. A backend error after a partial read
+             *         immediate read failure. A system error after a partial read
              *         may return a positive count and set error().
              */
             [[nodiscard]] std::size_t read(std::span<float> dst) override {
@@ -221,11 +222,18 @@ namespace rpitx::audio {
                     return 0;
                 }
 
-                // Short read at clean EOF is normal; only flag I/O errors. sf_error
-                // returns SF_ERR_NO_ERROR (0) on a clean end-of-stream, non-zero on
-                // an actual decoder / read failure.
-                if (framesRead < framesRequested && sf_error(handle_.get()) != SF_ERR_NO_ERROR) {
-                    error_ = true;
+                // A short read is normal at the end of the stream. A system error fails the source; data the
+                // decoder cannot read ends the audio in front of it, as the end of the stream does.
+                if (framesRead < framesRequested) {
+                    const int readError{sf_error(handle_.get())};
+                    if (readError == SF_ERR_SYSTEM) {
+                        error_ = true;
+                    } else if (readError != SF_ERR_NO_ERROR && undecodableDataReported_ == false) {
+                        undecodableDataReported_ = true;
+                        std::cerr << "[WARNING] The audio input holds data that cannot be decoded; the audio ends in "
+                                     "front of it."
+                                  << std::endl;
+                    }
                 }
 
                 const std::size_t samplesRead{static_cast<std::size_t>(framesRead) * channels};
@@ -270,6 +278,7 @@ namespace rpitx::audio {
             AudioFormat format_;
             bool seekable_;
             bool error_{false};
+            bool undecodableDataReported_{false};
             std::string description_;
         };
     }  // namespace
