@@ -114,7 +114,7 @@ TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
  *        the carrier frequency stays as it was.
  */
 TEST_F(PituneParseArgsTest, RefusesAFrequencyOfFractionalHertz) {
-    pitune::TuneParameters params{.transmissionFrequency = 144'000'000U};
+    pitune::TuneParameters params{.transmissionFrequency = 144'000'000U, .crystalError = std::nullopt};
 
     const rpitx::cli::ParseResult result{
         parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434000000.5"}, params)};
