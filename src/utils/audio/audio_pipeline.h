@@ -69,7 +69,6 @@ namespace rpitx::audio {
         int targetSampleRate{};
         std::size_t targetOutputFrames{};
         AudioChannelMode channelMode{};
-        bool loopCrossfade{true};     ///< Smooth the loop seam; false replays the source sample for sample.
         bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
     };
 
@@ -147,11 +146,8 @@ namespace rpitx::audio {
              * rate-agnostic and only enforces channel alignment.
              *
              * In loop mode reads are gap-free: on EOF the source is rewound
-             * in place and the same block keeps filling. A short linear
-             * crossfade (CROSSFADE_FRAMES) smooths mid-block seams; a
-             * block-aligned EOF continues with the first frames of the file
-             * without one, as every seam does when the crossfade is off or
-             * the file is not longer than it.
+             * in place and the same block keeps filling with its first
+             * frames, so the source repeats sample for sample.
              *
              * @param dst Destination buffer; size must be a positive multiple
              *            of the channel count established at construction.
@@ -163,12 +159,6 @@ namespace rpitx::audio {
             [[nodiscard]] AudioPipelineStatus read(std::span<float> dst);
 
         private:
-            /// Crossfade window in frames used to smooth mid-block loop seams.
-            /// 32 frames maps to ~0.17 ms @ 192 kHz and ~4 ms @ 8 kHz: long
-            /// enough to mask the filter discontinuity, short enough to be
-            /// inaudible against the surrounding signal.
-            static constexpr std::size_t CROSSFADE_FRAMES{32};
-
             /**
              * @brief Read from the source, the samples clamped to [-1, 1] when the pipeline asks for it.
              */
@@ -179,24 +169,10 @@ namespace rpitx::audio {
              */
             void requireWholeFrames(std::size_t samples) const;
 
-            /**
-             * @brief Read up to samples of the rewound source into the crossfade buffer.
-             * @return Samples read: fewer at the end of the source or after a read error.
-             */
-            [[nodiscard]] std::size_t readCrossfadeHead(std::size_t samples);
-
-            /**
-             * @brief Blend the head in the crossfade buffer linearly into tail, the samples in front of the seam.
-             */
-            void blendTail(std::span<float> tail) const;
-
             AudioSource& source_;
             int channels_;
             bool loop_;
-            bool crossfade_;
             bool clamp_;
-            std::size_t passFrames_{0};           ///< Frames read since the start of the source or its last rewind.
-            std::vector<float> crossfadeBuffer_;  ///< Scratch for post-rewind head samples (loop mode only).
         };
 
         /**

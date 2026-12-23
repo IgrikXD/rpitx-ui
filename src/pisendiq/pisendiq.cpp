@@ -234,15 +234,14 @@ namespace pisendiq {
         // would terminate via std::terminate without the destructor of
         // iqdmasync stopping the DMA engine and the clock generator.
         try {
-            // The file loops sample for sample, and I and Q are not clamped: the converter limits the magnitude of a
-            // sample above full scale and keeps its phase.
+            // I and Q are not clamped: the converter limits the magnitude of a sample above full scale and keeps its
+            // phase.
             rpitx::audio::AudioPipeline iq{*source,
                                            {
                                                .loop               = params.loop,
                                                .targetSampleRate   = dmaRate,
                                                .targetOutputFrames = fifoSize / DMA_FIFO_BLOCKS,
                                                .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
-                                               .loopCrossfade      = false,
                                                .clampToFullScale   = false,
                                            }};
 
