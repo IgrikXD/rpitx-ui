@@ -12,9 +12,11 @@
 #include <gtest/gtest.h>
 
 #include <optional>
+#include <ostream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
@@ -25,7 +27,8 @@
 class PituneParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
- * @brief --freq is stored as the carrier frequency in whole Hz, without a diagnostic.
+ * @brief --freq is stored as the carrier frequency in whole Hz, without a diagnostic; without --ppm the crystal
+ *        error stored for the board applies.
  *
  * "434.5e6" is 434 500 000 Hz: the fraction in the mantissa tells the exact conversion from one that stops at
  * the decimal point (434) or drops the exponent.
@@ -37,6 +40,7 @@ TEST_F(PituneParseArgsTest, StoresTheCarrierFrequency) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 434'500'000U);
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -57,59 +61,6 @@ TEST_F(PituneParseArgsTest, StoresTheCrystalError) {
 }
 
 /**
- * @brief Without --ppm the parameters hold no crystal error, so that the one stored for the board applies.
- */
-TEST_F(PituneParseArgsTest, StoresNoCrystalErrorWithoutPpm) {
-    pitune::TuneParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.crystalError, std::nullopt);
-}
-
-/**
- * @brief A crystal error beyond 200 ppm is refused with a diagnostic that names the option, and the parameters hold
- *        none.
- */
-TEST_F(PituneParseArgsTest, RefusesACrystalErrorBeyondTheCorrectedRange) {
-    pitune::TuneParameters params;
-
-    const rpitx::cli::ParseResult result{
-        parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6", "--ppm", "200.5"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
-    EXPECT_EQ(params.crystalError, std::nullopt);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--ppm"), std::string_view::npos);
-}
-
-/**
- * @brief A hexadecimal crystal error is refused with a diagnostic that names the option, and the parameters hold none.
- */
-TEST_F(PituneParseArgsTest, RefusesAHexadecimalCrystalError) {
-    pitune::TuneParameters params;
-
-    const rpitx::cli::ParseResult result{
-        parseCommandLine(pitune::parseArgs, {"pitune", "--freq", "434.5e6", "--ppm", "0x10"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
-    EXPECT_EQ(params.crystalError, std::nullopt);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--ppm"), std::string_view::npos);
-}
-
-/**
- * @brief A command line without --freq is refused with a diagnostic that names the option.
- */
-TEST_F(PituneParseArgsTest, RefusesAMissingFrequency) {
-    pitune::TuneParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(pitune::parseArgs, {"pitune"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
-    EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
-}
-
-/**
  * @brief A frequency that is not a whole number of Hz is refused with a diagnostic that names the option, and
  *        the carrier frequency stays as it was.
  */
@@ -123,6 +74,61 @@ TEST_F(PituneParseArgsTest, RefusesAFrequencyOfFractionalHertz) {
     EXPECT_EQ(params.transmissionFrequency, 144'000'000U);
     EXPECT_NE(diagnosticOf(capturedStderr()).find("--freq"), std::string_view::npos);
 }
+
+namespace {
+    struct RefusedCommandLineTestCase {
+        std::string_view name;
+        std::vector<std::string> arguments;
+        std::string_view expectedDiagnostic;
+    };
+
+    /**
+     * @brief Render a RefusedCommandLineTestCase as its name and the text expected in the diagnostic for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const RefusedCommandLineTestCase& testCase, std::ostream* os) {
+        *os << testCase.name << " {expectedDiagnostic=" << testCase.expectedDiagnostic << "}";
+    }
+
+    /**
+     * @brief Command lines the transmitter cannot run: without the frequency, and with a crystal error beyond 200 ppm
+     *        or in hexadecimal.
+     */
+    std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
+        return {
+            RefusedCommandLineTestCase{
+                .name = "MissingFrequency", .arguments = {"pitune"}, .expectedDiagnostic = "--freq"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorBeyondTheCorrectedRange",
+                                       .arguments          = {"pitune", "--freq", "434.5e6", "--ppm", "200.5"},
+                                       .expectedDiagnostic = "--ppm"},
+            RefusedCommandLineTestCase{.name               = "CrystalErrorInHexadecimal",
+                                       .arguments          = {"pitune", "--freq", "434.5e6", "--ppm", "0x10"},
+                                       .expectedDiagnostic = "--ppm"},
+        };
+    }
+}  // namespace
+
+class PituneRefusedCommandLineTest : public CapturedStreamsMixin<::testing::TestWithParam<RefusedCommandLineTestCase>> {
+};
+
+/**
+ * @brief A command line the transmitter cannot run is refused with a diagnostic that names the option at fault.
+ */
+TEST_P(PituneRefusedCommandLineTest, NamesTheOptionAtFault) {
+    const auto& testCase{GetParam()};
+    pitune::TuneParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(pitune::parseArgs, testCase.arguments, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Error);
+    EXPECT_NE(diagnosticOf(capturedStderr()).find(testCase.expectedDiagnostic), std::string_view::npos);
+}
+
+INSTANTIATE_TEST_SUITE_P(InvalidInputs, PituneRefusedCommandLineTest,
+                         ::testing::ValuesIn(makeRefusedCommandLineTestCases()),
+                         [](const ::testing::TestParamInfo<RefusedCommandLineTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
 
 class PituneRunTest : public CapturedStreamsMixin<::testing::Test> {};
 

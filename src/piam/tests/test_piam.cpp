@@ -28,7 +28,7 @@ class PiamParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency and the path of the audio file of a command line are stored as given, without a
- *        diagnostic: the file is sent once and stdin is not read.
+ *        diagnostic: the file is sent once, stdin is not read and the crystal error stored for the board applies.
  */
 TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     piam::AmParameters params;
@@ -41,6 +41,7 @@ TEST_F(PiamParseArgsTest, StoresTheFrequencyAndTheAudioPath) {
     EXPECT_EQ(params.audioPath, "voice.wav");
     EXPECT_FALSE(params.useStdin);
     EXPECT_FALSE(params.loop);
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -58,19 +59,6 @@ TEST_F(PiamParseArgsTest, StoresTheCrystalError) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     ASSERT_TRUE(params.crystalError.has_value());
     EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
-}
-
-/**
- * @brief Without --ppm the parameters hold no crystal error, so that the one stored for the board applies.
- */
-TEST_F(PiamParseArgsTest, StoresNoCrystalErrorWithoutPpm) {
-    piam::AmParameters params;
-
-    const rpitx::cli::ParseResult result{
-        parseCommandLine(piam::parseArgs, {"piam", "--freq", "7.1e6", "--audio", "voice.wav"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**

@@ -31,7 +31,7 @@ class PimorseParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief The carrier frequency, the speed and the message of a complete command line are stored as given,
- *        without a diagnostic.
+ *        without a diagnostic; without --ppm the crystal error stored for the board applies.
  */
 TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     pimorse::PimorseParameters params;
@@ -43,6 +43,7 @@ TEST_F(PimorseParseArgsTest, StoresTheFrequencyTheSpeedAndTheMessage) {
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_FLOAT_EQ(params.wpm, 20.0F);
     EXPECT_EQ(params.message, "CQ DE Q0CAL");
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -62,19 +63,6 @@ TEST_F(PimorseParseArgsTest, StoresTheCrystalError) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     ASSERT_TRUE(params.crystalError.has_value());
     EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
-}
-
-/**
- * @brief Without --ppm the parameters hold no crystal error, so that the one stored for the board applies.
- */
-TEST_F(PimorseParseArgsTest, StoresNoCrystalErrorWithoutPpm) {
-    pimorse::PimorseParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(
-        pimorse::parseArgs, {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ DE Q0CAL"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 namespace {

@@ -28,7 +28,7 @@ class PichirpParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
 /**
  * @brief A complete command line is stored as given, with the cycle of the sweep in samples of the DMA rate and
- *        without a diagnostic.
+ *        without a diagnostic; without --ppm the crystal error stored for the board applies.
  *
  * Half a second at the 200 kHz DMA rate is 100 000 samples.
  */
@@ -43,6 +43,7 @@ TEST_F(PichirpParseArgsTest, StoresTheSweepAndItsCycleInSamples) {
     EXPECT_FLOAT_EQ(params.bandwidth, 100'000.0F);
     EXPECT_FLOAT_EQ(params.sweepTime, 0.5F);
     EXPECT_EQ(params.periodSamples, 100'000);
+    EXPECT_EQ(params.crystalError, std::nullopt);
     EXPECT_TRUE(capturedStderr().empty());
 }
 
@@ -62,19 +63,6 @@ TEST_F(PichirpParseArgsTest, StoresTheCrystalError) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     ASSERT_TRUE(params.crystalError.has_value());
     EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
-}
-
-/**
- * @brief Without --ppm the parameters hold no crystal error, so that the one stored for the board applies.
- */
-TEST_F(PichirpParseArgsTest, StoresNoCrystalErrorWithoutPpm) {
-    pichirp::ChirpParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(
-        pichirp::parseArgs, {"pichirp", "--freq", "434e6", "--bandwidth", "100000", "--sweep-time", "0.5"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
 /**

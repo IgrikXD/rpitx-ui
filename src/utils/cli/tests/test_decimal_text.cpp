@@ -176,17 +176,17 @@ INSTANTIATE_TEST_SUITE_P(TransmissionTimes, SecondsTextTest, ::testing::ValuesIn
                          });
 
 namespace {
-    struct DecimalNumberTestCase {
+    struct ValidDecimalNumberTestCase {
         std::string_view name;
         std::string_view input;
         double expectedNumber{};
     };
 
     /**
-     * @brief Render a DecimalNumberTestCase as its name, the input text and the expected number for gtest listings
+     * @brief Render a ValidDecimalNumberTestCase as its name, the input text and the expected number for gtest listings
      *        and failure messages.
      */
-    void PrintTo(const DecimalNumberTestCase& testCase, std::ostream* os) {
+    void PrintTo(const ValidDecimalNumberTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {input=\"" << testCase.input << "\", expectedNumber=" << testCase.expectedNumber
             << "}";
     }
@@ -196,20 +196,20 @@ namespace {
      *        number, a fraction without a digit in front of its point and scientific notation with an exponent of
      *        either sign.
      */
-    std::vector<DecimalNumberTestCase> makeDecimalNumberTestCases() {
+    std::vector<ValidDecimalNumberTestCase> makeValidDecimalNumberTestCases() {
         return {
-            DecimalNumberTestCase{.name = "Zero", .input = "0", .expectedNumber = 0.0},
-            DecimalNumberTestCase{.name = "WholeNumber", .input = "6", .expectedNumber = 6.0},
-            DecimalNumberTestCase{.name = "NegativeFraction", .input = "-6.5", .expectedNumber = -6.5},
-            DecimalNumberTestCase{.name = "PlusSign", .input = "+6", .expectedNumber = 6.0},
-            DecimalNumberTestCase{.name = "FractionWithoutALeadingDigit", .input = ".25", .expectedNumber = 0.25},
-            DecimalNumberTestCase{.name = "ScientificNotation", .input = "1e1", .expectedNumber = 10.0},
-            DecimalNumberTestCase{.name = "NegativeExponent", .input = "-25e-1", .expectedNumber = -2.5},
+            ValidDecimalNumberTestCase{.name = "Zero", .input = "0", .expectedNumber = 0.0},
+            ValidDecimalNumberTestCase{.name = "WholeNumber", .input = "6", .expectedNumber = 6.0},
+            ValidDecimalNumberTestCase{.name = "NegativeFraction", .input = "-6.5", .expectedNumber = -6.5},
+            ValidDecimalNumberTestCase{.name = "PlusSign", .input = "+6", .expectedNumber = 6.0},
+            ValidDecimalNumberTestCase{.name = "FractionWithoutALeadingDigit", .input = ".25", .expectedNumber = 0.25},
+            ValidDecimalNumberTestCase{.name = "ScientificNotation", .input = "1e1", .expectedNumber = 10.0},
+            ValidDecimalNumberTestCase{.name = "NegativeExponent", .input = "-25e-1", .expectedNumber = -2.5},
         };
     }
 }  // namespace
 
-class ParseDecimalNumberTest : public ::testing::TestWithParam<DecimalNumberTestCase> {};
+class ParseDecimalNumberTest : public ::testing::TestWithParam<ValidDecimalNumberTestCase> {};
 
 /**
  * @brief A number in decimal or scientific notation resolves to its value.
@@ -222,22 +222,23 @@ TEST_P(ParseDecimalNumberTest, ResolvesToTheNumber) {
     EXPECT_DOUBLE_EQ(parsed.value(), testCase.expectedNumber);
 }
 
-INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, ParseDecimalNumberTest, ::testing::ValuesIn(makeDecimalNumberTestCases()),
-                         [](const ::testing::TestParamInfo<DecimalNumberTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(ValidInputMatrix, ParseDecimalNumberTest,
+                         ::testing::ValuesIn(makeValidDecimalNumberTestCases()),
+                         [](const ::testing::TestParamInfo<ValidDecimalNumberTestCase>& info) {
                              return std::string{info.param.name};
                          });
 
 namespace {
-    struct MalformedNumberTestCase {
+    struct InvalidDecimalNumberTestCase {
         std::string_view name;
         std::string_view input;
     };
 
     /**
-     * @brief Render a MalformedNumberTestCase as its name and the rejected input for gtest listings and failure
+     * @brief Render an InvalidDecimalNumberTestCase as its name and the rejected input for gtest listings and failure
      *        messages.
      */
-    void PrintTo(const MalformedNumberTestCase& testCase, std::ostream* os) {
+    void PrintTo(const InvalidDecimalNumberTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {input=\"" << testCase.input << "\"}";
     }
 
@@ -246,28 +247,28 @@ namespace {
      *        values that are not finite, a hexadecimal number, a digit separator, white space around the number and
      *        a number with anything behind it.
      */
-    std::vector<MalformedNumberTestCase> makeMalformedNumberTestCases() {
+    std::vector<InvalidDecimalNumberTestCase> makeInvalidDecimalNumberTestCases() {
         return {
-            MalformedNumberTestCase{.name = "Empty", .input = ""},
-            MalformedNumberTestCase{.name = "NonNumeric", .input = "ppm"},
-            MalformedNumberTestCase{.name = "PlusSignAlone", .input = "+"},
-            MalformedNumberTestCase{.name = "PlusSignInFrontOfAMinusSign", .input = "+-6"},
-            MalformedNumberTestCase{.name = "TwoPlusSigns", .input = "++6"},
-            MalformedNumberTestCase{.name = "NanLiteral", .input = "nan"},
-            MalformedNumberTestCase{.name = "InfinityLiteral", .input = "inf"},
-            MalformedNumberTestCase{.name = "ExponentOverflowsDouble", .input = "1e999"},
-            MalformedNumberTestCase{.name = "Hexadecimal", .input = "0x10"},
-            MalformedNumberTestCase{.name = "HexadecimalWithAnExponent", .input = "0x1p4"},
-            MalformedNumberTestCase{.name = "DigitSeparator", .input = "1_0"},
-            MalformedNumberTestCase{.name = "LeadingSpace", .input = " 6"},
-            MalformedNumberTestCase{.name = "TrailingSpace", .input = "6 "},
-            MalformedNumberTestCase{.name = "TrailingUnit", .input = "6ppm"},
-            MalformedNumberTestCase{.name = "DecimalComma", .input = "6,5"},
+            InvalidDecimalNumberTestCase{.name = "Empty", .input = ""},
+            InvalidDecimalNumberTestCase{.name = "NonNumeric", .input = "ppm"},
+            InvalidDecimalNumberTestCase{.name = "PlusSignAlone", .input = "+"},
+            InvalidDecimalNumberTestCase{.name = "PlusSignInFrontOfAMinusSign", .input = "+-6"},
+            InvalidDecimalNumberTestCase{.name = "TwoPlusSigns", .input = "++6"},
+            InvalidDecimalNumberTestCase{.name = "NanLiteral", .input = "nan"},
+            InvalidDecimalNumberTestCase{.name = "InfinityLiteral", .input = "inf"},
+            InvalidDecimalNumberTestCase{.name = "ExponentOverflowsDouble", .input = "1e999"},
+            InvalidDecimalNumberTestCase{.name = "Hexadecimal", .input = "0x10"},
+            InvalidDecimalNumberTestCase{.name = "HexadecimalWithAnExponent", .input = "0x1p4"},
+            InvalidDecimalNumberTestCase{.name = "DigitSeparator", .input = "1_0"},
+            InvalidDecimalNumberTestCase{.name = "LeadingSpace", .input = " 6"},
+            InvalidDecimalNumberTestCase{.name = "TrailingSpace", .input = "6 "},
+            InvalidDecimalNumberTestCase{.name = "TrailingUnit", .input = "6ppm"},
+            InvalidDecimalNumberTestCase{.name = "DecimalComma", .input = "6,5"},
         };
     }
 }  // namespace
 
-class ParseDecimalNumberRejectionTest : public ::testing::TestWithParam<MalformedNumberTestCase> {};
+class ParseDecimalNumberRejectionTest : public ::testing::TestWithParam<InvalidDecimalNumberTestCase> {};
 
 /**
  * @brief A text that is not one finite number in decimal or scientific notation resolves to std::nullopt.
@@ -280,7 +281,7 @@ TEST_P(ParseDecimalNumberRejectionTest, ReturnsNullopt) {
 }
 
 INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, ParseDecimalNumberRejectionTest,
-                         ::testing::ValuesIn(makeMalformedNumberTestCases()),
-                         [](const ::testing::TestParamInfo<MalformedNumberTestCase>& info) {
+                         ::testing::ValuesIn(makeInvalidDecimalNumberTestCases()),
+                         [](const ::testing::TestParamInfo<InvalidDecimalNumberTestCase>& info) {
                              return std::string{info.param.name};
                          });

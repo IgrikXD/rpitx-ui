@@ -88,6 +88,21 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
 }
 
 /**
+ * @brief A message of timings, the type named in either case of its letters, is stored with one interval per
+ *        duration.
+ */
+TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
+    piook::OokParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.type, piook::MessageType::Timings);
+    EXPECT_EQ(params.sequence.size(), 3U);
+}
+
+/**
  * @brief --ppm is stored as the crystal error of the board for this transmission.
  *
  * -12.5 ppm tells the sign and the fraction from a value cut to a whole or a positive number.
@@ -103,21 +118,6 @@ TEST_F(PiookParseArgsTest, StoresTheCrystalError) {
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     ASSERT_TRUE(params.crystalError.has_value());
     EXPECT_DOUBLE_EQ(params.crystalError.value(), -12.5);
-}
-
-/**
- * @brief A message of timings, the type named in either case of its letters, is stored with one interval per
- *        duration.
- */
-TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
-    piook::OokParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(
-        piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type, piook::MessageType::Timings);
-    EXPECT_EQ(params.sequence.size(), 3U);
 }
 
 /**
