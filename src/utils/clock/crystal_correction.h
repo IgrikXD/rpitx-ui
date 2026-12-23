@@ -28,7 +28,7 @@ namespace rpitx::clock {
      *                         it; white space and line ends may stand around the number.
      * @return The stored crystal error; 0 when the file does not exist.
      *
-     * @throws std::system_error when the file exists and cannot be opened.
+     * @throws std::system_error when the file exists and cannot be opened or read.
      * @throws std::runtime_error when the file holds anything but one such number.
      */
     [[nodiscard]] double readCrystalError(const std::string& crystalErrorFile);

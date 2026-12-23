@@ -199,6 +199,28 @@ TEST_F(ReadCrystalErrorOpenFailureTest, ThrowsWithTheReasonOfTheSystem) {
     }
 }
 
+class ReadCrystalErrorReadFailureTest : public CrystalErrorFileMixin<::testing::Test> {};
+
+/**
+ * @brief A crystal error file that opens and cannot be read is refused with the reason of the system, not taken for
+ *        a file without a number.
+ *
+ * A directory opens for reading, and every read of it fails.
+ */
+TEST_F(ReadCrystalErrorReadFailureTest, ThrowsWithTheReasonOfTheSystem) {
+    const std::string file{crystalErrorFile(std::nullopt)};
+    ASSERT_TRUE(std::filesystem::create_directory(file));
+
+    try {
+        [[maybe_unused]] const double crystalError{rpitx::clock::readCrystalError(file)};
+        FAIL() << "a directory was read as a crystal error file";
+    } catch (const std::system_error& error) {
+        EXPECT_EQ(error.code(), std::errc::is_a_directory);
+        EXPECT_NE(std::string{error.what()}.find("cannot read the crystal error file " + file), std::string::npos)
+            << error.what();
+    }
+}
+
 namespace {
     struct CrystalErrorSourceTestCase {
         std::string_view name;

@@ -41,6 +41,12 @@ namespace rpitx::clock {
         std::string text;
         std::string trailingWord;
         stream >> text >> trailingWord;
+        if (stream.bad()) {
+            const int readError{errno};
+            throw std::system_error{
+                readError, std::system_category(), "cannot read the crystal error file " + crystalErrorFile};
+        }
+
         const auto crystalError{rpitx::cli::parseCrystalError(text)};
         if (crystalError == std::nullopt || trailingWord.empty() == false) {
             throw std::runtime_error{"the crystal error file " + crystalErrorFile +
