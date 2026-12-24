@@ -15,6 +15,7 @@
 #include <librpitx/librpitx.h>
 
 #include <cstdint>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -140,9 +141,11 @@ namespace rpitx::clock {
      */
     template <typename Clock>
     [[nodiscard]] bool crossesIntegerStep(Clock& clock, double lowestDeviation, double highestDeviation) {
-        // A range as wide as the distance between two steps holds one; in a narrower one the fraction wraps behind it.
+        // A step in a range narrower than the nominal distance between steps wraps the fraction in one of its halves.
+        const uint32_t middleFraction{clock.GetMasterFrac(std::midpoint(lowestDeviation, highestDeviation))};
         return highestDeviation - lowestDeviation >= carrierStepHz(clock) * PLL_FRACTION_UNITS ||
-               clock.GetMasterFrac(lowestDeviation) > clock.GetMasterFrac(highestDeviation);
+               clock.GetMasterFrac(lowestDeviation) > middleFraction ||
+               middleFraction > clock.GetMasterFrac(highestDeviation);
     }
 
     /**
