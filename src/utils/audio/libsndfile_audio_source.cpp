@@ -193,11 +193,12 @@ namespace rpitx::audio {
              * dst.size() must be a multiple of format().channels. Non-finite
              * samples returned by the backend are replaced with silence. A read
              * that libsndfile fails with a system error makes error() sticky, and
-             * so does any failed read before the stream has delivered a frame. Any
-             * other failed read is a short read that leaves error() false and
-             * prints a warning on stderr: the stream ends in front of it, also
-             * after a rewind, so the decoder meets the data it cannot read once.
-             * libsndfile reports an I/O error of an MP3 file as such a read.
+             * so does any failed read before the stream has delivered a frame
+             * since its start or its last rewind. Any other failed read is a short
+             * read that leaves error() false and prints a warning on stderr: the
+             * stream ends in front of it, also after a rewind, so the decoder
+             * meets the data it cannot read once. libsndfile reports an I/O error
+             * of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -230,8 +231,8 @@ namespace rpitx::audio {
                 }
                 framesInPass_ += framesRead;
 
-                // A system error fails the source, as does a decoder that fails before any audio; any other failed
-                // read ends the audio there as the end of the stream does.
+                // A system error fails the source, as does a decoder that fails before any audio of the pass; any
+                // other failed read ends the audio there as the end of the stream does.
                 if (framesRead < framesRequested) {
                     const int readError{sf_error(handle_.get())};
                     if (readError == SF_ERR_SYSTEM || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {

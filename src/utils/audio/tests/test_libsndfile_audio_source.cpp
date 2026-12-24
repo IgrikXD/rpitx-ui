@@ -632,10 +632,9 @@ namespace {
     }
 
     /**
-     * @brief Every sample a source delivers until its end.
+     * @brief Every sample a source delivers until its end, read in blocks of blockFrames frames.
      */
-    [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource) {
-        constexpr std::size_t blockFrames{16};
+    [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource, std::size_t blockFrames = 16) {
         const std::size_t blockSamples{blockFrames * static_cast<std::size_t>(audioSource.format().channels)};
         std::vector<float> samples;
         for (;;) {
@@ -800,12 +799,13 @@ class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::tes
  * @brief A read that fails on data the decoder cannot read ends the audio without an error, with one warning.
  *
  * The source must deliver the audio in front of the zero bytes of the damaged MP3 file and report no error, so that
- * a loop goes on: a second pass behind a rewind delivers as many samples and error() stays false. The source ends
- * that pass in front of the zero bytes by itself, so neither the warning nor a message of the decoder comes again:
- * the warning ends the output. The samples of the passes are not compared: the MPEG decoder rounds some of them
- * differently behind a seek.
+ * a loop goes on: a second pass behind a rewind delivers as many samples and error() stays false. That pass is read
+ * in blocks of another size, so that it ends inside a block: the source ends it in front of the zero bytes by
+ * itself, and neither the warning nor a message of the decoder comes again - the warning ends the output. The
+ * samples of the passes are not compared: the MPEG decoder rounds some of them differently behind a seek.
  */
 TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
+    constexpr std::size_t secondPassBlockFrames{15};
     constexpr std::string_view warning{
         "[WARNING] The audio input cannot be decoded any further; the audio ends there.\n"};
     TempFileGuard damagedGuard{writeTempDamagedMp3()};
@@ -815,7 +815,7 @@ TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
     const std::vector<float> firstPass{readToEnd(*damagedSource)};
     const bool errorAfterFirstPass{damagedSource->error()};
     const bool rewound{damagedSource->rewind()};
-    const std::vector<float> secondPass{readToEnd(*damagedSource)};
+    const std::vector<float> secondPass{readToEnd(*damagedSource, secondPassBlockFrames)};
 
     EXPECT_FALSE(errorAfterFirstPass);
     EXPECT_TRUE(rewound);
