@@ -258,7 +258,7 @@ namespace pidvb {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, symbolRate);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};

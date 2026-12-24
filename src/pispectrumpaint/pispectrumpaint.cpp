@@ -238,7 +238,8 @@ namespace pispectrumpaint {
 
         // Wrap DMA construction and the painting loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // programCarrierPll the PLL settings the board cannot run and
+        // checkCarrierPll a carrier without a PLL setting, programCarrierPll
+        // a band that crosses an integer step of the PLL multiplier, and
         // paintRow / PnmReader throw on contract violations. A stray throw
         // escaping main would terminate via std::terminate without the
         // destructor of iqdmasync stopping the DMA engine and the clock
@@ -256,7 +257,7 @@ namespace pispectrumpaint {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(params.sampleRate));
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency,

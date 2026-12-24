@@ -1,7 +1,7 @@
 /**
  * @file test_carrier_pll.cpp
- * @brief Unit tests for the carrier PLL divider choice, the PLL rate and the carrier step of its settings,
- *        and the integer steps of the PLL multiplier.
+ * @brief Unit tests for the carrier PLL divider choice, the carrier step of its settings and the integer
+ *        steps of the PLL multiplier.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 10.11.2026
@@ -29,8 +29,7 @@ namespace {
         uint64_t frequency{};
         int guardBand{};
         int result{};
-        int divider{};
-        std::string_view expectedError;  ///< Part of the diagnostic; empty when the setting is accepted.
+        std::string_view expectedError;  ///< The diagnostic; empty when the carrier is accepted.
     };
 
     /**
@@ -38,100 +37,60 @@ namespace {
      *        failure messages.
      */
     void PrintTo(const PllDividerChoiceTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {frequency=" << testCase.frequency << ", divider=" << testCase.divider << "}";
+        *os << testCase.name << " {frequency=" << testCase.frequency << "}";
     }
 
     /**
-     * @brief The carriers of the transmitters as librpitx resolves them on the two SoC families.
-     *
-     * A PLL rate below the minimum is refused for one of two causes. The dividers that keep the PLL
-     * at or above its minimum rate start at 120 for a 2.5 MHz carrier on BCM2711, where two integer
-     * steps of the multiplier lie 450 kHz of the PLL frequency apart: a guard band of +-225 kHz fills
-     * that distance wherever the carrier lies, one of +-224.999 kHz only at some carriers. At
-     * 2.51046 MHz they start at 120 as well: +-226 kHz is wider than the steps of divider 120 and fits
-     * only between those of a smaller divider, which runs the PLL below its minimum. At 7 MHz on
-     * BCM2835 they start at 86 with steps 223 kHz apart, less than a guard band of +-200 kHz.
+     * @brief Carriers librpitx has a divider for on the two SoC families, and those without one: above
+     *        the limit of any board, above the range of the board, and on either family below the
+     *        carrier at which the largest divider reaches the minimum rate of the PLL.
      */
     std::vector<PllDividerChoiceTestCase> makePllDividerChoiceTestCases() {
         return {
-            PllDividerChoiceTestCase{.name          = "AcceptedWithDividerOneOnBcm2711",
+            PllDividerChoiceTestCase{.name          = "AcceptedOnBcm2711",
                                      .pi4           = true,
                                      .frequency     = 434'000'000,
                                      .guardBand     = 0,
                                      .result        = 0,
-                                     .divider       = 1,
                                      .expectedError = ""},
-            PllDividerChoiceTestCase{.name          = "AcceptedWithADividerOnBcm2835",
+            PllDividerChoiceTestCase{.name          = "AcceptedOnBcm2835",
                                      .pi4           = false,
                                      .frequency     = 434'000'000,
                                      .guardBand     = 48'000,
                                      .result        = 0,
-                                     .divider       = 3,
-                                     .expectedError = ""},
-            PllDividerChoiceTestCase{.name          = "AcceptedAtTheMinimumRate",
-                                     .pi4           = true,
-                                     .frequency     = 100'000,
-                                     .guardBand     = 0,
-                                     .result        = 0,
-                                     .divider       = 3000,
                                      .expectedError = ""},
             PllDividerChoiceTestCase{
-                .name          = "RefusedAboveTheLimitOfAnyBoard",
-                .pi4           = true,
-                .frequency     = 2'000'000'001,
-                .guardBand     = 0,
-                .result        = 0,
-                .divider       = 1,
-                .expectedError = "generates a 2000000001 Hz carrier on any board (the limit is 2000000000 Hz)"},
+                .name      = "RefusedAboveTheLimitOfAnyBoard",
+                .pi4       = true,
+                .frequency = 2'000'000'001,
+                .guardBand = 0,
+                .result    = 0,
+                .expectedError =
+                    "no PLL setting generates a 2000000001 Hz carrier on any board (the limit is 2000000000 Hz)"},
             PllDividerChoiceTestCase{.name          = "RefusedWithoutASetting",
                                      .pi4           = true,
                                      .frequency     = 1'296'000'000,
                                      .guardBand     = 10'000,
                                      .result        = -1,
-                                     .divider       = 8,
-                                     .expectedError = "generates a 1296000000 Hz carrier on this board"},
+                                     .expectedError = "no PLL setting generates a 1296000000 Hz carrier on this board"},
             PllDividerChoiceTestCase{
-                .name          = "RefusedBelowTheMinimumRate",
-                .pi4           = true,
-                .frequency     = 50'000,
-                .guardBand     = 0,
-                .result        = 0,
-                .divider       = 4095,
-                .expectedError = "the PLL would run at 409500000 Hz, below its 600000000 Hz minimum"},
+                .name      = "RefusedBelowTheMinimumRateOnBcm2711",
+                .pi4       = true,
+                .frequency = 50'000,
+                .guardBand = 0,
+                .result    = -1,
+                .expectedError =
+                    "no PLL setting generates a 50000 Hz carrier on this board (the PLL would run at 409500000 Hz, "
+                    "below its 600000000 Hz minimum); use a higher carrier frequency"},
             PllDividerChoiceTestCase{
-                .name          = "RefusedWithAGuardBandAsWideAsTheSteps",
-                .pi4           = true,
-                .frequency     = 2'500'000,
-                .guardBand     = 225'000,
-                .result        = 0,
-                .divider       = 103,
-                .expectedError = "the PLL would run at 515000000 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{
-                .name          = "RefusedWithAGuardBandThatFitsBelowTheMinimumRateOnly",
-                .pi4           = true,
-                .frequency     = 2'510'460,
-                .guardBand     = 226'000,
-                .result        = 0,
-                .divider       = 103,
-                .expectedError = "the PLL would run at 517154760 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{
-                .name          = "RefusedWithAGuardBandWiderThanTheStepsOnBcm2835",
-                .pi4           = false,
-                .frequency     = 7'000'000,
-                .guardBand     = 200'000,
-                .result        = 0,
-                .divider       = 37,
-                .expectedError = "the PLL would run at 259000000 Hz, below its 600000000 Hz minimum"},
-            PllDividerChoiceTestCase{.name      = "RefusedWithAGuardBandNarrowerThanTheSteps",
-                                     .pi4       = true,
-                                     .frequency = 2'500'000,
-                                     .guardBand = 224'999,
-                                     .result    = 0,
-                                     .divider   = 103,
-                                     .expectedError =
-                                         "the carrier lies next to an integer step of the PLL multiplier for every "
-                                         "divider that runs the PLL at 600000000 Hz or above); use another carrier "
-                                         "frequency"},
+                .name      = "RefusedBelowTheMinimumRateOnBcm2835",
+                .pi4       = false,
+                .frequency = 100'000,
+                .guardBand = 0,
+                .result    = -1,
+                .expectedError =
+                    "no PLL setting generates a 100000 Hz carrier on this board (the PLL would run at 409500000 Hz, "
+                    "below its 600000000 Hz minimum); use a higher carrier frequency"},
         };
     }
 }  // namespace
@@ -139,22 +98,22 @@ namespace {
 class PllDividerChoiceTest : public ::testing::TestWithParam<PllDividerChoiceTestCase> {};
 
 /**
- * @brief The divider choice accepts the runnable settings and refuses the others with the diagnostic.
+ * @brief The divider choice accepts the carriers librpitx finds a divider for and refuses the others with
+ *        their diagnostic.
  */
-TEST_P(PllDividerChoiceTest, RefusesTheSettingsTheBoardCannotRun) {
+TEST_P(PllDividerChoiceTest, RefusesTheCarriersWithoutASetting) {
     const auto& testCase{GetParam()};
-    FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result, .divider = testCase.divider};
+    FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result};
 
     if (testCase.expectedError.empty()) {
-        EXPECT_NO_THROW(
-            rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", ""));
+        EXPECT_NO_THROW(rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand));
         return;
     }
     try {
-        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
-        FAIL() << "the setting was accepted";
+        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand);
+        FAIL() << "the carrier was accepted";
     } catch (const std::runtime_error& error) {
-        EXPECT_NE(std::string{error.what()}.find(testCase.expectedError), std::string::npos) << error.what();
+        EXPECT_EQ(std::string_view{error.what()}, testCase.expectedError);
     }
 }
 
@@ -163,10 +122,10 @@ TEST_P(PllDividerChoiceTest, RefusesTheSettingsTheBoardCannotRun) {
  */
 TEST_P(PllDividerChoiceTest, PassesThePllFrequencyAndTheGuardBand) {
     const auto& testCase{GetParam()};
-    FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result, .divider = testCase.divider};
+    FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result};
 
     try {
-        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand, "subject", "");
+        rpitx::clock::choosePllDivider(fakeClock, testCase.frequency, testCase.guardBand);
     } catch (const std::runtime_error& error) {
         EXPECT_FALSE(testCase.expectedError.empty()) << error.what();
     }
@@ -184,24 +143,6 @@ INSTANTIATE_TEST_SUITE_P(TransmitterCarriers, PllDividerChoiceTest,
                          [](const ::testing::TestParamInfo<PllDividerChoiceTestCase>& info) {
                              return std::string{info.param.name};
                          });
-
-/**
- * @brief The diagnostic of a refused rate names the setting and the advice the caller passed.
- */
-TEST(PllDividerChoiceMessageTest, NamesTheSubjectAndTheAdvice) {
-    FakeClock fakeClock{.pi_is_2711 = true, .divider = 103};
-
-    try {
-        rpitx::clock::choosePllDivider(
-            fakeClock, 2'500'000, 228'000, "modulates a 228000 Hz band at 2500000 Hz", " or a smaller bandwidth");
-        FAIL() << "the setting was accepted";
-    } catch (const std::runtime_error& error) {
-        EXPECT_STREQ(error.what(),
-                     "no PLL setting modulates a 228000 Hz band at 2500000 Hz on this board (the PLL would run at "
-                     "515000000 Hz, below its 600000000 Hz minimum); use a higher carrier frequency or a smaller "
-                     "bandwidth");
-    }
-}
 
 namespace {
     struct CarrierStepTestCase {

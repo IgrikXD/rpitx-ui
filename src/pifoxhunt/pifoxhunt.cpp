@@ -296,7 +296,7 @@ namespace pifoxhunt {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Built with the first code: until then the PLL, core and SD clocks and DMA channel stay untouched.
             std::optional<rpitx::clock::ScopedCarrierPllLoopGains> loopGains;
             std::optional<iqdmasync> dma;

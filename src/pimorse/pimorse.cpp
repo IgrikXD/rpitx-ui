@@ -152,7 +152,7 @@ namespace pimorse {
         }
 
         // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-        rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
+        rpitx::clock::checkCarrierPll(transmissionFrequency);
         // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
         const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
         // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.

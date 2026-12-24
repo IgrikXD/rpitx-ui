@@ -166,7 +166,7 @@ namespace pissb {
         // Wrap resource construction and the streaming loop in a try / catch:
         // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
         // error file it cannot use), SsbProcessor (filter setup),
-        // checkCarrierPll and checkCarrierBand all surface fatal failures as
+        // checkCarrierPll and fitCarrierPll all surface fatal failures as
         // exceptions. A stray throw escaping main would terminate via
         // std::terminate without the destructor of iqdmasync stopping the DMA
         // engine and the clock generator.
@@ -192,7 +192,7 @@ namespace pissb {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency,
@@ -200,8 +200,8 @@ namespace pissb {
                           DMA_CHANNEL,
                           DMA_FIFO_SIZE,
                           MODE_IQ};
-            // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
-            rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
+            // Where an integer step lies in the modulated band, choose the PLL divider for the band.
+            rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
                 dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
