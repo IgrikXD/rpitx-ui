@@ -66,7 +66,11 @@ namespace rpitx::audio {
 
     AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels,
                                                       const AudioPipelineConfig& config)
-        : source_{source}, channels_{channels}, loop_{config.loop}, clamp_{config.clampToFullScale} {
+        : source_{source},
+          channels_{channels},
+          loop_{config.loop},
+          clamp_{config.clampToFullScale},
+          offset_{config.sourceOffset} {
         if (channels <= 0) {
             throw std::invalid_argument{"AudioBlockReader: channels must be positive, got " + std::to_string(channels)};
         }
@@ -74,6 +78,11 @@ namespace rpitx::audio {
 
     std::size_t AudioPipeline::AudioBlockReader::readSource(std::span<float> dst) {
         const std::size_t samplesRead{source_.read(dst)};
+        if (offset_ != 0.0F) {
+            for (float& sample: dst.first(samplesRead)) {
+                sample += offset_;
+            }
+        }
         if (clamp_) {
             for (float& sample: dst.first(samplesRead)) {
                 sample = std::clamp(sample, -1.0F, 1.0F);

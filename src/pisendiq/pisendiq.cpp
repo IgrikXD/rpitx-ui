@@ -225,7 +225,6 @@ namespace pisendiq {
         const auto fifoSize{static_cast<uint32_t>(dmaRate / DMA_FIFO_RATE_DIVISOR)};
         // Highest frequency deviation two IQ samples stand for, to either side of the carrier.
         const float halfRate{static_cast<float>(dmaRate) / 2.0F};
-        const float zeroOffset{params.format->zeroOffset};
 
         // Wrap resource construction and the streaming loop in a try / catch:
         // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
@@ -236,6 +235,7 @@ namespace pisendiq {
         // generator.
         try {
             // I and Q are not clamped: the converter limits the magnitude above full scale and keeps the phase.
+            // The zero offset goes to the samples of the input alone: the zeros behind its end keep the carrier off.
             rpitx::audio::AudioPipeline iq{*source,
                                            {
                                                .loop               = params.loop,
@@ -243,6 +243,7 @@ namespace pisendiq {
                                                .targetOutputFrames = fifoSize / DMA_FIFO_BLOCKS,
                                                .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
                                                .clampToFullScale   = false,
+                                               .sourceOffset       = params.format->zeroOffset,
                                            }};
 
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
@@ -289,8 +290,7 @@ namespace pisendiq {
                 }
 
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
-                    const PolarSample polar{converter.convert(
-                        {iqBuf[IQ_CHANNELS * i] + zeroOffset, iqBuf[(IQ_CHANNELS * i) + 1] + zeroOffset})};
+                    const PolarSample polar{converter.convert({iqBuf[IQ_CHANNELS * i], iqBuf[(IQ_CHANNELS * i) + 1]})};
                     deviations[i] = polar.deviation;
                     polarBuf[i].imag(polar.level);
                 }
