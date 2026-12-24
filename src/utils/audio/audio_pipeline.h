@@ -69,8 +69,8 @@ namespace rpitx::audio {
         int targetSampleRate{};
         std::size_t targetOutputFrames{};
         AudioChannelMode channelMode{};
-        bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
-        float sourceOffset{0.0F};     ///< Added to every sample of the source, not to the zeros that pad its end.
+        bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false leaves them unclamped.
+        float sourceOffset{0.0F};     ///< Added to every sample of the source ahead of the clamp, not to its padding.
     };
 
     /**
