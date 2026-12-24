@@ -197,8 +197,8 @@ namespace rpitx::audio {
              * since its start or its last rewind. Any other failed read is a short
              * read that leaves error() false and prints a warning on stderr: the
              * stream ends in front of it, also after a rewind, so the decoder
-             * meets the data it cannot read once. libsndfile reports an I/O error
-             * of an MP3 file as such a read.
+             * meets the data it cannot read once. libsndfile can report an I/O
+             * error of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
