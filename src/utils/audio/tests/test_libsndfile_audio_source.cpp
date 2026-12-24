@@ -116,6 +116,25 @@ namespace {
     };
 
     /**
+     * @brief Write bytes to a unique temp path.
+     *
+     * @throws std::runtime_error When the file cannot be written.
+     */
+    [[nodiscard]] std::string writeTempBytes(std::span<const char> bytes) {
+        std::random_device randomDevice;
+        const auto path{
+            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".bin"))
+                .string()};
+        std::ofstream file{path, std::ios::binary};
+        file.write(bytes.data(), std::ssize(bytes));
+        file.close();
+        if (file.good() == false) {
+            throw std::runtime_error{"writeTempBytes: failed to write " + path};
+        }
+        return path;
+    }
+
+    /**
      * @brief Channel count of the raw fixture.
      */
     constexpr int RAW_FIXTURE_CHANNELS{2};
@@ -132,14 +151,10 @@ namespace {
      */
     [[nodiscard]] std::string writeTempRaw(rpitx::audio::RawSampleFormat sampleFormat,
                                            std::span<const float> samples = RAW_FIXTURE_SAMPLES) {
-        std::random_device randomDevice;
-        const auto path{
-            (std::filesystem::temp_directory_path() / ("rpitx_test_" + std::to_string(randomDevice()) + ".raw"))
-                .string()};
-        std::ofstream file{path, std::ios::binary};
-        const auto write{[&file](const auto value) {
-            const auto bytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
-            file.write(bytes.data(), std::ssize(bytes));
+        std::vector<char> bytes;
+        const auto write{[&bytes](const auto value) {
+            const auto valueBytes{std::bit_cast<std::array<char, sizeof(value)>>(value)};
+            bytes.insert(bytes.end(), valueBytes.begin(), valueBytes.end());
         }};
         for (const float sample: samples) {
             switch (sampleFormat) {
@@ -157,11 +172,7 @@ namespace {
                     break;
             }
         }
-        file.close();
-        if (file.good() == false) {
-            throw std::runtime_error{"writeTempRaw: failed to write " + path};
-        }
-        return path;
+        return writeTempBytes(bytes);
     }
 }  // namespace
 
@@ -621,10 +632,9 @@ namespace {
     }
 
     /**
-     * @brief Every sample a source delivers until its end.
+     * @brief Every sample a source delivers until its end, read in blocks of blockFrames frames.
      */
-    [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource) {
-        constexpr std::size_t blockFrames{16};
+    [[nodiscard]] std::vector<float> readToEnd(rpitx::audio::AudioSource& audioSource, std::size_t blockFrames = 16) {
         const std::size_t blockSamples{blockFrames * static_cast<std::size_t>(audioSource.format().channels)};
         std::vector<float> samples;
         for (;;) {
@@ -662,6 +672,27 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
     ASSERT_NE(streamSource, nullptr);
     EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
     EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+}
+
+/**
+ * @brief A system error of the read fails the source.
+ *
+ * A WAV file takes the place of stdin and, once the source is open, a directory takes the place of the file: the
+ * read of its samples fails with EISDIR. Unlike data the decoder cannot read, that is no end of the audio: the
+ * source must deliver nothing and report the error.
+ */
+TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
+    TempFileGuard guard{writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES)};
+    const StdinRedirect stdinRedirect{open(guard.path.c_str(), O_RDONLY)};
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+    ASSERT_NE(streamSource, nullptr);
+    const StdinRedirect directoryRedirect{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
+    std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
+
+    const std::size_t samplesRead{streamSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(streamSource->error());
 }
 
 namespace {
@@ -738,3 +769,81 @@ INSTANTIATE_TEST_SUITE_P(WavEncodings, MakeStdinAudioSourceUnknownLengthTest,
                          [](const ::testing::TestParamInfo<UnknownLengthTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+namespace {
+    /**
+     * @brief Frames of the audio that the damaged MP3 fixture is written from: one second of mono audio.
+     */
+    constexpr int DAMAGED_MP3_FRAMES{kCdAudioRateHz};
+
+    /**
+     * @brief Write an MP3 file with 4096 zero bytes in its middle to a unique temp path.
+     *
+     * The zero bytes are more than the MPEG decoder skips, so libsndfile fails the read that reaches them.
+     *
+     * @throws std::runtime_error When a file cannot be written or read.
+     */
+    [[nodiscard]] std::string writeTempDamagedMp3() {
+        constexpr std::size_t undecodableBytes{4096};
+        TempFileGuard audioGuard{
+            writeTempWav(1, kCdAudioRateHz, DAMAGED_MP3_FRAMES, SF_FORMAT_MPEG | SF_FORMAT_MPEG_LAYER_III)};
+        std::vector<char> damagedBytes{fileBytes(audioGuard.path)};
+        damagedBytes.insert(damagedBytes.begin() + (std::ssize(damagedBytes) / 2), undecodableBytes, '\0');
+        return writeTempBytes(damagedBytes);
+    }
+}  // namespace
+
+class MakeFileAudioSourceUndecodableDataTest : public CapturedStreamsMixin<::testing::Test> {};
+
+/**
+ * @brief A read that fails on data the decoder cannot read ends the audio without an error, with one warning.
+ *
+ * The source must deliver the audio in front of the zero bytes of the damaged MP3 file and report no error, so that
+ * a loop goes on: a second pass behind a rewind delivers as many samples and error() stays false. That pass is read
+ * in blocks of another size, so that it ends inside a block: the source ends it in front of the zero bytes by
+ * itself, and neither the warning nor a message of the decoder comes again - the warning ends the output. The
+ * samples of the passes are not compared: the MPEG decoder rounds some of them differently behind a seek.
+ */
+TEST_F(MakeFileAudioSourceUndecodableDataTest, EndsTheAudioInFrontOfIt) {
+    constexpr std::size_t secondPassBlockFrames{15};
+    constexpr std::string_view warning{
+        "[WARNING] The audio input cannot be decoded any further; the audio ends there.\n"};
+    TempFileGuard damagedGuard{writeTempDamagedMp3()};
+    const auto damagedSource{rpitx::audio::makeFileAudioSource(damagedGuard.path)};
+    ASSERT_NE(damagedSource, nullptr);
+
+    const std::vector<float> firstPass{readToEnd(*damagedSource)};
+    const bool errorAfterFirstPass{damagedSource->error()};
+    const bool rewound{damagedSource->rewind()};
+    const std::vector<float> secondPass{readToEnd(*damagedSource, secondPassBlockFrames)};
+
+    EXPECT_FALSE(errorAfterFirstPass);
+    EXPECT_TRUE(rewound);
+    EXPECT_FALSE(damagedSource->error());
+    EXPECT_GT(firstPass.size(), 0U);
+    EXPECT_LT(firstPass.size(), static_cast<std::size_t>(DAMAGED_MP3_FRAMES));
+    EXPECT_EQ(secondPass.size(), firstPass.size());
+    const std::size_t firstWarning{capturedStderr().find(warning)};
+    ASSERT_NE(firstWarning, std::string::npos);
+    EXPECT_EQ(firstWarning + warning.size(), capturedStderr().size());
+}
+
+/**
+ * @brief A read that fails before the source has delivered a frame fails the source.
+ *
+ * One block as long as the audio of the damaged MP3 file reaches its zero bytes in the first read, and libsndfile
+ * delivers no frame of a read that it fails. Audio that never starts does not end: the source must deliver nothing
+ * and report the error, without the warning.
+ */
+TEST_F(MakeFileAudioSourceUndecodableDataTest, FailsWithoutAudioInFrontOfIt) {
+    TempFileGuard damagedGuard{writeTempDamagedMp3()};
+    const auto damagedSource{rpitx::audio::makeFileAudioSource(damagedGuard.path)};
+    ASSERT_NE(damagedSource, nullptr);
+    std::vector<float> samples(static_cast<std::size_t>(DAMAGED_MP3_FRAMES), 0.0F);
+
+    const std::size_t samplesRead{damagedSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(damagedSource->error());
+    EXPECT_EQ(capturedStderr().find("[WARNING]"), std::string::npos);
+}

@@ -13,9 +13,11 @@
 
 #include <sndfile.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -189,12 +191,18 @@ namespace rpitx::audio {
              * @brief Read interleaved float samples into dst.
              *
              * dst.size() must be a multiple of format().channels. Non-finite
-             * samples returned by the backend are replaced with silence. A fatal
-             * read or decoder error makes error() sticky.
+             * samples returned by the backend are replaced with silence. A read
+             * that libsndfile fails with a system error makes error() sticky, and
+             * so does any failed read before the stream has delivered a frame
+             * since its start or its last rewind. Any other failed read is a short
+             * read that leaves error() false and prints a warning on stderr: the
+             * stream ends in front of it, also after a rewind, so the decoder
+             * meets the data it cannot read once. libsndfile can report an I/O
+             * error of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
-             *         immediate read failure. A backend error after a partial read
+             *         immediate read failure. A system error after a partial read
              *         may return a positive count and set error().
              */
             [[nodiscard]] std::size_t read(std::span<float> dst) override {
@@ -210,22 +218,30 @@ namespace rpitx::audio {
                         std::to_string(dst.size()) + ", channels " + std::to_string(channels) + ")"};
                 }
 
-                if (error_) {
+                if (error_ || framesInPass_ == decodableFrames_) {
                     return 0;
                 }
 
-                const auto framesRequested{static_cast<sf_count_t>(dst.size() / channels)};
+                const sf_count_t framesRequested{
+                    std::min(static_cast<sf_count_t>(dst.size() / channels), decodableFrames_ - framesInPass_)};
                 const sf_count_t framesRead{sf_readf_float(handle_.get(), dst.data(), framesRequested)};
                 if (framesRead < 0) {
                     error_ = true;
                     return 0;
                 }
+                framesInPass_ += framesRead;
 
-                // Short read at clean EOF is normal; only flag I/O errors. sf_error
-                // returns SF_ERR_NO_ERROR (0) on a clean end-of-stream, non-zero on
-                // an actual decoder / read failure.
-                if (framesRead < framesRequested && sf_error(handle_.get()) != SF_ERR_NO_ERROR) {
-                    error_ = true;
+                // A system error fails the source, as does a decoder that fails before any audio of the pass; any
+                // other failed read ends the audio there as the end of the stream does.
+                if (framesRead < framesRequested) {
+                    const int readError{sf_error(handle_.get())};
+                    if (readError == SF_ERR_SYSTEM || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
+                        error_ = true;
+                    } else if (readError != SF_ERR_NO_ERROR) {
+                        decodableFrames_ = framesInPass_;
+                        std::cerr << "[WARNING] The audio input cannot be decoded any further; the audio ends there."
+                                  << std::endl;
+                    }
                 }
 
                 const std::size_t samplesRead{static_cast<std::size_t>(framesRead) * channels};
@@ -248,6 +264,7 @@ namespace rpitx::audio {
                     error_ = true;
                     return false;
                 }
+                framesInPass_ = 0;
                 return true;
             }
 
@@ -270,6 +287,9 @@ namespace rpitx::audio {
             AudioFormat format_;
             bool seekable_;
             bool error_{false};
+            sf_count_t framesInPass_{0};  ///< Frames delivered since the start of the stream or its last rewind.
+            /// Frames in front of data the decoder cannot read; no limit until a read has failed on such data.
+            sf_count_t decodableFrames_{std::numeric_limits<sf_count_t>::max()};
             std::string description_;
         };
     }  // namespace
