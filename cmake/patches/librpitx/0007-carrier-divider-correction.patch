@@ -1,0 +1,18 @@
+diff --git a/src/gpio.cpp b/src/gpio.cpp
+index b888577..ffff055 100644
+--- a/src/gpio.cpp
++++ b/src/gpio.cpp
+@@ -361,8 +361,11 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
+ 
+ 			
+ 		}
+-		// BCM2711: an even divider above 2 loses cycles from about 670 MHz at its input (half the PLL rate): above 600 MHz replace it
+-		if (pi_is_2711 && best_divider > 2 && best_divider % 2 == 0 && Frequency * best_divider > 1200e6)
++		// Whether the band of the chosen divider holds a step with the PPM correction, the multiplier divided as GetMasterFrac() divides it
++		const double corrected_xtal_freq = (double)(XOSC_FREQUENCY) * (1 - clk_ppm * 1e-6);
++		const bool holds_step = !cross_boundary && (int)((double)(Frequency + Bandwidth) * best_divider / corrected_xtal_freq) != (int)((double)(Frequency - Bandwidth) * best_divider / corrected_xtal_freq);
++		// BCM2711: an even divider above 2 loses cycles from about 670 MHz at its input (half the PLL rate): above 600 MHz replace it, and one whose band holds a step
++		if (pi_is_2711 && ((best_divider > 2 && best_divider % 2 == 0 && Frequency * best_divider > 1200e6) || holds_step))
+ 		{
+ 			// The PPM correction that the carrier gets moves the steps
+ 			const double corrected_xtal_freq_recip = xtal_freq_recip / (1 - clk_ppm * 1e-6);
