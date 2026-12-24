@@ -298,13 +298,17 @@ namespace {
     /**
      * @brief Limits and gates the constructor must reject: a gain limit below unity would
      *        attenuate every signal (a missing field reads as 0 and would mute the transmitter),
-     *        a negative gate can never hold.
+     *        a negative gate can never hold, and a NaN is neither a limit nor a gate.
      */
     std::vector<AgcConfigRejectionTestCase> makeAgcConfigRejectionTestCases() {
         return {
             AgcConfigRejectionTestCase{.name = "MaxGainBelowUnity", .maxGain = 0.5F, .gate = kNoGate},
             AgcConfigRejectionTestCase{.name = "MaxGainZero", .maxGain = 0.0F, .gate = kNoGate},
             AgcConfigRejectionTestCase{.name = "NegativeGate", .maxGain = kNoGainLimit, .gate = -0.1F},
+            AgcConfigRejectionTestCase{
+                .name = "MaxGainNotANumber", .maxGain = std::numeric_limits<float>::quiet_NaN(), .gate = kNoGate},
+            AgcConfigRejectionTestCase{
+                .name = "GateNotANumber", .maxGain = kNoGainLimit, .gate = std::numeric_limits<float>::quiet_NaN()},
         };
     }
 }  // namespace
@@ -312,7 +316,7 @@ namespace {
 class AgcConfigRejectionTest : public ::testing::TestWithParam<AgcConfigRejectionTestCase> {};
 
 /**
- * @brief A gain limit below 1 or a negative gate raises std::invalid_argument.
+ * @brief A gain limit below 1, a negative gate or a NaN in either raises std::invalid_argument.
  */
 TEST_P(AgcConfigRejectionTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};

@@ -49,9 +49,8 @@ TEST(HilbertTest, AcceptsMinimumValidTapCount) {
  * I is a pure delay line matched to the FIR group delay on Q. Using taps=31
  * (delay=15) keeps the test independent of DEFAULT_TAPS while remaining short
  * enough to step through one sample at a time. Q-channel correctness is
- * covered separately by QChannelImpulseResponseIsAntisymmetric (kernel
- * structure) and EnvelopeStaysNearUnityForSteadyStateSinusoid (steady-state
- * amplitude).
+ * covered separately by HilbertImpulseResponseTest (kernel structure) and
+ * EnvelopeStaysNearUnityForSteadyStateSinusoid (steady-state amplitude).
  */
 TEST(HilbertTest, IChannelMatchesInputAfterGroupDelay) {
     constexpr int kTaps{31};
@@ -67,46 +66,6 @@ TEST(HilbertTest, IChannelMatchesInputAfterGroupDelay) {
     const rpitx::dsp::IqSample atDelaySample{hilbert.process(0.0F)};
 
     EXPECT_FLOAT_EQ(atDelaySample.i, 1.0F);
-}
-
-/**
- * @brief Q-channel impulse response is antisymmetric around the center tap.
- *
- * The Blackman-windowed Hilbert FIR uses an antisymmetric kernel
- * (coeffs[i] = -coeffs[taps-1-i]); feeding an impulse and reading kTaps
- * samples reproduces the kernel in time order on the Q channel, so
- * antisymmetry holds pair-wise and the center sample is exactly zero. The
- * non-trivial-kernel check guards against a degenerate Q always returning 0
- * (which would satisfy antisymmetry vacuously). The positive-sign check at
- * k=+1 guards against a global sign flip antisymmetry is invariant to - the
- * Hilbert kernel 2/(pi*k) gives positive coefficients at k>0.
- *
- * The 1e-6 antisymmetry tolerance leaves ~10x margin against the ~1e-7
- * float roundoff expected for an antisymmetric coefficient pair derived
- * from the same windowed-kernel formula.
- */
-TEST(HilbertTest, QChannelImpulseResponseIsAntisymmetric) {
-    constexpr int kTaps{31};
-    constexpr float kAntisymmetryTolerance{1e-6F};
-    rpitx::dsp::Hilbert hilbert{kTaps};
-
-    std::vector<float> qResponse;
-    qResponse.reserve(kTaps);
-
-    const rpitx::dsp::IqSample firstSample{hilbert.process(1.0F)};
-    qResponse.push_back(firstSample.q);
-    for (int n{1}; n < kTaps; ++n) {
-        const rpitx::dsp::IqSample sample{hilbert.process(0.0F)};
-        qResponse.push_back(sample.q);
-    }
-
-    for (int i{0}; i < kTaps / 2; ++i) {
-        EXPECT_NEAR(qResponse[i], -qResponse[kTaps - 1 - i], kAntisymmetryTolerance);
-    }
-    EXPECT_FLOAT_EQ(qResponse[kTaps / 2], 0.0F);
-    EXPECT_GT(qResponse[(kTaps / 2) + 1], 0.0F);
-
-    EXPECT_TRUE(std::ranges::any_of(qResponse, [](float qSample) { return qSample != 0.0F; }));
 }
 
 /**
@@ -187,6 +146,14 @@ namespace {
     std::vector<int> makeGeometryTapCounts() {
         return {3, 5, 31, 127, 255, 511};
     }
+
+    /**
+     * @brief Tap counts with an odd (31 taps, delay 15) and an even (33 taps, delay 16) group delay: the zero taps
+     *        of the kernel lie at the odd indices of the one and at the even indices of the other.
+     */
+    std::vector<int> makeImpulseResponseTapCounts() {
+        return {31, 33};
+    }
 }  // namespace
 
 class HilbertConstructorRejectionTest : public ::testing::TestWithParam<int> {};
@@ -227,4 +194,49 @@ TEST_P(HilbertGeometryTest, TapsAndDelayMatchInput) {
 }
 
 INSTANTIATE_TEST_SUITE_P(SizeSweep, HilbertGeometryTest, ::testing::ValuesIn(makeGeometryTapCounts()),
+                         [](const ::testing::TestParamInfo<int>& info) { return "Taps" + std::to_string(info.param); });
+
+class HilbertImpulseResponseTest : public ::testing::TestWithParam<int> {};
+
+/**
+ * @brief Q-channel impulse response is antisymmetric around the center tap.
+ *
+ * The Blackman-windowed Hilbert FIR uses an antisymmetric kernel
+ * (coeffs[i] = -coeffs[taps-1-i]); feeding an impulse and reading taps
+ * samples reproduces the kernel in time order on the Q channel, so
+ * antisymmetry holds pair-wise and the center sample is exactly zero. The
+ * non-trivial-kernel check guards against a degenerate Q always returning 0
+ * (which would satisfy antisymmetry vacuously). The positive-sign check at
+ * k=+1 guards against a global sign flip antisymmetry is invariant to - the
+ * Hilbert kernel 2/(pi*k) gives positive coefficients at k>0.
+ *
+ * The 1e-6 antisymmetry tolerance leaves ~10x margin against the ~1e-7
+ * float roundoff expected for an antisymmetric coefficient pair derived
+ * from the same windowed-kernel formula.
+ */
+TEST_P(HilbertImpulseResponseTest, QChannelIsAntisymmetric) {
+    const int taps{GetParam()};
+    constexpr float kAntisymmetryTolerance{1e-6F};
+    rpitx::dsp::Hilbert hilbert{taps};
+
+    std::vector<float> qResponse;
+    qResponse.reserve(taps);
+
+    const rpitx::dsp::IqSample firstSample{hilbert.process(1.0F)};
+    qResponse.push_back(firstSample.q);
+    for (int n{1}; n < taps; ++n) {
+        const rpitx::dsp::IqSample sample{hilbert.process(0.0F)};
+        qResponse.push_back(sample.q);
+    }
+
+    for (int i{0}; i < taps / 2; ++i) {
+        EXPECT_NEAR(qResponse[i], -qResponse[taps - 1 - i], kAntisymmetryTolerance);
+    }
+    EXPECT_FLOAT_EQ(qResponse[taps / 2], 0.0F);
+    EXPECT_GT(qResponse[(taps / 2) + 1], 0.0F);
+
+    EXPECT_TRUE(std::ranges::any_of(qResponse, [](float qSample) { return qSample != 0.0F; }));
+}
+
+INSTANTIATE_TEST_SUITE_P(DelayParities, HilbertImpulseResponseTest, ::testing::ValuesIn(makeImpulseResponseTapCounts()),
                          [](const ::testing::TestParamInfo<int>& info) { return "Taps" + std::to_string(info.param); });

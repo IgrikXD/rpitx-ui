@@ -89,8 +89,9 @@ namespace rpitx::audio {
          *
          * @throws std::invalid_argument when the source channel count is non-positive,
          *         when an internal AudioRateConverter rejects the rate parameters
-         *         (non-positive rates, non-positive output frames), or when the
-         *         derived per-call input frame count overflows std::size_t.
+         *         (non-positive rates, non-positive output frames, an output block
+         *         that takes less than one input frame), or when the derived
+         *         per-call input frame count overflows std::size_t.
          * @throws std::runtime_error    when an internal AudioRateConverter cannot
          *         create its libsoxr backend.
          */

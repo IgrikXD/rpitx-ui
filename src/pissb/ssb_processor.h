@@ -94,6 +94,7 @@ private:
         .maxGain         = 10.0F,
         .gate            = 0.003F,
     };
+    static_assert(rpitx::dsp::isValid(SSB_AGC_CONFIG), "SSB_AGC_CONFIG must be a configuration that Agc accepts");
     /// High-pass filter (removes DC and sub-voice frequencies).
     rpitx::dsp::Biquad hpf_{rpitx::dsp::Biquad::highPass(HPF_CUTOFF, SAMPLE_RATE)};
     /// Low-pass filter (limits voice bandwidth).

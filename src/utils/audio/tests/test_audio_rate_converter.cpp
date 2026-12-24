@@ -36,6 +36,12 @@ namespace {
     constexpr int kBroadcastRateHz{48'000};
 
     /**
+     * @brief Voice source rate (8 kHz), the lowest one the transmitters accept: a sixth of
+     *        kBroadcastRateHz, so six output frames take exactly one input frame.
+     */
+    constexpr int kVoiceRateHz{8'000};
+
+    /**
      * @brief Output block size used across the suite. 1024 is large enough for the
      *        rate-ratio math to produce meaningful Bresenham alternation and small
      *        enough to keep test input vectors trivially cheap to allocate.
@@ -78,7 +84,7 @@ TEST(AudioRateConverterTest, PassthroughExposesSymmetricGeometry) {
  * @brief maxInputFrames matches the documented ceiling and bounds the initial peek.
  *
  * EXPECT_EQ checks the ceiling against kCdToBroadcastMaxInputFrames. The EXPECT_LE is
- * a state-zero sanity check that the initial peek fits the [0, maxInputFrames()] range;
+ * a state-zero sanity check that the initial peek fits the [1, maxInputFrames()] range;
  * the full Bresenham trajectory across many process() calls is covered by
  * BresenhamOscillatesBetweenTwoConsecutiveValues.
  */
@@ -87,6 +93,21 @@ TEST(AudioRateConverterTest, MaxInputBoundedByCeiledRatio) {
 
     EXPECT_EQ(audioRateConverter.maxInputFrames(), kCdToBroadcastMaxInputFrames);
     EXPECT_LE(audioRateConverter.peekNextInputFrames(), audioRateConverter.maxInputFrames());
+}
+
+/**
+ * @brief An output block that takes exactly one input frame is the shortest one accepted.
+ *
+ * Six frames at 8 -> 48 kHz are one input frame: the converter must construct and ask for
+ * that frame, where a block of five frames is refused.
+ */
+TEST(AudioRateConverterTest, AcceptsAnOutputBlockOfOneInputFrame) {
+    constexpr std::size_t kOneInputFrameOutputFrames{6};
+
+    const rpitx::audio::AudioRateConverter audioRateConverter{
+        kVoiceRateHz, kBroadcastRateHz, kOneInputFrameOutputFrames};
+
+    EXPECT_EQ(audioRateConverter.peekNextInputFrames(), 1U);
 }
 
 /**
@@ -219,9 +240,10 @@ namespace {
 
     /**
      * @brief Constructor parameter triples that violate the (sourceRateHz > 0,
-     *        targetRateHz > 0, targetOutputFrames > 0) precondition. One named case per
-     *        distinct violation channel; size_t cannot be negative so targetOutputFrames
-     *        has only the zero variant.
+     *        targetRateHz > 0, targetOutputFrames > 0) precondition, and one whose output
+     *        block takes less than one input frame: 5 frames at 8 -> 48 kHz are five sixths
+     *        of one. One named case per distinct violation channel; size_t cannot be negative
+     *        so targetOutputFrames has only the zero variant.
      */
     std::vector<AudioRateConverterCtorRejectionTestCase> makeAudioRateConverterCtorRejectionTestCases() {
         return {
@@ -245,6 +267,10 @@ namespace {
                                                     .sourceRateHz       = kBroadcastRateHz,
                                                     .targetRateHz       = kBroadcastRateHz,
                                                     .targetOutputFrames = 0},
+            AudioRateConverterCtorRejectionTestCase{.name               = "OutputBlockShorterThanAnInputFrame",
+                                                    .sourceRateHz       = kVoiceRateHz,
+                                                    .targetRateHz       = kBroadcastRateHz,
+                                                    .targetOutputFrames = 5},
         };
     }
 }  // namespace
@@ -252,7 +278,7 @@ namespace {
 class AudioRateConverterCtorRejectionTest : public ::testing::TestWithParam<AudioRateConverterCtorRejectionTestCase> {};
 
 /**
- * @brief Every non-positive constructor parameter raises std::invalid_argument.
+ * @brief Every refused constructor parameter triple raises std::invalid_argument.
  */
 TEST_P(AudioRateConverterCtorRejectionTest, ThrowsInvalidArgument) {
     const auto& testCase{GetParam()};
@@ -262,7 +288,7 @@ TEST_P(AudioRateConverterCtorRejectionTest, ThrowsInvalidArgument) {
         std::invalid_argument);
 }
 
-INSTANTIATE_TEST_SUITE_P(NonPositiveParameter, AudioRateConverterCtorRejectionTest,
+INSTANTIATE_TEST_SUITE_P(RefusedParameters, AudioRateConverterCtorRejectionTest,
                          ::testing::ValuesIn(makeAudioRateConverterCtorRejectionTestCases()),
                          [](const ::testing::TestParamInfo<AudioRateConverterCtorRejectionTestCase>& info) {
                              return std::string{info.param.name};
@@ -348,7 +374,6 @@ namespace {
      *        audio into the 228 kHz MPX rate of pifmrds (4096-frame blocks).
      */
     std::vector<AudioRateConverterContinuityTestCase> makeAudioRateConverterContinuityTestCases() {
-        constexpr int kVoiceRateHz{8'000};
         constexpr int kMpxRateHz{228'000};
         constexpr std::size_t kMpxOutputFrames{4096};
         return {

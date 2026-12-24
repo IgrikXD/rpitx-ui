@@ -147,6 +147,7 @@ private:
         .maxGain         = 10.0F,
         .gate            = 0.003F,
     };
+    static_assert(rpitx::dsp::isValid(FMRDS_AGC_CONFIG), "FMRDS_AGC_CONFIG must be a configuration that Agc accepts");
 
     /**
      * @brief Audio HPF cutoff (DC blocker), in Hz.

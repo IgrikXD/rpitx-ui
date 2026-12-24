@@ -39,6 +39,13 @@ namespace rpitx::dsp {
     };
 
     /**
+     * @brief Whether an Agc accepts config: a gain limit of at least 1 and a gate of at least 0, neither of them a NaN.
+     */
+    [[nodiscard]] constexpr bool isValid(const AgcConfig& config) noexcept {
+        return config.maxGain >= 1.0F && config.gate >= 0.0F;
+    }
+
+    /**
      * @brief Fast envelope-tracking AGC for IQ sample pairs or scalar audio samples.
      *
      * Tracks the signal envelope with asymmetric attack/decay smoothing
@@ -66,7 +73,7 @@ namespace rpitx::dsp {
         /**
          * @brief Construct an AGC with the given configuration.
          * @param config AGC parameters.
-         * @throws std::invalid_argument when maxGain is below 1 or the gate is negative.
+         * @throws std::invalid_argument when isValid(config) is false.
          */
         explicit Agc(AgcConfig config)
             : target_{config.target},
@@ -75,8 +82,7 @@ namespace rpitx::dsp {
               maxGain_{config.maxGain},
               gate_{config.gate},
               env_{config.initialEnvelope} {
-            // Negated comparisons, so that a NaN is rejected as well.
-            if (!(config.maxGain >= 1.0F) || !(config.gate >= 0.0F)) {
+            if (isValid(config) == false) {
                 throw std::invalid_argument{
                     "Agc: maxGain must be at least 1 and the gate must not be negative, got maxGain " +
                     std::to_string(config.maxGain) + ", gate " + std::to_string(config.gate)};

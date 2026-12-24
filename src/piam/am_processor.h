@@ -132,6 +132,7 @@ private:
         .maxGain         = 10.0F,
         .gate            = 0.003F,
     };
+    static_assert(rpitx::dsp::isValid(AM_AGC_CONFIG), "AM_AGC_CONFIG must be a configuration that Agc accepts");
 
     rpitx::dsp::Biquad hpf_;              ///< DC block.
     rpitx::dsp::Biquad lpf_;              ///< Voice-AM bandwidth guard.

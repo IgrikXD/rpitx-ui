@@ -21,9 +21,10 @@ namespace rpitx::audio {
         /**
          * @brief Input blocks one read() may feed the rate converters before giving up.
          *
-         * libsoxr holds back a few input blocks at most - six in a row at 8 kHz -> 228 kHz,
-         * the largest supported ratio - so a converter that still asks for input after this
-         * many of them is broken, and a real-time thread must not spin on it.
+         * libsoxr holds back a few input blocks at most - seven in a row at 11.9 kHz -> 48 kHz
+         * in blocks of 1024 frames, the most with the block sizes of the transmitters - so a
+         * converter that still asks for input after this many of them is broken, and a
+         * real-time thread must not spin on it.
          */
         constexpr int MAX_INPUT_BLOCKS_PER_READ{32};
 
@@ -209,9 +210,9 @@ namespace rpitx::audio {
             return drainBlock(out);
         }
 
-        // One input block yields one output block once the converters hold
-        // their start-up reserve; until then they ask for a further input block
-        // instead of padding the output.
+        // An input block yields one output block, except for the few after
+        // which the converters cannot fill one yet: for those they ask for a
+        // further input block instead of padding the output.
         AudioRateConverterStatus converted{AudioRateConverterStatus::NeedsInput};
         for (int inputBlocks{0}; converted == AudioRateConverterStatus::NeedsInput; ++inputBlocks) {
             if (inputBlocks == MAX_INPUT_BLOCKS_PER_READ) {

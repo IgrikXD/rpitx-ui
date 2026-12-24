@@ -44,9 +44,9 @@ namespace rpitx::audio {
      * libsoxr delivers its output in bursts, so the converted samples are queued
      * and an output block is handed out only when the queue can fill it
      * completely. Until then process() asks for a further input block. The extra
-     * blocks stay queued as a reserve; for the supported rates the requests end
-     * within the first seconds, after which every input block yields one output
-     * block.
+     * blocks stay queued as a reserve, so the requests are few - at most eight
+     * per transmission with the block sizes of the transmitters - and each of the
+     * other input blocks yields one output block.
      *
      * When sourceRateHz == targetRateHz no soxr instance is created and process()
      * degrades to a memory copy.
@@ -64,8 +64,9 @@ namespace rpitx::audio {
          * @param targetRateHz       Output sample rate in Hz (> 0).
          * @param targetOutputFrames Frames in every output block (> 0).
          *
-         * @throws std::invalid_argument when any parameter is non-positive or when
-         *         the derived per-call input frame count overflows std::size_t.
+         * @throws std::invalid_argument when any parameter is non-positive, when an
+         *         output block takes less than one input frame or when the derived
+         *         per-call input frame count overflows std::size_t.
          * @throws std::runtime_error    when the underlying soxr handle cannot be created.
          */
         AudioRateConverter(int sourceRateHz, int targetRateHz, std::size_t targetOutputFrames);
@@ -100,7 +101,7 @@ namespace rpitx::audio {
          * matching process() call. After process(), the accumulator advances
          * and a fresh peek may return a different value.
          *
-         * The value is by construction in [0, maxInputFrames()].
+         * The value is by construction in [1, maxInputFrames()].
          */
         [[nodiscard]] std::size_t peekNextInputFrames() const noexcept {
             if (resampler_ == std::nullopt) {
@@ -108,8 +109,8 @@ namespace rpitx::audio {
             }
             // Bresenham invariant: inputAccumulator_ stays in [0, targetRate_)
             // and the cumulative input across K calls equals
-            // K * outputFrames * sourceRate / targetRate, rounded to the
-            // nearest integer at each step.
+            // K * outputFrames * sourceRate / targetRate, rounded down at
+            // each step.
             const long long total{inputAccumulator_ + (static_cast<long long>(outputFrames_) * sourceRate_)};
             return static_cast<std::size_t>(total / targetRate_);
         }
