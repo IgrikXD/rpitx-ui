@@ -66,16 +66,9 @@ namespace rpitx::audio {
 
     AudioPipeline::AudioBlockReader::AudioBlockReader(AudioSource& source, int channels,
                                                       const AudioPipelineConfig& config)
-        : source_{source},
-          channels_{channels},
-          loop_{config.loop},
-          crossfade_{config.loopCrossfade},
-          clamp_{config.clampToFullScale} {
+        : source_{source}, channels_{channels}, loop_{config.loop}, clamp_{config.clampToFullScale} {
         if (channels <= 0) {
             throw std::invalid_argument{"AudioBlockReader: channels must be positive, got " + std::to_string(channels)};
-        }
-        if (loop_ && crossfade_) {
-            crossfadeBuffer_.assign(CROSSFADE_FRAMES * static_cast<std::size_t>(channels_), 0.0F);
         }
     }
 
@@ -96,36 +89,6 @@ namespace rpitx::audio {
         }
     }
 
-    std::size_t AudioPipeline::AudioBlockReader::readCrossfadeHead(std::size_t samples) {
-        std::size_t headFilled{0};
-        while (headFilled < samples) {
-            const std::size_t got{
-                readSource(std::span<float>{crossfadeBuffer_.data() + headFilled, samples - headFilled})};
-            if (source_.error() || got == 0) {
-                break;
-            }
-            requireWholeFrames(got);
-            headFilled += got;
-        }
-        return headFilled;
-    }
-
-    void AudioPipeline::AudioBlockReader::blendTail(std::span<float> tail) const {
-        // w goes 0 -> 1 per frame, so the seam matches both surrounding sides without a discontinuity.
-        const std::size_t chCount{static_cast<std::size_t>(channels_)};
-        const std::size_t blendFrames{tail.size() / chCount};
-        const float invDenom{1.0F / static_cast<float>(blendFrames - 1)};
-        std::size_t index{0};
-        for (std::size_t f{0}; f < blendFrames; ++f) {
-            const float w{static_cast<float>(f) * invDenom};
-            const float invW{1.0F - w};
-            for (std::size_t c{0}; c < chCount; ++c) {
-                tail[index] = (tail[index] * invW) + (crossfadeBuffer_[index] * w);
-                ++index;
-            }
-        }
-    }
-
     AudioPipelineStatus AudioPipeline::AudioBlockReader::read(std::span<float> dst) {
         // Caller contract: dst must be a non-empty whole number of frames.
         // Surface as throw (consistent with downmixInterleavedToMono and the
@@ -137,7 +100,6 @@ namespace rpitx::audio {
                 std::to_string(dst.size()) + ", channels " + std::to_string(channels_) + ")"};
         }
 
-        const std::size_t chCount{static_cast<std::size_t>(channels_)};
         std::size_t filledSamples{0};
         bool rewoundSinceProgress{false};
 
@@ -149,7 +111,6 @@ namespace rpitx::audio {
             }
             if (samplesRead > 0) {
                 filledSamples += samplesRead;
-                passFrames_ += samplesRead / chCount;
                 rewoundSinceProgress = false;
                 continue;
             }
@@ -159,48 +120,11 @@ namespace rpitx::audio {
                 return finishBlock(dst, filledSamples);
             }
 
-            // Loop mode: rewind in place to keep the loop boundary gap-free.
-            // A short crossfade smooths the seam when pre-rewind tail is
-            // present in the buffer; on a block-aligned EOF there is no tail
-            // and the block simply continues with the start of the file.
-            // A file not longer than the crossfade loops without it: the head would be the whole file.
-            const bool blend{crossfade_ && passFrames_ > CROSSFADE_FRAMES};
-            const std::size_t blendFrames{blend ? std::min(CROSSFADE_FRAMES, filledSamples / chCount) : 0};
-
+            // Loop mode: the block goes on with the first frames of the rewound source.
             if (source_.rewind() == false) {
                 return AudioPipelineStatus::Error;
             }
             rewoundSinceProgress = true;
-            passFrames_          = 0;
-
-            if (blendFrames < 2) {
-                // Block-aligned boundary, or pre-tail too short to blend.
-                continue;
-            }
-
-            // Pull blendFrames of post-rewind audio into scratch (handle short reads).
-            const std::size_t blendSamples{blendFrames * chCount};
-            const std::size_t headFilled{readCrossfadeHead(blendSamples)};
-            passFrames_ += headFilled / chCount;
-            if (source_.error()) {
-                return AudioPipelineStatus::Error;
-            }
-
-            if (headFilled < blendSamples) {
-                // Source shorter than in its pass before: start it again without the crossfade.
-                if (source_.rewind() == false) {
-                    return AudioPipelineStatus::Error;
-                }
-                passFrames_ = 0;
-                continue;
-            }
-
-            // Linear crossfade in place over the trailing blendFrames of dst.
-            blendTail(dst.subspan(filledSamples - blendSamples, blendSamples));
-            // Source is now at frame blendFrames of the rewound file; the
-            // outer loop fills the remainder. Reset the empty-source guard
-            // since post-head data was successfully consumed.
-            rewoundSinceProgress = false;
         }
 
         return AudioPipelineStatus::Ok;

@@ -129,7 +129,7 @@ namespace rpitx::audio {
          * trusted. Callers should stop transmitting and report an error rather
          * than attempting to rewind and continue.
          *
-         * @return true if any read has encountered a fatal I/O / decoder error.
+         * @return true if a fatal read or seek error has occurred.
          */
         [[nodiscard]] virtual bool error() const = 0;
 
