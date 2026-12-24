@@ -239,8 +239,8 @@ namespace pispectrumpaint {
         // Wrap DMA construction and the painting loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
         // checkCarrierPll a carrier without a PLL setting, programCarrierPll
-        // a band that crosses an integer step of the PLL multiplier, and
-        // paintRow / PnmReader throw on contract violations. A stray throw
+        // a carrier whose band crosses an integer step of the PLL multiplier,
+        // and paintRow / PnmReader throw on contract violations. A stray throw
         // escaping main would terminate via std::terminate without the
         // destructor of iqdmasync stopping the DMA engine and the clock
         // generator.

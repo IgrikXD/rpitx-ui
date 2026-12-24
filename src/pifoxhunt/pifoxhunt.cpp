@@ -272,9 +272,9 @@ namespace pifoxhunt {
 
         // Wrap the rendering, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use and checkCarrierPll
-        // a carrier without a PLL setting with an exception. A stray throw escaping
-        // main would terminate via std::terminate without the destructor of iqdmasync
-        // stopping the DMA engine and the clock generator.
+        // a carrier without a PLL setting with an exception. A stray throw escaping main
+        // would terminate via std::terminate without the destructor of iqdmasync stopping
+        // the DMA engine and the clock generator.
         try {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};

@@ -259,9 +259,8 @@ namespace pipocsag {
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
         // checkCarrierPll a carrier without a PLL setting and
-        // fitCarrierPll a carrier whose tones the divider chosen for them
-        // does not keep on one side of the integer steps of the PLL
-        // multiplier. A stray throw escaping main would terminate via
+        // fitCarrierPll a carrier whose tones cross an integer step of the
+        // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {

@@ -67,7 +67,7 @@ namespace {
                 .result    = 0,
                 .expectedError =
                     "no PLL setting generates a 2000000001 Hz carrier on any board (the limit is 2000000000 Hz)"},
-            PllDividerChoiceTestCase{.name          = "RefusedWithoutASetting",
+            PllDividerChoiceTestCase{.name          = "RefusedAboveTheRangeOfTheBoard",
                                      .pi4           = true,
                                      .frequency     = 1'296'000'000,
                                      .guardBand     = 10'000,
@@ -101,7 +101,7 @@ class PllDividerChoiceTest : public ::testing::TestWithParam<PllDividerChoiceTes
  * @brief The divider choice accepts the carriers librpitx finds a divider for and refuses the others with
  *        their diagnostic.
  */
-TEST_P(PllDividerChoiceTest, RefusesTheCarriersWithoutASetting) {
+TEST_P(PllDividerChoiceTest, RefusesWithoutASetting) {
     const auto& testCase{GetParam()};
     FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .result = testCase.result};
 

@@ -150,8 +150,8 @@ namespace rpitx::clock {
      * @param halfBandwidth Half the width of the band modulated around the carrier, in Hz: the highest
      *                      frequency deviation of the samples to either side of it.
      *
-     * @throws std::runtime_error as choosePllDivider() does, or when the divider chosen for the band puts
-     *         an integer step into it as well.
+     * @throws std::runtime_error as choosePllDivider() does, or when the band crosses an integer step
+     *         of the PLL multiplier also for the divider chosen for it.
      */
     void fitCarrierPll(clkgpio& clock, uint64_t frequency, double halfBandwidth);
 

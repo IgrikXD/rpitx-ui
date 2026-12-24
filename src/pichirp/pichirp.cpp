@@ -142,11 +142,10 @@ namespace pichirp {
         // Wrap DMA construction and the streaming loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
         // checkCarrierPll a carrier without a PLL setting and
-        // fitCarrierPll a carrier whose band the divider chosen for it does
-        // not keep clear of the integer steps of the PLL multiplier. A stray
-        // throw escaping main would terminate via std::terminate without the
-        // destructor of ngfmdmasync stopping the DMA engine and the clock
-        // generator.
+        // fitCarrierPll a carrier whose band crosses an integer step of the
+        // PLL multiplier. A stray throw escaping main would terminate via
+        // std::terminate without the destructor of ngfmdmasync stopping the
+        // DMA engine and the clock generator.
         try {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
