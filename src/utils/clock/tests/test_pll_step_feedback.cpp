@@ -245,8 +245,7 @@ TEST(PllStepFeedbackTest, RefusesACarrierWhoseStepTheClockCorrectionReaches) {
 /**
  * @brief A deviation as wide as the distance between two integer steps is refused at any carrier.
  *
- * A request 27 MHz above the carrier has the fraction of the carrier again, so the fractions
- * show no wrap although an integer step lies in between.
+ * A request 27 MHz above the carrier has the fraction of the carrier again, one integer step higher.
  */
 TEST(PllStepFeedbackTest, RefusesADeviationAsWideAsTheIntegerSteps) {
     constexpr float stepDistance{27'000'000.0F};
