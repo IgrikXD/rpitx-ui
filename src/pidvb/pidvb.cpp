@@ -238,7 +238,7 @@ namespace pidvb {
 
         // Wrap encoder and DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use, and
-        // checkCarrierPll and programCarrierPll refuse a carrier with an exception. A
+        // checkCarrierPll and fitCarrierPll refuse a carrier with an exception. A
         // stray throw escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock generator.
         try {
@@ -263,10 +263,7 @@ namespace pidvb {
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, symbolRate, DMA_CHANNEL, fifoSize};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
-            const float maxDeviation{modulator.maxDeviation()};
-            if (rpitx::clock::crossesIntegerStep<clkgpio>(dma, -maxDeviation, maxDeviation)) {
-                rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, maxDeviation);
-            }
+            rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, modulator.maxDeviation());
             paceFrequencySamples(dma);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, symbolRate, IDLE_DEVIATION_HZ);
