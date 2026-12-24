@@ -896,8 +896,8 @@ INSTANTIATE_TEST_SUITE_P(ClampSettings, AudioPipelineClampTest, ::testing::Value
  *        last block at zero.
  *
  * Source and target share their rate, so the samples pass the converter unchanged. The source ends inside
- * the block: its three frames, the one of zeros among them, arrive raised by the offset, the last sample
- * clamped to full scale behind it; the frame that pads the block stays zero.
+ * the block: its three frames, the one of zeros among them, arrive raised by the offset, the sample it lifts
+ * above full scale clamped to 1; the frame that pads the block stays zero.
  */
 TEST(AudioPipelineReadTest, AddsTheSourceOffsetToTheSamplesOfTheSourceAlone) {
     FakeAudioSource source{rpitx::audio::AudioFormat{
