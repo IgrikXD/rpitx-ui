@@ -1,5 +1,5 @@
 diff --git a/src/gpio.cpp b/src/gpio.cpp
-index b888577..3543e00 100644
+index ffff055..2946d61 100644
 --- a/src/gpio.cpp
 +++ b/src/gpio.cpp
 @@ -303,7 +303,7 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
