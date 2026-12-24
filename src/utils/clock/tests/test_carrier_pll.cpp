@@ -269,25 +269,28 @@ namespace {
         bool pi4{};
         int divider{};
         double carrier{};
+        double clockCorrectionPpm{};
         double lowestDeviation{};
         double highestDeviation{};
         bool expectedCrossing{};
     };
 
     /**
-     * @brief Render an IntegerStepCrossingTestCase as its name, carrier, range and expected outcome for
-     *        gtest listings and failure messages.
+     * @brief Render an IntegerStepCrossingTestCase as its name, carrier, clock correction, range and expected
+     *        outcome for gtest listings and failure messages.
      */
     void PrintTo(const IntegerStepCrossingTestCase& testCase, std::ostream* os) {
-        *os << std::boolalpha << testCase.name << " {carrier=" << testCase.carrier << ", range=["
-            << testCase.lowestDeviation << ", " << testCase.highestDeviation
-            << "], expectedCrossing=" << testCase.expectedCrossing << "}";
+        *os << std::boolalpha << testCase.name << " {carrier=" << testCase.carrier
+            << ", clockCorrectionPpm=" << testCase.clockCorrectionPpm << ", range=[" << testCase.lowestDeviation << ", "
+            << testCase.highestDeviation << "], expectedCrossing=" << testCase.expectedCrossing << "}";
     }
 
     /**
      * @brief Ranges around the integer step at 432 MHz of BCM2711 with divider 1, whose steps lie
-     *        27 MHz apart, and ranges as wide as and a little narrower than that distance and the 9.6 MHz
-     *        of divider 2 on BCM2835.
+     *        27 MHz apart; ranges as wide as that distance, less than one unit of the fraction narrower
+     *        and a little narrower; ranges a little wider and a little narrower than the distance a
+     *        clock correction of 100 ppm leaves of it and a little wider than twice that; and ranges as
+     *        wide as and a little narrower than the 9.6 MHz of divider 2 on BCM2835.
      */
     std::vector<IntegerStepCrossingTestCase> makeIntegerStepCrossingTestCases() {
         return {
@@ -342,13 +345,21 @@ namespace {
                                         .lowestDeviation  = 0.0,
                                         .highestDeviation = 0.0,
                                         .expectedCrossing = false},
-            // From one integer step to the next the fraction comes back to its start without a wrap.
+            // From one integer step to the next: the fraction wraps at the upper end to its value at the lower one.
             IntegerStepCrossingTestCase{.name             = "RangeAsWideAsTheStepsOnBcm2711",
                                         .pi4              = true,
                                         .divider          = 1,
                                         .carrier          = 445'500'000.0,
                                         .lowestDeviation  = -13'500'000.0,
                                         .highestDeviation = 13'500'000.0,
+                                        .expectedCrossing = true},
+            // 10 Hz narrower, less than the 25.7 Hz of one unit of the fraction: both ends have the same fraction.
+            IntegerStepCrossingTestCase{.name             = "RangeTenHertzNarrowerThanTheStepsOnBcm2711",
+                                        .pi4              = true,
+                                        .divider          = 1,
+                                        .carrier          = 445'500'010.0,
+                                        .lowestDeviation  = -13'499'995.0,
+                                        .highestDeviation = 13'499'995.0,
                                         .expectedCrossing = true},
             IntegerStepCrossingTestCase{.name             = "RangeNarrowerThanTheStepsOnBcm2711",
                                         .pi4              = true,
@@ -357,6 +368,41 @@ namespace {
                                         .lowestDeviation  = -13'400'000.0,
                                         .highestDeviation = 13'400'000.0,
                                         .expectedCrossing = false},
+            // At a clock correction of 100 ppm the steps lie 26'997'300 Hz apart: these ranges are 700 Hz wider.
+            IntegerStepCrossingTestCase{.name               = "CorrectedStepInTheUpperHalfOnBcm2711",
+                                        .pi4                = true,
+                                        .divider            = 1,
+                                        .carrier            = 445'500'000.0,
+                                        .clockCorrectionPpm = 100.0,
+                                        .lowestDeviation    = -13'499'000.0,
+                                        .highestDeviation   = 13'499'000.0,
+                                        .expectedCrossing   = true},
+            IntegerStepCrossingTestCase{.name               = "CorrectedStepInTheLowerHalfOnBcm2711",
+                                        .pi4                = true,
+                                        .divider            = 1,
+                                        .carrier            = 445'410'000.0,
+                                        .clockCorrectionPpm = 100.0,
+                                        .lowestDeviation    = -13'499'000.0,
+                                        .highestDeviation   = 13'499'000.0,
+                                        .expectedCrossing   = true},
+            // 1300 Hz narrower than that distance: both ends stay 650 Hz clear of a step.
+            IntegerStepCrossingTestCase{.name               = "RangeNarrowerThanTheCorrectedStepsOnBcm2711",
+                                        .pi4                = true,
+                                        .divider            = 1,
+                                        .carrier            = 445'455'450.0,
+                                        .clockCorrectionPpm = 100.0,
+                                        .lowestDeviation    = -13'498'000.0,
+                                        .highestDeviation   = 13'498'000.0,
+                                        .expectedCrossing   = false},
+            // Twice that distance and 1400 Hz more: the fraction rises from end to middle to end.
+            IntegerStepCrossingTestCase{.name               = "CorrectedStepsInBothHalvesOnBcm2711",
+                                        .pi4                = true,
+                                        .divider            = 1,
+                                        .carrier            = 458'999'000.0,
+                                        .clockCorrectionPpm = 100.0,
+                                        .lowestDeviation    = -26'998'000.0,
+                                        .highestDeviation   = 26'998'000.0,
+                                        .expectedCrossing   = true},
             IntegerStepCrossingTestCase{.name             = "RangeAsWideAsTheStepsOnBcm2835",
                                         .pi4              = false,
                                         .divider          = 2,
@@ -383,7 +429,10 @@ class IntegerStepCrossingTest : public ::testing::TestWithParam<IntegerStepCross
  */
 TEST_P(IntegerStepCrossingTest, FindsTheStepInsideTheRange) {
     const auto& testCase{GetParam()};
-    FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .PllFixDivider = testCase.divider, .carrier = testCase.carrier};
+    FakeClock fakeClock{.pi_is_2711         = testCase.pi4,
+                        .PllFixDivider      = testCase.divider,
+                        .carrier            = testCase.carrier,
+                        .clockCorrectionPpm = testCase.clockCorrectionPpm};
 
     EXPECT_EQ(rpitx::clock::crossesIntegerStep(fakeClock, testCase.lowestDeviation, testCase.highestDeviation),
               testCase.expectedCrossing);
