@@ -152,7 +152,7 @@ namespace pimorse {
         }
 
         // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-        rpitx::clock::checkCarrierPll(transmissionFrequency, 0);
+        rpitx::clock::checkCarrierPll(transmissionFrequency);
         // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
         const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
         // ookburst keys every value for one sample (upsample 1); renderCharacter renders the samples of a character.
@@ -200,9 +200,9 @@ namespace pimorse {
         const double transmissionSeconds{static_cast<double>(symbolCount * OOK_UPSAMPLE) / pacingRate(symbolRate)};
 
         // Wrap the OOK setup in a try / catch: applyCrystalError refuses a
-        // crystal error file it cannot use and checkCarrierPll the PLL settings
-        // the board cannot run with an exception. A stray throw escaping main
-        // would terminate via std::terminate without the destructor of ookburst
+        // crystal error file it cannot use and checkCarrierPll a carrier without
+        // a PLL setting with an exception. A stray throw escaping main would
+        // terminate via std::terminate without the destructor of ookburst
         // stopping the clock generator.
         try {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.

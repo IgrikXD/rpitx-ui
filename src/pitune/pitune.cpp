@@ -96,10 +96,10 @@ namespace pitune {
         const rpitx::runtime::TransmitterLock transmitterLock;
 
         // Wrap the carrier setup in a try / catch: applyCrystalError refuses a
-        // crystal error file it cannot use and programCarrierPll the PLL settings
-        // the board cannot run with an exception, and a stray throw escaping main
-        // would terminate via std::terminate without the destructor of clkgpio
-        // stopping the clock generator.
+        // crystal error file it cannot use and programCarrierPll a carrier without
+        // a PLL setting with an exception, and a stray throw escaping main would
+        // terminate via std::terminate without the destructor of clkgpio stopping
+        // the clock generator.
         try {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};

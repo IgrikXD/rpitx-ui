@@ -258,8 +258,8 @@ namespace pipocsag {
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run and
-        // checkCarrierBand a carrier whose tones cross an integer step of the
+        // checkCarrierPll a carrier without a PLL setting and
+        // fitCarrierPll a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
@@ -279,13 +279,12 @@ namespace pipocsag {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
-            // Refuse the carriers at which the two tones lie on different sides of an integer step of the PLL
-            // multiplier.
-            rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, DEVIATION_HZ);
+            // Where an integer step lies between the two tones, choose the PLL divider for them.
+            rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, DEVIATION_HZ);
             // The idle samples around the transmission are the tone of a 1: a word of ones is a message
             // codeword, a word of zeros an address codeword.
             const float oneDeviation{deviationOfOne(params.invert)};

@@ -310,8 +310,8 @@ namespace piook {
 
         // Wrap the DMA chain setup and the transmission in a try / catch: keyingRuns
         // refuses a transmission the DMA chain cannot hold, applyCrystalError a crystal
-        // error file it cannot use and checkCarrierPll the PLL settings the board cannot
-        // run with an exception. A stray throw escaping main would terminate via
+        // error file it cannot use and checkCarrierPll a carrier without a PLL setting
+        // with an exception. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ookburst stopping the DMA engine and
         // the clock generator.
         try {
@@ -337,7 +337,7 @@ namespace piook {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, 0);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             RunLengthOokBurst burst{params.transmissionFrequency, runs};

@@ -163,7 +163,7 @@ namespace pirtty {
 
         // Wrap DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run and
+        // checkCarrierPll a carrier without a PLL setting and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
@@ -179,7 +179,7 @@ namespace pirtty {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};

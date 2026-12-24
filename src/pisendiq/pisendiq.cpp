@@ -229,10 +229,11 @@ namespace pisendiq {
 
         // Wrap resource construction and the streaming loop in a try / catch:
         // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
-        // error file it cannot use), checkCarrierPll and PllStepFeedback all
-        // surface fatal failures as exceptions. A stray throw escaping main
-        // would terminate via std::terminate without the destructor of
-        // iqdmasync stopping the DMA engine and the clock generator.
+        // error file it cannot use), checkCarrierPll, fitCarrierPll and
+        // PllStepFeedback all surface fatal failures as exceptions. A stray
+        // throw escaping main would terminate via std::terminate without the
+        // destructor of iqdmasync stopping the DMA engine and the clock
+        // generator.
         try {
             // I and Q are not clamped: the converter limits the magnitude above full scale and keeps the phase.
             rpitx::audio::AudioPipeline iq{*source,
@@ -256,11 +257,13 @@ namespace pisendiq {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(dmaRate));
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
+            // Where an integer step lies in the modulated band, choose the PLL divider for the band.
+            rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, halfRate);
             // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.

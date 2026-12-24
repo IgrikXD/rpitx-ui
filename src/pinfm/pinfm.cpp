@@ -183,7 +183,7 @@ namespace pinfm {
         // Wrap resource construction and the streaming loop in a try / catch:
         // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
         // error file it cannot use), NfmProcessor (AGC configuration check),
-        // checkCarrierPll and checkCarrierBand all surface fatal failures as
+        // checkCarrierPll and fitCarrierPll all surface fatal failures as
         // exceptions. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
@@ -209,13 +209,13 @@ namespace pinfm {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE));
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             ngfmdmasync dma{
                 params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
-            // Refuse the carriers at which the modulated band crosses an integer step of the PLL multiplier.
-            rpitx::clock::checkCarrierBand(dma, params.transmissionFrequency, peakDeviation);
+            // Where an integer step lies in the modulated band, choose the PLL divider for the band.
+            rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, peakDeviation);
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), IDLE_DEVIATION_HZ);
 

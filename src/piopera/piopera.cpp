@@ -144,9 +144,9 @@ namespace piopera {
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use and checkCarrierPll
-        // the PLL settings the board cannot run with an exception. A stray throw escaping
-        // main would terminate via std::terminate without the destructor of iqdmasync
-        // stopping the DMA engine and the clock generator.
+        // a carrier without a PLL setting with an exception. A stray throw escaping main
+        // would terminate via std::terminate without the destructor of iqdmasync stopping
+        // the DMA engine and the clock generator.
         try {
             const auto symbols{encodeTransmission(params.callsign)};
 
@@ -161,7 +161,7 @@ namespace piopera {
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency, SAMPLE_RATE);
+            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
