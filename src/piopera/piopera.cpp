@@ -144,7 +144,7 @@ namespace piopera {
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use and checkCarrierPll
-        // the PLL settings the board cannot run with an exception. A stray throw escaping
+        // a carrier without a PLL setting with an exception. A stray throw escaping
         // main would terminate via std::terminate without the destructor of iqdmasync
         // stopping the DMA engine and the clock generator.
         try {

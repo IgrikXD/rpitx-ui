@@ -200,8 +200,8 @@ namespace pimorse {
         const double transmissionSeconds{static_cast<double>(symbolCount * OOK_UPSAMPLE) / pacingRate(symbolRate)};
 
         // Wrap the OOK setup in a try / catch: applyCrystalError refuses a
-        // crystal error file it cannot use and checkCarrierPll the PLL settings
-        // the board cannot run with an exception. A stray throw escaping main
+        // crystal error file it cannot use and checkCarrierPll a carrier without
+        // a PLL setting with an exception. A stray throw escaping main
         // would terminate via std::terminate without the destructor of ookburst
         // stopping the clock generator.
         try {

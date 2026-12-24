@@ -258,7 +258,7 @@ namespace pipocsag {
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run and
+        // checkCarrierPll a carrier without a PLL setting and
         // fitCarrierPll a carrier whose tones the divider chosen for them
         // does not keep on one side of the integer steps of the PLL
         // multiplier. A stray throw escaping main would terminate via

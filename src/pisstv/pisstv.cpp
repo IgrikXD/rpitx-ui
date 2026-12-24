@@ -242,7 +242,7 @@ namespace pisstv {
 
         // Wrap DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run,
+        // checkCarrierPll a carrier without a PLL setting,
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier, and appendSequence / PnmReader throw on contract
         // violations. A stray throw escaping main would terminate via

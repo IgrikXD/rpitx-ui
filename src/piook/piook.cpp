@@ -310,8 +310,8 @@ namespace piook {
 
         // Wrap the DMA chain setup and the transmission in a try / catch: keyingRuns
         // refuses a transmission the DMA chain cannot hold, applyCrystalError a crystal
-        // error file it cannot use and checkCarrierPll the PLL settings the board cannot
-        // run with an exception. A stray throw escaping main would terminate via
+        // error file it cannot use and checkCarrierPll a carrier without a PLL setting
+        // with an exception. A stray throw escaping main would terminate via
         // std::terminate without the destructor of ookburst stopping the DMA engine and
         // the clock generator.
         try {

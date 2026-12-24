@@ -141,7 +141,7 @@ namespace pichirp {
 
         // Wrap DMA construction and the streaming loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run and
+        // checkCarrierPll a carrier without a PLL setting and
         // fitCarrierPll a carrier whose band the divider chosen for it does
         // not keep clear of the integer steps of the PLL multiplier. A stray
         // throw escaping main would terminate via std::terminate without the

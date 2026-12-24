@@ -292,7 +292,7 @@ namespace pift8 {
 
         // Wrap the encoding, DMA construction and the transmission loop in a try / catch:
         // applyCrystalError refuses a crystal error file it cannot use,
-        // checkCarrierPll the PLL settings the board cannot run and
+        // checkCarrierPll a carrier without a PLL setting and
         // PllStepFeedback a carrier whose tones cross an integer step of the
         // PLL multiplier. A stray throw escaping main would terminate via
         // std::terminate without the destructor of iqdmasync stopping the
