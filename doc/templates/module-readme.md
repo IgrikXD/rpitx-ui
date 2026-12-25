@@ -18,7 +18,7 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 \<How the signal is received: the mode and the frequency of the receiver, and public decoders that decode it.\>
 
 ## User interface
-<!-- Optional: only for a module with an entry in the main menu of rpitx-ui. Its GIF, <mode>-ui.gif, lies beside this README. -->
+<!-- Optional: only for a module with an entry in the main menu of rpitx-ui. The GIF lies beside this README; <mode> is the name of the entry in lowercase. -->
 \<The main menu entry that starts the module, and what it asks for.\>  
 ![\<mode\>-ui](./<mode>-ui.gif)
 

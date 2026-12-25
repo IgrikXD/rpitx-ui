@@ -42,11 +42,11 @@ sudo pirtty --freq 434000000 --message "RYRYRY CQ CQ DE Q0CAL K" --mode 75
 - **Long messages.** The original transmitter copied the message into a buffer of 44 bytes, so a longer message overwrote the memory after it.
 - **Shift.** The tones of the original transmitter were rounded to the frequency step of the PLL, so the 170 Hz shift was off by up to one step; `pirtty` carries the rounding error of each frequency sample into the next sample, and the shift stays at 170 Hz on every band.
 
-The command of the original [rpitx] (_the space tone, the second argument of the original command, is always 1000 Hz_):
+The command of the original [rpitx]:
 ```sh
 sudo ./pirtty 434e6 1000 "RYRYRY CQ CQ DE Q0CAL K"
 ```
-The command of **rpitx-ui**:
+The command of **rpitx-ui** (_the space tone, the second argument of the original command, is always 1000 Hz_):
 ```sh
 sudo pirtty --freq 434000000 --message "RYRYRY CQ CQ DE Q0CAL K"
 ```

@@ -2,7 +2,7 @@
 ## About rpitx-ui
 **rpitx-ui** is a general radio frequency SDR transmitter for Raspberry Pi that works on frequencies from **150 kHz** up to **1000 MHz**.
 
-It is a modernized fork of [rpitx] that rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries, ships a [convenient console user interface](#user-interface-changes), and replaces the legacy Makefiles with a modern CMake-based build system - see [changes to core functionality](#changes-to-core-functionality) for the full list.
+It is a modernized fork of [rpitx] that rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries (_see [changes to core functionality](#changes-to-core-functionality) for the full list_), ships a [convenient console user interface](#user-interface-changes), and replaces the legacy Makefiles with a modern CMake-based build system.
 
 The [`install.sh`](./install.sh) script installs all system dependencies and builds `librpitx` under the local tree. The installation is system-wide: binaries go to `/usr/bin`, resource files to `/usr/share/rpitx-ui`, and the `rpitx-ui` command is available to the whole system.
 
@@ -108,7 +108,7 @@ In custom-input modes, required values are validated before transmission starts:
 > [!CAUTION]
 > Transmitting over the air may violate radio spectrum regulations and result in serious legal consequences. The author assumes no responsibility for any misuse of this project.
 
-Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it and the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
+Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
 
 | Mode | Description |
 |:---|:---|

@@ -8,6 +8,6 @@ For every transmitter. Each of them registers its own options and leaves the par
 - **Help and errors.** `-h` / `--help` prints the options of the binary and ends with status 0. A wrong command line prints what is wrong and ends with status 1 before anything is transmitted; an error that the option parser finds itself (_an unknown or missing option, a value that its option refuses_) is followed by the help.
 - **Numbers.** Numbers are read independently of the locale. A count or a rate is written in decimal digits only: a leading zero does not make it an octal number, and a hexadecimal one is refused.
 - **Frequency.** `--freq` takes a frequency in Hz in decimal or scientific notation (_`434000000`, `434e6`, `144.5e6`_). A value that is not a whole number of Hz is refused.
-- **Crystal error.** `--ppm` takes the crystal error of the board as a decimal number within `[-200, 200]` ppm, the same numbers that the stored crystal error may hold.
+- **Crystal error.** `--ppm` takes the crystal error of the board as a number in decimal or scientific notation within `[-200, 200]` ppm, the same numbers that the stored crystal error may hold.
 - **Input files.** An input given as a path has to be a regular file. A pipe or a device is read through `--stdin`, because only a read of stdin ends on a stop signal.
 - **Console output.** A number is written in decimal notation without an exponent: the shortest text that reads back as the value, or a time in seconds rounded to the millisecond.
