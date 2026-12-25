@@ -1,0 +1,59 @@
+{
+  // Checked: the headings of the README files and the definitions of their reference links
+  "config": {
+    "default": false,
+    // Any headings unless a list below applies; the rule has to run, as MD052 finds nothing in a file no rule parses
+    "MD043": {
+      "headings": [ "*" ]
+    },
+    // Brackets that are no link need a code span or \[ \]; the labels of task lists and GitHub alerts are exempt
+    "MD052": {
+      "shortcut_syntax": true,
+      "ignored_labels": [ "x", "!note", "!tip", "!important", "!warning", "!caution" ]
+    }
+  },
+  // A README cannot switch the check off for itself
+  "noInlineConfig": true,
+  // Only the first override that matches a file applies: a module without the optional section stands before the rest
+  "overrides": [
+    {
+      // README of a shared library
+      "filter": [ "src/utils/*/README.md", "doc/templates/library-readme.md" ],
+      "config": {
+        "MD043": {
+          "headings": [ "?", "## Purpose", "## Features" ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    },
+    {
+      // README of a transmitter module without an entry in the main menu of rpitx-ui: no "User interface"
+      "filter": [ "src/pisendiq/README.md" ],
+      "config": {
+        "MD043": {
+          "headings": [
+            "?", "## Purpose", "## Transmitted signal", "## Reception", "## CLI parameters", "## Usage",
+            "## Differences from the original [rpitx]"
+          ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    },
+    {
+      // README of every other transmitter module
+      "filter": [ "src/*/README.md", "doc/templates/module-readme.md" ],
+      "config": {
+        "MD043": {
+          "headings": [
+            "?", "## Purpose", "## Transmitted signal", "## Reception", "## User interface", "## CLI parameters",
+            "## Usage", "## Differences from the original [rpitx]"
+          ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    }
+  ]
+}
