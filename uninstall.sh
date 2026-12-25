@@ -21,6 +21,7 @@ RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
 CRYSTAL_ERROR_FILE='/etc/rpitx-ui-crystal-ppm'
 
 # Markers of the boot configuration block written by the installation script
+BOOT_CONFIG_SECTION_MARKER='# Added by rpitx-ui to end the section above'
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
 BOOT_CONFIG_END_MARKER='# END rpitx-ui related configuration'
 
@@ -132,6 +133,8 @@ else
   sudo sed -i "${BOOT_CONFIG_BLOCK_RANGE}d" "${BOOT_CONFIG_FILE}"
   # Pending reboot flag - keeps the reboot request for later runs until the system is rebooted
   sudo touch "${REBOOT_REQUIRED_FLAG}"
+  # The marked [all] goes as well, unless lines follow it - they would fall into the section above
+  sudo sed -i -z "s/\n${BOOT_CONFIG_SECTION_MARKER}\r\?\n\[all\]\r\?\n\$/\n/" "${BOOT_CONFIG_FILE}"
   echo "${INFO} Removed rpitx-ui block from ${BOOT_CONFIG_FILE}"
 fi
 

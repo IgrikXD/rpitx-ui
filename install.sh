@@ -35,6 +35,7 @@ MEMINFO_FILE='/proc/meminfo'
 BUILD_JOB_MEMORY_MIB=512
 
 # Boot configuration block required for stable rpitx-ui operation
+BOOT_CONFIG_SECTION_MARKER='# Added by rpitx-ui to end the section above'
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
 BOOT_CONFIG_END_MARKER='# END rpitx-ui related configuration'
 BOOT_CONFIG_SETTINGS=(
@@ -268,9 +269,9 @@ else
   NEW_BOOT_CONFIG="${BOOT_CONFIG_FILE}.rpitx-ui"
   sudo cp -p "${BOOT_CONFIG_FILE}" "${NEW_BOOT_CONFIG}"
   sudo sed -i -e "${BOOT_CONFIG_BLOCK_RANGE}d" -e "\$a\\" "${NEW_BOOT_CONFIG}"
-  # [all] in front of the block when the file ends in a conditional section
+  # [all] in front of the block when the file ends in a conditional section, marked for the uninstallation script
   if grep '^[[:space:]]*\[' "${NEW_BOOT_CONFIG}" | tail -n 1 | grep -qiv '^[[:space:]]*\[all\]'; then
-    echo '[all]' | sudo tee -a "${NEW_BOOT_CONFIG}" > /dev/null
+    printf '%s\n' "${BOOT_CONFIG_SECTION_MARKER}" '[all]' | sudo tee -a "${NEW_BOOT_CONFIG}" > /dev/null
   fi
   echo "${RECOMMENDED_BLOCK}" | sudo tee -a "${NEW_BOOT_CONFIG}" > /dev/null
   # Renamed over the present file, so an interrupted installation leaves either the old or the new file complete
