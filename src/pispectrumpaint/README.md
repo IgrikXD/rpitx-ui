@@ -22,8 +22,8 @@ The "_**Spectrum**_" entry of the main menu asks for the picture (_`.jpg`, pictu
 | `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
 | `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |
 | `--image` | Path | Picture as a binary PGM file (_P5_) of any size up to 65 535 pixels a side. Either `--image` or `--stdin` is required. |
-| `--stdin` | | Read the picture, or several pictures one after another, from stdin instead of a file. |
-| `--loop` | | Repaint the picture when it ends. Refused with `--stdin`. |
+| `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
+| `--loop` | N/A | Repaint the picture when it ends. Refused with `--stdin`. |
 
 ## Usage
 The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and painted 100 kHz wide until the transmitter is stopped:

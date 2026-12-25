@@ -32,8 +32,8 @@ The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--image` | Path | Picture as a binary PPM file (_P6_) of the picture size of the mode. Either `--image` or `--stdin` is required. |
-| `--stdin` | | Read the picture, or several pictures one after another, from stdin instead of a file. |
-| `--loop` | | Send the picture again when it ends. Refused with `--stdin`. |
+| `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
+| `--loop` | N/A | Send the picture again when it ends. Refused with `--stdin`. |
 | `--mode` | `martin-m1`, `martin-m2`, `scottie-s1`, `scottie-s2`, `robot-36`, `robot-72`, `pd-90`, `pd-120`, `pd-180` | SSTV mode. `martin-m1` by default. |
 
 ## Usage

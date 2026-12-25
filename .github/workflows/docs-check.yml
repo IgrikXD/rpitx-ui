@@ -60,15 +60,15 @@ jobs:
           done
           exit "${status}"
 
-      - name: Check that every module README lists the options of its module
+      - name: Check that every module README lists the options of its module in their order
         if: ${{ !cancelled() }}
         run: |
           status=0
           for readme in src/*/README.md; do
             module=$(dirname "${readme}")
             if ! diff <(grep -ohE '"[^" ]*--[a-z0-9-]+[^" ]*"' "${module}"/*.cpp | grep -oE -- '--[a-z0-9-]+' \
-              | sort -u) <(grep -oE '^\| `--[a-z0-9-]+`' "${readme}" | tr -d '|` ' | sort -u); then
-              echo "FAIL: the options of ${module} and the parameter table of its README differ"
+              | awk '!seen[$0]++') <(grep -oE '^\| `--[a-z0-9-]+`' "${readme}" | tr -d '|` '); then
+              echo "FAIL: the options of ${module} and the rows of the parameter table of its README differ"
               status=1
             fi
           done

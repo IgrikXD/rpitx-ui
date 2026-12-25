@@ -20,8 +20,8 @@ The "_**NFM**_" entry of the main menu asks for the audio file, the deviation mo
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
-| `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
-| `--loop` | | Replay the audio file from its start when it ends. Refused with `--stdin`. |
+| `--stdin` | N/A | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
+| `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--mode` | `narrow`, `wide` | Peak deviation: +-2.5 kHz or +-5 kHz. `wide` by default. |
 
 ## Usage

@@ -24,7 +24,7 @@ The "_**Pocsag**_" entry of the main menu asks for the pager address, the messag
 | `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
 | `--type` | `alphanumeric`, `numeric`, `tone-only` | Message type. `alphanumeric` by default. |
 | `--function` | `a`, `b`, `c`, `d` | Function A - D of the call, sent with the pager address. `d` by default with `--type alphanumeric`, `a` with the other types. |
-| `--invert` | | Swap the two tones for a pager that decodes the inverted polarity. |
+| `--invert` | N/A | Swap the two tones for a pager that decodes the inverted polarity. |
 
 ## Usage
 The transmission ends with the last batch or on a stop (_Ctrl+C_). An alphanumeric message at 1200 bit/s:

@@ -33,7 +33,7 @@ The "_**FT8**_" entry of the main menu asks for the message type ("_**CQ**_" wit
 | `--message` | Text | Message in one of the [formats](#transmitted-signal) above; letters are sent in upper case. Required. |
 | `--offset` | 200 - 3000 Hz | Audio frequency of the lowest tone, at which a receiver in USB mode hears the signal. `1500` by default. |
 | `--slot` | `even`, `odd`, `any` | Periods of 15 s to transmit in: from 0 and 30 s of every minute, from 15 and 45 s, or all of them. `even` by default. |
-| `--loop` | | Transmit the message in every period of `--slot` until the transmitter is stopped. |
+| `--loop` | N/A | Transmit the message in every period of `--slot` until the transmitter is stopped. |
 
 ## Usage
 The transmission ends with the message; with `--loop` it runs until the transmitter is stopped (_Ctrl+C_). A CQ call, sent once in the next even period on the 20 m band:

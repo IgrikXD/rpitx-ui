@@ -22,8 +22,8 @@ The "_**DVB**_" entry of the main menu asks for the video file, the standard ("_
 | `--freq` | Hz | Carrier frequency, the center of the signal, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--ts` | Path | MPEG transport stream file of 188-byte packets. Either `--ts` or `--stdin` is required. |
-| `--stdin` | | Read the transport stream from stdin instead of a file. |
-| `--loop` | | Send the file again when it ends. Refused with `--stdin`. |
+| `--stdin` | N/A | Read the transport stream from stdin instead of a file. |
+| `--loop` | N/A | Send the file again when it ends. Refused with `--stdin`. |
 | `--mode` | `dvb-s`, `dvb-s2` | Standard. `dvb-s` by default. |
 | `--fec` | Code rate | Code rate of the error correction. `dvb-s`: `1/2`, `2/3`, `3/4`, `5/6`, `7/8`. `dvb-s2`: `1/4`, `1/3`, `2/5`, `1/2`, `3/5`, `2/3`, `3/4`, `4/5`, `5/6`, `8/9`. `1/2` by default. |
 | `--symbol-rate` | 10000 - 250000 | Symbol rate in symbols per second. `125000` by default. |
@@ -40,7 +40,7 @@ ffmpeg -loglevel error -i /usr/share/rpitx-ui/Sample-MP4-H264-Video-320x240.mp4 
 ```
 
 ## Differences from the original [rpitx]
-`pidvb` replaces the `dvbrf` transmitter of the original [rpitx], which is built only on request (_`make ../dvbrf` in `src`_).
+`pidvb` replaces the `dvbrf` transmitter of the original [rpitx].
 
 - **Systems.** The original transmitter relied on encoders written in 32-bit ARM assembly, so it existed on 32-bit systems only; `pidvb` runs on 32-bit and 64-bit systems.
 - **Carrier.** The original transmitter sent its signal on GPIO 12 through the PWM engine of `librpitx`, which generates carriers up to 90 MHz, a higher one only as a harmonic; `pidvb` sends on GPIO 4 at the carrier frequency.
