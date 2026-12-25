@@ -44,7 +44,7 @@ sudo <module> --freq 434000000 <parameters>
 
 The command of the original [rpitx]:
 ```sh
-<command of the original rpitx>
+sudo ./<transmitter of the original rpitx> <arguments>
 ```
 The command of **rpitx-ui**:
 ```sh

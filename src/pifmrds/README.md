@@ -44,17 +44,17 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 
 - **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 - +-7.5 kHz of EN 50067:1998; the original transmitter scaled it by a fixed factor that was not derived from the deviation.
 - **RDS data.** The flags of the groups describe the transmission as EN 50067:1998 defines them (_the original transmitter announced a traffic programme in every group_), and the clock-time group ends at the edge of the minute.
-- **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us; the original transmitter had 75 us only.
+- **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us. The original transmitter sent the audio without pre-emphasis: an integer division left its 75 us filter without effect.
 - **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.
 - **One binary.** The original transmitter came with a control pipe that changed PS, RT and the traffic announcement flag during the transmission (_`-ctl`_) and with the helper program `rds_wav`; `pifmrds` takes its RDS data from the command line only.
 
-The command of the original [rpitx] (_frequency in MHz; the file is repeated and sent with a pre-emphasis of 75 us_):
+The command of the original [rpitx] (_frequency in MHz; the file is repeated; the audio went out without pre-emphasis, which has no counterpart_):
 ```sh
 sudo ./pifmrds -freq 107.9 -audio sound.wav -pi 1234 -ps RPITX-UI -rt "Hello from rpitx-ui"
 ```
 The command of **rpitx-ui**:
 ```sh
-sudo pifmrds --freq 107900000 --audio sound.wav --rds-pi 0x1234 --rds-ps "RPITX-UI" --rds-rt "Hello from rpitx-ui" --pre-emphasis 75 --loop
+sudo pifmrds --freq 107900000 --audio sound.wav --rds-pi 0x1234 --rds-ps "RPITX-UI" --rds-rt "Hello from rpitx-ui" --loop
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx

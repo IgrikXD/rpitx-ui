@@ -42,7 +42,7 @@ sudo pitune --freq 434000000 --ppm 0
 
 The command of the original [rpitx]:
 ```sh
-sudo tune -f 434e6
+sudo ./tune -f 434e6
 ```
 The command of **rpitx-ui**:
 ```sh

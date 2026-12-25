@@ -68,6 +68,9 @@ This will remove all **rpitx-ui** binaries, shell scripts, the resource director
 ## Usage
 Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the preferred option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
 
+> [!CAUTION]
+> Transmitting over the air may violate radio spectrum regulations and result in serious legal consequences. The author assumes no responsibility for any misuse of this project.
+
 Run the **rpitx-ui** application:
 ```sh
 rpitx-ui
@@ -83,6 +86,7 @@ The `--ppm` option of a binary replaces the stored value for one transmission. W
 To find the crystal error of your board, set it to 0, transmit an unmodulated carrier in the "_**Tune**_" mode and measure its frequency with a calibrated receiver: the crystal error is `(measured - requested) / requested * 1000000` ppm, e.g. 10.4 ppm for a 434 MHz carrier measured at 434.0045 MHz. Without such a receiver, a board whose clock systemd-timesyncd has kept synchronized for several hours gives an estimate: `timedatectl timesync-status` prints it as `Frequency`, with the opposite sign. The error changes with the temperature of the board, so measure it in the conditions the board transmits in.
 
 ## Differences from the original [rpitx] package
+The original [rpitx] is taken as of commit [`cce1fe6`](https://github.com/F5OEO/rpitx/commit/cce1fe6acf90d4d34ce304aed48fe80ec4ff51e7), from which **rpitx-ui** was forked: later changes of the original are not part of the comparison, here and in the READMEs of the modules.
 
 ### User interface changes
 You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`./easytest.sh`](./easytest.sh) to `/usr/bin/rpitx-ui`.  
@@ -105,9 +109,6 @@ Added the "_**Set crystal error**_" entry to the main menu, which stores the cry
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
 ### Transmitter modules
-> [!CAUTION]
-> Transmitting over the air may violate radio spectrum regulations and result in serious legal consequences. The author assumes no responsibility for any misuse of this project.
-
 Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
 
 | Mode | Description |

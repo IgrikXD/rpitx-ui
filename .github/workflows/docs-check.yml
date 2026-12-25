@@ -1,6 +1,7 @@
 name: Docs check
 
 on:
+  # Without a paths filter: a README can link to any file of the repository
   pull_request:
     branches: [ "**" ]
   workflow_dispatch:
