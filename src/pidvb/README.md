@@ -5,7 +5,7 @@ Digital television transmitter: sends an MPEG transport stream, a video with or 
 Digital amateur television at low symbol rates: a video for a DVB-S / DVB-S2 receiver that accepts 10 000 - 250 000 symbols per second, or a test signal for such a receiver.
 
 ## Transmitted signal
-The stream is coded as DVB-S (_EN 300 421_) or DVB-S2 (_EN 302 307-1, QPSK, short frames_) at the code rate of `--fec`. The carrier has a constant amplitude: every symbol is one frequency sample that turns the carrier by the phase step between two symbols, and a fixed pre-emphasis of the phase steps keeps the interference between the symbols low. Null packets lead into the stream, so that a receiver locks ahead of it, and follow it; where stdin is late, they take the place of its packets. A symbol rate whose band the [carrier PLL](../utils/clock/README.md) cannot cover in one piece is refused: the lower the carrier frequency, the lower the symbol rate has to be.
+The stream is coded as DVB-S (_EN 300 421_) or DVB-S2 (_EN 302 307-1, QPSK, short frames_) at the code rate of `--fec`. The carrier has a constant amplitude: every symbol is one frequency sample that turns the carrier by the phase step between two symbols, and a fixed pre-emphasis of the phase steps keeps the interference between the symbols low. Null packets lead into the stream (_for 250 000 symbols in DVB-S and for 5 s in DVB-S2_), so that a receiver locks ahead of it, and follow it; where stdin is late, they take the place of its packets. A symbol rate whose band the [carrier PLL](../utils/clock/README.md) cannot cover in one piece is refused. The lower the carrier frequency, the lower the symbol rate has to be; around certain carrier frequencies even a low symbol rate is refused, and a carrier frequency a little beside them is accepted.
 
 The stream needs the bit rate that the symbol rate and the code rate leave for it, which `pidvb` states when it starts (_115 196 bit/s for DVB-S at 125 000 symbols per second and code rate 1/2_). The DMA engine reads every symbol from memory; on a busy system such an access can be late, which costs no phase as long as the delay is shorter than a symbol, so a low symbol rate tolerates a busy system best.
 
@@ -19,7 +19,7 @@ The "_**DVB**_" entry of the main menu asks for the video file, the standard ("_
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the center of the signal, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, the center of the signal, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--ts` | Path | MPEG transport stream file of 188-byte packets. Either `--ts` or `--stdin` is required. |
 | `--stdin` | | Read the transport stream from stdin instead of a file. |

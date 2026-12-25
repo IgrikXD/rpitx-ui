@@ -2,7 +2,7 @@
 Start and end of a transmission through the DMA engines of `librpitx`, so that the input goes on the air from its first sample to its last.
 
 ## Purpose
-For every transmitter that feeds a DMA engine of `librpitx`: the frequency samples of the FM engine or the IQ samples of the IQ engine. The transmitter hands its engine over before the first sample and after the last one; what the engine does at both ends is dealt with here.
+For the transmitters that feed the FM engine of `librpitx` with frequency samples or its IQ engine with IQ samples. The transmitter hands its engine over before the first sample and after the last one; what the engine does at both ends is dealt with here.
 
 ## Features
 - **First sample.** A DMA engine plays the samples that fill its empty pacing FIFO back to back (_more than the 64 of the FIFO at the higher rates_). Idle samples absorb this start-up burst, so the first sample of the input is the first one held for a whole sample period.

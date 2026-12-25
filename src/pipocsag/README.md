@@ -17,7 +17,7 @@ The "_**Pocsag**_" entry of the main menu asks for the pager address, the messag
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the center of the two tones, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, the center of the two tones, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--address` | 0 - 2097151 | Pager address (_RIC_) in decimal notation, except 2007664 - 2007671 and 2045056 - 2045063, the addresses of the idle and of the synchronization codeword. Required. |
 | `--message` | Text | Message: 7-bit ASCII with `--type alphanumeric`; digits, space, `U`, `-` and the brackets `[ ]` or `( )` with `--type numeric`; none with `--type tone-only`. Required with the first two types, refused with the third. |

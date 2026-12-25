@@ -26,7 +26,7 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 <!-- One row for every option of the module except --help; a row starts with the option in backticks. -->
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--<parameter>` | \<Values or unit\> | \<What it sets, its limits and its default.\> |
 

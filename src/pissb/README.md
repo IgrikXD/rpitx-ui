@@ -5,7 +5,7 @@ Single-sideband (_SSB_) transmitter: sends an audio file or an audio stream as a
 Voice as the amateur HF and VHF bands carry it: a test signal for the SSB mode of a receiver or a transceiver, or a recorded call.
 
 ## Transmitted signal
-The audio is downmixed to mono and resampled to 48 kHz, passes a 300 Hz high-pass filter and a 3 kHz low-pass filter, becomes an analytic signal in a 255-tap Hilbert transformer and is leveled by an AGC. The result is sent as IQ samples at 48 kHz: the audio band lies 300 - 3000 Hz above the frequency of the suppressed carrier in USB and as far below it in LSB.
+The audio is downmixed to mono and resampled to 48 kHz, passes a 300 Hz high-pass filter and a 3 kHz low-pass filter, becomes an analytic signal in a 255-tap Hilbert transformer and is leveled by an AGC. The result is sent as IQ samples at 48 kHz: the audio band lies 300 - 3000 Hz above the frequency of the suppressed carrier in USB and as far below it in LSB. The magnitude of a sample is set through the drive strength of the GPIO pad, which has eight steps; a sample below 1/8 of full scale switches the output off.
 
 ## Reception
 A receiver in SSB mode tuned to the carrier frequency, with the sideband that was sent. With an SDR receiver, any program that has a USB / LSB demodulator.
@@ -17,7 +17,7 @@ The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |

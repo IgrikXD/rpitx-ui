@@ -17,7 +17,7 @@ The "_**CW**_" entry of the main menu asks for the message and for the speed in 
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--wpm` | 1 - 200 | Speed in words per minute. Required. |
 | `--message` | Text | Message to transmit; letters are sent whatever their case. Required. |

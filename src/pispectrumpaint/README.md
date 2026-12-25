@@ -5,7 +5,7 @@ Spectrum painting transmitter: draws a grayscale picture onto the waterfall of a
 A picture, a logo or a callsign that anyone watching the band on a waterfall display can see, and a demonstration of what the transmitter does with frequency and amplitude at once.
 
 ## Transmitted signal
-Every row of the picture is one sweep across the bandwidth around the center frequency, one pixel per sample (_10 000 samples a second by default: 32 ms for a row of 320 pixels_). The brightness of a pixel sets the amplitude of the carrier: the darkest grays switch it off, the others are mapped onto the eight drive strengths of the GPIO pad by the square of the gray value, because a waterfall shows the level in dB. The rows are sent in the order of the file, so a picture for a waterfall that scrolls downwards is flipped first. A band that the [carrier PLL](../utils/clock/README.md) cannot cover in one piece is refused: the lower the carrier frequency, the narrower the band has to be.
+Every row of the picture is one sweep across the bandwidth around the center frequency, one pixel per sample (_10 000 samples a second by default: 32 ms for a row of 320 pixels_). The brightness of a pixel sets the amplitude of the carrier: the darkest grays switch it off, the others are mapped onto the eight drive strengths of the GPIO pad by the square of the gray value, because a waterfall shows the level in dB. The rows are sent in the order of the file, so a picture for a waterfall that scrolls downwards is flipped first. A band that the [carrier PLL](../utils/clock/README.md) cannot cover in one piece is refused. The lower the carrier frequency, the narrower the band has to be; around certain carrier frequencies even a narrow band is refused, and a carrier frequency a little beside them is accepted.
 
 ## Reception
 An SDR program with a waterfall display at least as wide as the painted band, centered on the carrier frequency.
@@ -17,7 +17,7 @@ The "_**Spectrum**_" entry of the main menu asks for the picture (_`.jpg`, pictu
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
 | `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |

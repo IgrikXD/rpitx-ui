@@ -19,7 +19,7 @@ The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
@@ -42,7 +42,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ## Differences from the original [rpitx]
 `pifmrds` replaces the transmitter of the same name of the original [rpitx], a port of PiFmRds.
 
-- **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 - +-7.5 kHz of EN 50067:1998, instead of an empirically tuned factor.
+- **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 - +-7.5 kHz of EN 50067:1998; the original transmitter scaled it by a fixed factor that was not derived from the deviation.
 - **RDS data.** The flags of the groups describe the transmission as EN 50067:1998 defines them (_the original transmitter announced a traffic programme in every group_), and the clock-time group ends at the edge of the minute.
 - **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us; the original transmitter had 75 us only.
 - **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.

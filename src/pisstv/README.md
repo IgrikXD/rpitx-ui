@@ -5,7 +5,7 @@ Slow-scan television (_SSTV_) transmitter: sends a color picture in one of nine 
 Pictures for the SSTV stations of the amateur bands: a call picture, a test card for an SSTV program or a receiver, or a beacon picture that is sent again and again.
 
 ## Transmitted signal
-The picture is sent after the calibration header and the VIS code, which tells a receiver the mode, with the tones of the mode tables of the "_Proposal for SSTV Mode Specifications_" of N7CXI: 1200 Hz for the sync pulses, 1500 Hz for black to 2300 Hz for white. The tones lie that far above the carrier frequency. Every tone ends within half a sample of its place in the 48 kHz sample stream, and the rounding error of each frequency sample is carried into the next sample, so the timing, the levels and the colors stay accurate. Half a second of unmodulated carrier follows every picture.
+The picture is sent after the calibration header and the VIS code, which tells a receiver the mode, with the tones of the mode tables of the "_Proposal for SSTV Mode Specifications_" of N7CXI (_except one porch of Robot 72, sent at 1900 Hz instead of 1500 Hz_): 1200 Hz for the sync pulses and 1500 - 2300 Hz for the lowest to the highest level of a picture component, which is red, green or blue in the Martin and Scottie modes and luma or a color difference in the Robot and PD modes. The tones lie that far above the carrier frequency. Every tone ends within half a sample of its place in the 48 kHz sample stream, and the rounding error of each frequency sample is carried into the next sample, so the timing, the levels and the colors stay accurate. Half a second of unmodulated carrier follows every picture.
 
 | Mode | Picture | Time |
 |:---|:---|:---|
@@ -29,7 +29,7 @@ The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--image` | Path | Picture as a binary PPM file (_P6_) of the picture size of the mode. Either `--image` or `--stdin` is required. |
 | `--stdin` | | Read the picture, or several pictures one after another, from stdin instead of a file. |
@@ -54,7 +54,6 @@ convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -resize 320x240 -ba
 - **Timing.** The original transmitter cut every tone down to a whole number of 10 us samples, so a scan line lasted 439.14 ms instead of 446.446 ms and the picture came out slanted.
 - **Frame.** The original transmitter put a trailer of 0.94 s between the calibration header and the first line and sent the last line twice.
 - **Picture.** The original transmitter read a file of RGB values without a header as lines of 320 pixels and sent as many lines as the file held; `pisstv` reads a PPM picture from a file or stdin and refuses one that does not have the picture size of the mode.
-- **Frequency.** The original transmitter stored the carrier frequency as `float`.
 
 The commands of the original [rpitx] and the ones of **rpitx-ui**:
 ```sh
