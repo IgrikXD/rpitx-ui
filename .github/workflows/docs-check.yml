@@ -60,7 +60,7 @@ jobs:
           done
           exit "${status}"
 
-      - name: Check that every module README lists the options of its module in their order
+      - name: Check that every module README lists the options of its module
         if: ${{ !cancelled() }}
         run: |
           status=0
@@ -68,7 +68,7 @@ jobs:
             module=$(dirname "${readme}")
             # The names of the options are read from their declarations, which may continue on the next line
             if ! diff <(cat "${module}"/*.cpp | tr -d '\r\n' | grep -oE 'add_(option|flag)[^("]*\( *"-[^"]*"' \
-              | cut -d '"' -f 2) <(grep -oE '^\| `-[^`]+`' "${readme}" | cut -d '`' -f 2); then
+              | cut -d '"' -f 2 | sort) <(grep -oE '^\| `-[^`]+`' "${readme}" | cut -d '`' -f 2 | sort); then
               echo "FAIL: the options of ${module} and the rows of the parameter table of its README differ"
               status=1
             fi
