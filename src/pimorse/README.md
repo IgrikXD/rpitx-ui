@@ -1,0 +1,44 @@
+# pimorse
+Morse code (_CW_) transmitter: keys the carrier on and off with the Morse code of a text message.
+
+## Purpose
+Telegraphy for the amateur bands: a CQ call, a beacon text or a test signal for a CW receiver or a Morse decoder.
+
+## Transmitted signal
+The unmodulated carrier is keyed on and off (_A1A_) at 1 - 200 words per minute with the timing of the reference word PARIS: a dit lasts 1.2 / WPM seconds, a dah three dits, the gap between two characters three dits and the gap between two words seven. The code table of the [morse](../utils/morse/README.md) library holds the letters, the digits and the common punctuation; a character without a code is skipped and named on the console. The message is sent once.
+
+## Reception
+A receiver in CW mode on the carrier frequency, or in SSB mode beside it, where the carrier is heard as a tone. The code is read by ear or by a Morse decoder (_e.g. `multimon-ng`_).
+
+## User interface
+The "_**CW**_" entry of the main menu asks for the message and for the speed in words per minute.  
+![rpitx-ui-cw-mode](../../doc/rpitx-ui-cw-mode.gif)
+
+## Parameters
+| Parameter | Value | Description |
+|:---|:---|:---|
+| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. |
+| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--wpm` | 1 - 200 | Speed in words per minute. Required. |
+| `--message` | Text | Message to transmit; letters are sent whatever their case. Required. |
+
+## Usage
+The transmission ends with the message; a stop (_Ctrl+C_) ends it after the character in progress. A CQ call at 20 words per minute:
+```sh
+sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
+```
+
+## Differences from the original [rpitx]
+`pimorse` replaces the `morse` transmitter of the original [rpitx].
+
+- **Speed.** A dit lasts exactly 1.2 / WPM seconds; the original timing ran about 4 % slow.
+- **Characters.** The code table has 15 punctuation characters besides the letters, the digits and the space of the original one, which skipped every other character without a notice.
+- **Long patterns.** The original transmitter built the keying of a character in a buffer of 23 bytes, which a longer pattern overflowed.
+
+The command of the original [rpitx] and the one of **rpitx-ui**:
+```sh
+sudo ./morse 434e6 20 "CQ CQ DE Q0CAL K"
+sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
+```
+
+[rpitx]: https://github.com/F5OEO/rpitx

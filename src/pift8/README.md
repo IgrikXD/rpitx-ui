@@ -1,0 +1,53 @@
+# pift8
+FT8 transmitter: sends a message in FT8, the weak-signal mode of WSJT-X, in the 15 second periods of the system clock.
+
+## Purpose
+FT8 on the amateur bands: a CQ call, an answer in a contact, a telemetry or free text message, or a beacon that FT8 stations decode and report.
+
+## Transmitted signal
+The 77 bits of a message are sent as 79 symbols of 0.16 s on 8 tones 6.25 Hz apart, with the Gaussian-smoothed steps between the tones that WSJT-X sends. A transmission lasts 12.64 s and starts 0.5 s into a 15 second period of the system clock: the even periods from 0 and 30 s of every minute, the odd ones from 15 and 45 s, or every period. The lowest tone lies 200 - 3000 Hz above the carrier frequency, and the tones keep their spacing on every band. The carrier is off between the transmissions. A warning is printed when the system clock is not synchronized.
+
+The message is packed in the standard, nonstandard-callsign, telemetry or free-text format of WSJT-X; a message that a receiver would not print as written is refused.
+
+## Reception
+A receiver in USB mode tuned to the carrier frequency, the dial frequency of the band (_e.g. 14.074 MHz_), hears the signal at the audio frequency of `--offset`. WSJT-X decodes it.
+
+## User interface
+The "_**FT8**_" entry of the main menu asks for the message type ("_**CQ**_" with your callsign and grid locator, or "_**Text**_" of up to 13 characters) and for the time slot ("_**Even**_", "_**Odd**_" or "_**Any**_"). The message is sent once, in the next period of the slot, 1500 Hz above the frequency of the menu.  
+![rpitx-ui-ft8-mode](../../doc/rpitx-ui-ft8-mode.gif)
+
+## Parameters
+| Parameter | Value | Description |
+|:---|:---|:---|
+| `--freq` | Hz | Frequency a receiver is tuned to in USB mode: the dial frequency, e.g. `14074000`. Required. |
+| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--message` | Text | Message; letters are sent in upper case. Two callsigns, with or without `/P` or `/R`, or `CQ` (_also followed by three digits or up to four letters, e.g. `CQ DX`_), `DE` or `QRZ` and such a callsign, then a 4-character grid with or without `R`, a report from -50 to +50 with or without `R` in front, `RRR`, `RR73`, `73` or nothing. A callsign of up to 11 characters and one in angle brackets, then `RRR`, `RR73`, `73` or nothing. `CQ` and a callsign of up to 11 characters. Up to 18 hexadecimal digits of telemetry. Free text of up to 13 letters, digits, spaces and `+ - . / ?`. Required. |
+| `--offset` | 200 - 3000 Hz | Audio frequency of the lowest tone, at which a receiver in USB mode hears the signal. `1500` by default. |
+| `--slot` | `even`, `odd`, `any` | Periods of 15 s to transmit in: from 0 and 30 s of every minute, from 15 and 45 s, or all of them. `even` by default. |
+| `--loop` | | Transmit the message in every period of `--slot` until the transmitter is stopped. |
+
+## Usage
+A CQ call, sent once in the next even period on the 20 m band:
+```sh
+sudo pift8 --freq 14074000 --message "CQ Q0CAL JN06"
+```
+A free text message in every odd period, 1000 Hz above the dial frequency, until the transmitter is stopped (_Ctrl+C_):
+```sh
+sudo pift8 --freq 14074000 --message "TNX 73 GL" --offset 1000 --slot odd --loop
+```
+
+## Differences from the original [rpitx]
+`pift8` replaces the transmitter of the same name of the original [rpitx].
+
+- **Timing.** The original transmitter could send every symbol too long, so that a transmission ran past the end of its 15 second period, and it started at the full second of its period instead of half a second after it.
+- **Tones.** It rounded the tones down to the frequency step of the PLL and switched between them without the Gaussian shaping of FT8.
+- **Messages.** Its message encoder sent many messages as other ones without a warning: a `CQ` with a modifier, a callsign with `/P` or in angle brackets, a grid acknowledged with `R`, telemetry, lower-case letters. `pift8` packs these messages as WSJT-X does and refuses the ones it cannot send as written.
+- **Stop.** A stop signal did not end the transmission in progress.
+
+The command of the original [rpitx] (_the frequency of the lowest tone is the sum of `-f` and `-o`; `-s 0`, `1` and `2` are `--slot even`, `odd` and `any`, `-r` is `--loop`_) and the one of **rpitx-ui**:
+```sh
+sudo ./pift8 -f 14074000 -m "CQ Q0CAL JN06" -o 1500 -s 0
+sudo pift8 --freq 14074000 --message "CQ Q0CAL JN06" --offset 1500 --slot even
+```
+
+[rpitx]: https://github.com/F5OEO/rpitx

@@ -1,0 +1,68 @@
+# pisstv
+Slow-scan television (_SSTV_) transmitter: sends a color picture in one of nine SSTV modes.
+
+## Purpose
+Pictures for the SSTV stations of the amateur bands: a call picture, a test card for an SSTV program or a receiver, or a beacon picture that is sent again and again.
+
+## Transmitted signal
+The picture is sent after the calibration header and the VIS code of its mode, with the tones of the mode tables of the "_Proposal for SSTV Mode Specifications_" of N7CXI: 1200 Hz for the sync pulses, 1500 Hz for black to 2300 Hz for white. The tones lie that far above the carrier frequency. Every tone ends within half a sample of its place in the 48 kHz sample stream, and the rounding of each sample to the frequency step of the PLL is carried into the next one, so the timing, the levels and the colors stay accurate. Half a second of unmodulated carrier follows every picture.
+
+| Mode | Picture | Time |
+|:---|:---|:---|
+| `martin-m1` | 320x256 | 114 s |
+| `martin-m2` | 320x256 | 58 s |
+| `scottie-s1` | 320x256 | 110 s |
+| `scottie-s2` | 320x256 | 71 s |
+| `robot-36` | 320x240 | 36 s |
+| `robot-72` | 320x240 | 72 s |
+| `pd-90` | 320x256 | 90 s |
+| `pd-120` | 640x496 | 126 s |
+| `pd-180` | 640x496 | 187 s |
+
+## Reception
+A receiver in USB mode tuned to the carrier frequency. An SSTV program takes the mode from the VIS code and draws the picture.
+
+## User interface
+The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_loop_" or "_once_").  
+![rpitx-ui-sstv-mode](../../doc/rpitx-ui-sstv-mode.gif)
+
+## Parameters
+| Parameter | Value | Description |
+|:---|:---|:---|
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. |
+| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--image` | Path | Picture as a binary PPM file (_P6_) of the picture size of the mode. Either `--image` or `--stdin` is required. |
+| `--stdin` | | Read the picture, or several pictures one behind the other, from stdin instead of a file. |
+| `--loop` | | Send the picture again when it ends. Not with `--stdin`. |
+| `--mode` | `martin-m1`, `martin-m2`, `scottie-s1`, `scottie-s2`, `robot-36`, `robot-72`, `pd-90`, `pd-120`, `pd-180` | SSTV mode. `martin-m1` by default. |
+
+## Usage
+The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and sent once in the Martin M1 mode:
+```sh
+convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -depth 8 ppm:picture.ppm
+sudo pisstv --freq 434000000 --image picture.ppm
+```
+The same picture scaled to 320x240 and sent in the Robot 36 mode from a pipe:
+```sh
+convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -resize 320x240 -background black -gravity center -extent 320x240 -depth 8 ppm:- | sudo pisstv --freq 434000000 --stdin --mode robot-36
+```
+
+## Differences from the original [rpitx]
+`pisstv` replaces the transmitter of the same name of the original [rpitx].
+
+- **Modes.** `--mode` selects one of nine modes; the original transmitter knew Martin M1 only.
+- **Timing.** The original transmitter cut every tone down to a whole number of 10 us samples, so a scan line lasted 439.14 ms instead of 446.446 ms and the picture came out slanted.
+- **Frame.** A trailer of 0.94 s sat between the calibration header and the first line, and the last line was sent twice.
+- **Picture.** It read a file of RGB values without a header that had to be exactly 320x256; `pisstv` reads a PPM picture from a file or stdin.
+- **Frequency.** It stored the carrier frequency as `float`.
+
+The commands of the original [rpitx] and the ones of **rpitx-ui**:
+```sh
+convert -depth 8 picture.jpg picture.rgb
+sudo ./pisstv picture.rgb 434e6
+
+convert picture.jpg -resize 320x256 -background black -gravity center -extent 320x256 -depth 8 ppm:picture.ppm
+sudo pisstv --freq 434000000 --image picture.ppm
+```
+
+[rpitx]: https://github.com/F5OEO/rpitx

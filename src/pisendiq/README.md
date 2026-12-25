@@ -1,0 +1,55 @@
+# pisendiq
+IQ transmitter: sends a stream of IQ samples, a recording of an SDR receiver or the output of a signal processing program, around a carrier frequency.
+
+## Purpose
+Signals that no other transmitter of **rpitx-ui** generates: replaying a recording of an SDR receiver, sending what a program such as GNU Radio computes, or relaying a band that a receiver delivers on another frequency.
+
+## Transmitted signal
+The 0 Hz of the samples is the carrier frequency. Every sample is sent as the frequency deviation that carries its phase, with the rounding to the frequency step of the PLL carried into the next sample, at the nearest of the eight drive strengths of the GPIO pad for its magnitude. A sample at full scale or above it drives the output at full strength, one below 1/16 of full scale switches the carrier off. An input with a sample rate above 160 kHz is resampled to that rate, so the signal is at most 160 kHz wide.
+
+## Reception
+The receiver and the decoder of the signal that the samples hold, tuned as for the original signal with the carrier frequency in the place of the center frequency of the recording.
+
+## Parameters
+| Parameter | Value | Description |
+|:---|:---|:---|
+| `--freq` | Hz | Carrier frequency, the 0 Hz of the IQ samples, e.g. `434000000` or `434e6`. Required. |
+| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--iq` | Path | File with the IQ samples. Either `--iq` or `--stdin` is required. |
+| `--stdin` | | Read the IQ samples from stdin instead of a file. |
+| `--loop` | | Replay the file from its start when it ends. Not with `--stdin`. |
+| `--format` | `wav`, `u8`, `s16`, `f32`, `f64` | Format of the input. `wav` is a stereo sound file in a format libsndfile supports, I in the left and Q in the right channel; the others are raw interleaved I / Q samples, little-endian: unsigned 8-bit, signed 16-bit, 32-bit float or 64-bit float. `wav` by default. |
+| `--sample-rate` | 8000 - 3200000 Hz | Sample rate of raw IQ samples, required with them. A sound file states its own. |
+| `--gain` | dB | Gain applied to the samples, to raise the level of a weak recording. `0` by default. |
+
+## Usage
+The transmission runs until the input ends or the transmitter is stopped (_Ctrl+C_). An IQ recording of an SDR program, a stereo sound file, raised by 24 dB: the signal of a recording usually lies far below full scale, and `pisendiq` warns when no sample reaches the level that switches the carrier on:
+```sh
+sudo pisendiq --freq 434000000 --iq recording.wav --gain 24
+```
+A raw recording of `rtl_sdr` at 250 000 samples per second, repeated:
+```sh
+sudo pisendiq --freq 434000000 --iq capture.iq --format u8 --sample-rate 250000 --loop
+```
+A tone 1 kHz above the carrier frequency for 10 seconds, computed by `ffmpeg` and read from a pipe:
+```sh
+ffmpeg -loglevel error -f lavfi -i "aevalsrc=cos(2*PI*1000*t)|sin(2*PI*1000*t):s=48000:d=10" -f wav - | sudo pisendiq --freq 434000000 --stdin
+```
+
+## Differences from the original [rpitx]
+`pisendiq` replaces `sendiq` and `rpitx`, the two transmitters of IQ samples of the original [rpitx].
+
+- **Carrier without input.** Both kept the carrier on at full strength while they waited for their input.
+- **End of the input.** Neither sent the last samples of its input (_83 - 167 ms at 48 kHz_), nor an input shorter than a quarter of its sample buffer.
+- **Frequency resolution.** Both rounded every frequency sample down to the frequency step of the PLL.
+- **Sample rate.** `sendiq` took a sample rate above 200 kHz by dropping samples without a filter; `pisendiq` resamples.
+- **Carrier frequency and signals.** `sendiq` stored the carrier frequency as `float` and ended its transmission on any signal, a resized terminal included.
+- **Modes.** `pisendiq` takes IQ samples only. The other modes of `rpitx` (_`RF`, `RFA`, `VFO`_), which did not do what its help stated, have no counterpart.
+
+The command of the original [rpitx] and the one of **rpitx-ui** (_`-t i16`, `float` and `double` are `--format s16`, `f32` and `f64`, `-l` is `--loop`_):
+```sh
+sudo ./sendiq -s 250000 -f 434e6 -t u8 -i capture.iq
+sudo pisendiq --freq 434000000 --iq capture.iq --format u8 --sample-rate 250000
+```
+
+[rpitx]: https://github.com/F5OEO/rpitx
