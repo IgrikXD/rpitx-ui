@@ -24,7 +24,7 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 ![\<mode\>-ui](./<mode>-ui.gif)
 
 ## CLI parameters
-<!-- One row for every option of the module except --help, in the order in which the module declares them; a row starts with the option in backticks; the value of a flag is N/A. -->
+<!-- One row for every option of the module except --help, in the order in which the module declares them; a row starts with the name of the option in backticks, as the module declares it; the value of a flag is N/A. -->
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |

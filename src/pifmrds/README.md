@@ -5,7 +5,7 @@ Wideband frequency modulation (_WFM_) transmitter with RDS: sends an audio file 
 Audio for FM broadcast receivers: a test signal for a receiver, its stereo decoder and its RDS functions (_station name, RadioText, clock_).
 
 ## Transmitted signal
-Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-pass filter, the pre-emphasis of 50 or 75 us and a 15 kHz Butterworth low-pass filter of the fourth order; one AGC levels both channels. The multiplex is the audio alone for a mono input, and the sum of the two channels, their difference on the suppressed 38 kHz subcarrier and the 19 kHz pilot for a stereo one. It is limited to a peak deviation of +-75 kHz.
+Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-pass filter, the pre-emphasis of 50 or 75 us and a 15 kHz Butterworth low-pass filter of the fourth order; one AGC levels both channels. The multiplex of a mono input is the audio and the RDS subcarrier; that of a stereo input is the sum of the two channels, their difference on the suppressed 38 kHz subcarrier, the 19 kHz pilot and the RDS subcarrier. The multiplex is limited to a peak deviation of +-75 kHz.
 
 The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation (_3.75 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
 
