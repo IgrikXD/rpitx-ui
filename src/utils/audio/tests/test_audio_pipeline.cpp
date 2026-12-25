@@ -892,6 +892,37 @@ INSTANTIATE_TEST_SUITE_P(ClampSettings, AudioPipelineClampTest, ::testing::Value
                          });
 
 /**
+ * @brief The source offset raises the samples of the source, ahead of the clamp, and leaves the padding of its
+ *        last block at zero.
+ *
+ * Source and target share their rate, so the samples pass the converter unchanged. The source ends inside
+ * the block: its three frames, the one of zeros among them, arrive raised by the offset, the sample it lifts
+ * above full scale clamped to 1; the frame that pads the block stays zero.
+ */
+TEST(AudioPipelineReadTest, AddsTheSourceOffsetToTheSamplesOfTheSourceAlone) {
+    FakeAudioSource source{rpitx::audio::AudioFormat{
+                               .channels   = 2,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::vector<float>{0.5F, -0.25F, 0.0F, 0.0F, -1.0F, 0.9375F},
+                           false};
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 4,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
+                                             .clampToFullScale   = true,
+                                             .sourceOffset       = 0.125F,
+                                         });
+    std::vector<float> outputBlock(pipeline.outputSamplesPerBlock(), 7.0F);
+
+    ASSERT_EQ(pipeline.read(outputBlock), rpitx::audio::AudioPipelineStatus::Ok);
+
+    EXPECT_EQ(outputBlock, (std::vector<float>{0.625F, -0.125F, 0.125F, 0.125F, -0.875F, 1.0F, 0.0F, 0.0F}));
+}
+
+/**
  * @brief Loop mode invokes source.rewind() at least once when the source drains mid-block.
  *
  * AudioPipelineLoopTest already pins the state-side outcome (Ok across iterations); this test

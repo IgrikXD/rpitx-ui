@@ -69,7 +69,8 @@ namespace rpitx::audio {
         int targetSampleRate{};
         std::size_t targetOutputFrames{};
         AudioChannelMode channelMode{};
-        bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false keeps them as read.
+        bool clampToFullScale{true};  ///< Clamp the samples of the source to [-1, 1]; false leaves them unclamped.
+        float sourceOffset{0.0F};     ///< Added to each sample read, ahead of the clamp; the padding stays zero.
     };
 
     /**
@@ -161,7 +162,8 @@ namespace rpitx::audio {
 
         private:
             /**
-             * @brief Read from the source, the samples clamped to [-1, 1] when the pipeline asks for it.
+             * @brief Read from the source: the source offset is added to its samples, which are then clamped
+             *        to [-1, 1] when the pipeline asks for it.
              */
             [[nodiscard]] std::size_t readSource(std::span<float> dst);
 
@@ -174,6 +176,7 @@ namespace rpitx::audio {
             int channels_;
             bool loop_;
             bool clamp_;
+            float offset_;
         };
 
         /**
