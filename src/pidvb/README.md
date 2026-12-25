@@ -40,7 +40,7 @@ ffmpeg -loglevel error -i /usr/share/rpitx-ui/Sample-MP4-H264-Video-320x240.mp4 
 ```
 
 ## Differences from the original [rpitx]
-`pidvb` replaces the `dvbrf` transmitter of the original [rpitx].
+`pidvb` replaces the `dvbrf` transmitter of the original [rpitx], which is built only on request (_`make ../dvbrf` in `src`_).
 
 - **Systems.** The original transmitter relied on encoders written in 32-bit ARM assembly, so it existed on 32-bit systems only; `pidvb` runs on 32-bit and 64-bit systems.
 - **Carrier.** The original transmitter sent its signal on GPIO 12 through the PWM engine of `librpitx`, which generates carriers up to 90 MHz, a higher one only as a harmonic; `pidvb` sends on GPIO 4 at the carrier frequency.
