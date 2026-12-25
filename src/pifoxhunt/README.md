@@ -12,13 +12,13 @@ A direction finding receiver of the band, or any receiver in CW mode for A1A and
 
 ## User interface
 The "_**Foxhunt**_" entry of the main menu asks for the transmitter ("_**MO**_", the finish beacon, or "_**MOE**_" - "_**MO5**_"), the emission mode ("_**A1A**_" or "_**A2A**_"), the keying speed and an optional callsign.  
-![rpitx-ui-foxhunt-mode](../../doc/rpitx-ui-foxhunt-mode.gif)
+![foxhunt-ui](./foxhunt-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `3550000` or `144.5e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--code` | `MO`, `MOE`, `MOI`, `MOS`, `MOH`, `MO5` | Transmitter code: the finish beacon, which transmits continuously, or transmitter 1 - 5, which transmits in minute 1 - 5 of every five minutes. `MO` by default. |
 | `--mode` | `A1A`, `A2A` | Emission mode: keyed carrier, or keyed carrier modulated by a 1000 Hz tone. `A1A` by default. |
 | `--wpm` | 8 - 15 | Keying speed in words per minute. `8` by default. |
@@ -41,9 +41,12 @@ sudo pifoxhunt --freq 144500000 --code MOE --mode A2A --wpm 10 --callsign Q0CAL
 - **Second frequency.** The original transmitter could send its second frequency somewhere else, a whole step of the [PLL multiplier](../utils/clock/README.md) away.
 - **Arguments.** The original transmitter crashed when its frequency shift was left out.
 
-The command of the original [rpitx] (_its first frequency lay 1100 Hz above the first argument; the second argument is the distance of the second frequency, which has no counterpart_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_its first frequency lay 1100 Hz above the first argument; the second argument is the distance of the second frequency, which has no counterpart_):
 ```sh
 sudo ./foxhunt 434e6 90000
+```
+The command of **rpitx-ui**:
+```sh
 sudo pifoxhunt --freq 434000000
 ```
 

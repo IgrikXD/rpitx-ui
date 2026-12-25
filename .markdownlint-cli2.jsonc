@@ -23,7 +23,7 @@
       "config": {
         "MD043": {
           "headings": [
-            "?", "## Purpose", "## Transmitted signal", "## Reception", "*", "## Parameters", "## Usage", "*"
+            "?", "## Purpose", "## Transmitted signal", "## Reception", "*", "## CLI parameters", "## Usage", "*"
           ],
           "match_case": true
         }

@@ -12,13 +12,13 @@ A receiver in CW mode on the carrier frequency, or in SSB mode beside it, where 
 
 ## User interface
 The "_**CW**_" entry of the main menu asks for the message and for the speed in words per minute.  
-![rpitx-ui-cw-mode](../../doc/rpitx-ui-cw-mode.gif)
+![cw-ui](./cw-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--wpm` | 1 - 200 | Speed in words per minute. Required. |
 | `--message` | Text | Message to transmit; letters are sent whatever their case. Required. |
 
@@ -35,9 +35,12 @@ sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
 - **Characters.** The code table has 15 punctuation characters besides the letters, the digits and the space of the original one. At any other character the original transmitter dereferenced a null pointer; `pimorse` skips a character without a code and names it on the console.
 - **Symbol buffer.** The original transmitter wrote one byte past the end of its symbol buffer with every character.
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx]:
 ```sh
 sudo ./morse 434e6 20 "CQ CQ DE Q0CAL K"
+```
+The command of **rpitx-ui**:
+```sh
 sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
 ```
 

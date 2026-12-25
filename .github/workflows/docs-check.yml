@@ -28,7 +28,6 @@ jobs:
           fi
 
       - name: Check that the main README links to every README
-        # Also after a failed step, so that one run reports the findings of every step
         if: ${{ !cancelled() }}
         run: |
           if ! diff <(ls src/*/README.md src/utils/*/README.md | sort) \

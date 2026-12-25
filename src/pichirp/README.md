@@ -12,13 +12,13 @@ An SDR program with a waterfall or a spectrum analyzer shows the carrier moving 
 
 ## User interface
 The "_**Chirp**_" entry of the main menu starts a sweep of 100 kHz around the frequency of the menu with a cycle of 5 seconds.  
-![rpitx-ui-chirp-mode](../../doc/rpitx-ui-chirp-mode.gif)
+![chirp-ui](./chirp-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Center frequency of the sweep, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Hz | Width of the band the carrier sweeps, below 200000; the carrier reaches half of it to either side of the center frequency. Required. |
 | `--sweep-time` | 0.0005 - 5000 s | Time of one cycle of the sweep. Required. |
 
@@ -38,9 +38,12 @@ sudo pichirp --freq 434000000 --bandwidth 10000 --sweep-time 0.05
 - **Arguments.** The original transmitter took an argument that is not a number for 0; `pichirp` refuses it and names it.
 - **Bandwidth.** The original transmitter accepted a bandwidth above the Nyquist limit of its sample rate without a diagnosis; `pichirp` refuses a bandwidth of 200 kHz or more.
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx]:
 ```sh
 sudo ./pichirp 434e6 100000 5
+```
+The command of **rpitx-ui**:
+```sh
 sudo pichirp --freq 434000000 --bandwidth 100000 --sweep-time 5
 ```
 

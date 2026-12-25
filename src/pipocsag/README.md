@@ -12,13 +12,13 @@ A pager on the carrier frequency, or an FM receiver with a 25 kHz channel whose 
 
 ## User interface
 The "_**Pocsag**_" entry of the main menu asks for the pager address, the message type ("_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_"), the message, the function ("_**A**_" - "_**D**_") and the POCSAG mode ("_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_").  
-![rpitx-ui-pocsag-mode](../../doc/rpitx-ui-pocsag-mode.gif)
+![pocsag-ui](./pocsag-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the center of the two tones, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--address` | 0 - 2097151 | Pager address (_RIC_) in decimal notation, except 2007664 - 2007671 and 2045056 - 2045063, the addresses of the idle and of the synchronization codeword. Required. |
 | `--message` | Text | Message: 7-bit ASCII with `--type alphanumeric`; digits, space, `U`, `-` and the brackets `[ ]` or `( )` with `--type numeric`; none with `--type tone-only`. Required with the first two types, refused with the third. |
 | `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
@@ -48,9 +48,12 @@ sudo pipocsag --freq 434000000 --address 1234567 --type tone-only
 - **Stop.** The original transmitter went on transmitting after its process had been ended.
 - **Tone-only calls.** `--type tone-only` calls a pager without a message; the original transmitter had no option for such a call.
 
-The command of the original [rpitx] and the one of **rpitx-ui** (_`-r` is `--mode`, 1200 when left out of the original command; `-b 3` is function D, which the original transmitter took also for `-n` when `-b` was left out; `-n` is `--type numeric`, `-i` is `--invert`_):
+The command of the original [rpitx] (_`-r` is `--mode`, 1200 when left out of the original command; `-b 3` is function D, which the original transmitter took also for `-n` when `-b` was left out; `-n` is `--type numeric`, `-i` is `--invert`_):
 ```sh
 printf "1234567:Hello world\n" | sudo ./pocsag -f 434e6 -r 1200 -b 3
+```
+The command of **rpitx-ui**:
+```sh
 sudo pipocsag --freq 434000000 --address 1234567 --message "Hello world" --mode 1200 --function d
 ```
 

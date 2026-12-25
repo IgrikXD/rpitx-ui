@@ -20,20 +20,20 @@ The picture is sent after the calibration header and the VIS code, which tells a
 | `pd-180` | 640x496 | 187 s |
 
 ## Reception
-A receiver in USB mode tuned to the carrier frequency. An SSTV program takes the mode from the VIS code and draws the picture.
+A receiver in USB mode tuned to the carrier frequency. An SSTV program takes the mode from the VIS code and draws the picture (_e.g. the `sstv` package from PyPI_).
 
 ## User interface
-The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_loop_" or "_once_").  
-![rpitx-ui-sstv-mode](../../doc/rpitx-ui-sstv-mode.gif)
+The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_**loop**_" or "_**once**_").  
+![sstv-ui](./sstv-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--image` | Path | Picture as a binary PPM file (_P6_) of the picture size of the mode. Either `--image` or `--stdin` is required. |
 | `--stdin` | | Read the picture, or several pictures one after another, from stdin instead of a file. |
-| `--loop` | | Send the picture again when it ends. Not with `--stdin`. |
+| `--loop` | | Send the picture again when it ends. Refused with `--stdin`. |
 | `--mode` | `martin-m1`, `martin-m2`, `scottie-s1`, `scottie-s2`, `robot-36`, `robot-72`, `pd-90`, `pd-120`, `pd-180` | SSTV mode. `martin-m1` by default. |
 
 ## Usage
@@ -55,11 +55,13 @@ convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -resize 320x240 -ba
 - **Frame.** The original transmitter put a trailer of 0.94 s between the calibration header and the first line and sent the last line twice.
 - **Picture.** The original transmitter read a file of RGB values without a header as lines of 320 pixels and sent as many lines as the file held; `pisstv` reads a PPM picture from a file or stdin and refuses one that does not have the picture size of the mode.
 
-The commands of the original [rpitx] and the ones of **rpitx-ui**:
+The commands of the original [rpitx]:
 ```sh
 convert -depth 8 picture.jpg picture.rgb
 sudo ./pisstv picture.rgb 434e6
-
+```
+The commands of **rpitx-ui**:
+```sh
 convert picture.jpg -resize 320x256 -background black -gravity center -extent 320x256 -depth 8 ppm:picture.ppm
 sudo pisstv --freq 434000000 --image picture.ppm
 ```

@@ -12,13 +12,13 @@ Any receiver: in CW mode, or in SSB mode tuned beside it, the carrier is a stead
 
 ## User interface
 The "_**Tune**_" entry of the main menu switches the carrier on at the frequency of the menu.  
-![rpitx-ui-tune-mode](../../doc/rpitx-ui-tune-mode.gif)
+![tune-ui](./tune-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 
 ## Usage
 The carrier stays on until the transmitter is stopped (_Ctrl+C_):
@@ -40,9 +40,12 @@ sudo pitune --freq 434000000 --ppm 0
 - **Crystal error.** The `-p` option of the original transmitter took the error with the opposite sign: `-p 10` is `--ppm -10`.
 - **Exit.** The `-e` option of the original transmitter, which ended the program with the carrier left on, has no counterpart: `pitune` switches the carrier off when it stops.
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx]:
 ```sh
 sudo tune -f 434e6
+```
+The command of **rpitx-ui**:
+```sh
 sudo pitune --freq 434000000
 ```
 

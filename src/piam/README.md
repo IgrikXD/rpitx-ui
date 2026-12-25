@@ -11,17 +11,17 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 30 Hz high-pass
 An AM receiver tuned to the carrier frequency, with a filter at least 9 kHz wide. With an SDR receiver, any program that has an AM demodulator.
 
 ## User interface
-The "_**AM**_" entry of the main menu asks for the audio file and for the playback mode ("_loop_" or "_once_").  
-![rpitx-ui-am-mode](../../doc/rpitx-ui-am-mode.gif)
+The "_**AM**_" entry of the main menu asks for the audio file and for the playback mode ("_**loop**_" or "_**once**_").  
+![am-ui](./am-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
-| `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
+| `--loop` | | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 
 ## Usage
 The transmission runs until the audio ends or the transmitter is stopped (_Ctrl+C_). A sample file of **rpitx-ui**, repeated:
@@ -40,9 +40,12 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 - **Audio processing.** A high-pass filter, a low-pass filter and an AGC take the place of the fixed gain of the pipeline (_`csdr gain_ff 4.0`_).
 - **Input.** `piam` decodes the audio file and converts its sample rate and channels; the pipeline took the bytes of the file for 16-bit samples (_`csdr convert_i16_f`_).
 
-The command of the original [rpitx] (_frequency in kHz_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_frequency in kHz_):
 ```sh
 (while true; do cat sampleaudio.wav; done) | csdr convert_i16_f | csdr gain_ff 4.0 | csdr dsb_fc | sudo ./rpitx -i - -m IQFLOAT -f 434000 -s 48000
+```
+The command of **rpitx-ui**:
+```sh
 sudo piam --freq 434000000 --audio sampleaudio.wav --loop
 ```
 

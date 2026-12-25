@@ -18,16 +18,16 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 \<How the signal is received: the mode and the frequency of the receiver, and public decoders that decode it.\>
 
 ## User interface
-<!-- Optional: only for a module with an entry in the main menu of rpitx-ui. -->
+<!-- Optional: only for a module with an entry in the main menu of rpitx-ui. Its GIF, <mode>-ui.gif, lies beside this README. -->
 \<The main menu entry that starts the module, and what it asks for.\>  
-![rpitx-ui-\<mode\>-mode](../../doc/rpitx-ui-<mode>-mode.gif)
+![\<mode\>-ui](./<mode>-ui.gif)
 
-## Parameters
+## CLI parameters
 <!-- One row for every option of the module except --help; a row starts with the option in backticks. -->
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--<parameter>` | \<Values or unit\> | \<What it sets, its limits and its default.\> |
 
 ## Usage
@@ -42,9 +42,12 @@ sudo <module> --freq 434000000 <parameters>
 
 \<What has changed, one entry per fixed defect and per added or removed function that a user of the original transmitter can observe.\>
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx]:
 ```sh
 <command of the original rpitx>
+```
+The command of **rpitx-ui**:
+```sh
 sudo <module> --freq 434000000 <parameters>
 ```
 

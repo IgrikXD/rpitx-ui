@@ -11,17 +11,17 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 30 Hz high-pass
 An FM receiver or a scanner in NFM mode on the carrier frequency: a 25 kHz channel for the wide mode, a 12.5 kHz channel for the narrow one. With an SDR receiver, any program that has an NFM demodulator.
 
 ## User interface
-The "_**NFM**_" entry of the main menu asks for the audio file, the deviation mode ("_**Wide**_" or "_**Narrow**_") and the playback mode ("_loop_" or "_once_").  
-![rpitx-ui-nfm-mode](../../doc/rpitx-ui-nfm-mode.gif)
+The "_**NFM**_" entry of the main menu asks for the audio file, the deviation mode ("_**Wide**_" or "_**Narrow**_") and the playback mode ("_**loop**_" or "_**once**_").  
+![nfm-ui](./nfm-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
-| `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
+| `--loop` | | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--mode` | `narrow`, `wide` | Peak deviation: +-2.5 kHz or +-5 kHz. `wide` by default. |
 
 ## Usage
@@ -41,9 +41,12 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 - **Audio processing.** A low-pass filter keeps the audio band at 3 kHz and an AGC levels it; the pipeline had neither.
 - **Input.** `pinfm` decodes the audio file and converts its sample rate and channels; the pipeline took the bytes of the file for 16-bit samples (_`csdr convert_i16_f`_).
 
-The command of the original [rpitx] (_frequency in kHz_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_frequency in kHz_):
 ```sh
 (while true; do cat sampleaudio.wav; done) | csdr convert_i16_f | csdr gain_ff 7000 | csdr convert_f_samplerf 20833 | sudo ./rpitx -i- -m RF -f 434000
+```
+The command of **rpitx-ui**:
+```sh
 sudo pinfm --freq 434000000 --audio sampleaudio.wav --loop
 ```
 

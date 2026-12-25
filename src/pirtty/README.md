@@ -12,13 +12,13 @@ A receiver in USB mode tuned to the carrier frequency hears the space tone at 10
 
 ## User interface
 The "_**RTTY**_" entry of the main menu asks for the message and for the RTTY mode ("_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_").  
-![rpitx-ui-rtty-mode](../../doc/rpitx-ui-rtty-mode.gif)
+![rtty-ui](./rtty-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in the ITA2 alphabet: Latin letters (_sent in upper case_), digits, space, CR, LF, BELL and `! " # $ & ' ( ) , - . / : ; ?`. A message with another character is refused. Required. |
 | `--mode` | `45`, `50`, `75` | Baud rate: 45.45, 50 or 75 baud. `45` by default. |
 
@@ -42,9 +42,12 @@ sudo pirtty --freq 434000000 --message "RYRYRY CQ CQ DE Q0CAL K" --mode 75
 - **Long messages.** The original transmitter copied the message into a buffer of 44 bytes, so a longer message overwrote the memory after it.
 - **Shift.** The tones of the original transmitter were rounded to the frequency step of the PLL, so the 170 Hz shift was off by up to one step; `pirtty` carries the rounding error of each frequency sample into the next sample, and the shift stays at 170 Hz on every band.
 
-The command of the original [rpitx] and the one of **rpitx-ui** (_the space tone, the second argument of the original command, is always 1000 Hz_):
+The command of the original [rpitx] (_the space tone, the second argument of the original command, is always 1000 Hz_):
 ```sh
 sudo ./pirtty 434e6 1000 "RYRYRY CQ CQ DE Q0CAL K"
+```
+The command of **rpitx-ui**:
+```sh
 sudo pirtty --freq 434000000 --message "RYRYRY CQ CQ DE Q0CAL K"
 ```
 

@@ -2,12 +2,12 @@
 ## About rpitx-ui
 **rpitx-ui** is a general radio frequency SDR transmitter for Raspberry Pi that works on frequencies from **150 kHz** up to **1000 MHz**.
 
-It is a modernized fork of [rpitx] that ships a [convenient console user interface](#user-interface-changes), replaces the legacy Makefiles with a modern CMake-based build system, and rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries - see [changes to core functionality](#changes-to-core-functionality) for the full list.
+It is a modernized fork of [rpitx] that rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries, ships a [convenient console user interface](#user-interface-changes), and replaces the legacy Makefiles with a modern CMake-based build system - see [changes to core functionality](#changes-to-core-functionality) for the full list.
 
-The [`install.sh`](./install.sh) script installs all system dependencies, builds `librpitx` under the local tree, and installs binaries to `/usr/bin` and resource files to `/usr/share/rpitx-ui`, so **rpitx-ui** can be run from any directory without being tied to the cloned repository.
+The [`install.sh`](./install.sh) script installs all system dependencies and builds `librpitx` under the local tree. The installation is system-wide: binaries go to `/usr/bin`, resource files to `/usr/share/rpitx-ui`, and the `rpitx-ui` command is available to the whole system.
 
 > [!NOTE]
-> **rpitx-ui** targets **Raspberry Pi OS (_Debian Trixie, 32/64-bit_)** and newer releases. Synchronization with upstream is no longer maintained - **rpitx-ui** evolves independently as its own ecosystem focused on building a modular, reusable architecture.
+> Synchronization with [upstream][rpitx] is no longer maintained - the project evolves independently as its own ecosystem focused on building a modular, reusable architecture. The target system is **Raspberry Pi OS (_Debian Trixie, 32/64-bit_)** and newer releases.
 
 ## Project support
 [![BTC: Make a donation][BTC-badge]](https://nowpayments.io/donation/wsprbeacon)&nbsp;[![PayPal: Make a donation][PayPal-badge]](https://www.paypal.com/donate/?hosted_button_id=Q8PRFPXKKSDAQ)&nbsp;[![Revolut: Make a donation][Revolut-badge]](https://revolut.me/iharygxob)
@@ -66,7 +66,7 @@ To remove **rpitx-ui** from the system, run the uninstallation script from the p
 This will remove all **rpitx-ui** binaries, shell scripts, the resource directory `/usr/share/rpitx-ui` (_with the files you added to it_) and the stored crystal error of the board, and remove the settings of **rpitx-ui** from the Raspberry Pi boot configuration.
 
 ## Usage
-Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the best option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
+Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the preferred option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
 
 Run the **rpitx-ui** application:
 ```sh
@@ -74,7 +74,7 @@ rpitx-ui
 ```
 
 ### Crystal error of the board
-**rpitx-ui** corrects the carrier and the sample rate of every mode for the crystal error of the board: a value within [-200, 200] ppm, above 0 when the board transmits too high. Select "_**Set crystal error**_" in the main menu, or store the value yourself:
+**rpitx-ui** corrects the carrier and the sample rate of every mode for the crystal error of the board: a value within `[-200, 200]` ppm, above 0 when the board transmits too high. Select "_**Set crystal error**_" in the main menu, or store the value yourself:
 ```sh
 echo 10.4 | sudo tee /etc/rpitx-ui-crystal-ppm
 ```
@@ -85,16 +85,16 @@ To find the crystal error of your board, set it to 0, transmit an unmodulated ca
 ## Differences from the original [rpitx] package
 
 ### User interface changes
-You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, [`./easytest.sh`](./easytest.sh) is copied to `/usr/bin/rpitx-ui` via CMake.  
+You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`./easytest.sh`](./easytest.sh) to `/usr/bin/rpitx-ui`.  
 ![rpitx-ui-running](./doc/rpitx-ui-running.gif)
 
-[`easytest.sh`](./easytest.sh) now has a friendlier user interface and lets you select the specific file used for transmission in the "_**Spectrum**_", "_**WFM**_", "_**NFM**_", "_**SSB**_", "_**AM**_", "_**SSTV**_" and "_**DVB**_" modes. The menu filters files by the extension required for the chosen mode:
+[`easytest.sh`](./easytest.sh) now has a friendlier user interface and lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
 - "_**SSTV**_" - `.jpg` (_pictures are scaled to the picture size of the selected SSTV mode_)
 - "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selection
 
-After selecting a file for transmission, you can choose the playback mode: "_loop_" (_replay continuously_) or "_once_" (_play once and stop at end of file_).
+After selecting a file for transmission, you can choose the playback mode: "_**loop**_" (_replay continuously_) or "_**once**_" (_play once and stop at end of file_).
 
 Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
@@ -105,7 +105,10 @@ Added the "_**Set crystal error**_" entry to the main menu, which stores the cry
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
 ### Transmitter modules
-Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes its signal, its reception, its parameters with examples of the command line and, where it replaces a transmitter of the original [rpitx], what has changed against it:
+> [!CAUTION]
+> Transmitting over the air may violate radio spectrum regulations and result in serious legal consequences. The author assumes no responsibility for any misuse of this project.
+
+Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it and the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
 
 | Mode | Description |
 |:---|:---|
@@ -116,36 +119,33 @@ Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scra
 | [Foxhunt](./src/pifoxhunt/README.md) | Transmitter of a fox hunt (_amateur radio direction finding, ARDF_): the "_**MO**_" finish beacon or one of the transmitters "_**MOE**_" - "_**MO5**_" in the "_**A1A**_" or "_**A2A**_" emission mode, with an optional callsign |
 | [FSQ](./src/pifsq/README.md) | Fast Simple QSO text message, "_**Directed**_" or "_**Undirected**_", in the "_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_" mode |
 | [FT8](./src/pift8/README.md) | Weak-signal FT8 message, a "_**CQ**_" call or a "_**Text**_" of up to 13 characters, in the "_**Even**_", "_**Odd**_" or "_**Any**_" time slot |
-| [IQ](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program (_started from the command line_) |
+| [IQ](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program (_CLI only_) |
 | [NFM](./src/pinfm/README.md) | Audio file or audio stream as narrowband FM with a "_**Wide**_" (_+-5 kHz_) or "_**Narrow**_" (_+-2.5 kHz_) deviation |
 | [OOK](./src/piook/README.md) | On-off keying of the carrier with the pulses and gaps of any protocol, entered as "_**Symbols**_" or as "_**Timings**_" |
 | [Opera](./src/piopera/README.md) | Callsign beacon in the "_**Op05**_", "_**Op1**_", "_**Op2**_", "_**Op4**_", "_**Op8**_", "_**Op16**_" or "_**Op32**_" mode |
 | [Pocsag](./src/pipocsag/README.md) | Pager call with an "_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_" message for function "_**A**_" - "_**D**_" in the "_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_" mode |
 | [RFgen](./src/pirfgen/README.md) | Wideband RF signal for laboratory use: "_**Noise**_", "_**Sweep**_" or "_**Multitone**_" |
-| [RTTY](./src/pirtty/README.md) | Radioteletype message in the "_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_" mode with a 170 Hz shift |
+| [RTTY](./src/pirtty/README.md) | Radioteletype message in the "_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_" mode |
 | [Spectrum](./src/pispectrumpaint/README.md) | Picture painted onto the waterfall of a receiver; "_**RfMyFace**_" paints a snapshot of the camera |
 | [SSB](./src/pissb/README.md) | Audio file or audio stream as single sideband, "_**USB**_" or "_**LSB**_" |
 | [SSTV](./src/pisstv/README.md) | Picture in the "_**Martin-M1**_" / "_**M2**_", "_**Scottie-S1**_" / "_**S2**_", "_**Robot-36**_" / "_**72**_" or "_**PD-90**_" / "_**120**_" / "_**180**_" mode |
 | [Tune](./src/pitune/README.md) | Unmodulated carrier |
 | [WFM](./src/pifmrds/README.md) | Audio file or audio stream as FM broadcast, mono or stereo, with RDS (_PI code, PS name, RadioText_) and a 50 us or 75 us pre-emphasis |
 
-> [!CAUTION]
-> The "_**RFgen**_" mode is intended **exclusively for laboratory use** (_shielded-room interference testing, receiver sensitivity/selectivity/blocking evaluation, RF front-end and filter characterization, radio protocol resilience evaluation_) and research purposes only. Using this mode to transmit over the air may violate radio spectrum regulations and result in serious legal consequences. The author assumes no responsibility for any misuse of this functionality.
-
 ### Changes to core functionality
 The transmitters share a common foundation of libraries, which changes the following against the original [rpitx]:
 
+- **DMA integration via librpitx.** The binaries call into `librpitx` directly instead of pipelining audio through external `csdr` stages, which removes the intermediate format conversions and the long start-up delays of the original shell pipelines.
+- **Carrier PLL setup.** A carrier or a modulated band that the hardware would transmit somewhere else is refused, the PLL divider is chosen so that a modulated band stays in one piece, and every transmission runs the carrier PLL with the same loop gains - see [`clock`](./src/utils/clock/README.md).
+- **Crystal error of the board.** The carrier and the sample rate are corrected for the [crystal error of the board](#crystal-error-of-the-board) instead of the frequency correction of the system clock synchronization, with which successive transmissions drifted by several ppm in the hour after a boot - see [`clock`](./src/utils/clock/README.md).
+- **Clean start and end of transmission.** The input is transmitted from its first sample to its last and the carrier is on only during the transmission - see [`dma`](./src/utils/dma/README.md). GPIO 0 - 27 get back the drive strength, hysteresis and slew setting they had before it.
+- **One transmitter at a time.** A transmitter refuses to start while another one is active instead of breaking its transmission, and stops cleanly on the stop signals (_`SIGTERM`, `SIGINT`, `SIGQUIT`, `SIGPIPE`, `SIGHUP`_), where most of the original transmitters ended on any signal, a resized terminal window included; one that feeds a DMA buffer runs with real-time scheduling, so the buffer stays fed while other processes load the CPU - see [`runtime`](./src/utils/runtime/README.md).
+- **CLI.** Named options with checked values and uniform help and error messages replace the legacy `atof` / `strtol` parsing, which silently accepted invalid input; the carrier frequency is kept in whole Hz, where most of the original transmitters rounded it to a `float` - see [`cli`](./src/utils/cli/README.md).
+- **Error handling.** A failure (_invalid arguments, a missing input file, a DMA bring-up error, a runtime DSP error_) is reported as a single human-readable diagnostic and ends the binary with an error status.
 - **Audio I/O.** Mono or stereo audio in any format libsndfile reads is taken from a file or from stdin (_FLAC from a file only_) and resampled to the rate of each modulator, so the binaries can be driven from a live capture or an external DSP chain without temporary files; IQ samples are read as raw samples without a header as well - see [`audio`](./src/utils/audio/README.md).
 - **Signal processing.** The filters, the AGC and the Hilbert transformer of the audio modes run inside the binaries - see [`dsp`](./src/utils/dsp/README.md).
 - **Picture I/O.** Pictures are read as PGM / PPM images, whose header states their size, from a file or from stdin, instead of files of raw pixels without a header - see [`image`](./src/utils/image/README.md).
 - **Morse code.** Every binary that keys Morse code takes its code table and its timing from one place - see [`morse`](./src/utils/morse/README.md).
-- **CLI.** Named options with checked values and uniform help and error messages replace the legacy `atof` / `strtol` parsing, which silently accepted invalid input; the carrier frequency is kept in whole Hz, where most of the original transmitters rounded it to a `float` - see [`cli`](./src/utils/cli/README.md).
-- **Error handling.** A failure (_invalid arguments, a missing input file, a DMA bring-up error, a runtime DSP error_) is reported as a single human-readable diagnostic and ends the binary with an error status.
-- **DMA integration via librpitx.** The binaries call into `librpitx` directly instead of pipelining audio through external `csdr` stages, which removes the intermediate format conversions and the long start-up delays of the original shell pipelines.
-- **Clean start and end of transmission.** The input is transmitted from its first sample to its last and the carrier is on only during the transmission - see [`dma`](./src/utils/dma/README.md). GPIO 0 - 27 get back the drive strength, hysteresis and slew setting they had before it.
-- **One transmitter at a time.** A transmitter refuses to start while another one is active instead of breaking its transmission, and stops cleanly on the stop signals (_`SIGTERM`, `SIGINT`, `SIGQUIT`, `SIGPIPE`, `SIGHUP`_), where most of the original transmitters ended on any signal, a resized terminal window included; one that feeds a DMA buffer runs with real-time scheduling, so the buffer stays fed while other processes load the CPU - see [`runtime`](./src/utils/runtime/README.md).
-- **Carrier PLL setup.** A carrier or a modulated band that the hardware would transmit somewhere else is refused, the PLL divider is chosen so that a modulated band stays in one piece, and every transmission runs the carrier PLL with the same loop gains - see [`clock`](./src/utils/clock/README.md).
-- **Crystal error of the board.** The carrier and the sample rate are corrected for the [crystal error of the board](#crystal-error-of-the-board) instead of the frequency correction of the system clock synchronization, with which successive transmissions drifted by several ppm in the hour after a boot - see [`clock`](./src/utils/clock/README.md).
 
 ## How to contact me?
 - E-mail: igor.nikolaevich.96@gmail.com

@@ -12,13 +12,13 @@ A receiver in USB mode tuned to the carrier frequency hears the tones at 1350 - 
 
 ## User interface
 The "_**FSQ**_" entry of the main menu asks for your callsign, the message type ("_**Directed**_" or "_**Undirected**_"), the callsign of the destination of a directed message, the message and the FSQ mode ("_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_").  
-![rpitx-ui-fsq-mode](../../doc/rpitx-ui-fsq-mode.gif)
+![fsq-ui](./fsq-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | Callsign of the sender, sent as it is written (_FSQ stations write theirs in lower case_): 1 - 19 letters, digits or `/`. Required. |
 | `--message` | Text | Message in printable ASCII characters; a lower-case letter, a space or a period takes one symbol, any other character two. Required. |
 | `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
@@ -44,9 +44,12 @@ sudo pifsq --freq 434000000 --callsign q0cal --to q1rpi --message "your signal i
 - **Long messages.** A text of more than 26 characters, the destination included, wrote past the end of the buffer of the original transmitter.
 - **Stop.** A stopped process of the original transmitter left the carrier on the air.
 
-The command of the original [rpitx] (_the first word of its text is the destination_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_the first word of its text is the destination_):
 ```sh
 sudo ./pifsq "allcall test" 434e6
+```
+The command of **rpitx-ui**:
+```sh
 sudo pifsq --freq 434000000 --callsign q0cal --message "test"
 ```
 

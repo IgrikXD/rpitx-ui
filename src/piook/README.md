@@ -12,13 +12,13 @@ The receiver of the protocol that the sequence carries, on the carrier frequency
 
 ## User interface
 The "_**OOK**_" entry of the main menu asks for the message type ("_**Symbols**_" or "_**Timings**_"), the sequence, the symbol time of a message of symbols, the repeat count and the pause between the repetitions.  
-![rpitx-ui-ook-mode](../../doc/rpitx-ui-ook-mode.gif)
+![ook-ui](./ook-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `433920000` or `433.92e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Keying sequence, written as `--type` says. Required. |
 | `--type` | `symbols`, `timings` | Message type. `symbols`: a string of 1 and 0, white space is ignored. `timings`: durations of at least 10 microseconds, separated by white space or commas, a pulse for a positive and a gap for a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative. `symbols` by default. |
 | `--symbol-time` | Microseconds | Duration of a symbol, at least 10. Required with `--type symbols`, refused with `--type timings`. |
@@ -45,9 +45,12 @@ sudo piook --freq 433920000 --type timings --message "500 -500 500 -500 500 -500
 - **Errors.** The original transmitter reported success when a mistyped repeat count had made it send nothing.
 - **Stop.** The original transmitter did not end the message in progress on a stop signal; `piook` stops at once.
 
-The command of the original [rpitx] (_without `-r` and `-p` it sent the message three times with a pause of 1 ms; different durations of `-0` and `-1` need `--type timings`; its dry run `-d` has no counterpart_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_without `-r` and `-p` it sent the message three times with a pause of 1 ms; different durations of `-0` and `-1` need `--type timings`; its dry run `-d` has no counterpart_):
 ```sh
 sudo ./sendook -f 433.92M -0 500 -1 500 -r 3 -p 10000 1010101001010101
+```
+The command of **rpitx-ui**:
+```sh
 sudo piook --freq 433920000 --message "1010101001010101" --symbol-time 500 --repeat 3 --pause 10000
 ```
 

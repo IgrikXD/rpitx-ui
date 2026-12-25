@@ -11,17 +11,17 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 300 Hz high-pas
 A receiver in SSB mode tuned to the carrier frequency, with the sideband that was sent. With an SDR receiver, any program that has a USB / LSB demodulator.
 
 ## User interface
-The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_**USB**_" or "_**LSB**_") and the playback mode ("_loop_" or "_once_").  
-![rpitx-ui-ssb-mode](../../doc/rpitx-ui-ssb-mode.gif)
+The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_**USB**_" or "_**LSB**_") and the playback mode ("_**loop**_" or "_**once**_").  
+![ssb-ui](./ssb-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
-| `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
+| `--loop` | | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--sideband` | `usb`, `lsb` | Sideband to transmit. `usb` by default. |
 
 ## Usage
@@ -41,9 +41,12 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 - **Sideband.** `--sideband` selects the upper or the lower sideband; the pipeline sent the upper one only.
 - **Input.** `pissb` decodes the audio file and converts its sample rate and channels; the pipeline took the bytes of the file for 16-bit samples (_`csdr convert_i16_f`_).
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx]:
 ```sh
 (while true; do cat sampleaudio.wav; done) | csdr convert_i16_f | csdr fir_interpolate_cc 2 | csdr dsb_fc | csdr bandpass_fir_fft_cc 0.002 0.06 0.01 | csdr fastagc_ff | sudo ./sendiq -i /dev/stdin -s 96000 -f 434e6 -t float
+```
+The command of **rpitx-ui**:
+```sh
 sudo pissb --freq 434000000 --audio sampleaudio.wav --loop
 ```
 

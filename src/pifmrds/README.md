@@ -13,17 +13,17 @@ The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation 
 An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, 75 us in the Americas and South Korea.
 
 ## User interface
-The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_loop_" or "_once_").  
-![rpitx-ui-wfm-mode](../../doc/rpitx-ui-wfm-mode.gif)
+The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_**loop**_" or "_**once**_").  
+![wfm-ui](./wfm-ui.gif)
 
-## Parameters
+## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
-| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
-| `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
+| `--loop` | | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--rds-pi` | 1 - 4 hexadecimal digits | Programme Identification, with or without `0x` in front. `0x1234` by default. |
 | `--rds-ps` | 1 - 8 characters | Programme Service name in printable ASCII without `[ ] ^ { } ~` and the backtick. `rpitx-ui` by default. |
 | `--rds-rt` | 1 - 64 characters | RadioText in the characters of `--rds-ps`. `rpitx-ui Broadcast WFM with RDS` by default. |
@@ -48,9 +48,12 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 - **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.
 - **One binary.** The original transmitter came with a control pipe that changed PS, RT and the traffic announcement flag during the transmission (_`-ctl`_) and with the helper program `rds_wav`; `pifmrds` takes its RDS data from the command line only.
 
-The command of the original [rpitx] (_frequency in MHz; the file is repeated and sent with a pre-emphasis of 75 us_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_frequency in MHz; the file is repeated and sent with a pre-emphasis of 75 us_):
 ```sh
 sudo ./pifmrds -freq 107.9 -audio sound.wav -pi 1234 -ps RPITX-UI -rt "Hello from rpitx-ui"
+```
+The command of **rpitx-ui**:
+```sh
 sudo pifmrds --freq 107900000 --audio sound.wav --rds-pi 0x1234 --rds-ps "RPITX-UI" --rds-rt "Hello from rpitx-ui" --pre-emphasis 75 --loop
 ```
 
