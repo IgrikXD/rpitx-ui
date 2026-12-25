@@ -13,7 +13,7 @@ The receiver and the decoder of the signal that the samples hold, tuned as for t
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the 0 Hz of the IQ samples, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
+| `--freq` | Hz | Carrier frequency, the 0 Hz of the IQ samples, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--iq` | Path | File with the IQ samples. Either `--iq` or `--stdin` is required. |
 | `--stdin` | | Read the IQ samples from stdin instead of a file; with `--format wav` a stream with a header, in the formats of a sound file except FLAC. |

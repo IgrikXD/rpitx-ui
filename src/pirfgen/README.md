@@ -10,7 +10,7 @@ Test signals for the laboratory: interference tests in a shielded room, the sens
 ## Transmitted signal
 The carrier keeps a constant amplitude while its frequency is set up to 500 000 times a second within the bandwidth around the center frequency:
 
-- **Noise.** Uniform pseudo-random frequency offsets within the bandwidth, each held for 8 / bandwidth seconds (_40 us at 200 kHz_), so that the spectrum stays close to the bandwidth instead of spreading over the whole sample rate.
+- **Noise.** Uniform pseudo-random frequency offsets within the bandwidth, each held for about 8 / bandwidth seconds (_40 us at 200 kHz_), so that the spectrum stays close to the bandwidth instead of spreading over the whole sample rate.
 - **Sweep.** A linear sawtooth ramp across the band, about 1000 times a second.
 - **Multitone.** Random hopping between equidistant tones spread over the band, about 10 000 hops a second at the default sample rate.
 
@@ -26,7 +26,7 @@ The "_**RFgen**_" entry of the main menu asks for the generator mode ("_**Noise*
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
+| `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Hz | Width of the band: at least 1 Hz and below `--sample-rate`. Required. |
 | `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |

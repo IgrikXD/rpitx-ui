@@ -17,7 +17,7 @@ The "_**Spectrum**_" entry of the main menu asks for the picture (_`.jpg`, pictu
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
+| `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
 | `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |

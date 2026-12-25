@@ -17,7 +17,7 @@ The "_**RTTY**_" entry of the main menu asks for the message and for the RTTY mo
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in the ITA2 alphabet: Latin letters (_sent in upper case_), digits, space, CR, LF, BELL and `! " # $ & ' ( ) , - . / : ; ?`. A message with another character is refused. Required. |
 | `--mode` | `45`, `50`, `75` | Baud rate: 45.45, 50 or 75 baud. `45` by default. |

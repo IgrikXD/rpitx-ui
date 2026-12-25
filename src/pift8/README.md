@@ -7,14 +7,16 @@ FT8 on the amateur bands: a CQ call, an answer in a contact, a telemetry or free
 ## Transmitted signal
 The 77 bits of a message are sent as 79 symbols of 0.16 s on 8 tones 6.25 Hz apart, with the Gaussian-smoothed steps between the tones that WSJT-X sends. A transmission lasts 12.64 s and starts 0.5 s into a 15 second period of the system clock: the even periods from 0 and 30 s of every minute, the odd ones from 15 and 45 s, or every period. The lowest tone lies 200 - 3000 Hz above the carrier frequency, and the tones keep their spacing on every band. The carrier is off between the transmissions. A warning is printed when the system clock is not synchronized.
 
-The message is packed in one of the formats of WSJT-X:
+The message is packed as WSJT-X packs it, in one of four formats:
 
-- **Standard.** Two callsigns, or `DE` or `QRZ` and one callsign, followed by a 4-character grid with or without `R` in front, a report within [-50, +50] with or without `R` in front, `RRR`, `RR73`, `73` or nothing. A callsign may carry `/P` or `/R` (_one of the two suffixes in a message; a second callsign with a suffix needs one of these endings behind it_), and one of two callsigns may stand in angle brackets when the other has no suffix. `CQ` (_also followed by three digits or up to four letters, e.g. `CQ DX`_) and such a callsign, followed by a 4-character grid or nothing.
-- **Nonstandard callsign.** A callsign of up to 11 characters and one in angle brackets, followed by `RRR`, `RR73`, `73` or nothing; `CQ` and a callsign of up to 11 characters.
-- **Telemetry.** Up to 18 hexadecimal digits (_71 bits_).
-- **Free text.** Up to 13 letters, digits, spaces and `+ - . / ?`.
+| Format | Messages | Examples |
+|:---|:---|:---|
+| Standard | Two callsigns, or `CQ`, `DE` or `QRZ` and a callsign, with a grid, a report, `RRR`, `RR73`, `73` or nothing behind them | `CQ Q0CAL JO01`, `CQ DX Q0CAL JO01`, `Q0CAL Q1A`, `Q1A Q0CAL -30`, `Q0CAL Q1A R+07`, `Q0CAL Q1A RR73`, `Q0CAL/P Q1A JO01`, `Q0CAL/R Q1A/R R JO01`, `<PJ4/Q0CAL> Q1A -11` |
+| Nonstandard callsign | A callsign of up to 11 characters behind `CQ` or beside a callsign in angle brackets, with `RRR`, `RR73`, `73` or nothing behind them | `CQ PJ4/Q0CAL`, `<Q1A> PJ4/Q0CAL RR73` |
+| Telemetry | Up to 18 hexadecimal digits (_71 bits_) | `123456789ABCDEF012` |
+| Free text | Up to 13 letters, digits, spaces and `+ - . / ?` | `TNX 73 GL` |
 
-A callsign in angle brackets is sent as its hash, which receivers print as the callsign once they have received it in full. A message that a receiver would not print as written is refused.
+A callsign in angle brackets is sent as its hash, which receivers print as the callsign once they have received it in full. `pift8` refuses a message that a receiver would not print as it is written.
 
 ## Reception
 A receiver in USB mode tuned to the carrier frequency, the dial frequency of the band (_e.g. 14.074 MHz_), hears the signal at the audio frequency of `--offset`. WSJT-X decodes it.
@@ -26,7 +28,7 @@ The "_**FT8**_" entry of the main menu asks for the message type ("_**CQ**_" wit
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode (_the dial frequency_), e.g. `14074000` or `14.074e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for, alone or with the modulated band around it, is refused. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode (_the dial frequency_), e.g. `14074000` or `14.074e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in one of the [formats](#transmitted-signal) above; letters are sent in upper case. Required. |
 | `--offset` | 200 - 3000 Hz | Audio frequency of the lowest tone, at which a receiver in USB mode hears the signal. `1500` by default. |
