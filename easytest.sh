@@ -441,8 +441,8 @@ fi
 
 # Pre-emphasis time constant: 50 us (Eu) or 75 us (Us)
 if RDS_PE=$(whiptail --default-item "$DEFAULT_RDS_PE" --title "FM pre-emphasis" --menu "Select pre-emphasis time constant:" 15 78 2 \
-	"50" "50 us - Europe, Africa, Asia, Oceania (ITU regions 1/3)" \
-	"75" "75 us - Americas, Japan (ITU region 2)" \
+	"50" "50 us - Europe, Africa, Brazil, most of Asia and Oceania" \
+	"75" "75 us - Americas (except Brazil), Philippines, South Korea, Taiwan" \
 	3>&1 1>&2 2>&3); then
 	abort_action=0
 else

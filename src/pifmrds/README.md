@@ -10,7 +10,7 @@ Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-
 The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation (_3.75 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
 
 ## Reception
-An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, 75 us in the Americas and South Korea.
+An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, 75 us in the Philippines, South Korea, Taiwan and the Americas except Brazil.
 
 ## User interface
 The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_**loop**_" or "_**once**_").  
