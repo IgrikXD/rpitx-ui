@@ -19,8 +19,8 @@ The "_**DVB**_" entry of the main menu asks for the video file, the standard ("_
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the center of the signal, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, the center of the signal, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--ts` | Path | MPEG transport stream file of 188-byte packets. Either `--ts` or `--stdin` is required. |
 | `--stdin` | | Read the transport stream from stdin instead of a file. |
 | `--loop` | | Send the file again when it ends. Not with `--stdin`. |
@@ -42,10 +42,10 @@ ffmpeg -loglevel error -i /usr/share/rpitx-ui/Sample-MP4-H264-Video-320x240.mp4 
 ## Differences from the original [rpitx]
 `pidvb` replaces the `dvbrf` transmitter of the original [rpitx].
 
-- **Systems.** The encoders of the original transmitter were 32-bit ARM assembly, so it existed on 32-bit systems only; `pidvb` runs on 32-bit and 64-bit systems.
+- **Systems.** The original transmitter relied on encoders written in 32-bit ARM assembly, so it existed on 32-bit systems only; `pidvb` runs on 32-bit and 64-bit systems.
 - **Carrier.** It sent its signal on GPIO 12 through the PWM engine of `librpitx`, which generates carriers up to 90 MHz, a higher one only as a harmonic; `pidvb` sends on GPIO 4 at the carrier frequency.
 - **DVB-S2.** It sent DVB-S2 at the code rate 3/4 whatever was requested; `pidvb` has every code rate of DVB-S2 with QPSK and short frames.
-- **End of the stream.** It repeated packets it had already sent at the end of a file and stopped with symbols still queued.
+- **End of the stream.** In DVB-S it sent packets a second time behind a file whose length is no multiple of ten packets, and in both standards it stopped with symbols still queued.
 
 The command of the original [rpitx] (_the carrier as harmonic `-n` of the generated frequency; `-m dvbs2` is `--mode dvb-s2`, `-l` is `--loop`_) and the one of **rpitx-ui**:
 ```sh

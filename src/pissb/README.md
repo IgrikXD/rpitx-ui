@@ -17,10 +17,10 @@ The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
-| `--stdin` | | Read the audio from stdin instead of a file. |
+| `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
 | `--sideband` | `usb`, `lsb` | Sideband to transmit. `usb` by default. |
 

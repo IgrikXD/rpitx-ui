@@ -5,7 +5,7 @@ Radioteletype (_RTTY_) transmitter: sends a text message in the Baudot code as f
 RTTY as the amateur bands use it: a call, a beacon text or a test signal for an RTTY decoder.
 
 ## Transmitted signal
-The message is sent in the ITA2 alphabet with the figures case of the US teleprinters: a start bit, five data bits and 1.5 stop bits per character at 45.45, 50 or 75 baud, with a shift of 170 Hz. The space tone lies 1000 Hz above the carrier frequency, the mark tone 1170 Hz above it. Two LTRS codes open the transmission, the message stands on a line of its own, and the figures shift is repeated after every space. The message is sent once.
+The message is sent in the ITA2 alphabet with the figures case of the US teleprinters: a start bit, five data bits and 1.5 stop bits per character at 45.45, 50 or 75 baud, with a shift of 170 Hz. The space tone lies 1000 Hz above the carrier frequency, the mark tone 1170 Hz above it. Two LTRS codes open the transmission, the message stands on a line of its own, and the figures shift is sent again in front of a figure that follows a space. The message is sent once.
 
 ## Reception
 A receiver in USB mode tuned to the carrier frequency hears the space tone at 1000 Hz and the mark tone at 1170 Hz. An RTTY decoder set to the baud rate of the mode and a shift of 170 Hz prints the message (_e.g. fldigi in its RTTY-45, RTTY-50 or RTTY-75N mode_).
@@ -17,8 +17,8 @@ The "_**RTTY**_" entry of the main menu asks for the message and for the RTTY mo
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in the ITA2 alphabet: Latin letters (_sent in upper case_), digits, space, CR, LF, BELL and `! " # $ & ' ( ) , - . / : ; ?`. A message with another character is refused. Required. |
 | `--mode` | `45`, `50`, `75` | Baud rate: 45.45, 50 or 75 baud. `45` by default. |
 

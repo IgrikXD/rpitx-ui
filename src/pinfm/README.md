@@ -17,10 +17,10 @@ The "_**NFM**_" entry of the main menu asks for the audio file, the deviation mo
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
-| `--stdin` | | Read the audio from stdin instead of a file. |
+| `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
 | `--mode` | `narrow`, `wide` | Peak deviation: +-2.5 kHz or +-5 kHz. `wide` by default. |
 
@@ -35,7 +35,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ```
 
 ## Differences from the original [rpitx]
-`pinfm` replaces the NFM pipeline of the original [rpitx], which has no NFM transmitter: a shell pipeline sent the audio through `csdr` stages into `rpitx`, its transmitter of frequency samples.
+`pinfm` replaces the NFM pipeline of the original [rpitx], which has no NFM transmitter: a shell pipeline sent the audio through `csdr` stages into `rpitx`, its general-purpose transmitter, as frequency samples.
 
 - **Deviation.** `--mode` selects the deviation of a 25 kHz or of a 12.5 kHz channel; the pipeline had one fixed gain (_`csdr gain_ff 7000`_).
 - **Audio processing.** A low-pass filter keeps the audio band at 3 kHz and an AGC levels it; the pipeline had neither.

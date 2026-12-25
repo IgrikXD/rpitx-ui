@@ -10,11 +10,11 @@ Test signals for the laboratory: interference tests in a shielded room, the sens
 ## Transmitted signal
 The carrier keeps a constant amplitude while its frequency is set up to 500 000 times a second within the bandwidth around the center frequency:
 
-- **Noise.** Uniform pseudo-random frequency offsets, each held long enough to keep the signal inside the bandwidth.
-- **Sweep.** A linear sawtooth ramp across the band, again and again.
-- **Multitone.** Random hopping between equidistant tones spread over the band.
+- **Noise.** Uniform pseudo-random frequency offsets within the bandwidth, each held for several samples, so that the spectrum stays close to the bandwidth instead of spreading over the whole sample rate.
+- **Sweep.** A linear sawtooth ramp across the band, about 1000 times a second.
+- **Multitone.** Random hopping between equidistant tones spread over the band, about 10 000 hops a second.
 
-The bandwidth has to stay below the sample rate, and the generator runs until the transmitter is stopped.
+The bandwidth has to stay below the sample rate. The band has to fit between two integer steps of the PLL multiplier, which lie the closer together the lower the carrier frequency is; a band that does not fit is refused. The generator runs until the transmitter is stopped.
 
 ## Reception
 A spectrum analyzer or an SDR program with a waterfall shows the occupied band.
@@ -26,9 +26,9 @@ The "_**RFgen**_" entry of the main menu asks for the generator mode ("_**Noise*
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
-| `--bandwidth` | 1 - 500000 Hz | Width of the band, below `--sample-rate`. Required. |
+| `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--bandwidth` | Hz | Width of the band: at least 1 Hz and below `--sample-rate`. Required. |
 | `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |
 | `--mode` | `noise`, `sweep`, `multitone` | Generator mode. `noise` by default. |
 | `--tone-count` | 2 - 1024 | Number of equidistant tones. Required with `--mode multitone`, refused with the other modes. |

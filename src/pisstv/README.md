@@ -29,8 +29,8 @@ The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--image` | Path | Picture as a binary PPM file (_P6_) of the picture size of the mode. Either `--image` or `--stdin` is required. |
 | `--stdin` | | Read the picture, or several pictures one behind the other, from stdin instead of a file. |
 | `--loop` | | Send the picture again when it ends. Not with `--stdin`. |
@@ -53,7 +53,7 @@ convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -resize 320x240 -ba
 - **Modes.** `--mode` selects one of nine modes; the original transmitter knew Martin M1 only.
 - **Timing.** The original transmitter cut every tone down to a whole number of 10 us samples, so a scan line lasted 439.14 ms instead of 446.446 ms and the picture came out slanted.
 - **Frame.** A trailer of 0.94 s sat between the calibration header and the first line, and the last line was sent twice.
-- **Picture.** It read a file of RGB values without a header that had to be exactly 320x256; `pisstv` reads a PPM picture from a file or stdin.
+- **Picture.** It read a file of RGB values without a header as lines of 320 pixels and sent as many lines as the file held; `pisstv` reads a PPM picture from a file or stdin and refuses one that has not the picture size of the mode.
 - **Frequency.** It stored the carrier frequency as `float`.
 
 The commands of the original [rpitx] and the ones of **rpitx-ui**:

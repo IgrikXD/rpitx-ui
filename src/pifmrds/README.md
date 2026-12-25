@@ -10,7 +10,7 @@ Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-
 The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation (_3.75 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
 
 ## Reception
-An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in Europe, Africa, Asia and Oceania, 75 us in the Americas and Japan.
+An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, 75 us in the Americas and South Korea.
 
 ## User interface
 The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_loop_" or "_once_").  
@@ -19,10 +19,10 @@ The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
-| `--stdin` | | Read the audio from stdin instead of a file. |
+| `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
 | `--rds-pi` | 1 - 4 hexadecimal digits | Programme Identification, with or without `0x` in front. `0x1234` by default. |
 | `--rds-ps` | 1 - 8 characters | Programme Service name in printable ASCII without `[ ] ^ { } ~` and the backtick. `rpitx-ui` by default. |
@@ -45,12 +45,13 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 - **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 to +-7.5 kHz of EN 50067:1998, instead of an empirically tuned factor.
 - **RDS data.** The flags of the groups describe the transmission as EN 50067:1998 defines them (_the original transmitter announced a traffic programme in every group_), and the clock-time group ends at the edge of the minute.
 - **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us; the original transmitter had 75 us only.
-- **One binary.** The original transmitter came with a control pipe that changed PS and RT during the transmission (_`-ctl`_) and with the helper program `rds_wav`; `pifmrds` takes its RDS data from the command line only.
+- **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.
+- **One binary.** The original transmitter came with a control pipe that changed PS, RT and the traffic announcement flag during the transmission (_`-ctl`_) and with the helper program `rds_wav`; `pifmrds` takes its RDS data from the command line only.
 
-The command of the original [rpitx] (_frequency in MHz_) and the one of **rpitx-ui**:
+The command of the original [rpitx] (_frequency in MHz; the file is repeated and sent with a pre-emphasis of 75 us_) and the one of **rpitx-ui**:
 ```sh
 sudo ./pifmrds -freq 107.9 -audio sound.wav -pi 1234 -ps RPITX-UI -rt "Hello from rpitx-ui"
-sudo pifmrds --freq 107900000 --audio sound.wav --rds-pi 0x1234 --rds-ps "RPITX-UI" --rds-rt "Hello from rpitx-ui"
+sudo pifmrds --freq 107900000 --audio sound.wav --rds-pi 0x1234 --rds-ps "RPITX-UI" --rds-rt "Hello from rpitx-ui" --pre-emphasis 75 --loop
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx

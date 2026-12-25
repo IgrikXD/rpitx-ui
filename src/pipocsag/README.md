@@ -17,10 +17,10 @@ The "_**Pocsag**_" entry of the main menu asks for the pager address, the messag
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the center of the two tones, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, the center of the two tones, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--address` | 0 - 2097151 | Pager address (_RIC_) in decimal notation, except 2007664 - 2007671 and 2045056 - 2045063, the addresses of the idle and of the synchronization codeword. Required. |
-| `--message` | Text | Message: 7-bit ASCII with `--type alphanumeric`; digits, space, `U`, `-` and the brackets `[ ]` or `( )` with `--type numeric`; none with `--type tone-only`. |
+| `--message` | Text | Message: 7-bit ASCII with `--type alphanumeric`; digits, space, `U`, `-` and the brackets `[ ]` or `( )` with `--type numeric`; none with `--type tone-only`. Required with the first two types, refused with the third. |
 | `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
 | `--type` | `alphanumeric`, `numeric`, `tone-only` | Message type. `alphanumeric` by default. |
 | `--function` | `a`, `b`, `c`, `d` | Function, the address A - D of the pager. `d` by default with `--type alphanumeric`, `a` with the other types. |
@@ -40,13 +40,13 @@ sudo pipocsag --freq 434000000 --address 1234567 --type tone-only
 ## Differences from the original [rpitx]
 `pipocsag` replaces the `pocsag` transmitter of the original [rpitx], which read its calls as lines of `address:message` from stdin.
 
-- **Repetition.** The original transmitter sent every message four times; `pipocsag` sends a call once.
-- **Message.** It kept the line feed of its input line as the last character of the message and filled a numeric message with zeros instead of spaces ("123" arrived as "12300").
+- **Repetition.** The original transmitter sent every message four times unless `-t` set another count; `pipocsag` sends a call once.
+- **Message.** It kept the line feed of its input line as the last character of the message and filled the last codeword of a numeric message with zeros instead of spaces ("123" without a line feed arrived as "12300").
 - **Batches.** For one message length in sixteen it sent an idle codeword where the synchronization codeword of the next batch belongs.
 - **Address.** It sent a pager address above 2 097 151 as another address or as none at all; `pipocsag` refuses an address no pager can have.
-- **Long input.** It did not transmit at all once the four copies exceeded 12 000 bits, a message of more than about 200 characters or six short ones.
+- **Long input.** It did not transmit at all once the copies exceeded 12 000 bits: with four copies a message of more than about 200 characters or six short ones.
 - **Stop.** It went on transmitting after its process had been ended.
-- **Tone-only calls.** `--type tone-only` calls a pager without a message.
+- **Tone-only calls.** `--type tone-only` calls a pager without a message; the original transmitter had no option for such a call.
 
 The command of the original [rpitx] and the one of **rpitx-ui** (_`-b 3` is function D, `-n` is `--type numeric`, `-i` is `--invert`_):
 ```sh

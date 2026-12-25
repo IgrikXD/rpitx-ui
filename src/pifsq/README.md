@@ -17,13 +17,13 @@ The "_**FSQ**_" entry of the main menu asks for your callsign, the message type 
 ## Parameters
 | Parameter | Value | Description |
 |:---|:---|:---|
-| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. |
-| `--ppm` | ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
+| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | Callsign of the sender, sent as it is written (_FSQ stations write theirs in lower case_): 1 - 19 letters, digits or `/`. Required. |
 | `--message` | Text | Message in printable ASCII characters; a lower-case letter, a space or a full stop takes one symbol, any other character two. Required. |
 | `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
 | `--type` | `directed`, `undirected` | Message type: a sentence of the FSQCall protocol for the station of `--to`, or a plain FSQ sentence, which the stations with FSQCall switched off print. `directed` by default. |
-| `--to` | Callsign | Destination of a directed message, as that station writes its callsign (_1 - 19 letters, digits or `/`_), or `allcall` for all stations. `allcall` by default. |
+| `--to` | Callsign | Destination of a directed message, as that station writes its callsign (_1 - 19 letters, digits or `/`_), or `allcall` for all stations. `allcall` by default. Refused with `--type undirected`. |
 
 ## Usage
 The transmission ends with the message or on a stop (_Ctrl+C_). A message for all stations in the FSQ 2 mode:
@@ -40,13 +40,13 @@ sudo pifsq --freq 434000000 --callsign q0cal --to q1rpi --message "your signal i
 
 - **Callsign.** The original transmitter sent every message under the fixed callsign `F5OEO`; `--callsign` sets yours.
 - **Modes and message types.** It sent FSQ 2 only, as a directed message; `--mode`, `--type` and `--to` select the other FSQ modes, undirected messages and the destination.
-- **Tones.** Its tones were rounded down to the frequency step of the PLL, so that a receiver could read other characters.
+- **Tones.** Its tones started 1000 Hz above the carrier frequency instead of 1350 Hz, and they were rounded down to the frequency step of the PLL, so that a receiver could read other characters.
 - **Long messages.** A message of more than 26 characters wrote past the end of its buffer.
 - **Stop.** A stopped process left the carrier on the air.
 
-The command of the original [rpitx] and the one of **rpitx-ui**:
+The command of the original [rpitx] (_the first word of its text is the destination_) and the one of **rpitx-ui**:
 ```sh
-sudo ./pifsq "test" 434e6
+sudo ./pifsq "allcall test" 434e6
 sudo pifsq --freq 434000000 --callsign q0cal --message "test"
 ```
 
