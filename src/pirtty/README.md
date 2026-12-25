@@ -5,7 +5,7 @@ Radioteletype (_RTTY_) transmitter: sends a text message in the Baudot code as f
 RTTY as the amateur bands use it: a call, a beacon text or a test signal for an RTTY decoder.
 
 ## Transmitted signal
-The message is sent in the ITA2 alphabet with the figures case of the US teleprinters: a start bit, five data bits and 1.5 stop bits per character at 45.45, 50 or 75 baud, with a shift of 170 Hz. The space tone lies 1000 Hz above the carrier frequency, the mark tone 1170 Hz above it. Two LTRS codes open the transmission, the message stands on a line of its own, and the figures shift is sent again in front of a figure that follows a space. The message is sent once.
+The message is sent in the ITA2 alphabet with the figures case of the US teleprinters: a start bit, five data bits and 1.5 stop bits per character at 45.45, 50 or 75 baud, with a shift of 170 Hz. The space tone lies 1000 Hz above the carrier frequency, the mark tone 1170 Hz above it. Two letters shift codes (_LTRS_) open the transmission, the message stands on a line of its own, and the figures shift is sent again in front of a figure that follows a space. The message is sent once.
 
 ## Reception
 A receiver in USB mode tuned to the carrier frequency hears the space tone at 1000 Hz and the mark tone at 1170 Hz. An RTTY decoder set to the baud rate of the mode and a shift of 170 Hz prints the message (_e.g. fldigi in its RTTY-45, RTTY-50 or RTTY-75N mode_).
@@ -18,7 +18,7 @@ The "_**RTTY**_" entry of the main menu asks for the message and for the RTTY mo
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in the ITA2 alphabet: Latin letters (_sent in upper case_), digits, space, CR, LF, BELL and `! " # $ & ' ( ) , - . / : ; ?`. A message with another character is refused. Required. |
 | `--mode` | `45`, `50`, `75` | Baud rate: 45.45, 50 or 75 baud. `45` by default. |
 
@@ -37,10 +37,10 @@ sudo pirtty --freq 434000000 --message "RYRYRY CQ CQ DE Q0CAL K" --mode 75
 
 - **Modes.** `--mode` selects 45.45, 50 or 75 baud; the original transmitter sent 45.45 baud only, with two stop bits instead of 1.5.
 - **End of the message.** The original transmitter stopped before the last character of the message had been sent.
-- **Figures.** It did not repeat the figures shift after a space, so decoders that unshift on space printed the figures behind a space as letters ("456" as "RTY").
-- **Characters.** It swapped CR and LF, sent "@" as the "$" of the figures case and read past the end of its code table for a character the ITA2 alphabet does not have; `pirtty` refuses such a message.
-- **Long messages.** It copied the message into a buffer of 44 bytes, so a longer message overwrote the memory behind it.
-- **Shift.** Its tones were rounded to the frequency step of the PLL, so the 170 Hz shift was off by up to one step; `pirtty` carries the rounding of each sample into the next one, and the shift stays at 170 Hz on every band.
+- **Figures.** The original transmitter did not repeat the figures shift after a space, so decoders that unshift on space printed the figures after a space as letters (_"456" as "RTY"_).
+- **Characters.** The original transmitter swapped CR and LF, sent "@" as the "$" of the figures case and read past the end of its code table for a character the ITA2 alphabet does not have; `pirtty` refuses such a message.
+- **Long messages.** The original transmitter copied the message into a buffer of 44 bytes, so a longer message overwrote the memory after it.
+- **Shift.** The tones of the original transmitter were rounded to the frequency step of the PLL, so the 170 Hz shift was off by up to one step; `pirtty` carries the rounding error of each frequency sample into the next sample, and the shift stays at 170 Hz on every band.
 
 The command of the original [rpitx] and the one of **rpitx-ui** (_the space tone, the second argument of the original command, is always 1000 Hz_):
 ```sh

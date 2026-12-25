@@ -18,7 +18,7 @@ The "_**AM**_" entry of the main menu asks for the audio file and for the playba
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
@@ -34,7 +34,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ```
 
 ## Differences from the original [rpitx]
-`piam` replaces the AM pipeline of the original [rpitx]: a shell pipeline that sent the audio through `csdr` stages into `rpitx`, its general-purpose transmitter, as IQ samples. The menu of the original [rpitx] calls the mode "_Amplitude Modulation (Poor quality)_".
+`piam` replaces the AM pipeline of the original [rpitx]: a shell pipeline that sent the audio through `csdr` stages into `rpitx`, its general-purpose transmitter, as IQ samples. The menu of the original [rpitx] describes the mode as "_Amplitude Modulation (Poor quality)_".
 
 - **Carrier.** The pipeline formed its signal with `csdr dsb_fc`, which adds no carrier, and fed it to `rpitx` in the `IQFLOAT` mode, so the AM envelope was not reproduced and the signal on the air had no constant carrier. `piam` sends the carrier with its envelope.
 - **Audio processing.** A high-pass filter, a low-pass filter and an AGC take the place of the fixed gain of the pipeline (_`csdr gain_ff 4.0`_).

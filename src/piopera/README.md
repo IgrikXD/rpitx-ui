@@ -28,7 +28,7 @@ The "_**Opera**_" entry of the main menu asks for the callsign and for the Opera
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, 1500 Hz above the dial frequency of a USB receiver, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | One or two letters or digits, a digit and one to three letters (_e.g. `Q1A`, `Q0CAL`, `QA1ABC`_); letters are sent in upper case. A callsign the code cannot carry is refused. Required. |
 | `--mode` | `op05`, `op1`, `op2`, `op4`, `op8`, `op16`, `op32` | Opera mode, named after the transmission time in minutes. `op05` by default. |
 
@@ -46,9 +46,9 @@ sudo piopera --freq 434000000 --callsign Q0CAL --mode op2
 `piopera` replaces the transmitter of the same name of the original [rpitx].
 
 - **Last symbol.** The original transmitter never sent the last of the 239 symbols, a carrier-on symbol for about half of the callsigns.
-- **Callsign.** It copied the callsign into a buffer of 7 bytes: a callsign of seven characters wrote past its end and was cut ("QA1ABCD" was sent as "QA1ABC"), and a callsign the code cannot carry went out as the frame of another one ("QA10RS" as "QA2 RS").
-- **GPIO pins.** Its DMA engine switched GPIO 0 to another function and GPIO 1 - 3 and 5 - 9 to inputs, the I2C pins GPIO 2 / 3 among them, and left them so. `piopera` keeps the functions of the other GPIO pins.
-- **Mode.** The mode was read as a number without a check: "0" divided by zero, and any other number was taken as a mode.
+- **Callsign.** The original transmitter copied the callsign into a buffer of 7 bytes: a callsign of seven characters wrote past its end and was cut (_"QA1ABCD" was sent as "QA1ABC"_), and a callsign the code cannot carry went out as the frame of another one (_"QA10RS" as "QA2 RS"_).
+- **GPIO pins.** The DMA engine of the original transmitter switched GPIO 0 to another function and GPIO 1 - 3 and 5 - 9 to inputs, the I2C pins GPIO 2 / 3 among them, and left them so. `piopera` keeps the functions of the other GPIO pins.
+- **Mode.** The original transmitter read the mode as a number without a check: "0" divided by zero, and any other number was taken as a mode.
 
 The command of the original [rpitx] (_the mode as the transmission time in minutes_) and the one of **rpitx-ui**:
 ```sh

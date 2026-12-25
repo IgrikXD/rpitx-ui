@@ -18,7 +18,7 @@
       "combine": "merge"
     },
     {
-      // README of a transmitter module, "*" stands for an optional section
+      // README of a transmitter module, "*" stands for any sections: the optional ones are not checked
       "filter": [ "src/*/README.md", "doc/templates/module-readme.md" ],
       "config": {
         "MD043": {

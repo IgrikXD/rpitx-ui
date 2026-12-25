@@ -5,7 +5,7 @@ Fast Simple QSO (_FSQ_) transmitter: sends a text message in the FSQ mode of ZL2
 Text messages for FSQ stations: a directed message of the FSQCall protocol for one station or for all stations, an undirected message for a chat, or a test signal for an FSQ decoder.
 
 ## Transmitted signal
-The message is a sentence that starts with the callsign of the sender, sent in a varicode as steps between 33 tones spaced 8.79 Hz apart, one tone per symbol of 512, 341, 256 or 171 ms (_FSQ 2, 3, 4.5 or 6_). The tones lie 1350 - 1631 Hz above the carrier frequency, and the rounding of each sample to the frequency step of the PLL is carried into the next one, so they keep their spacing on every band. The message is sent once.
+The message is a sentence that starts with the callsign of the sender, sent in a varicode as steps between 33 tones spaced 8.79 Hz apart, one tone per symbol of 512, 341, 256 or 171 ms (_FSQ 2, 3, 4.5 or 6_). The tones lie 1350 - 1631 Hz above the carrier frequency, and the rounding error of each frequency sample is carried into the next sample, so they keep their spacing on every band. The message is sent once.
 
 ## Reception
 A receiver in USB mode tuned to the carrier frequency hears the tones at 1350 - 1631 Hz, where FSQ decoders look for them by default. An FSQ decoder prints the message whatever FSQ mode it was sent in (_e.g. fldigi in its FSQ mode_).
@@ -18,9 +18,9 @@ The "_**FSQ**_" entry of the main menu asks for your callsign, the message type 
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | Callsign of the sender, sent as it is written (_FSQ stations write theirs in lower case_): 1 - 19 letters, digits or `/`. Required. |
-| `--message` | Text | Message in printable ASCII characters; a lower-case letter, a space or a full stop takes one symbol, any other character two. Required. |
+| `--message` | Text | Message in printable ASCII characters; a lower-case letter, a space or a period takes one symbol, any other character two. Required. |
 | `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
 | `--type` | `directed`, `undirected` | Message type: a sentence of the FSQCall protocol for the station of `--to`, or a plain FSQ sentence, which the stations with FSQCall switched off print. `directed` by default. |
 | `--to` | Callsign | Destination of a directed message, as that station writes its callsign (_1 - 19 letters, digits or `/`_), or `allcall` for all stations. `allcall` by default. Refused with `--type undirected`. |
@@ -39,10 +39,10 @@ sudo pifsq --freq 434000000 --callsign q0cal --to q1rpi --message "your signal i
 `pifsq` replaces the transmitter of the same name of the original [rpitx].
 
 - **Callsign.** The original transmitter sent every message under the fixed callsign `F5OEO`; `--callsign` sets yours.
-- **Modes and message types.** It sent FSQ 2 only, as a directed message; `--mode`, `--type` and `--to` select the other FSQ modes, undirected messages and the destination.
-- **Tones.** Its tones started 1000 Hz above the carrier frequency instead of 1350 Hz, and they were rounded down to the frequency step of the PLL, so that a receiver could read other characters.
-- **Long messages.** A message of more than 26 characters wrote past the end of its buffer.
-- **Stop.** A stopped process left the carrier on the air.
+- **Modes and message types.** The original transmitter sent FSQ 2 only, as a directed message; `--mode`, `--type` and `--to` select the other FSQ modes, undirected messages and the destination.
+- **Tones.** The tones of the original transmitter started 1000 Hz above the carrier frequency instead of 1350 Hz, and they were rounded down to the frequency step of the PLL, so that a receiver could read other characters.
+- **Long messages.** A message of more than 26 characters wrote past the end of the buffer of the original transmitter.
+- **Stop.** A stopped process of the original transmitter left the carrier on the air.
 
 The command of the original [rpitx] (_the first word of its text is the destination_) and the one of **rpitx-ui**:
 ```sh

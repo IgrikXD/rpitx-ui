@@ -14,7 +14,7 @@ The carrier keeps a constant amplitude while its frequency is set up to 500 000 
 - **Sweep.** A linear sawtooth ramp across the band, about 1000 times a second.
 - **Multitone.** Random hopping between equidistant tones spread over the band, about 10 000 hops a second.
 
-The bandwidth has to stay below the sample rate. The band has to fit between two integer steps of the PLL multiplier, which lie the closer together the lower the carrier frequency is; a band that does not fit is refused. The generator runs until the transmitter is stopped.
+The bandwidth has to stay below the sample rate. A band that the [carrier PLL](../utils/clock/README.md) cannot cover in one piece is refused: the lower the carrier frequency, the narrower the band has to be.
 
 ## Reception
 A spectrum analyzer or an SDR program with a waterfall shows the occupied band.
@@ -27,7 +27,7 @@ The "_**RFgen**_" entry of the main menu asks for the generator mode ("_**Noise*
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Hz | Width of the band: at least 1 Hz and below `--sample-rate`. Required. |
 | `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |
 | `--mode` | `noise`, `sweep`, `multitone` | Generator mode. `noise` by default. |

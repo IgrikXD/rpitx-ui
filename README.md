@@ -92,11 +92,11 @@ You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the 
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
 - "_**SSTV**_" - `.jpg` (_pictures are scaled to the picture size of the selected SSTV mode_)
-- "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selected mode
+- "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selection
 
 After selecting a file for transmission, you can choose the playback mode: "_loop_" (_replay continuously_) or "_once_" (_play once and stop at end of file_).
 
-Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your call sign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
+Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in the original menu_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules). The "_**FreeDV**_" mode of the original menu was removed.
 
@@ -135,7 +135,7 @@ Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scra
 ### Changes to core functionality
 The transmitters share a common foundation of libraries, which changes the following against the original [rpitx]:
 
-- **Audio I/O.** Mono or stereo audio in any format libsndfile reads is taken from a file or from stdin and resampled to the rate of each modulator, so the binaries can be driven from a live capture or an external DSP chain without temporary files; IQ samples are read as raw samples without a header as well - see [`audio`](./src/utils/audio/README.md).
+- **Audio I/O.** Mono or stereo audio in any format libsndfile reads is taken from a file or from stdin (_FLAC from a file only_) and resampled to the rate of each modulator, so the binaries can be driven from a live capture or an external DSP chain without temporary files; IQ samples are read as raw samples without a header as well - see [`audio`](./src/utils/audio/README.md).
 - **Signal processing.** The filters, the AGC and the Hilbert transformer of the audio modes run inside the binaries - see [`dsp`](./src/utils/dsp/README.md).
 - **Picture I/O.** Pictures are read as PGM / PPM images, whose header states their size, from a file or from stdin, instead of files of raw pixels without a header - see [`image`](./src/utils/image/README.md).
 - **Morse code.** Every binary that keys Morse code takes its code table and its timing from one place - see [`morse`](./src/utils/morse/README.md).
@@ -144,7 +144,7 @@ The transmitters share a common foundation of libraries, which changes the follo
 - **DMA integration via librpitx.** The binaries call into `librpitx` directly instead of pipelining audio through external `csdr` stages, which removes the intermediate format conversions and the long start-up delays of the original shell pipelines.
 - **Clean start and end of transmission.** The input is transmitted from its first sample to its last and the carrier is on only during the transmission - see [`dma`](./src/utils/dma/README.md). GPIO 0 - 27 get back the drive strength, hysteresis and slew setting they had before it.
 - **One transmitter at a time.** A transmitter refuses to start while another one is active instead of breaking its transmission, and stops cleanly on the stop signals (_`SIGTERM`, `SIGINT`, `SIGQUIT`, `SIGPIPE`, `SIGHUP`_); one that feeds a DMA buffer runs with real-time scheduling, so the buffer stays fed while other processes load the CPU - see [`runtime`](./src/utils/runtime/README.md).
-- **Carrier PLL setup.** A carrier or a modulated band that the hardware would transmit somewhere else is refused, the PLL divider is chosen for the whole modulated band, and every transmission runs the carrier PLL with the same loop gains - see [`clock`](./src/utils/clock/README.md).
+- **Carrier PLL setup.** A carrier or a modulated band that the hardware would transmit somewhere else is refused, the PLL divider is chosen so that a modulated band stays in one piece, and every transmission runs the carrier PLL with the same loop gains - see [`clock`](./src/utils/clock/README.md).
 - **Crystal error of the board.** The carrier and the sample rate are corrected for the [crystal error of the board](#crystal-error-of-the-board) instead of the frequency correction of the system clock synchronization, with which successive transmissions drifted by several ppm in the hour after a boot - see [`clock`](./src/utils/clock/README.md).
 
 ## How to contact me?

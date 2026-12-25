@@ -32,7 +32,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           if ! diff <(ls src/*/README.md src/utils/*/README.md | sort) \
-            <(grep -oE 'src/[a-z0-9_/]+/README\.md' README.md | sort -u); then
+            <(grep -oE '\]\(\./src/[^)#]+/README\.md' README.md | sed 's/^](\.\///' | sort -u); then
             echo "FAIL: the README files of the modules and libraries and the links of the main README differ"
             exit 1
           fi
@@ -46,17 +46,32 @@ jobs:
             src/utils/*/README.md
             doc/templates/*.md
 
+      - name: Check that the title of every README is the name of its directory
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          for readme in src/*/README.md src/utils/*/README.md; do
+            name=$(basename "$(dirname "${readme}")")
+            if [ "$(grep -m 1 '^#' "${readme}" | tr -d '\r')" != "# ${name}" ]; then
+              echo "FAIL: the title of ${readme} is not ${name}"
+              status=1
+            fi
+          done
+          exit "${status}"
+
       - name: Check that every module README lists the options of its module
         if: ${{ !cancelled() }}
         run: |
+          status=0
           for readme in src/*/README.md; do
             module=$(dirname "${readme}")
-            if ! diff <(grep -ohE '"--[a-z0-9-]+"' "${module}"/*.cpp | tr -d '"' | sort -u) \
-              <(grep -oE '^\| `--[a-z0-9-]+`' "${readme}" | tr -d '|` ' | sort -u); then
+            if ! diff <(grep -ohE '"[^" ]*--[a-z0-9-]+[^" ]*"' "${module}"/*.cpp | grep -oE -- '--[a-z0-9-]+' \
+              | sort -u) <(grep -oE '^\| `--[a-z0-9-]+`' "${readme}" | tr -d '|` ' | sort -u); then
               echo "FAIL: the options of ${module} and the parameter table of its README differ"
-              exit 1
+              status=1
             fi
           done
+          exit "${status}"
 
       - name: Check the links of the README files
         if: ${{ !cancelled() }}

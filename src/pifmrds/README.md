@@ -5,7 +5,7 @@ Wideband frequency modulation (_WFM_) transmitter with RDS: sends an audio file 
 Audio for FM broadcast receivers: a test signal for a receiver, its stereo decoder and its RDS functions (_station name, RadioText, clock_).
 
 ## Transmitted signal
-Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-pass filter, the pre-emphasis of 50 or 75 us and a 15 kHz Butterworth low-pass filter of the fourth order; one AGC levels both channels. The multiplex is the audio alone for a mono input, and the sum of the channels, the 19 kHz pilot and their difference on the suppressed 38 kHz subcarrier for a stereo one. It is limited to a peak deviation of +-75 kHz.
+Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-pass filter, the pre-emphasis of 50 or 75 us and a 15 kHz Butterworth low-pass filter of the fourth order; one AGC levels both channels. The multiplex is the audio alone for a mono input, and the sum of the two channels, their difference on the suppressed 38 kHz subcarrier and the 19 kHz pilot for a stereo one. It is limited to a peak deviation of +-75 kHz.
 
 The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation (_3.75 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
 
@@ -20,7 +20,7 @@ The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
@@ -42,7 +42,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ## Differences from the original [rpitx]
 `pifmrds` replaces the transmitter of the same name of the original [rpitx], a port of PiFmRds.
 
-- **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 to +-7.5 kHz of EN 50067:1998, instead of an empirically tuned factor.
+- **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 - +-7.5 kHz of EN 50067:1998, instead of an empirically tuned factor.
 - **RDS data.** The flags of the groups describe the transmission as EN 50067:1998 defines them (_the original transmitter announced a traffic programme in every group_), and the clock-time group ends at the edge of the minute.
 - **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us; the original transmitter had 75 us only.
 - **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.

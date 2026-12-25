@@ -18,7 +18,7 @@ The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Frequency of the suppressed carrier, e.g. `434000000` or `434e6`. Required. A frequency that the [carrier PLL](../utils/clock/README.md) cannot be set up for is refused. |
-| `--ppm` | -200 - 200 ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--ppm` | [-200, 200] ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
 | `--loop` | | Replay the audio file from its start when it ends. Not with `--stdin`. |
@@ -37,7 +37,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ## Differences from the original [rpitx]
 `pissb` replaces the SSB pipeline of the original [rpitx]: a shell pipeline that sent the audio through `csdr` stages into `sendiq`, its transmitter of IQ samples.
 
-- **Start-up delay.** The pipeline began to transmit a long time after it was started, which made the mode impractical. `pissb` processes the audio itself and transmits without a perceptible delay.
+- **Start-up delay.** The pipeline began to transmit with a significant delay after it was started, which made the mode impractical. `pissb` processes the audio itself and transmits without a perceptible delay.
 - **Sideband.** `--sideband` selects the upper or the lower sideband; the pipeline sent the upper one only.
 - **Input.** `pissb` decodes the audio file and converts its sample rate and channels; the pipeline took the bytes of the file for 16-bit samples (_`csdr convert_i16_f`_).
 
