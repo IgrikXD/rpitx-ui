@@ -1,0 +1,65 @@
+name: Docs check
+
+on:
+  pull_request:
+    branches: [ "**" ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs-check:
+    name: Docs check with markdownlint and lychee
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check that every transmitter module and shared library has a README
+        run: |
+          if ! diff <(ls src/*/CMakeLists.txt src/utils/*/CMakeLists.txt | sed 's/CMakeLists.txt$/README.md/' \
+            | grep -vE '^src/utils/(tests/)?README.md$' | sort) \
+            <(ls src/*/README.md src/utils/*/README.md | sort); then
+            echo "FAIL: the transmitter modules and shared libraries and their README files differ"
+            exit 1
+          fi
+
+      - name: Check that the main README links to every README
+        # Also after a failed step, so that one run reports the findings of every step
+        if: ${{ !cancelled() }}
+        run: |
+          if ! diff <(ls src/*/README.md src/utils/*/README.md | sort) \
+            <(grep -oE 'src/[a-z0-9_/]+/README\.md' README.md | sort -u); then
+            echo "FAIL: the README files of the modules and libraries and the links of the main README differ"
+            exit 1
+          fi
+
+      - name: Check the README files against their templates
+        if: ${{ !cancelled() }}
+        uses: DavidAnson/markdownlint-cli2-action@v25
+        with:
+          globs: |
+            src/*/README.md
+            src/utils/*/README.md
+            doc/templates/*.md
+
+      - name: Check that every module README lists the options of its module
+        if: ${{ !cancelled() }}
+        run: |
+          for readme in src/*/README.md; do
+            module=$(dirname "${readme}")
+            if ! diff <(grep -ohE '"--[a-z0-9-]+"' "${module}"/*.cpp | tr -d '"' | sort -u) \
+              <(grep -oE '^\| `--[a-z0-9-]+`' "${readme}" | tr -d '|` ' | sort -u); then
+              echo "FAIL: the options of ${module} and the parameter table of its README differ"
+              exit 1
+            fi
+          done
+
+      - name: Check the links of the README files
+        if: ${{ !cancelled() }}
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: --offline --include-fragments --no-progress README.md src/*/README.md src/utils/*/README.md

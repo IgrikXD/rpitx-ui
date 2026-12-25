@@ -1,0 +1,34 @@
+{
+  // Only the heading structure of the README files is checked
+  "config": {
+    "default": false
+  },
+  // A README cannot switch the check off for itself
+  "noInlineConfig": true,
+  "overrides": [
+    {
+      // README of a shared library
+      "filter": [ "src/utils/*/README.md", "doc/templates/library-readme.md" ],
+      "config": {
+        "MD043": {
+          "headings": [ "?", "## Purpose", "## Features" ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    },
+    {
+      // README of a transmitter module, "*" stands for an optional section
+      "filter": [ "src/*/README.md", "doc/templates/module-readme.md" ],
+      "config": {
+        "MD043": {
+          "headings": [
+            "?", "## Purpose", "## Transmitted signal", "## Reception", "*", "## Parameters", "## Usage", "*"
+          ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    }
+  ]
+}
