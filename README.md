@@ -76,6 +76,8 @@ Run the **rpitx-ui** application:
 rpitx-ui
 ```
 
+As an alternative, you can run the transmitters directly through the CLI: the README of every [transmitter module](#transmitter-modules) lists its CLI parameters with examples of the command line.
+
 ### Crystal error of the board
 **rpitx-ui** corrects the carrier and the sample rate of every mode for the crystal error of the board: a value within `[-200, 200]` ppm, above 0 when the board transmits too high. Select "_**Set crystal error**_" in the main menu, or store the value yourself:
 ```sh
