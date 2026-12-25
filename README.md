@@ -111,27 +111,27 @@ In custom-input modes, required values are validated before transmission starts:
 ### Transmitter modules
 Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
 
-| Mode | Description |
+| Module | Description |
 |:---|:---|
-| [AM](./src/piam/README.md) | Audio file or audio stream as an AM signal with a full carrier |
-| [Chirp](./src/pichirp/README.md) | Carrier that sweeps a band back and forth |
-| [CW](./src/pimorse/README.md) | Custom message in Morse code at an adjustable speed in words per minute |
-| [DVB](./src/pidvb/README.md) | Video file as digital television in the "_**DVB-S**_" or "_**DVB-S2**_" standard, with a selectable symbol rate and code rate |
-| [Foxhunt](./src/pifoxhunt/README.md) | Transmitter of a fox hunt (_amateur radio direction finding, ARDF_): the "_**MO**_" finish beacon or one of the transmitters "_**MOE**_" - "_**MO5**_" in the "_**A1A**_" or "_**A2A**_" emission mode, with an optional callsign |
-| [FSQ](./src/pifsq/README.md) | Fast Simple QSO text message, "_**Directed**_" or "_**Undirected**_", in the "_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_" mode |
-| [FT8](./src/pift8/README.md) | Weak-signal FT8 message, a "_**CQ**_" call or a "_**Text**_" of up to 13 characters, in the "_**Even**_", "_**Odd**_" or "_**Any**_" time slot |
-| [IQ](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program (_CLI only_) |
-| [NFM](./src/pinfm/README.md) | Audio file or audio stream as narrowband FM with a "_**Wide**_" (_+-5 kHz_) or "_**Narrow**_" (_+-2.5 kHz_) deviation |
-| [OOK](./src/piook/README.md) | On-off keying of the carrier with the pulses and gaps of any protocol, entered as "_**Symbols**_" or as "_**Timings**_" |
-| [Opera](./src/piopera/README.md) | Callsign beacon in the "_**Op05**_", "_**Op1**_", "_**Op2**_", "_**Op4**_", "_**Op8**_", "_**Op16**_" or "_**Op32**_" mode |
-| [Pocsag](./src/pipocsag/README.md) | Pager call with an "_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_" message for function "_**A**_" - "_**D**_" in the "_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_" mode |
-| [RFgen](./src/pirfgen/README.md) | Wideband RF signal for laboratory use: "_**Noise**_", "_**Sweep**_" or "_**Multitone**_" |
-| [RTTY](./src/pirtty/README.md) | Radioteletype message in the "_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_" mode |
-| [Spectrum](./src/pispectrumpaint/README.md) | Picture painted onto the waterfall of a receiver; "_**RfMyFace**_" paints a snapshot of the camera |
-| [SSB](./src/pissb/README.md) | Audio file or audio stream as single sideband, "_**USB**_" or "_**LSB**_" |
-| [SSTV](./src/pisstv/README.md) | Picture in the "_**Martin-M1**_" / "_**M2**_", "_**Scottie-S1**_" / "_**S2**_", "_**Robot-36**_" / "_**72**_" or "_**PD-90**_" / "_**120**_" / "_**180**_" mode |
-| [Tune](./src/pitune/README.md) | Unmodulated carrier |
-| [WFM](./src/pifmrds/README.md) | Audio file or audio stream as FM broadcast, mono or stereo, with RDS (_PI code, PS name, RadioText_) and a 50 us or 75 us pre-emphasis |
+| [`piam`](./src/piam/README.md) | Audio file or audio stream as an AM signal with a full carrier |
+| [`pichirp`](./src/pichirp/README.md) | Carrier that sweeps a band back and forth (_"**Chirp**" in the menu_) |
+| [`pidvb`](./src/pidvb/README.md) | Video file as digital television in the "_**DVB-S**_" or "_**DVB-S2**_" standard, with a selectable symbol rate and code rate |
+| [`pifmrds`](./src/pifmrds/README.md) | Audio file or audio stream as wideband FM broadcast (_WFM_), mono or stereo, with RDS (_PI code, PS name, RadioText_) and a 50 us or 75 us pre-emphasis |
+| [`pifoxhunt`](./src/pifoxhunt/README.md) | Transmitter of a fox hunt (_amateur radio direction finding, ARDF_): the "_**MO**_" finish beacon or one of the transmitters "_**MOE**_" - "_**MO5**_" in the "_**A1A**_" or "_**A2A**_" emission mode, with an optional callsign |
+| [`pifsq`](./src/pifsq/README.md) | Fast Simple QSO (_FSQ_) text message, "_**Directed**_" or "_**Undirected**_", in the "_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_" mode |
+| [`pift8`](./src/pift8/README.md) | Weak-signal FT8 message, a "_**CQ**_" call or a "_**Text**_" of up to 13 characters, in the "_**Even**_", "_**Odd**_" or "_**Any**_" time slot |
+| [`pimorse`](./src/pimorse/README.md) | Custom message in Morse code (_CW_) at an adjustable speed in words per minute |
+| [`pinfm`](./src/pinfm/README.md) | Audio file or audio stream as narrowband FM (_NFM_) with a "_**Wide**_" (_+-5 kHz_) or "_**Narrow**_" (_+-2.5 kHz_) deviation |
+| [`piook`](./src/piook/README.md) | On-off keying (_OOK_) of the carrier with the pulses and gaps of any protocol, entered as "_**Symbols**_" or as "_**Timings**_" |
+| [`piopera`](./src/piopera/README.md) | Opera callsign beacon in the "_**Op05**_", "_**Op1**_", "_**Op2**_", "_**Op4**_", "_**Op8**_", "_**Op16**_" or "_**Op32**_" mode |
+| [`pipocsag`](./src/pipocsag/README.md) | POCSAG pager call with an "_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_" message for function "_**A**_" - "_**D**_" in the "_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_" mode |
+| [`pirfgen`](./src/pirfgen/README.md) | Wideband RF signal for laboratory use: "_**Noise**_", "_**Sweep**_" or "_**Multitone**_" (_"**RFgen**" in the menu_) |
+| [`pirtty`](./src/pirtty/README.md) | Radioteletype (_RTTY_) message in the "_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_" mode |
+| [`pisendiq`](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program (_CLI only_) |
+| [`pispectrumpaint`](./src/pispectrumpaint/README.md) | Picture painted onto the waterfall of a receiver: a file (_"**Spectrum**" in the menu_) or a snapshot of the camera (_"**RfMyFace**"_) |
+| [`pissb`](./src/pissb/README.md) | Audio file or audio stream as single sideband (_SSB_), "_**USB**_" or "_**LSB**_" |
+| [`pisstv`](./src/pisstv/README.md) | Slow-scan television (_SSTV_) picture in the "_**Martin-M1**_" / "_**M2**_", "_**Scottie-S1**_" / "_**S2**_", "_**Robot-36**_" / "_**72**_" or "_**PD-90**_" / "_**120**_" / "_**180**_" mode |
+| [`pitune`](./src/pitune/README.md) | Unmodulated carrier (_"**Tune**" in the menu_) |
 
 ### Changes to core functionality
 The transmitters share a common foundation of libraries, which changes the following against the original [rpitx]:

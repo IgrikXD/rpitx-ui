@@ -2,6 +2,7 @@
 Template of the README of a transmitter module: src/<module>/README.md.
 Copy it into the directory of the module, replace every text in angle brackets and remove the comments.
 Every section is required and keeps its place, except the ones a comment marks as optional.
+A module that leaves an optional section out is entered in .markdownlint-cli2.jsonc.
 The title is the name of the directory.
 Add a row with a link to the new README to the table "Transmitter modules" of the main README.
 -->

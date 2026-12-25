@@ -37,11 +37,12 @@ jobs:
             exit 1
           fi
 
-      - name: Check the README files against their templates
+      - name: Check the headings and the link definitions of the README files
         if: ${{ !cancelled() }}
         uses: DavidAnson/markdownlint-cli2-action@v25
         with:
           globs: |
+            README.md
             src/*/README.md
             src/utils/*/README.md
             doc/templates/*.md
