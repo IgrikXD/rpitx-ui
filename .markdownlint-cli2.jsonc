@@ -14,7 +14,7 @@
   },
   // A README cannot switch the check off for itself
   "noInlineConfig": true,
-  // Only the first override that matches a file applies: the modules without an optional section stand first
+  // Only the first override that matches a file applies: the modules without the optional section stand first
   "overrides": [
     {
       // README of a shared library
@@ -35,20 +35,6 @@
           "headings": [
             "?", "## Purpose", "## Transmitted signal", "## Reception", "## CLI parameters", "## Usage",
             "## Differences from the original [rpitx]"
-          ],
-          "match_case": true
-        }
-      },
-      "combine": "merge"
-    },
-    {
-      // README of a transmitter module that replaces no transmitter of the original rpitx: no "Differences"
-      "filter": [ "src/pirfgen/README.md" ],
-      "config": {
-        "MD043": {
-          "headings": [
-            "?", "## Purpose", "## Transmitted signal", "## Reception", "## User interface", "## CLI parameters",
-            "## Usage"
           ],
           "match_case": true
         }

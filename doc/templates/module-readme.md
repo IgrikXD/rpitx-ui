@@ -1,8 +1,8 @@
 <!--
 Template of the README of a transmitter module: src/<module>/README.md.
 Copy it into the directory of the module, replace every text in angle brackets and remove the comments.
-Every section is required and keeps its place, except the ones a comment marks as optional.
-A module that leaves an optional section out is entered in .markdownlint-cli2.jsonc.
+Every section is required and keeps its place, except the one a comment marks as optional.
+A module that leaves it out is entered in .markdownlint-cli2.jsonc.
 The title is the name of the directory.
 Add a row with a link to the new README to the table "Transmitter modules" of the main README.
 -->
@@ -38,7 +38,7 @@ sudo <module> --freq 434000000 <parameters>
 ```
 
 ## Differences from the original [rpitx]
-<!-- Optional: only for a module that replaces a transmitter of the original rpitx. -->
+<!-- A module without a counterpart in the original rpitx says so in one sentence, which is the whole section. -->
 \<What the module replaces.\>
 
 \<What has changed, one entry per fixed defect and per added or removed function that a user of the original transmitter can observe.\>

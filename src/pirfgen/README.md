@@ -39,3 +39,8 @@ Eight tones hopping within 100 kHz:
 ```sh
 sudo pirfgen --freq 434000000 --bandwidth 100000 --mode multitone --tone-count 8
 ```
+
+## Differences from the original [rpitx]
+`pirfgen` has no counterpart in the original [rpitx].
+
+[rpitx]: https://github.com/F5OEO/rpitx
