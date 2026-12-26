@@ -11,7 +11,7 @@ The 0 Hz of the samples is the carrier frequency. Every sample is sent as the fr
 The receiver and the decoder of the signal that the samples hold, tuned as for the original signal with the carrier frequency in the place of the center frequency of the recording.
 
 ## User interface
-The "_**IQ**_" entry of the "_**Raw signals**_" group of the main menu opens the menu of the mode, which works with an RTL-SDR receiver: "_**Record**_" records the band at the input frequency into a file of the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_) until it is stopped, "_**Play**_" transmits a recording ("_**loop**_" or "_**once**_"), and "_**Transponder**_" transmits the band while it is received. The input frequency and the gain of the receiver are set in the same menu. The `pisendiq-ui` command starts the UI of the mode on its own: its menu also sets the transmit frequency and the crystal error of the board.  
+The "_**IQ**_" entry of the "_**Raw signals**_" group of the main menu opens the menu of the mode, which works with an RTL-SDR receiver: "_**Record**_" records the band at the input frequency into a file of the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_) until it is stopped, "_**Play**_" transmits a recording ("_**loop**_" or "_**once**_"), and "_**Transponder**_" transmits the band while it is received. The input frequency and the gain of the receiver are set in the same menu. The `pisendiq-ui` command starts the UI of the mode on its own: its menu also holds the [shared settings](../utils/ui/README.md).  
 ![pisendiq-ui](./pisendiq-ui.gif)
 
 ## CLI parameters

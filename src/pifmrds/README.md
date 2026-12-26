@@ -13,7 +13,7 @@ The RDS subcarrier at 57 kHz follows EN 50067:1998 at 4.5 % of the peak deviatio
 An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, Brazil included; 75 us in most of the Americas, the Gambia, the Philippines, South Korea and Taiwan.
 
 ## User interface
-The "_**WFM**_" entry of the "_**Analog modes**_" group of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_**loop**_" or "_**once**_"). The `pifmrds-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**WFM**_" entry of the "_**Analog modes**_" group of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_**loop**_" or "_**once**_"). The `pifmrds-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![pifmrds-ui](./pifmrds-ui.gif)
 
 ## CLI parameters

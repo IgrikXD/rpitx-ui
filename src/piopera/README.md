@@ -21,7 +21,7 @@ One transmission is 239 symbols of on-off keying of the carrier, which carry the
 The Opera program receives the carrier as a 1500 Hz tone: the receiver is in USB mode and tuned 1500 Hz below the carrier frequency, and the program is set to the mode that was sent.
 
 ## User interface
-The "_**Opera**_" entry of the "_**Digital modes**_" group of the main menu asks for the callsign and for the Opera mode ("_**Op05**_" - "_**Op32**_"). The `piopera-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**Opera**_" entry of the "_**Digital modes**_" group of the main menu asks for the callsign and for the Opera mode ("_**Op05**_" - "_**Op32**_"). The `piopera-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![piopera-ui](./piopera-ui.gif)
 
 ## CLI parameters

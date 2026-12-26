@@ -38,7 +38,7 @@ jobs:
         run: |
           # A part of the UI library is checked with every script that sources the library
           mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' ':!src/utils/ui/ui_*.sh')
-          shellcheck "${shell_scripts[@]}"
+          shellcheck --check-sourced "${shell_scripts[@]}"
 
       - name: Run shfmt
         # Also after a failed ShellCheck run, so that one run reports the findings of both

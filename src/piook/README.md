@@ -11,7 +11,7 @@ The message is the keying sequence itself: a string of 1 and 0, the carrier on o
 The receiver of the protocol that the sequence carries, on the carrier frequency. With an SDR receiver, a decoder of such devices reads the frame (_e.g. `rtl_433`_).
 
 ## User interface
-The "_**OOK**_" entry of the "_**Digital modes**_" group of the main menu asks for the message type ("_**Symbols**_" or "_**Timings**_"), the sequence, the symbol time of a message of symbols, the repeat count and the pause between the repetitions. The `piook-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**OOK**_" entry of the "_**Digital modes**_" group of the main menu asks for the message type ("_**Symbols**_" or "_**Timings**_"), the sequence, the symbol time of a message of symbols, the repeat count and the pause between the repetitions. The `piook-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![piook-ui](./piook-ui.gif)
 
 ## CLI parameters

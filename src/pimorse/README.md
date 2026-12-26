@@ -11,7 +11,7 @@ The unmodulated carrier is keyed on and off (_A1A_) at 1 - 200 words per minute 
 A receiver in CW mode on the carrier frequency, or in SSB mode beside it, where the carrier is heard as a tone. The code is read by ear or by a Morse decoder (_e.g. `multimon-ng`_).
 
 ## User interface
-The "_**CW**_" entry of the "_**Digital modes**_" group of the main menu asks for the message and for the speed in words per minute. The `pimorse-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**CW**_" entry of the "_**Digital modes**_" group of the main menu asks for the message and for the speed in words per minute. The `pimorse-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![pimorse-ui](./pimorse-ui.gif)
 
 ## CLI parameters

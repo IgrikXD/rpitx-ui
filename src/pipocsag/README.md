@@ -11,7 +11,7 @@ The call follows Recommendation ITU-R M.584-2 (_Radio-paging code No. 1_): a pre
 A pager on the carrier frequency, or an FM receiver with a 25 kHz channel whose audio goes to a POCSAG decoder (_e.g. `multimon-ng`_) set to the bit rate of the call.
 
 ## User interface
-The "_**Pocsag**_" entry of the "_**Digital modes**_" group of the main menu asks for the pager address, the message type ("_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_"), the message, the function ("_**A**_" - "_**D**_") and the POCSAG mode ("_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_"). The `pipocsag-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**Pocsag**_" entry of the "_**Digital modes**_" group of the main menu asks for the pager address, the message type ("_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_"), the message, the function ("_**A**_" - "_**D**_") and the POCSAG mode ("_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_"). The `pipocsag-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![pipocsag-ui](./pipocsag-ui.gif)
 
 ## CLI parameters

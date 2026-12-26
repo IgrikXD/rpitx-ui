@@ -11,7 +11,7 @@ An unmodulated carrier at the requested frequency. It is programmed straight int
 Any receiver: in CW mode, or in SSB mode tuned beside it, the carrier is a steady tone; an SDR program shows a single line at the carrier frequency.
 
 ## User interface
-The "_**Tune**_" entry of the "_**Test signals**_" group of the main menu switches the carrier on at the frequency of the menu. The `pitune-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**Tune**_" entry of the "_**Test signals**_" group of the main menu switches the carrier on at the frequency of the menu. The `pitune-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![pitune-ui](./pitune-ui.gif)
 
 ## CLI parameters

@@ -17,7 +17,7 @@ The bandwidth has to stay below the sample rate. A band that the [carrier PLL](.
 A spectrum analyzer or an SDR program with a waterfall shows the occupied band.
 
 ## User interface
-The "_**RFgen**_" entry of the "_**Test signals**_" group of the main menu asks for the generator mode ("_**Noise**_", "_**Sweep**_" or "_**Multitone**_"), the bandwidth and, for "_**Multitone**_", the number of tones. The `pirfgen-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+The "_**RFgen**_" entry of the "_**Test signals**_" group of the main menu asks for the generator mode ("_**Noise**_", "_**Sweep**_" or "_**Multitone**_"), the bandwidth and, for "_**Multitone**_", the number of tones. The `pirfgen-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
 ![pirfgen-ui](./pirfgen-ui.gif)
 
 ## CLI parameters
