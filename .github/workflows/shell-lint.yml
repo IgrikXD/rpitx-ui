@@ -30,7 +30,6 @@ jobs:
 
       - name: Install ShellCheck and shfmt
         run: |
-          # The shfmt-py wheel 4.3.0 holds shfmt 3.15.0
           python -m pip install --disable-pip-version-check shellcheck-py==0.12.0.1 shfmt-py==4.3.0
 
       - name: Run ShellCheck
