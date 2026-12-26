@@ -4,7 +4,7 @@
 
 It is a modernized fork of [rpitx] that rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries (_see [changes to core functionality](#changes-to-core-functionality) for the full list_), ships a [convenient console user interface](#user-interface-changes), and replaces the legacy Makefiles with a modern CMake-based build system.
 
-The [`install.sh`](./install.sh) script installs all system dependencies and builds `librpitx` under the local tree. The installation is system-wide: binaries go to `/usr/bin`, resource files to `/usr/share/rpitx-ui`, and the `rpitx-ui` command is available to the whole system.
+The [`install.sh`](./install.sh) script installs all system dependencies and builds `librpitx` under the local tree. The installation is system-wide: binaries go to `/usr/bin`, the UI library to `/usr/lib/rpitx-ui`, resource files to `/usr/share/rpitx-ui`, and the `rpitx-ui` command is available to the whole system.
 
 > [!NOTE]
 > Synchronization with [upstream][rpitx] is no longer maintained - the project evolves independently as its own ecosystem focused on building a modular, reusable architecture. The target system is **Raspberry Pi OS (_Debian Trixie, 32/64-bit_)** and newer releases.
@@ -15,7 +15,7 @@ The [`install.sh`](./install.sh) script installs all system dependencies and bui
 Your support helps me continue developing open-source projects like [WSPR-beacon](https://github.com/IgrikXD/WSPR-beacon) and [Easy-SDR](https://github.com/IgrikXD/Easy-SDR), while also enabling the creation of new tools that benefit the community.
 
 ## Current development progress
-[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.86-blue.svg?longCache=true&style=for-the-badge)
+[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.87-blue.svg?longCache=true&style=for-the-badge)
 
 ## Supported hardware
 **rpitx-ui** works only on Raspberry Pi boards built on the SoCs supported by the `librpitx` backend:
@@ -63,7 +63,7 @@ To remove **rpitx-ui** from the system, run the uninstallation script from the p
 ```sh
 ./uninstall.sh
 ```
-This will remove all **rpitx-ui** binaries, shell scripts, the resource directory `/usr/share/rpitx-ui` (_with the files you added to it_) and the stored crystal error of the board, and remove the settings of **rpitx-ui** from the Raspberry Pi boot configuration.
+This will remove all **rpitx-ui** binaries, shell scripts, the UI library `/usr/lib/rpitx-ui`, the resource directory `/usr/share/rpitx-ui` (_with the files you added to it_) and the stored crystal error of the board, and remove the settings of **rpitx-ui** from the Raspberry Pi boot configuration.
 
 ## Usage
 Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the preferred option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
@@ -91,24 +91,31 @@ To find the crystal error of your board, set it to 0, transmit an unmodulated ca
 The original [rpitx] is taken as of commit [`cce1fe6`](https://github.com/F5OEO/rpitx/commit/cce1fe6acf90d4d34ce304aed48fe80ec4ff51e7), from which **rpitx-ui** was forked: later changes of the original are not part of the comparison, here and in the READMEs of the modules.
 
 ### User interface changes
-You no longer need to run the [`./easytest.sh`](./easytest.sh) command from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`./easytest.sh`](./easytest.sh) to `/usr/bin/rpitx-ui`.  
+You no longer need to run the `./easytest.sh` command of the original [rpitx] from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`rpitx-ui.sh`](./rpitx-ui.sh) to `/usr/bin/rpitx-ui`.  
 ![rpitx-ui-running](./doc/rpitx-ui-running.gif)
 
-[`easytest.sh`](./easytest.sh) now has a friendlier user interface and lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
+The main menu shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_", "_**Test signals**_" and "_**Raw signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the output frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
+
+The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
 - "_**SSTV**_" - `.jpg` (_pictures are scaled to the picture size of the selected SSTV mode_)
 - "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selection
+- "_**IQ**_" - the recordings of the mode in the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_)
 
 After selecting a file for transmission, you can choose the playback mode: "_**loop**_" (_replay continuously_) or "_**once**_" (_play once and stop at end of file_).
 
 Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
-Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in the original menu_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules). The "_**FreeDV**_" mode of the original menu was removed.
+Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
+
+The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is the "_**Camera**_" picture source of the "_**Spectrum**_" mode, and the separate `./rtlmenu.sh` UI script of the original [rpitx] is the "_**IQ**_" mode, without its "_**Fm->SSB**_" entry.
 
 Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
+
+A transmission is shown in a window of its own: "_**Stop**_" ends it, and the menu comes back once the transmitter has ended, so the next transmission finds the hardware free. The window closes by itself when the transmission ends. A transmitter that refuses to start or fails is shown with its error message, e.g. on a frequency that it cannot transmit.
 
 ### Transmitter modules
 Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
@@ -129,7 +136,7 @@ Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scra
 | [`pipocsag`](./src/pipocsag/README.md) | POCSAG pager call with an "_**Alphanumeric**_", "_**Numeric**_" or "_**Tone-only**_" message for function "_**A**_" - "_**D**_" in the "_**POCSAG-512**_", "_**POCSAG-1200**_" or "_**POCSAG-2400**_" mode |
 | [`pirfgen`](./src/pirfgen/README.md) | Wideband RF signal for laboratory use: "_**Noise**_", "_**Sweep**_" or "_**Multitone**_" |
 | [`pirtty`](./src/pirtty/README.md) | Radioteletype (_RTTY_) message in the "_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_" mode |
-| [`pisendiq`](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program (_CLI only_) |
+| [`pisendiq`](./src/pisendiq/README.md) | IQ samples of an SDR recording or of another program |
 | [`pispectrumpaint`](./src/pispectrumpaint/README.md) | Picture painted onto the waterfall of a receiver |
 | [`pissb`](./src/pissb/README.md) | Audio file or audio stream as single sideband (_SSB_), "_**USB**_" or "_**LSB**_" |
 | [`pisstv`](./src/pisstv/README.md) | Slow-scan television (_SSTV_) picture in the "_**Martin-M1**_" / "_**M2**_", "_**Scottie-S1**_" / "_**S2**_", "_**Robot-36**_" / "_**72**_" or "_**PD-90**_" / "_**120**_" / "_**180**_" mode |

@@ -13,8 +13,8 @@ The stream needs the bit rate that the symbol rate and the code rate leave for i
 A DVB-S / DVB-S2 receiver for low symbol rates, tuned to the carrier frequency and set to the symbol rate and the code rate. With an SDR receiver, a software demodulator gives the transport stream back (_e.g. `leandvb`, whose tables of the LDPC code have to be those of the standard for the DVB-S2 code rates 2/5 and 3/4_).
 
 ## User interface
-The "_**DVB**_" entry of the main menu asks for the video file, the standard ("_**DVB-S**_" or "_**DVB-S2**_"), the symbol rate ("_**125000**_", "_**66000**_" or "_**33000**_" symbols per second), the code rate and the playback mode ("_**loop**_" or "_**once**_"). The video is converted to the bit rate of the selection, which also sets the size of the picture; at the lowest bit rates there is no room for sound.  
-![dvb-ui](./dvb-ui.gif)
+The `pidvb-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the video file, the standard ("_**DVB-S**_" or "_**DVB-S2**_"), the symbol rate ("_**125000**_", "_**66000**_" or "_**33000**_" symbols per second), the code rate and the playback mode ("_**loop**_" or "_**once**_"). The video is converted to the bit rate of the selection, which also sets the size of the picture; at the lowest bit rates there is no room for sound.  
+![pidvb-ui](./pidvb-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

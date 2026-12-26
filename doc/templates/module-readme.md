@@ -1,8 +1,7 @@
 <!--
 Template of the README of a transmitter module: src/<module>/README.md.
 Copy it into the directory of the module, replace every text in angle brackets and remove the comments.
-Every section is required and keeps its place, except the one a comment marks as optional.
-A module that leaves it out is entered in .markdownlint-cli2.jsonc.
+Every section is required and keeps its place.
 The title is the name of the directory.
 Add a row with a link to the new README to the table "Transmitter modules" of the main README.
 -->
@@ -19,9 +18,9 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 \<How the signal is received: the mode and the frequency of the receiver, and public decoders that decode it.\>
 
 ## User interface
-<!-- Optional: only for a module with an entry in the main menu of rpitx-ui. The GIF lies beside this README; <mode> is the name of the entry in lowercase. -->
-\<The main menu entry that starts the module, and what it asks for.\>  
-![\<mode\>-ui](./<mode>-ui.gif)
+<!-- The GIF lies beside this README and has the name of the UI script of the module. -->
+\<The command that starts the UI script of the module, the entries of its menu and what a transmission asks for.\>  
+![\<module\>-ui](./<module>-ui.gif)
 
 ## CLI parameters
 <!-- One row for every option of the module except --help, in the order in which the module declares them; a row starts with the name of the option in backticks, as the module declares it; the value of a flag is N/A. -->

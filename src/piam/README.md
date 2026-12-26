@@ -11,8 +11,8 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 30 Hz high-pass
 An AM receiver tuned to the carrier frequency, with a filter at least 9 kHz wide. With an SDR receiver, any program that has an AM demodulator.
 
 ## User interface
-The "_**AM**_" entry of the main menu asks for the audio file and for the playback mode ("_**loop**_" or "_**once**_").  
-![am-ui](./am-ui.gif)
+The `piam-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the audio file and for the playback mode ("_**loop**_" or "_**once**_").  
+![piam-ui](./piam-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

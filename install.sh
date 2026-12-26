@@ -12,10 +12,13 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = install.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.86'
+PACKAGE_VERSION='1.87'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
+
+# Installed UI library directory
+UI_LIBRARY_INSTALL_DIR='/usr/lib/rpitx-ui'
 
 # Device tree directory exposing the board model and its compatible strings
 DEVICE_TREE_DIR='/proc/device-tree'
@@ -39,7 +42,7 @@ BOOT_CONFIG_SECTION_MARKER='# Added by rpitx-ui to end the section above'
 BOOT_CONFIG_BEGIN_MARKER='# BEGIN rpitx-ui related configuration'
 BOOT_CONFIG_END_MARKER='# END rpitx-ui related configuration'
 BOOT_CONFIG_SETTINGS=(
-  'gpu_freq=250' # GPU frequency fixed at 250 MHz
+  'gpu_freq=250'  # GPU frequency fixed at 250 MHz
   'force_turbo=1' # Frequency scaling disabled
 )
 
@@ -113,7 +116,7 @@ set_build_jobs() {
   local cpu_cores available_mib
   cpu_cores=$(nproc)
   available_mib=$(awk '$1 == "MemAvailable:" { kib = $2 } END { print int(kib / 1024) }' "${MEMINFO_FILE}")
-  BUILD_JOBS=$(( available_mib / BUILD_JOB_MEMORY_MIB ))
+  BUILD_JOBS=$((available_mib / BUILD_JOB_MEMORY_MIB))
   if [ "${BUILD_JOBS}" -gt "${cpu_cores}" ]; then
     BUILD_JOBS=${cpu_cores}
   elif [ "${BUILD_JOBS}" -lt 1 ]; then
@@ -151,13 +154,16 @@ for arg in "$@"; do
   case "$arg" in
     --enable-testing) ENABLE_TESTING=true ;;
     --skip-hardware-check) SKIP_HARDWARE_CHECK=true ;;
-    -h|--help)
+    -h | --help)
       echo "Usage: $0 [--enable-testing] [--skip-hardware-check]"
       echo "  --enable-testing       Build and execute tests during installation"
       echo "  --skip-hardware-check  Install without checking for a supported Raspberry Pi SoC"
       exit 0
       ;;
-    *) echo "${ERROR} Unknown option: $arg" >&2; exit 1 ;;
+    *)
+      echo "${ERROR} Unknown option: $arg" >&2
+      exit 1
+      ;;
   esac
 done
 
@@ -224,7 +230,7 @@ if [ "${ENABLE_TESTING}" = true ]; then
   if ! ctest --test-dir build --output-on-failure --parallel "$(nproc)"; then
     print_banner "$COLOR_RED" "Test execution failed - installation aborted!"
     echo "${INFO} Review the ctest output above, fix the issues, and re-run rpitx-ui installation with the --enable-testing flag."
-    echo "${INFO} No files have been installed to /usr/bin or ${RESOURCE_INSTALL_DIR}."
+    echo "${INFO} No files have been installed to /usr/bin, ${UI_LIBRARY_INSTALL_DIR} or ${RESOURCE_INSTALL_DIR}."
     exit 1
   fi
   print_banner "$COLOR_GREEN" "Test execution completed successfully!"

@@ -31,6 +31,12 @@ target_link_libraries(${MODULE_NAME} PRIVATE ${MODULE_NAME}_lib)
 
 install(TARGETS ${MODULE_NAME} RUNTIME DESTINATION bin)
 
+# UI script of the module (installed as '<module>-ui')
+install(PROGRAMS ${MODULE_NAME}-ui.sh
+    DESTINATION bin
+    RENAME ${MODULE_NAME}-ui
+)
+
 if(ENABLE_TESTING)
     add_subdirectory(tests)
 endif()

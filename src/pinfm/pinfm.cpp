@@ -9,8 +9,7 @@
  * Replaces the legacy csdr-based pipeline, which routed audio through an
  * IQ pipe and gave no bandwidth containment or level control.
  * Transmission runs until the audio ends (or forever when --loop is set),
- * or until a stop signal (the rpitx-ui launcher stops the process
- * centrally via killall when the user dismisses the dialog).
+ * or until a stop signal.
  *
  * @note Usage: pinfm --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [--mode narrow|wide] [-h | --help]
  *   - --freq      Carrier frequency in Hz

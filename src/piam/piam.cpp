@@ -6,9 +6,7 @@
  * downmixes to mono, resamples to 48 kHz if needed, forms the canonical
  * DSB-FC AM envelope, and drives librpitx::iqdmasync directly at the
  * requested carrier frequency. Transmission runs until the audio ends (or
- * forever when --loop is set), or until a stop signal (the rpitx-ui
- * launcher stops the process centrally via killall when the user dismisses
- * the dialog).
+ * forever when --loop is set), or until a stop signal.
  *
  * @note Usage: piam --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz

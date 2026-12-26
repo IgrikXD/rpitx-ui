@@ -12,10 +12,13 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = uninstall.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.86'
+PACKAGE_VERSION='1.87'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
+
+# Installed UI library directory
+UI_LIBRARY_INSTALL_DIR='/usr/lib/rpitx-ui'
 
 # File of the crystal error stored for the board
 CRYSTAL_ERROR_FILE='/etc/rpitx-ui-crystal-ppm'
@@ -82,13 +85,8 @@ echo "${INFO} Binaries removed!"
 
 # Remove rpitx-ui shell scripts from /usr/bin
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui shell scripts...'
-SCRIPTS=(
-  rpitx-ui
-  ft8menu.sh rtlmenu.sh snap2spectrum.sh testam.sh testchirp.sh testdvb.sh
-  testfmrds.sh testfoxhunt.sh testfsq.sh testft8.sh testmorse.sh testnfm.sh
-  testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
-  testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
-)
+# Every binary has a UI script named after it
+SCRIPTS=(rpitx-ui ft8menu.sh "${REQUIRED_BINARIES[@]/%/-ui}")
 
 for SCRIPT in "${SCRIPTS[@]}"; do
   if [ -f "/usr/bin/${SCRIPT}" ]; then
@@ -97,6 +95,13 @@ for SCRIPT in "${SCRIPTS[@]}"; do
   fi
 done
 echo "${INFO} Shell scripts removed!"
+
+# Remove rpitx-ui UI library from /usr/lib/rpitx-ui
+print_banner "$COLOR_CYAN" 'Removing rpitx-ui UI library...'
+if [ -d "${UI_LIBRARY_INSTALL_DIR}" ]; then
+  sudo rm -rf "${UI_LIBRARY_INSTALL_DIR}"
+  echo "${INFO} UI library removed from ${UI_LIBRARY_INSTALL_DIR}"
+fi
 
 # Remove rpitx-ui resource files from /usr/share/rpitx-ui
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui resources...'

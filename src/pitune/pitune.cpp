@@ -5,8 +5,7 @@
  * Switches on a continuous unmodulated carrier at the requested frequency.
  * librpitx::clkgpio programs the carrier straight into the PLL that feeds
  * the clock generator of the carrier GPIO, so no DMA engine is started.
- * The carrier stays on until a stop signal (the rpitx-ui launcher stops
- * the process centrally via killall when the user dismisses the dialog).
+ * The carrier stays on until a stop signal.
  *
  * @note Usage: pitune --freq <Hz> [--ppm <ppm>] [-h | --help]
  *   - --freq      Carrier frequency in Hz

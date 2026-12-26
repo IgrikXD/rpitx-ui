@@ -11,8 +11,8 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 300 Hz high-pas
 A receiver in SSB mode tuned to the carrier frequency, with the sideband that was sent. With an SDR receiver, any program that has a USB / LSB demodulator.
 
 ## User interface
-The "_**SSB**_" entry of the main menu asks for the audio file, the sideband ("_**USB**_" or "_**LSB**_") and the playback mode ("_**loop**_" or "_**once**_").  
-![ssb-ui](./ssb-ui.gif)
+The `pissb-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the audio file, the sideband ("_**USB**_" or "_**LSB**_") and the playback mode ("_**loop**_" or "_**once**_").  
+![pissb-ui](./pissb-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

@@ -11,8 +11,8 @@ An unmodulated carrier at the requested frequency. It is programmed straight int
 Any receiver: in CW mode, or in SSB mode tuned beside it, the carrier is a steady tone; an SDR program shows a single line at the carrier frequency.
 
 ## User interface
-The "_**Tune**_" entry of the main menu switches the carrier on at the frequency of the menu.  
-![tune-ui](./tune-ui.gif)
+The `pitune-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" switches the carrier on at the output frequency.  
+![pitune-ui](./pitune-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |
