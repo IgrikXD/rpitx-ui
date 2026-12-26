@@ -8,10 +8,13 @@
 
 # Run of a UI script: its start and end, and the menu of the UI script of a module.
 
-# End the jobs of the UI script and remove its temporary files: _ui_clean_up
-_ui_clean_up() {
+# End the UI script with its jobs ended and its temporary files removed: _ui_exit <exit status>
+_ui_exit() {
+  # A further signal does not interrupt the end
+  trap '' INT TERM HUP
   _ui_end_jobs
   rm -rf "${UI_TEMPORARY_DIRECTORY:?}"
+  exit "$1"
 }
 
 # Start a UI script, which takes no arguments but -h and --help: ui_start <mode> <help text> [arguments...]
@@ -34,17 +37,17 @@ ui_start() {
     esac
   fi
 
-  UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
-  # A transmitter left running would go on: it is stopped however the UI script ends
-  trap _ui_clean_up EXIT
-  trap 'exit 1' INT TERM HUP
   ui_load_settings
+  UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
+  # A transmitter left running would go on: a signal that ends the UI script stops it first. No EXIT trap: bash
+  # runs it in a child that is ended before it has started its program too
+  trap '_ui_exit 1' INT TERM HUP
 }
 
 # Show the last window of a UI script and end the script: ui_finish
 ui_finish() {
   ui_message "Bye bye" "Thanks for using rpitx-ui!"
-  exit 0
+  _ui_exit 0
 }
 
 # Show the menu of the UI script of a module until the user leaves it, and end the script; the menu has the shared
@@ -72,7 +75,7 @@ _ui_module_menu() {
   if [ "$UI_SETTINGS_HANDED_OVER" = false ]; then
     ui_finish
   fi
-  exit 0
+  _ui_exit 0
 }
 
 # Menu row of the UI script of a module with one transmission: _ui_transmit_row
@@ -90,7 +93,7 @@ ui_module_main() {
   ui_start "$1" "User interface of the $1 mode of rpitx-ui: $description" "${@:4}"
   if [ "$UI_SETTINGS_HANDED_OVER" = true ]; then
     "$transmit_function"
-    exit 0
+    _ui_exit 0
   fi
   _ui_module_menu "$description" _ui_transmit_row "$transmit_function"
 }
