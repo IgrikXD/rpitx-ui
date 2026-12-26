@@ -17,7 +17,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -153,8 +152,8 @@ namespace rpitx::audio {
         /**
          * @brief FLAC stream in a pipe on stdin, read through the virtual I/O of libsndfile.
          *
-         * libsndfile finds the format in the first bytes of a stream and goes back to them for the FLAC decoder,
-         * which it cannot do on a pipe. They are kept here, so the decoder gets the stream from its first byte on.
+         * libsndfile reads the first bytes of a stream to find its format and goes back to them for the FLAC decoder,
+         * which it cannot do on a pipe. Here that read gets the marker of FLAC, and the bytes stay in the pipe.
          */
         class FlacPipe {
         public:
@@ -163,8 +162,7 @@ namespace rpitx::audio {
              *        Blocks until the first byte arrives and takes nothing out of the pipe.
              */
             [[nodiscard]] static bool waitsOnStdin() {
-                constexpr std::string_view marker{"fLaC"};
-                std::array<char, marker.size()> start{};
+                std::array<char, MARKER.size()> start{};
                 std::array<int, 2> copyEnds{};
                 if (pipe(copyEnds.data()) != 0) {
                     return false;
@@ -175,7 +173,7 @@ namespace rpitx::audio {
                 const ssize_t arrived{::read(copyEnds[0], start.data(), start.size())};
                 close(copyEnds[0]);
                 return arrived > 0 &&
-                       marker.starts_with(std::string_view{start.data(), static_cast<std::size_t>(arrived)});
+                       MARKER.starts_with(std::string_view{start.data(), static_cast<std::size_t>(arrived)});
             }
 
             /**
@@ -184,11 +182,8 @@ namespace rpitx::audio {
             [[nodiscard]] SNDFILE* open(SF_INFO& info) {
                 SF_VIRTUAL_IO callbacks{
                     .get_filelen = [](void* /*stream*/) -> sf_count_t { return SF_COUNT_MAX; },
-                    .seek        = [](sf_count_t offset, int /*whence*/, void* stream) -> sf_count_t {
-                        // Back to the start for the decoder; behind damaged data it seeks again, but reads no more.
-                        static_cast<FlacPipe*>(stream)->position_ = offset;
-                        return offset;
-                    },
+                    // Back to the start for the decoder, where the pipe still is.
+                    .seek = [](sf_count_t offset, int /*whence*/, void* /*stream*/) -> sf_count_t { return offset; },
                     .read = [](void* destination, sf_count_t count, void* stream) -> sf_count_t {
                         return static_cast<FlacPipe*>(stream)->read(static_cast<char*>(destination), count);
                     },
@@ -199,52 +194,34 @@ namespace rpitx::audio {
             }
 
             /**
-             * @brief Whether a system error has failed a read of the pipe. For libsndfile the stream ends there: the
-             *        virtual I/O cannot report an error.
+             * @brief Whether a system error has failed a read of the pipe, which the virtual I/O cannot report.
              */
             [[nodiscard]] bool readFailed() const noexcept {
                 return readFailed_;
             }
 
         private:
-            [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) {
-                // libsndfile needs the format bytes in one read, the pipe may hold them in parts.
-                while (kept_ < std::ssize(start_)) {
-                    const sf_count_t bytesRead{readPipe(&start_[kept_], std::ssize(start_) - kept_)};
-                    if (bytesRead == 0) {
-                        break;
-                    }
-                    kept_ += bytesRead;
-                }
-                if (position_ < kept_) {
-                    count = std::min(count, kept_ - position_);
-                    std::copy_n(&start_[position_], count, destination);
-                } else {
-                    count = readPipe(destination, count);
-                }
-                position_ += count;
-                return count;
-            }
+            static constexpr std::string_view MARKER{"fLaC"};  ///< The first bytes of a FLAC stream.
 
-            /**
-             * @brief Read from the pipe, again after a signal; 0 at the end of the stream and on a system error.
-             */
-            [[nodiscard]] sf_count_t readPipe(char* destination, sf_count_t count) {
-                ssize_t bytesRead{};
-                do {
-                    bytesRead = ::read(STDIN_FILENO, destination, count);
-                } while (bytesRead < 0 && errno == EINTR);
+            [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) {
+                if (formatRead_ == false) {
+                    formatRead_ = true;
+                    std::fill_n(destination, count, '\0');
+                    MARKER.copy(destination, count);
+                    return count;
+                }
+                const ssize_t bytesRead{::read(STDIN_FILENO, destination, count)};
                 if (bytesRead < 0) {
                     readFailed_ = true;
                     return 0;
                 }
+                position_ += bytesRead;
                 return bytesRead;
             }
 
-            std::array<char, 12> start_{};  ///< The bytes libsndfile finds the format in.
-            sf_count_t kept_{0};            ///< Bytes of start_ read so far.
-            sf_count_t position_{0};
+            bool formatRead_{false};  ///< Whether libsndfile has read the bytes it finds the format in.
             bool readFailed_{false};
+            sf_count_t position_{0};  ///< Bytes read from the pipe.
         };
 
         /**
@@ -296,13 +273,13 @@ namespace rpitx::audio {
              *
              * dst.size() must be a multiple of format().channels. Non-finite
              * samples returned by the backend are replaced with silence. A read
-             * that fails with a system error makes error() sticky, and so does
-             * any failed read before the stream has delivered a frame since its
-             * start or its last rewind. Any other failed read is a short read
-             * that leaves error() false and prints a warning on stderr: the
+             * that fails with a system error makes error() sticky, and
+             * so does any failed read before the stream has delivered a frame
+             * since its start or its last rewind. Any other failed read is a short
+             * read that leaves error() false and prints a warning on stderr: the
              * stream ends in front of it, also after a rewind, so the decoder
              * meets the data it cannot read once. libsndfile can report an I/O
-             * error of an MP3 input as such a read.
+             * error of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -338,10 +315,9 @@ namespace rpitx::audio {
                 // A system error fails the source, as does a decoder that fails before any audio of the pass; any
                 // other failed read ends the audio there as the end of the stream does.
                 if (framesRead < framesRequested) {
-                    const int readError{sf_error(handle_.get())};
-                    const bool systemError{readError == SF_ERR_SYSTEM ||
-                                           (flacPipe_ != nullptr && flacPipe_->readFailed())};
-                    if (systemError || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
+                    const bool pipeFailed{flacPipe_ != nullptr && flacPipe_->readFailed()};
+                    const int readError{pipeFailed ? SF_ERR_SYSTEM : sf_error(handle_.get())};
+                    if (readError == SF_ERR_SYSTEM || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
                         error_ = true;
                     } else if (readError != SF_ERR_NO_ERROR) {
                         decodableFrames_ = framesInPass_;

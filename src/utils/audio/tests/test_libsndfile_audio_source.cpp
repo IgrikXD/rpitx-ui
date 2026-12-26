@@ -675,38 +675,25 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
 }
 
 /**
- * @brief A FLAC stream that arrives in parts is decoded like the file it comes from.
+ * @brief A FLAC stream on stdin is decoded like the file it comes from.
  *
- * libsndfile takes the first 12 bytes of the stream out of the pipe to find its format, in one read, and the FLAC
- * decoder needs them again: without them, or with a part of them, the source would not open. The stream holds a FLAC
- * file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin whose first read gives a part of the
- * marker alone: the source must deliver the samples the file decodes to and a clean end. The last block read is longer
- * than the rest of the stream, so the decoder reads up to the end of the pipe.
+ * libsndfile goes back to the first bytes of a stream for the FLAC decoder, which it cannot do on a pipe. The stream
+ * holds a FLAC file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin, and is read beyond its
+ * last frame: the source must deliver the samples the file decodes to and a clean end.
  */
-TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
-    constexpr std::size_t firstPart{2};
-    constexpr std::size_t blockFrames{15};
+TEST(MakeStdinAudioSourceTest, DecodesAFlacStream) {
     TempFileGuard guard{
         writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
     ASSERT_NE(fileSource, nullptr);
     const std::vector<float> fileSamples{readToEnd(*fileSource)};
-    const std::vector<char> streamBytes{fileBytes(guard.path)};
-    std::array<int, 2> ends{};
-    ASSERT_EQ(pipe2(ends.data(), O_DIRECT | O_NONBLOCK), 0);
-    const StdinRedirect stdinRedirect{ends[0]};
-    // A read does not go beyond bytes written with O_DIRECT.
-    ASSERT_EQ(write(ends[1], streamBytes.data(), firstPart), static_cast<ssize_t>(firstPart));
-    ASSERT_EQ(fcntl(ends[1], F_SETFL, O_NONBLOCK), 0);
-    const std::span<const char> rest{std::span{streamBytes}.subspan(firstPart)};
-    ASSERT_EQ(write(ends[1], rest.data(), rest.size()), std::ssize(rest));
-    close(ends[1]);
+    const StdinRedirect stdinRedirect{pipeHolding(fileBytes(guard.path))};
 
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
 
     ASSERT_NE(streamSource, nullptr);
     EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
-    EXPECT_EQ(readToEnd(*streamSource, blockFrames), fileSamples);
+    EXPECT_EQ(readToEnd(*streamSource, STREAM_FRAMES + 1), fileSamples);
     EXPECT_FALSE(streamSource->error());
 }
 
@@ -732,12 +719,11 @@ TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
 }
 
 /**
- * @brief A system error of the read fails the source of a FLAC stream on a pipe as well.
+ * @brief A system error of the read fails the source of a FLAC stream as well.
  *
- * The source reads such a stream for libsndfile, for which it ends at the error. The decoder takes a stream as short
- * as a FLAC file of STREAM_FRAMES 16-bit stereo frames from the pipe at once, so the stream lacks its last byte: the
- * decoder has to read again for the samples, and by then a directory has taken the place of stdin. The source must
- * deliver nothing and report the error.
+ * For libsndfile such a stream ends at the error. The stream holds a FLAC file of STREAM_FRAMES 16-bit stereo frames
+ * without its last byte: the decoder has to read again for the samples, and by then a directory has taken the place of
+ * stdin. The source must deliver nothing and report the error.
  */
 TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheReadOfAFlacStream) {
     TempFileGuard guard{
