@@ -6,7 +6,8 @@
 # Fork: https://github.com/IgrikXD/rpitx-ui
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
-# UI script of the pispectrumpaint module: paints a picture file or a snapshot of the camera onto the spectrum.
+# UI script of the pispectrumpaint module: paints a picture file or a snapshot of the camera onto the waterfall of a
+# receiver.
 
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
@@ -22,7 +23,7 @@ find_camera_tool() {
 
   for camera_tool in rpicam-still libcamera-still raspistill; do
     if command -v "$camera_tool" > /dev/null 2>&1; then
-      echo "$camera_tool"
+      printf '%s\n' "$camera_tool"
       return 0
     fi
   done

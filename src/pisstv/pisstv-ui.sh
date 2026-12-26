@@ -12,7 +12,7 @@ source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_SSTV_MODE="Martin-M1"
 
-# Ask for the picture, the SSTV mode and the playback mode, and transmit: do_transmit
+# Ask for the picture file, the SSTV mode and the playback mode, and transmit: do_transmit
 do_transmit() {
   local picture_file mode loop_option picture_size
   local picture="$UI_TEMPORARY_DIRECTORY/picture.ppm"

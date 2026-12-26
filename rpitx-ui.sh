@@ -13,25 +13,25 @@ source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 # Modes of the main menu in the order of its menus, one record each: group, mode, description, UI script of the
 # module; the records of a group stand together
 MODES=(
-  "Analog modes" "AM" "Amplitude Modulation" piam-ui
-  "Analog modes" "NFM" "Narrowband Frequency Modulation" pinfm-ui
-  "Analog modes" "Spectrum" "Spectrum painting" pispectrumpaint-ui
-  "Analog modes" "SSB" "Single Sideband modulation" pissb-ui
-  "Analog modes" "SSTV" "Slow-Scan Television" pisstv-ui
-  "Analog modes" "WFM" "Wideband Frequency Modulation with RDS" pifmrds-ui
-  "Digital modes" "CW" "Continuous Wave (Morse code)" pimorse-ui
-  "Digital modes" "DVB" "Digital television (DVB-S / DVB-S2)" pidvb-ui
-  "Digital modes" "Foxhunt" "Fox hunting transmitter (ARDF)" pifoxhunt-ui
-  "Digital modes" "FSQ" "Fast Simple QSO" pifsq-ui
-  "Digital modes" "FT8" "Weak-signal digital messages" pift8-ui
-  "Digital modes" "OOK" "On-Off Keying" piook-ui
-  "Digital modes" "Opera" "Weak-signal ASK beacon" piopera-ui
-  "Digital modes" "Pocsag" "Pager message" pipocsag-ui
-  "Digital modes" "RTTY" "Radioteletype" pirtty-ui
-  "Test signals" "Chirp" "Moving carrier" pichirp-ui
-  "Test signals" "RFgen" "Wideband RF generator" pirfgen-ui
-  "Test signals" "Tune" "Unmodulated carrier" pitune-ui
-  "Raw signals" "IQ" "IQ samples of an RTL-SDR receiver" pisendiq-ui
+  "Analog modes" "AM" "Amplitude Modulation" "piam-ui"
+  "Analog modes" "NFM" "Narrowband Frequency Modulation" "pinfm-ui"
+  "Analog modes" "Spectrum" "Spectrum painting" "pispectrumpaint-ui"
+  "Analog modes" "SSB" "Single Sideband modulation" "pissb-ui"
+  "Analog modes" "SSTV" "Slow-Scan Television" "pisstv-ui"
+  "Analog modes" "WFM" "Wideband Frequency Modulation with RDS" "pifmrds-ui"
+  "Digital modes" "CW" "Continuous Wave (Morse code)" "pimorse-ui"
+  "Digital modes" "DVB" "Digital television (DVB-S / DVB-S2)" "pidvb-ui"
+  "Digital modes" "Foxhunt" "Fox hunting transmitter (ARDF)" "pifoxhunt-ui"
+  "Digital modes" "FSQ" "Fast Simple QSO" "pifsq-ui"
+  "Digital modes" "FT8" "Weak-signal digital messages" "pift8-ui"
+  "Digital modes" "OOK" "On-Off Keying" "piook-ui"
+  "Digital modes" "Opera" "Weak-signal ASK beacon" "piopera-ui"
+  "Digital modes" "Pocsag" "Pager message" "pipocsag-ui"
+  "Digital modes" "RTTY" "Radioteletype" "pirtty-ui"
+  "Test signals" "Chirp" "Moving carrier" "pichirp-ui"
+  "Test signals" "RFgen" "Wideband RF generator" "pirfgen-ui"
+  "Test signals" "Tune" "Unmodulated carrier" "pitune-ui"
+  "Raw signals" "IQ" "IQ samples of an RTL-SDR receiver" "pisendiq-ui"
 )
 # Number of fields of a record
 MODE_FIELDS=4
@@ -78,7 +78,7 @@ set_group_rows
 
 entry=""
 while true; do
-  ui_settings_rows
+  ui_set_settings_rows
   entry=$(ui_navigation_menu "Exit" "rpitx-ui on $RPITX_UI_FREQUENCY MHz" "Choose a group of modes or a setting:" \
     "$entry" "${GROUP_ROWS[@]}" "${UI_SETTINGS_ROWS[@]}") || break
   ui_modify_setting "$entry" || do_group "$entry"

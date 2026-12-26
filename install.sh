@@ -17,6 +17,9 @@ PACKAGE_VERSION='1.87'
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
 
+# Installed UI library directory
+UI_LIBRARY_INSTALL_DIR='/usr/lib/rpitx-ui'
+
 # Device tree directory exposing the board model and its compatible strings
 DEVICE_TREE_DIR='/proc/device-tree'
 
@@ -227,7 +230,7 @@ if [ "${ENABLE_TESTING}" = true ]; then
   if ! ctest --test-dir build --output-on-failure --parallel "$(nproc)"; then
     print_banner "$COLOR_RED" "Test execution failed - installation aborted!"
     echo "${INFO} Review the ctest output above, fix the issues, and re-run rpitx-ui installation with the --enable-testing flag."
-    echo "${INFO} No files have been installed to /usr/bin or ${RESOURCE_INSTALL_DIR}."
+    echo "${INFO} No files have been installed to /usr/bin, ${UI_LIBRARY_INSTALL_DIR} or ${RESOURCE_INSTALL_DIR}."
     exit 1
   fi
   print_banner "$COLOR_GREEN" "Test execution completed successfully!"

@@ -6,7 +6,7 @@
 # Fork: https://github.com/IgrikXD/rpitx-ui
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
-# UI script of the pifoxhunt module: transmits as a transmitter of a fox hunt (ARDF).
+# UI script of the pifoxhunt module: transmits the code of a fox hunting transmitter (ARDF).
 
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 

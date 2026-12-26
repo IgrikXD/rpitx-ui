@@ -19,8 +19,9 @@ _ui_exit() {
 
 # Start a UI script, which takes no arguments but -h and --help: ui_start <mode> <help text> [arguments...]
 ui_start() {
+  local usage="Usage: ${0##*/} [-h | --help]"$'\n'"$2"$'\n'"  -h, --help  Print this help message and exit"
+
   UI_MODE=$1
-  local usage="Usage: ${0##*/} [-h | --help]"$'\n'"$2"
   shift 2
 
   if [ "$#" -gt 0 ]; then
@@ -40,8 +41,7 @@ ui_start() {
   _ui_load_settings
   # Directory of the temporary files of the UI script, removed at its end
   UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
-  # A transmitter left running would go on: a signal that ends the UI script stops it first. No EXIT trap: bash
-  # runs it in a child that is ended before it has started its program too
+  # A signal stops the transmitter before the script ends; no EXIT trap, bash may run it in a child too
   trap '_ui_exit 1' INT TERM HUP
 }
 
@@ -52,8 +52,8 @@ ui_finish() {
 }
 
 # Show the menu of the UI script of a module until the user leaves it, and end the script; the menu has the shared
-# settings unless they were handed over: _ui_module_menu <text> <rows function> <action function>
-_ui_module_menu() {
+# settings unless they were handed over: _ui_show_module_menu <text> <rows function> <action function>
+_ui_show_module_menu() {
   local text=$1
   local rows_function=$2
   local action_function=$3
@@ -67,7 +67,7 @@ _ui_module_menu() {
   while true; do
     "$rows_function"
     if [ "$UI_SETTINGS_HANDED_OVER" = false ]; then
-      ui_settings_rows
+      ui_set_settings_rows
     fi
     entry=$(ui_navigation_menu "$button" "$UI_MODE on $RPITX_UI_FREQUENCY MHz" "$text" "$entry" \
       "${UI_MODULE_ROWS[@]}" "${UI_SETTINGS_ROWS[@]}") || break
@@ -79,8 +79,8 @@ _ui_module_menu() {
   _ui_exit 0
 }
 
-# Menu row of the UI script of a module with one transmission: _ui_transmit_row
-_ui_transmit_row() {
+# Fill UI_MODULE_ROWS with the menu row of a module with one transmission: _ui_set_transmit_row
+_ui_set_transmit_row() {
   UI_MODULE_ROWS=("Transmit" "Start the transmission")
 }
 
@@ -96,7 +96,7 @@ ui_module_main() {
     "$transmit_function"
     _ui_exit 0
   fi
-  _ui_module_menu "$description" _ui_transmit_row "$transmit_function"
+  _ui_show_module_menu "$description. Choose an action:" _ui_set_transmit_row "$transmit_function"
 }
 
 # Run the UI script of a module with a menu of its own to its end; the rows function fills UI_MODULE_ROWS with an
@@ -108,5 +108,5 @@ ui_module_menu() {
   local action_function=$4
 
   ui_start "$1" "User interface of the $1 mode of rpitx-ui: $description" "${@:5}"
-  _ui_module_menu "$description" "$rows_function" "$action_function"
+  _ui_show_module_menu "$description. Choose an action:" "$rows_function" "$action_function"
 }

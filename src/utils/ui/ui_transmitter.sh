@@ -44,7 +44,7 @@ _ui_close_window() {
   kill "$UI_WINDOW" 2> /dev/null
   wait "$UI_WINDOW" 2> /dev/null
   UI_WINDOW=""
-  # A whiptail that is ended leaves the terminal as it is: its settings and the screen are restored here
+  # A window that is killed does not restore the terminal
   stty "$UI_TERMINAL_SETTINGS" 2> /dev/null
   tput sgr0 2> /dev/null
   tput cnorm 2> /dev/null
@@ -80,7 +80,8 @@ _ui_supervise_job() {
   # A job that refuses to start gets no status window
   if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME"; then
     UI_TERMINAL_SETTINGS=$(stty -g)
-    whiptail --title "$1" --ok-button "Stop" --msgbox "$2" 8 "$UI_WINDOW_WIDTH" &
+    whiptail --title "$1" --ok-button "Stop" --msgbox "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
+      "$UI_WINDOW_WIDTH" &
     UI_WINDOW=$!
     wait -n -p ended "$UI_JOB" "$UI_WINDOW" 2> /dev/null
     UI_ENDED_STATUS=$?
@@ -95,8 +96,8 @@ _ui_supervise_job() {
   UI_JOB=""
 }
 
-# End the command that feeds the job once the job has ended, and wait until it has ended; UI_JOB_INPUT_STATUS gets
-# the exit status with which the command had failed by itself, 0 otherwise: _ui_end_job_input
+# Stop the command that fed the job and wait for its end; UI_JOB_INPUT_STATUS gets its exit status when it failed
+# by itself, else 0: _ui_end_job_input
 _ui_end_job_input() {
   UI_JOB_INPUT_STATUS=0
   if [ -z "$UI_JOB_INPUT" ]; then
@@ -109,7 +110,7 @@ _ui_end_job_input() {
   else
     wait "$UI_JOB_INPUT" 2> /dev/null
     UI_JOB_INPUT_STATUS=$?
-    # 141: ended by its closed output, once the job had ended
+    # 141 (SIGPIPE): the job ended first and closed the pipe, no failure
     if [ "$UI_JOB_INPUT_STATUS" -eq 141 ]; then
       UI_JOB_INPUT_STATUS=0
     fi
@@ -136,7 +137,7 @@ _ui_report_failure() {
   local report
 
   report=$(tail -n "$UI_REPORT_LINES" "$3")
-  ui_error "${report:-"$1 ended with status $2"}"
+  ui_error "${report:-"$1 ended with status $2!"}"
 }
 
 # Run a command that prepares a transmission and show its last lines when it fails: ui_prepare <command> [arguments...]
@@ -170,7 +171,7 @@ ui_run_transmitter() {
   ui_run_transmitter_with_input -- "$@"
 }
 
-# The same for a transmitter that reads the standard output of a command of the module from its standard input:
+# Run a transmitter in the same way, with the standard output of a command of the module as its standard input:
 # ui_run_transmitter_with_input <command> [arguments...] -- <binary> [options...]
 ui_run_transmitter_with_input() {
   local input_command=()
@@ -191,8 +192,8 @@ ui_run_transmitter_with_input() {
     ui_error "Root rights are needed to transmit!"
     return 1
   fi
-  _ui_transmitter_options
-  if ((${#input_command[@]} > 0)); then
+  _ui_set_transmitter_options
+  if [ "${#input_command[@]}" -gt 0 ]; then
     exec {input}< <(
       set -o pipefail
       "${input_command[@]}" < /dev/null 2> "$input_output"
@@ -213,13 +214,13 @@ ui_run_transmitter_with_input() {
   if [ "$UI_JOB_STOPPED" = false ]; then
     if [ "$UI_JOB_STATUS" -ne 0 ]; then
       title="Error!"
-      report=${report:-"$binary ended with status $UI_JOB_STATUS"}
+      report=${report:-"$binary ended with status $UI_JOB_STATUS!"}
     fi
     if [ "$UI_JOB_INPUT_STATUS" -ne 0 ]; then
       # The command that fed the transmitter failed: its last lines name the cause
       title="Error!"
       input_report=$(tail -n "$UI_REPORT_LINES" "$input_output")
-      report+=${report:+$'\n'}${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS"}
+      report+=${report:+$'\n'}${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS!"}
     fi
   fi
   if [[ "$report" == *"[ERROR] "* ]]; then

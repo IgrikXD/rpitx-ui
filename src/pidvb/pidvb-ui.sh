@@ -14,8 +14,8 @@ DEFAULT_DVB_MODE="DVB-S"
 DEFAULT_DVB_SYMBOL_RATE="125000"
 DEFAULT_DVB_FEC="1/2"
 
-# Write the video as an H.264 / AAC transport stream of the bit rate that the standard, the symbol rate and the code
-# rate leave for it to the standard output: encode_video <video> <playback> <standard> <symbol rate> <code rate>
+# Convert the video to an H.264 / AAC transport stream on the standard output, at the bit rate that the standard, the
+# symbol rate and the code rate leave for it: encode_video <video> <playback> <standard> <symbol rate> <code rate>
 encode_video() {
   local video=$1
   local playback=$2
@@ -62,10 +62,11 @@ encode_video() {
   video_rate=$(((bit_rate - audio_rate) * video_share / 100))
   # AAC at one sample per bit, at most 16 kHz
   if [ "$audio_rate" -gt 0 ]; then
-    audio_options=(-map '0:a:0?' -c:a aac -b:a "$audio_rate" -ar $((audio_rate < 16000 ? audio_rate : 16000)) -ac 1)
+    audio_options=(-map '0:a:0?' -c:a aac -b:a "$audio_rate" -ar "$((audio_rate < 16000 ? audio_rate : 16000))" -ac 1)
   fi
 
-  # A low bit rate: a slower preset, rarer key frames and tables save bits, and small sound packets keep the sound in time
+  # A low bit rate: a slower preset, rarer key frames and tables save bits, and small sound packets keep the sound
+  # in time
   gop_size=$((frame_rate * 2))
   if [ "$bit_rate" -lt 100000 ]; then
     preset=medium

@@ -19,7 +19,7 @@ DEFAULT_POCSAG_MODE="POCSAG-512"
 # Ask for the pager address, the message type, the message, the function and the POCSAG mode, and transmit:
 # do_transmit
 do_transmit() {
-  local address type message function mode
+  local address type message pocsag_function mode
   local default_function="A"
   local message_option=()
 
@@ -53,7 +53,7 @@ do_transmit() {
   fi
 
   # Function: one of the four addresses of the pager
-  function=$(ui_menu "POCSAG function" "Select POCSAG function (address A-D of the pager):" "$default_function" \
+  pocsag_function=$(ui_menu "POCSAG function" "Select POCSAG function (address A-D of the pager):" "$default_function" \
     "A" "Function bits 00 (numeric messages by the standard)" \
     "B" "Function bits 01" \
     "C" "Function bits 10" \
@@ -66,7 +66,7 @@ do_transmit() {
     "POCSAG-2400" "2400 bit/s") || return
 
   ui_run_transmitter pipocsag --address "$address" --type "${type,,}" --mode "${mode#POCSAG-}" \
-    "${message_option[@]}" --function "${function,,}"
+    "${message_option[@]}" --function "${pocsag_function,,}"
 }
 
 ui_module_main "Pocsag" "Pager message" do_transmit "$@"

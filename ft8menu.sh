@@ -230,14 +230,16 @@ while true; do
     RR73) do_send_to_partner RR73 --loop && LAST_ITEM="CQ" ;;
     73) do_send_to_partner 73 && LAST_ITEM="CQ" ;;
     Text) do_enter_text && do_send "$FT8_TEXT" --loop && LAST_ITEM="CQ" ;;
-    Partner) if do_partner; then
-      # Calling CQ goes on with the report, answering a CQ with the grid
-      if [ "$CURRENT_MESSAGE" = "CQ $FT8_CALLSIGN $FT8_GRID" ]; then
-        LAST_ITEM="Report"
-      else
-        LAST_ITEM="Grid"
+    Partner)
+      if do_partner; then
+        # Calling CQ goes on with the report, answering a CQ with the grid
+        if [ "$CURRENT_MESSAGE" = "CQ $FT8_CALLSIGN $FT8_GRID" ]; then
+          LAST_ITEM="Report"
+        else
+          LAST_ITEM="Grid"
+        fi
       fi
-    fi ;;
+      ;;
     Settings)
       do_stop
       do_settings

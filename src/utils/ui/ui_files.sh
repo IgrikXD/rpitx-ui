@@ -21,12 +21,12 @@ ui_select_file() {
   local path file
   local files=()
 
-  # The names are matched in the C locale: the letter case of a language may differ from the one of ASCII
+  # Matched in the C locale: some languages map the letter case differently from ASCII
   while IFS= read -r -d '' file; do
     files+=("$file" "")
   done < <(
     for path in "$directory"/*; do
-      if [[ -f "$path" ]]; then
+      if [ -f "$path" ]; then
         printf '%s\0' "${path##*/}"
       fi
     done | LC_ALL=C grep -azEi -- "$pattern"
@@ -45,13 +45,13 @@ ui_select_file() {
   printf '%s\n' "${directory%/}/$file"
 }
 
-# Ask for an audio file of the directory of the files for transmission and print its path: ui_select_audio_file
+# Ask for an audio file to transmit and print its path: ui_select_audio_file
 ui_select_audio_file() {
   ui_select_file "audio (.aif, .aiff, .caf, .flac, .mp3, .wav)" "$UI_RESOURCES_LOCATION" \
     '\.(aif|aiff|caf|flac|mp3|wav)$'
 }
 
-# Ask for a picture of the directory of the files for transmission and print its path: ui_select_picture_file
+# Ask for a picture file to transmit and print its path: ui_select_picture_file
 ui_select_picture_file() {
   ui_select_file ".jpg" "$UI_RESOURCES_LOCATION" '\.jpg$'
 }

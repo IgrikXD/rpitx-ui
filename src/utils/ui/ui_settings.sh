@@ -14,8 +14,8 @@ UI_DEFAULT_FREQUENCY=434.0
 # File of the crystal error stored for the board, which every transmitter reads
 UI_CRYSTAL_ERROR_FILE="/etc/rpitx-ui-crystal-ppm"
 
-# Take the shared settings that the starting UI script handed over in the environment, the defaults without them:
-# _ui_load_settings
+# Take the shared settings that the starting UI script handed over in the environment, the defaults without them;
+# UI_SETTINGS_HANDED_OVER tells which: _ui_load_settings
 _ui_load_settings() {
   UI_SETTINGS_HANDED_OVER=true
   if [[ ! -v RPITX_UI_FREQUENCY ]]; then
@@ -29,14 +29,15 @@ _ui_load_settings() {
   export RPITX_UI_FREQUENCY
 }
 
-# Options that the shared settings give every transmitter, into UI_TRANSMITTER_OPTIONS: _ui_transmitter_options
-_ui_transmitter_options() {
+# Fill UI_TRANSMITTER_OPTIONS with the options that the shared settings give every transmitter:
+# _ui_set_transmitter_options
+_ui_set_transmitter_options() {
   # The transmitter reads the frequency in Hz from the text in MHz: no arithmetic rounds it here
   UI_TRANSMITTER_OPTIONS=(--freq "${RPITX_UI_FREQUENCY}e6")
 }
 
-# Print the crystal error stored for the board, 0 without the file: _ui_crystal_error
-_ui_crystal_error() {
+# Print the crystal error stored for the board, 0 without the file: _ui_print_crystal_error
+_ui_print_crystal_error() {
   local crystal_error=0
 
   if [ -f "$UI_CRYSTAL_ERROR_FILE" ]; then
@@ -60,7 +61,7 @@ _ui_set_crystal_error() {
   local crystal_error
 
   crystal_error=$(ui_input "rpitx-ui crystal error" \
-    "Enter crystal error (ppm, above 0 when the board transmits too high):" "$(_ui_crystal_error)") || return
+    "Enter crystal error (ppm, above 0 when the board transmits too high):" "$(_ui_print_crystal_error)") || return
   ui_check "$crystal_error" '^[+-]?0*((1[0-9]{2}|[0-9]{1,2})(\.[0-9]+)?|200(\.0+)?|\.[0-9]+)$' \
     "Crystal error must be a decimal number in [-200, 200] ppm!" || return
   if ! printf '%s\n' "$crystal_error" | sudo tee "$UI_CRYSTAL_ERROR_FILE" > /dev/null \
@@ -69,11 +70,12 @@ _ui_set_crystal_error() {
   fi
 }
 
-# Menu rows of the shared settings, an entry and its description each, into UI_SETTINGS_ROWS: ui_settings_rows
-ui_settings_rows() {
+# Fill UI_SETTINGS_ROWS with the menu rows of the shared settings, an entry and its description each:
+# ui_set_settings_rows
+ui_set_settings_rows() {
   UI_SETTINGS_ROWS=(
     "Set frequency" "Modify frequency (actual $RPITX_UI_FREQUENCY MHz)"
-    "Set crystal error" "Modify crystal error (actual $(_ui_crystal_error) ppm)"
+    "Set crystal error" "Modify crystal error (actual $(_ui_print_crystal_error) ppm)"
   )
 }
 

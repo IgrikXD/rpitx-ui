@@ -10,6 +10,9 @@
 
 # Width of every window
 UI_WINDOW_WIDTH=78
+# Rows and columns that the frame of a window takes around its text
+UI_FRAME_ROWS=7
+UI_FRAME_COLUMNS=4
 # Largest number of menu rows shown at once
 UI_MENU_ROWS=12
 # Frequency in MHz with up to 6 decimals, which are whole Hz
@@ -21,9 +24,9 @@ _ui_whiptail() {
   whiptail "$@" 3>&1 1>&2 2>&3
 }
 
-# Print the number of rows that a text takes in a window: _ui_text_rows <text>
-_ui_text_rows() {
-  fold -s -w "$((UI_WINDOW_WIDTH - 4))" <<< "$1" | wc -l
+# Print the number of rows that a text takes in a window: _ui_count_text_rows <text>
+_ui_count_text_rows() {
+  fold -s -w "$((UI_WINDOW_WIDTH - UI_FRAME_COLUMNS))" <<< "$1" | wc -l
 }
 
 # Ask for an entry of a menu and print it: ui_menu <title> <text> <preselected entry> <entry> <description>...
@@ -45,12 +48,13 @@ ui_navigation_menu() {
     rows=$UI_MENU_ROWS
   fi
   _ui_whiptail --title "$title" --cancel-button "$button" --default-item "$preselected_entry" \
-    --menu -- "$text" "$((rows + 7 + $(_ui_text_rows "$text")))" "$UI_WINDOW_WIDTH" "$rows" "$@"
+    --menu -- "$text" "$((rows + UI_FRAME_ROWS + $(_ui_count_text_rows "$text")))" "$UI_WINDOW_WIDTH" "$rows" "$@"
 }
 
 # Ask for a value and print it: ui_input <title> <text> <initial value>
 ui_input() {
-  _ui_whiptail --title "$1" --inputbox -- "$2" "$((7 + $(_ui_text_rows "$2")))" "$UI_WINDOW_WIDTH" "$3"
+  _ui_whiptail --title "$1" --inputbox -- "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
+    "$UI_WINDOW_WIDTH" "$3"
 }
 
 # Ask for the message that a mode transmits and print it: ui_input_message <mode> <initial message>
@@ -74,19 +78,18 @@ ui_input_frequency() {
   printf '%s\n' "$frequency"
 }
 
-# Show a message; of one that is taller than the terminal its end is shown, where a report names the cause:
-# ui_message <title> <text>
+# Show a message, only its last lines when it does not fit the terminal: ui_message <title> <text>
 ui_message() {
   local text=$2
   local rows terminal_rows
 
-  rows=$(_ui_text_rows "$text")
-  terminal_rows=$(tput lines 2> /dev/null) || terminal_rows=$((rows + 7))
-  if ((rows + 7 > terminal_rows)); then
-    rows=$((terminal_rows - 7))
-    text=$(fold -s -w "$((UI_WINDOW_WIDTH - 4))" <<< "$text" | tail -n "$rows")
+  rows=$(_ui_count_text_rows "$text")
+  terminal_rows=$(tput lines 2> /dev/null) || terminal_rows=$((rows + UI_FRAME_ROWS))
+  if [ "$((rows + UI_FRAME_ROWS))" -gt "$terminal_rows" ]; then
+    rows=$((terminal_rows - UI_FRAME_ROWS))
+    text=$(fold -s -w "$((UI_WINDOW_WIDTH - UI_FRAME_COLUMNS))" <<< "$text" | tail -n "$rows")
   fi
-  _ui_whiptail --title "$1" --msgbox -- "$text" "$((rows + 7))" "$UI_WINDOW_WIDTH"
+  _ui_whiptail --title "$1" --msgbox -- "$text" "$((rows + UI_FRAME_ROWS))" "$UI_WINDOW_WIDTH"
 }
 
 # Show an error message: ui_error <text>
@@ -106,7 +109,7 @@ ui_check() {
 # Check that a value is a decimal integer within a range and show the error message otherwise:
 # ui_check_integer <value> <minimum> <maximum> <error message>
 ui_check_integer() {
-  # Up to 18 digits behind the leading zeros, which fit a 64-bit integer
+  # Up to 18 digits after the leading zeros, which fit a 64-bit integer
   ui_check "$1" '^0*[0-9]{1,18}$' "$4" || return
   # Base 10: a leading zero makes no octal number
   if ((10#$1 < $2 || 10#$1 > $3)); then

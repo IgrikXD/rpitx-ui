@@ -17,8 +17,7 @@ DEFAULT_RDS_PE="50"
 
 # Printable ASCII that the default RDS code table shows as typed: all of it but [ ] ^ ` { } ~
 RDS_TEXT_PATTERN='^[ -Z\_a-z|]*$'
-RDS_TEXT_RULE="must contain only printable ASCII (0x20-0x7E) without [ ] ^ \` { } ~, which RDS receivers show as"
-RDS_TEXT_RULE+=" other characters or may not show at all!"
+RDS_TEXT_RULE="must contain only printable ASCII (0x20-0x7E) without [ ] ^ \` { } ~, which RDS receivers show as other characters or may not show at all!"
 
 # Ask for the audio file, the RDS data, the pre-emphasis and the playback mode, and transmit: do_transmit
 do_transmit() {

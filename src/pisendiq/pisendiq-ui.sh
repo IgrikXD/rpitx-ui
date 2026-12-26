@@ -61,7 +61,7 @@ do_record() {
 do_play() {
   local recording loop_option
 
-  recording=$(ui_select_file "IQ recording (.iq)" "$RECORDINGS_LOCATION" "$RECORDING_PATTERN" last) || return
+  recording=$(ui_select_file "IQ (.iq)" "$RECORDINGS_LOCATION" "$RECORDING_PATTERN" last) || return
   loop_option=$(ui_select_loop_option) || return
 
   ui_run_transmitter pisendiq --iq "$recording" ${loop_option:+"$loop_option"} --format u8 --sample-rate "$SAMPLE_RATE"
