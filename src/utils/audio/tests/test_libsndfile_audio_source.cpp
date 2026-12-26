@@ -728,6 +728,31 @@ TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
     EXPECT_TRUE(streamSource->error());
 }
 
+/**
+ * @brief A system error of the read fails the source of a FLAC stream on a pipe as well.
+ *
+ * The source reads such a stream for libsndfile, for which it ends at the error. The decoder takes a stream as short
+ * as a FLAC file of STREAM_FRAMES 16-bit stereo frames from the pipe at once, so the last byte is missing there: the
+ * decoder has to read again for the samples, and by then a directory has taken the place of stdin. The source must
+ * deliver nothing and report the error.
+ */
+TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheReadOfAFlacStream) {
+    TempFileGuard guard{
+        writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
+    std::vector<char> streamBytes{fileBytes(guard.path)};
+    streamBytes.pop_back();
+    const StdinRedirect stdinRedirect{pipeHolding(streamBytes)};
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+    ASSERT_NE(streamSource, nullptr);
+    const StdinRedirect directoryRedirect{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
+    std::vector<float> samples(static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS), 0.0F);
+
+    const std::size_t samplesRead{streamSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(streamSource->error());
+}
+
 namespace {
     struct UnknownLengthTestCase {
         std::string_view name;

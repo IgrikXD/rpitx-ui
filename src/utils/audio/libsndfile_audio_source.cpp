@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cerrno>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -197,12 +198,20 @@ namespace rpitx::audio {
                 return sf_open_virtual(&callbacks, SFM_READ, &info, this);
             }
 
+            /**
+             * @brief Whether a system error has failed a read of the pipe. For libsndfile the stream ends there: the
+             *        virtual I/O cannot report an error.
+             */
+            [[nodiscard]] bool readFailed() const noexcept {
+                return readFailed_;
+            }
+
         private:
             [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) {
                 // libsndfile needs the format bytes in one read, the pipe may hold them in parts.
                 while (kept_ < std::ssize(start_)) {
-                    const ssize_t bytesRead{::read(STDIN_FILENO, &start_[kept_], start_.size() - kept_)};
-                    if (bytesRead <= 0) {
+                    const sf_count_t bytesRead{readPipe(&start_[kept_], std::ssize(start_) - kept_)};
+                    if (bytesRead == 0) {
                         break;
                     }
                     kept_ += bytesRead;
@@ -211,16 +220,31 @@ namespace rpitx::audio {
                     count = std::min(count, kept_ - position_);
                     std::copy_n(&start_[position_], count, destination);
                 } else {
-                    // The virtual I/O cannot report an error, so one ends the stream.
-                    count = std::max<sf_count_t>(::read(STDIN_FILENO, destination, count), 0);
+                    count = readPipe(destination, count);
                 }
                 position_ += count;
                 return count;
             }
 
+            /**
+             * @brief Read from the pipe, again after a signal; 0 at the end of the stream and on a system error.
+             */
+            [[nodiscard]] sf_count_t readPipe(char* destination, sf_count_t count) {
+                ssize_t bytesRead{};
+                do {
+                    bytesRead = ::read(STDIN_FILENO, destination, count);
+                } while (bytesRead < 0 && errno == EINTR);
+                if (bytesRead < 0) {
+                    readFailed_ = true;
+                    return 0;
+                }
+                return bytesRead;
+            }
+
             std::array<char, 12> start_{};  ///< The bytes libsndfile finds the format in.
             sf_count_t kept_{0};            ///< Bytes of start_ read so far.
             sf_count_t position_{0};
+            bool readFailed_{false};
         };
 
         /**
@@ -272,10 +296,10 @@ namespace rpitx::audio {
              *
              * dst.size() must be a multiple of format().channels. Non-finite
              * samples returned by the backend are replaced with silence. A read
-             * that libsndfile fails with a system error makes error() sticky, and
-             * so does any failed read before the stream has delivered a frame
-             * since its start or its last rewind. Any other failed read is a short
-             * read that leaves error() false and prints a warning on stderr: the
+             * that fails with a system error makes error() sticky, and so does
+             * any failed read before the stream has delivered a frame since its
+             * start or its last rewind. Any other failed read is a short read
+             * that leaves error() false and prints a warning on stderr: the
              * stream ends in front of it, also after a rewind, so the decoder
              * meets the data it cannot read once. libsndfile can report an I/O
              * error of an MP3 file as such a read.
@@ -315,7 +339,9 @@ namespace rpitx::audio {
                 // other failed read ends the audio there as the end of the stream does.
                 if (framesRead < framesRequested) {
                     const int readError{sf_error(handle_.get())};
-                    if (readError == SF_ERR_SYSTEM || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
+                    const bool systemError{readError == SF_ERR_SYSTEM ||
+                                           (flacPipe_ != nullptr && flacPipe_->readFailed())};
+                    if (systemError || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
                         error_ = true;
                     } else if (readError != SF_ERR_NO_ERROR) {
                         decodableFrames_ = framesInPass_;
