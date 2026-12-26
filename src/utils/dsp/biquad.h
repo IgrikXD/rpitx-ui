@@ -77,8 +77,8 @@ namespace rpitx::dsp {
          * a flat response while attenuating the FM detector noise floor.
          *
          * Time-constant convention:
-         *   - 50 us: Europe, Africa, Brazil, most of Asia and Oceania
-         *   - 75 us: the Philippines, South Korea, Taiwan and the Americas except Brazil
+         *   - 50 us: Europe, Brazil, most of Africa, Asia and Oceania
+         *   - 75 us: most of the Americas, the Gambia, the Philippines, South Korea, Taiwan
          *
          * The high-frequency plateau is configurable but defaults to a typical
          * commercial-exciter value (boost = 16, ~24 dB) - large enough that the
