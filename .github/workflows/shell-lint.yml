@@ -1,0 +1,48 @@
+name: Shell lint
+
+on:
+  pull_request:
+    branches: [ "**" ]
+    paths:
+      - '**/*.sh'
+      - '.shellcheckrc'
+      - '.editorconfig'
+      - '.github/workflows/shell-lint.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-lint:
+    name: Shell lint with ShellCheck and shfmt
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      - name: Install ShellCheck and shfmt
+        run: |
+          # The shfmt-py wheel 4.3.0 holds shfmt 3.15.0
+          python -m pip install --disable-pip-version-check shellcheck-py==0.12.0.1 shfmt-py==4.3.0
+
+      - name: Run ShellCheck
+        id: shellcheck
+        run: |
+          # A part of the UI library is checked with every script that sources the library
+          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' ':!src/utils/ui/ui_*.sh')
+          shellcheck "${shell_scripts[@]}"
+
+      - name: Run shfmt
+        # Also after a failed ShellCheck run, so that one run reports the findings of both
+        if: ${{ !cancelled() && steps.shellcheck.outcome != 'skipped' }}
+        run: |
+          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh')
+          shfmt --diff "${shell_scripts[@]}"
