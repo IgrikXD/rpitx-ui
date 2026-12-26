@@ -680,10 +680,12 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
  * libsndfile takes the first 12 bytes of the stream out of the pipe to find its format, in one read, and the FLAC
  * decoder needs them again: without them, or with a part of them, the source would not open. The stream holds a FLAC
  * file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin whose first read gives a part of the
- * marker alone: the source must deliver the samples the file decodes to and a clean end.
+ * marker alone: the source must deliver the samples the file decodes to and a clean end. The last block read is longer
+ * than the rest of the stream, so the decoder reads up to the end of the pipe.
  */
 TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
     constexpr std::size_t firstPart{2};
+    constexpr std::size_t blockFrames{15};
     TempFileGuard guard{
         writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
@@ -704,7 +706,7 @@ TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
 
     ASSERT_NE(streamSource, nullptr);
     EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
-    EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+    EXPECT_EQ(readToEnd(*streamSource, blockFrames), fileSamples);
     EXPECT_FALSE(streamSource->error());
 }
 
@@ -733,7 +735,7 @@ TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
  * @brief A system error of the read fails the source of a FLAC stream on a pipe as well.
  *
  * The source reads such a stream for libsndfile, for which it ends at the error. The decoder takes a stream as short
- * as a FLAC file of STREAM_FRAMES 16-bit stereo frames from the pipe at once, so the last byte is missing there: the
+ * as a FLAC file of STREAM_FRAMES 16-bit stereo frames from the pipe at once, so the stream lacks its last byte: the
  * decoder has to read again for the samples, and by then a directory has taken the place of stdin. The source must
  * deliver nothing and report the error.
  */
