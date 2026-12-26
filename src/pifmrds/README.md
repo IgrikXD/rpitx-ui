@@ -7,10 +7,10 @@ Audio for FM broadcast receivers: a test signal for a receiver, its stereo decod
 ## Transmitted signal
 Mono or stereo audio is resampled to 228 kHz. Every channel passes a 30 Hz high-pass filter, the pre-emphasis of 50 or 75 us and a 15 kHz Butterworth low-pass filter of the fourth order; one AGC levels both channels. The multiplex of a mono input is the audio and the RDS subcarrier; that of a stereo input is the sum of the two channels, their difference on the suppressed 38 kHz subcarrier, the 19 kHz pilot and the RDS subcarrier. The multiplex is limited to a peak deviation of +-75 kHz.
 
-The RDS subcarrier at 57 kHz follows EN 50067:1998 at 5 % of the peak deviation (_3.75 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
+The RDS subcarrier at 57 kHz follows EN 50067:1998 at 4.5 % of the peak deviation (_3.4 kHz_). It carries the Programme Identification (_PI_), the Programme Service name (_PS_), the RadioText (_RT_) and the clock time of the system clock (_CT_), sent at the edge of every minute.
 
 ## Reception
-An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, 75 us in the Americas and South Korea.
+An FM broadcast receiver tuned to the carrier frequency; one with RDS shows the PS name and the RadioText. The de-emphasis of the receiver decides on the pre-emphasis: 50 us in most of the world, Brazil included; 75 us in most of the Americas, the Gambia, the Philippines, South Korea and Taiwan.
 
 ## User interface
 The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the PS name, the RadioText, the pre-emphasis ("_**50**_" or "_**75**_" us) and the playback mode ("_**loop**_" or "_**once**_").  
@@ -42,7 +42,7 @@ ffmpeg -loglevel error -f lavfi -i sine=frequency=1000:duration=10 -f wav - | su
 ## Differences from the original [rpitx]
 `pifmrds` replaces the transmitter of the same name of the original [rpitx], a port of PiFmRds.
 
-- **RDS level.** The RDS subcarrier is set to 5 % of the peak deviation by calculation, within the +-1.0 - +-7.5 kHz of EN 50067:1998; the original transmitter scaled it by a fixed factor that was not derived from the deviation.
+- **RDS level.** The level of the RDS subcarrier follows from the peak deviation, 4.5 % of it on air, within the +-1.0 - +-7.5 kHz of EN 50067:1998; the original transmitter scaled it by a fixed factor that was not derived from the deviation.
 - **RDS data.** The flags of the groups describe the transmission as EN 50067:1998 defines them (_the original transmitter announced a traffic programme in every group_), and the clock-time group ends at the edge of the minute.
 - **Pre-emphasis.** `--pre-emphasis` selects 50 or 75 us. The original transmitter sent the audio without pre-emphasis: an integer division left its 75 us filter without effect.
 - **Audio.** The original transmitter always repeated its audio file, and without one it sent the RDS subcarrier alone; `pifmrds` needs an audio input, sends it once and repeats a file with `--loop`.
