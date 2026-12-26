@@ -8,10 +8,10 @@
 
 # Main menu of rpitx-ui: the groups of the modes, the shared settings, and the start of the UI script of a mode.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
-# Modes of the main menu, one record each: group, mode, description, UI script of the module
+# Modes of the main menu in the order of its menus, one record each: group, mode, description, UI script of the
+# module; the records of a group stand together
 MODES=(
   "Analog modes" "AM" "Amplitude Modulation" piam-ui
   "Analog modes" "NFM" "Narrowband Frequency Modulation" pinfm-ui
@@ -38,23 +38,17 @@ MODE_FIELDS=4
 
 # Fill GROUP_ROWS with the menu rows of the groups, a group and the names of its modes each: set_group_rows
 set_group_rows() {
-  local -A modes_of_group=()
-  local groups=()
-  local index group
-
-  for ((index = 0; index < ${#MODES[@]}; index += MODE_FIELDS)); do
-    group=${MODES[index]}
-    if [[ ! -v modes_of_group["$group"] ]]; then
-      groups+=("$group")
-      modes_of_group["$group"]=${MODES[index + 1]}
-    else
-      modes_of_group["$group"]+=", ${MODES[index + 1]}"
-    fi
-  done
+  local group=""
+  local index
 
   GROUP_ROWS=()
-  for group in "${groups[@]}"; do
-    GROUP_ROWS+=("$group" "${modes_of_group[$group]}")
+  for ((index = 0; index < ${#MODES[@]}; index += MODE_FIELDS)); do
+    if [ "${MODES[index]}" = "$group" ]; then
+      GROUP_ROWS[-1]+=", ${MODES[index + 1]}"
+    else
+      group=${MODES[index]}
+      GROUP_ROWS+=("$group" "${MODES[index + 1]}")
+    fi
   done
 }
 

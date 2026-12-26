@@ -23,7 +23,7 @@ _ui_whiptail() {
 
 # Print the number of rows that a text takes in a window: _ui_text_rows <text>
 _ui_text_rows() {
-  printf '%s\n' "$1" | fold -s -w "$((UI_WINDOW_WIDTH - 4))" | wc -l
+  fold -s -w "$((UI_WINDOW_WIDTH - 4))" <<< "$1" | wc -l
 }
 
 # Ask for an entry of a menu and print it: ui_menu <title> <text> <preselected entry> <entry> <description>...
@@ -84,7 +84,7 @@ ui_message() {
   terminal_rows=$(tput lines 2> /dev/null) || terminal_rows=$((rows + 7))
   if ((rows + 7 > terminal_rows)); then
     rows=$((terminal_rows - 7))
-    text=$(printf '%s\n' "$text" | fold -s -w "$((UI_WINDOW_WIDTH - 4))" | tail -n "$rows")
+    text=$(fold -s -w "$((UI_WINDOW_WIDTH - 4))" <<< "$text" | tail -n "$rows")
   fi
   _ui_whiptail --title "$1" --msgbox -- "$text" "$((rows + 7))" "$UI_WINDOW_WIDTH"
 }

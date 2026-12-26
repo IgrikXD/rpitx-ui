@@ -8,21 +8,16 @@
 
 # UI script of the piam module: transmits an audio file as AM.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 # Ask for the audio file and the playback mode, and transmit: do_transmit
 do_transmit() {
-  local audio_file playback
-  local loop_option=()
+  local audio_file loop_option
 
   audio_file=$(ui_select_audio_file) || return
-  playback=$(ui_select_playback) || return
-  if [ "$playback" = "loop" ]; then
-    loop_option=(--loop)
-  fi
+  loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter piam --audio "$audio_file" "${loop_option[@]}"
+  ui_run_transmitter piam --audio "$audio_file" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "AM" "Amplitude Modulation" do_transmit "$@"

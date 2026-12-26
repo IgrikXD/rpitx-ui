@@ -8,7 +8,6 @@
 
 # UI script of the pirtty module: transmits a message as RTTY.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_RTTY_MESSAGE="HELLO WORLD FROM RPITX"

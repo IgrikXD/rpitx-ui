@@ -6,16 +6,13 @@
 # Fork: https://github.com/IgrikXD/rpitx-ui
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
-# Shared library of the UI scripts: a UI script sources this file, which sources the parts of the library.
+# Shared library of the UI scripts: a UI script sources this file, which sources the parts of the library. A UI
+# script calls the functions ui_* and reads RPITX_UI_FREQUENCY, UI_RESOURCES_LOCATION and, from ui_start on,
+# UI_TEMPORARY_DIRECTORY; the functions _ui_* and the other variables UI_* belong to the library.
 UI_LIBRARY_LOCATION=${BASH_SOURCE[0]%/*}
 
-# shellcheck source=ui_dialogs.sh
 source "$UI_LIBRARY_LOCATION/ui_dialogs.sh"
-# shellcheck source=ui_files.sh
 source "$UI_LIBRARY_LOCATION/ui_files.sh"
-# shellcheck source=ui_settings.sh
 source "$UI_LIBRARY_LOCATION/ui_settings.sh"
-# shellcheck source=ui_transmitter.sh
 source "$UI_LIBRARY_LOCATION/ui_transmitter.sh"
-# shellcheck source=ui_script.sh
 source "$UI_LIBRARY_LOCATION/ui_script.sh"

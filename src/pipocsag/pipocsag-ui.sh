@@ -8,7 +8,6 @@
 
 # UI script of the pipocsag module: transmits a POCSAG pager call.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_POCSAG_ADDRESS="1234567"
@@ -20,8 +19,7 @@ DEFAULT_POCSAG_MODE="POCSAG-512"
 # Ask for the pager address, the message type, the message, the function and the POCSAG mode, and transmit:
 # do_transmit
 do_transmit() {
-  local address type function mode
-  local message=""
+  local address type message function mode
   local default_function="A"
   local message_option=()
 
@@ -46,12 +44,11 @@ do_transmit() {
     message=$(ui_input_message "POCSAG" "$DEFAULT_POCSAG_NUMERIC_MESSAGE") || return
     ui_check "$message" '^[][0-9U ()-]*$' \
       "Numeric message must contain only digits, spaces, U, - and brackets!" || return
+    message_option=(--message "$message")
   elif [ "$type" = "Alphanumeric" ]; then
     default_function="D"
     message=$(ui_input_message "POCSAG" "$DEFAULT_POCSAG_MESSAGE") || return
     ui_check "$message" '^[ -~]*$' "Alphanumeric message must contain only printable ASCII (0x20-0x7E)!" || return
-  fi
-  if [ -n "$message" ]; then
     message_option=(--message "$message")
   fi
 

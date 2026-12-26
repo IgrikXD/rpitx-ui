@@ -8,7 +8,6 @@
 
 # UI script of the pitune module: transmits an unmodulated carrier.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 # Transmit the carrier: do_transmit

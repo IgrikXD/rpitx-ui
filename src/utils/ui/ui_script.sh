@@ -37,7 +37,8 @@ ui_start() {
     esac
   fi
 
-  ui_load_settings
+  _ui_load_settings
+  # Directory of the temporary files of the UI script, removed at its end
   UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
   # A transmitter left running would go on: a signal that ends the UI script stops it first. No EXIT trap: bash
   # runs it in a child that is ended before it has started its program too

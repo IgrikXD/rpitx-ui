@@ -8,7 +8,6 @@
 
 # UI script of the pifsq module: transmits a message as FSQ.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_FSQ_CALLSIGN="q0cal"

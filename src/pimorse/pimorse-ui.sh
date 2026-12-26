@@ -8,7 +8,6 @@
 
 # UI script of the pimorse module: transmits a message in Morse code.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_CW_MESSAGE="CQ CQ DE RPITX"

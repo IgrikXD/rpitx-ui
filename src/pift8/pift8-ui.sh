@@ -8,7 +8,6 @@
 
 # UI script of the pift8 module: transmits an FT8 message once.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_FT8_TYPE="CQ"

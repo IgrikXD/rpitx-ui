@@ -8,16 +8,14 @@
 
 # UI script of the pisstv module: transmits a picture in an SSTV mode.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_SSTV_MODE="Martin-M1"
 
 # Ask for the picture, the SSTV mode and the playback mode, and transmit: do_transmit
 do_transmit() {
-  local picture_file mode playback picture_size
+  local picture_file mode loop_option picture_size
   local picture="$UI_TEMPORARY_DIRECTORY/picture.ppm"
-  local loop_option=()
 
   picture_file=$(ui_select_picture_file) || return
   mode=$(ui_menu "SSTV mode" "Select SSTV mode:" "$DEFAULT_SSTV_MODE" \
@@ -30,10 +28,7 @@ do_transmit() {
     "PD-90" "320x256 picture in 90 seconds" \
     "PD-120" "640x496 picture in 126 seconds" \
     "PD-180" "640x496 picture in 187 seconds") || return
-  playback=$(ui_select_playback) || return
-  if [ "$playback" = "loop" ]; then
-    loop_option=(--loop)
-  fi
+  loop_option=$(ui_select_loop_option) || return
 
   # Picture size of the SSTV mode
   case "$mode" in
@@ -45,7 +40,7 @@ do_transmit() {
   ui_prepare convert "$picture_file" -resize "$picture_size" -background black -gravity center \
     -extent "$picture_size" -depth 8 "ppm:$picture" || return
 
-  ui_run_transmitter pisstv --image "$picture" --mode "${mode,,}" "${loop_option[@]}"
+  ui_run_transmitter pisstv --image "$picture" --mode "${mode,,}" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "SSTV" "Slow-Scan Television" do_transmit "$@"

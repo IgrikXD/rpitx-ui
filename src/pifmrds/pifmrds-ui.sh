@@ -8,7 +8,6 @@
 
 # UI script of the pifmrds module: transmits an audio file as wideband FM with RDS.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_RDS_PI="0x1234"
@@ -23,8 +22,7 @@ RDS_TEXT_RULE+=" other characters or may not show at all!"
 
 # Ask for the audio file, the RDS data, the pre-emphasis and the playback mode, and transmit: do_transmit
 do_transmit() {
-  local audio_file pi ps rt pre_emphasis playback
-  local loop_option=()
+  local audio_file pi ps rt pre_emphasis loop_option
 
   audio_file=$(ui_select_audio_file) || return
 
@@ -49,12 +47,9 @@ do_transmit() {
   pre_emphasis=$(ui_menu "FM pre-emphasis" "Select pre-emphasis time constant (microseconds):" "$DEFAULT_RDS_PE" \
     "50" "Europe, Brazil, most of Africa, Asia and Oceania" \
     "75" "Most of the Americas, Gambia, Philippines, South Korea, Taiwan") || return
-  playback=$(ui_select_playback) || return
-  if [ "$playback" = "loop" ]; then
-    loop_option=(--loop)
-  fi
+  loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pifmrds --audio "$audio_file" "${loop_option[@]}" \
+  ui_run_transmitter pifmrds --audio "$audio_file" ${loop_option:+"$loop_option"} \
     --rds-pi "$pi" --rds-ps "$ps" --rds-rt "$rt" --pre-emphasis "$pre_emphasis"
 }
 

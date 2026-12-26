@@ -8,7 +8,6 @@
 
 # UI script of the piook module: transmits a keying sequence of the carrier (OOK).
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_OOK_TYPE="Symbols"

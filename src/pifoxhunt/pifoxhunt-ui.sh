@@ -8,7 +8,6 @@
 
 # UI script of the pifoxhunt module: transmits as a transmitter of a fox hunt (ARDF).
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_FOX_CODE="MO"

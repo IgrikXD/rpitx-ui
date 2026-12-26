@@ -8,9 +8,9 @@
 
 # UI script of the pirfgen module: transmits a wideband RF signal.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
+DEFAULT_RFGEN_MODE="Noise"
 DEFAULT_RFGEN_BANDWIDTH=200000
 DEFAULT_MULTITONE_TONES=8
 # Sample rate of the generator in Hz
@@ -21,7 +21,7 @@ do_transmit() {
   local mode bandwidth tones
   local tone_option=()
 
-  mode=$(ui_menu "RF generator mode" "Select RF generator mode:" "" \
+  mode=$(ui_menu "RF generator mode" "Select RF generator mode:" "$DEFAULT_RFGEN_MODE" \
     "Noise" "Uniform pseudo-random noise across the bandwidth" \
     "Sweep" "Fast sawtooth sweep across the bandwidth" \
     "Multitone" "Random fast-hopping across equidistant tones") || return

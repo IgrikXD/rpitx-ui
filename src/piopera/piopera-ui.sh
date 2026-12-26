@@ -8,7 +8,6 @@
 
 # UI script of the piopera module: transmits a callsign as an Opera beacon.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_OPERA_CALLSIGN="Q0CAL"

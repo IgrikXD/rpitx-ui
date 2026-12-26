@@ -19,20 +19,18 @@ ui_select_file() {
   local pattern=$3
   local preselected_file=""
   local path file
-  local names=()
   local files=()
 
   # The names are matched in the C locale: the letter case of a language may differ from the one of ASCII
-  mapfile -d '' -t names < <(
+  while IFS= read -r -d '' file; do
+    files+=("$file" "")
+  done < <(
     for path in "$directory"/*; do
       if [[ -f "$path" ]]; then
         printf '%s\0' "${path##*/}"
       fi
     done | LC_ALL=C grep -azEi -- "$pattern"
   )
-  for file in "${names[@]}"; do
-    files+=("$file" "")
-  done
 
   if ((${#files[@]} == 0)); then
     ui_message "No Files Found" "No $description files were found in $directory"
@@ -63,4 +61,15 @@ ui_select_playback() {
   ui_menu "Playback mode" "Select playback mode:" "loop" \
     "loop" "Replay the file continuously" \
     "once" "Play once and stop at end of file"
+}
+
+# Ask for the playback mode of a file and print the option of a transmitter for it, --loop or nothing:
+# ui_select_loop_option
+ui_select_loop_option() {
+  local playback
+
+  playback=$(ui_select_playback) || return
+  if [ "$playback" = "loop" ]; then
+    echo "--loop"
+  fi
 }

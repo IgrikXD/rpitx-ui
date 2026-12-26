@@ -8,7 +8,6 @@
 
 # UI script of the pispectrumpaint module: paints a picture file or a snapshot of the camera onto the spectrum.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_PICTURE_SOURCE="File"
@@ -33,9 +32,8 @@ find_camera_tool() {
 
 # Ask for the source of the picture, the picture file and the playback mode, and transmit: do_transmit
 do_transmit() {
-  local picture_source picture_file playback camera_tool
+  local picture_source picture_file loop_option camera_tool
   local picture="$UI_TEMPORARY_DIRECTORY/picture.pgm"
-  local loop_option=()
 
   picture_source=$(ui_menu "Picture source" "Select picture source:" "$DEFAULT_PICTURE_SOURCE" \
     "File" "Picture file (.jpg)" \
@@ -46,10 +44,7 @@ do_transmit() {
     camera_tool=$(find_camera_tool) || return
     picture_file="$UI_TEMPORARY_DIRECTORY/snapshot.jpg"
   fi
-  playback=$(ui_select_playback) || return
-  if [ "$playback" = "loop" ]; then
-    loop_option=(--loop)
-  fi
+  loop_option=$(ui_select_loop_option) || return
 
   if [ "$picture_source" = "Camera" ]; then
     ui_prepare "$camera_tool" -n -t 1 --width "${PICTURE_SIZE%x*}" --height "${PICTURE_SIZE#*x}" \
@@ -59,7 +54,7 @@ do_transmit() {
   ui_prepare convert "$picture_file" -flip -resize "$PICTURE_SIZE>" -colorspace Gray -contrast-stretch 0.2% \
     -depth 8 "pgm:$picture" || return
 
-  ui_run_transmitter pispectrumpaint --bandwidth "$BANDWIDTH" --image "$picture" "${loop_option[@]}"
+  ui_run_transmitter pispectrumpaint --bandwidth "$BANDWIDTH" --image "$picture" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "Spectrum" "Spectrum painting" do_transmit "$@"

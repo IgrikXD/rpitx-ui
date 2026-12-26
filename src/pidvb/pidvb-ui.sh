@@ -8,7 +8,6 @@
 
 # UI script of the pidvb module: transmits a video file as digital television.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 DEFAULT_DVB_MODE="DVB-S"

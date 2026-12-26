@@ -55,8 +55,10 @@ _ui_close_window() {
 _ui_stop_job() {
   local wait_window wait_window_input
 
-  # A job that had ended before was not stopped by the user
-  kill -TERM "$UI_JOB" 2> /dev/null || UI_JOB_STOPPED=false
+  # A job that had ended before is not stopped by the user
+  if kill -TERM "$UI_JOB" 2> /dev/null; then
+    UI_JOB_STOPPED=true
+  fi
   if _ui_wait_for_end "$UI_JOB" "$UI_STOP_WAIT_TIME"; then
     return
   fi
@@ -86,7 +88,6 @@ _ui_supervise_job() {
       _ui_close_window
     else
       UI_WINDOW=""
-      UI_JOB_STOPPED=true
       _ui_stop_job "$1"
     fi
   fi
@@ -141,13 +142,10 @@ _ui_report_failure() {
 # Run a command that prepares a transmission and show its last lines when it fails: ui_prepare <command> [arguments...]
 ui_prepare() {
   local output="$UI_TEMPORARY_DIRECTORY/preparation.log"
-  local status=0
 
-  "$@" < /dev/null > "$output" 2>&1 || status=$?
-  if [ "$status" -ne 0 ]; then
-    _ui_report_failure "$1" "$status" "$output"
-    return 1
-  fi
+  "$@" < /dev/null > "$output" 2>&1 && return
+  _ui_report_failure "$1" "$?" "$output"
+  return 1
 }
 
 # Run a command of the module, one that runs until the user stops it, in a status window, and show its last lines
@@ -163,7 +161,6 @@ ui_run_command() {
   _ui_supervise_job "$title" "$text"
   if [ "$UI_JOB_STOPPED" = false ]; then
     _ui_report_failure "$1" "$UI_JOB_STATUS" "$output"
-    return 1
   fi
 }
 
@@ -194,21 +191,20 @@ ui_run_transmitter_with_input() {
     ui_error "Root rights are needed to transmit!"
     return 1
   fi
-  ui_transmitter_options
-  # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
+  _ui_transmitter_options
   if ((${#input_command[@]} > 0)); then
     exec {input}< <(
       set -o pipefail
       "${input_command[@]}" < /dev/null 2> "$input_output"
     )
     UI_JOB_INPUT=$!
-    sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$input" > "$output" 2>&1 &
-    UI_JOB=$!
-    exec {input}<&-
   else
-    sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" < /dev/null > "$output" 2>&1 &
-    UI_JOB=$!
+    exec {input}< /dev/null
   fi
+  # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
+  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$input" > "$output" 2>&1 &
+  UI_JOB=$!
+  exec {input}<&-
   _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting"
   _ui_end_job_input
 

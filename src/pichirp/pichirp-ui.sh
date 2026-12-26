@@ -8,7 +8,6 @@
 
 # UI script of the pichirp module: transmits a carrier that sweeps a band.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 # Width of the swept band in Hz and the time of a sweep cycle in seconds

@@ -9,12 +9,11 @@
 # UI script of the pisendiq module: records the IQ samples of an RTL-SDR receiver, transmits a recording, or
 # transmits what the receiver receives.
 
-# shellcheck source=ui.sh
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
 # Frequency in MHz and gain in dB of the receiver, 0 dB for its automatic gain
-INPUT_FREQUENCY="434.0"
-INPUT_GAIN="35"
+INPUT_FREQUENCY=434.0
+INPUT_GAIN=35
 # Sample rate of the receiver and of its recordings in samples per second
 SAMPLE_RATE=250000
 # Directory of the recordings and the pattern of their names
@@ -60,16 +59,12 @@ do_record() {
 
 # Ask for a recording and the playback mode, and transmit: do_play
 do_play() {
-  local recording playback
-  local loop_option=()
+  local recording loop_option
 
   recording=$(ui_select_file "IQ recording (.iq)" "$RECORDINGS_LOCATION" "$RECORDING_PATTERN" last) || return
-  playback=$(ui_select_playback) || return
-  if [ "$playback" = "loop" ]; then
-    loop_option=(--loop)
-  fi
+  loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pisendiq --iq "$recording" "${loop_option[@]}" --format u8 --sample-rate "$SAMPLE_RATE"
+  ui_run_transmitter pisendiq --iq "$recording" ${loop_option:+"$loop_option"} --format u8 --sample-rate "$SAMPLE_RATE"
 }
 
 # Transmit what the receiver receives: do_transponder
