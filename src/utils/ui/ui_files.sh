@@ -16,18 +16,22 @@ UI_RESOURCES_LOCATION="${RPITX_RESOURCES_LOCATION:-/usr/share/rpitx-ui}"
 ui_select_file() {
   local description=$1
   local directory=$2
-  local pattern=${3,,}
+  local pattern=$3
   local preselected_file=""
   local path file
+  local names=()
   local files=()
 
-  for path in "$directory"/*; do
-    [[ -f "$path" ]] || continue
-
-    file=${path##*/}
-    if [[ "${file,,}" =~ $pattern ]]; then
-      files+=("$file" "")
-    fi
+  # The names are matched in the C locale: the letter case of a language may differ from the one of ASCII
+  mapfile -d '' -t names < <(
+    for path in "$directory"/*; do
+      if [[ -f "$path" ]]; then
+        printf '%s\0' "${path##*/}"
+      fi
+    done | LC_ALL=C grep -azEi -- "$pattern"
+  )
+  for file in "${names[@]}"; do
+    files+=("$file" "")
   done
 
   if ((${#files[@]} == 0)); then

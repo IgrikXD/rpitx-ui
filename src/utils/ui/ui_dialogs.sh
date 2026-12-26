@@ -15,7 +15,8 @@ UI_MENU_ROWS=12
 # Frequency in MHz with up to 6 decimals, which are whole Hz
 UI_FREQUENCY_PATTERN='^[0-9]+(\.[0-9]{1,6})?$'
 
-# Run whiptail with its window on the terminal and its answer on the standard output: _ui_whiptail <options...>
+# Run whiptail with its window on the terminal and its answer on the standard output; "--" ends its options, so a
+# text, an entry or a value may begin with "-": _ui_whiptail <options...> -- <arguments...>
 _ui_whiptail() {
   whiptail "$@" 3>&1 1>&2 2>&3
 }
@@ -44,13 +45,12 @@ ui_navigation_menu() {
     rows=$UI_MENU_ROWS
   fi
   _ui_whiptail --title "$title" --cancel-button "$button" --default-item "$preselected_entry" \
-    --menu "$text" "$((rows + 7 + $(_ui_text_rows "$text")))" "$UI_WINDOW_WIDTH" "$rows" "$@"
+    --menu -- "$text" "$((rows + 7 + $(_ui_text_rows "$text")))" "$UI_WINDOW_WIDTH" "$rows" "$@"
 }
 
 # Ask for a value and print it: ui_input <title> <text> <initial value>
 ui_input() {
-  # The initial value may begin with "-": the options end before it
-  _ui_whiptail --title "$1" --inputbox "$2" "$((7 + $(_ui_text_rows "$2")))" "$UI_WINDOW_WIDTH" -- "$3"
+  _ui_whiptail --title "$1" --inputbox -- "$2" "$((7 + $(_ui_text_rows "$2")))" "$UI_WINDOW_WIDTH" "$3"
 }
 
 # Ask for the message that a mode transmits and print it: ui_input_message <mode> <initial message>
@@ -74,9 +74,19 @@ ui_input_frequency() {
   printf '%s\n' "$frequency"
 }
 
-# Show a message: ui_message <title> <text>
+# Show a message; of one that is taller than the terminal its end is shown, where a report names the cause:
+# ui_message <title> <text>
 ui_message() {
-  _ui_whiptail --title "$1" --msgbox "$2" "$((7 + $(_ui_text_rows "$2")))" "$UI_WINDOW_WIDTH"
+  local text=$2
+  local rows terminal_rows
+
+  rows=$(_ui_text_rows "$text")
+  terminal_rows=$(tput lines 2> /dev/null) || terminal_rows=$((rows + 7))
+  if ((rows + 7 > terminal_rows)); then
+    rows=$((terminal_rows - 7))
+    text=$(printf '%s\n' "$text" | fold -s -w "$((UI_WINDOW_WIDTH - 4))" | tail -n "$rows")
+  fi
+  _ui_whiptail --title "$1" --msgbox -- "$text" "$((rows + 7))" "$UI_WINDOW_WIDTH"
 }
 
 # Show an error message: ui_error <text>
