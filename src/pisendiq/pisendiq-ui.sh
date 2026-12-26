@@ -50,9 +50,12 @@ do_record() {
   local recording
 
   recording="$RECORDINGS_LOCATION/rpitx-ui-iq-record-$(date +%Y%m%d-%H%M%S).iq"
-  # A recording that failed leaves no file
   ui_run_command "Record IQ on $INPUT_FREQUENCY MHz" "Recording" \
-    rtl_sdr -s "$SAMPLE_RATE" -g "$INPUT_GAIN" -f "${INPUT_FREQUENCY}e6" "$recording" || rm -f "$recording"
+    rtl_sdr -s "$SAMPLE_RATE" -g "$INPUT_GAIN" -f "${INPUT_FREQUENCY}e6" "$recording"
+  # A recording without a sample leaves no file
+  if [ ! -s "$recording" ]; then
+    rm -f "$recording"
+  fi
 }
 
 # Ask for a recording and the playback mode, and transmit: do_play

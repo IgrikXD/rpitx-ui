@@ -29,7 +29,7 @@ _ui_wait_for_end() {
 
   sleep "$2" &
   timer=$!
-  wait -n -p ended "$1" "$timer"
+  wait -n -p ended "$1" "$timer" 2> /dev/null
   UI_ENDED_STATUS=$?
   if [ "$ended" != "$1" ]; then
     return 1
@@ -55,7 +55,8 @@ _ui_close_window() {
 _ui_stop_job() {
   local wait_window wait_window_input
 
-  kill -TERM "$UI_JOB" 2> /dev/null
+  # A job that had ended before was not stopped by the user
+  kill -TERM "$UI_JOB" 2> /dev/null || UI_JOB_STOPPED=false
   if _ui_wait_for_end "$UI_JOB" "$UI_STOP_WAIT_TIME"; then
     return
   fi
@@ -79,7 +80,7 @@ _ui_supervise_job() {
     UI_TERMINAL_SETTINGS=$(stty -g)
     whiptail --title "$1" --ok-button "Stop" --msgbox "$2" 8 "$UI_WINDOW_WIDTH" &
     UI_WINDOW=$!
-    wait -n -p ended "$UI_JOB" "$UI_WINDOW"
+    wait -n -p ended "$UI_JOB" "$UI_WINDOW" 2> /dev/null
     UI_ENDED_STATUS=$?
     if [ "$ended" = "$UI_JOB" ]; then
       _ui_close_window
@@ -93,24 +94,24 @@ _ui_supervise_job() {
   UI_JOB=""
 }
 
-# End the command that feeds the job once the job has ended; UI_JOB_INPUT_FAILED tells whether the command had ended
-# with an error by itself: _ui_end_job_input
+# End the command that feeds the job once the job has ended, and wait until it has ended; UI_JOB_INPUT_STATUS gets
+# the exit status with which the command had failed by itself, 0 otherwise: _ui_end_job_input
 _ui_end_job_input() {
-  local processes status
-
-  UI_JOB_INPUT_FAILED=false
+  UI_JOB_INPUT_STATUS=0
   if [ -z "$UI_JOB_INPUT" ]; then
     return
   fi
-  # A command that still runs is ended with the processes it started, before they end it with a status of their own
-  processes=$(pgrep -P "$UI_JOB_INPUT")
-  # shellcheck disable=SC2086 # One argument for every process
-  kill -TERM "$UI_JOB_INPUT" $processes 2> /dev/null
-  wait "$UI_JOB_INPUT" 2> /dev/null
-  status=$?
-  # 141 and 143: ended by its closed output or here
-  if [ "$status" -ne 0 ] && [ "$status" -ne 141 ] && [ "$status" -ne 143 ]; then
-    UI_JOB_INPUT_FAILED=true
+  if kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
+    # A command that still runs ends with the processes it started, or by itself when it has none
+    pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
+    wait "$UI_JOB_INPUT" 2> /dev/null
+  else
+    wait "$UI_JOB_INPUT" 2> /dev/null
+    UI_JOB_INPUT_STATUS=$?
+    # 141: ended by its closed output, once the job had ended
+    if [ "$UI_JOB_INPUT_STATUS" -eq 141 ]; then
+      UI_JOB_INPUT_STATUS=0
+    fi
   fi
   UI_JOB_INPUT=""
 }
@@ -149,8 +150,8 @@ ui_prepare() {
   fi
 }
 
-# Run a command of the module in a status window until it ends or the user stops it, and show its last lines when it
-# failed: ui_run_command <title> <text> <command> [arguments...]
+# Run a command of the module, one that runs until the user stops it, in a status window, and show its last lines
+# when it ended by itself: ui_run_command <title> <text> <command> [arguments...]
 ui_run_command() {
   local title=$1
   local text=$2
@@ -160,7 +161,7 @@ ui_run_command() {
   "$@" < /dev/null > "$output" 2>&1 &
   UI_JOB=$!
   _ui_supervise_job "$title" "$text"
-  if [ "$UI_JOB_STOPPED" = false ] && [ "$UI_JOB_STATUS" -ne 0 ]; then
+  if [ "$UI_JOB_STOPPED" = false ]; then
     _ui_report_failure "$1" "$UI_JOB_STATUS" "$output"
     return 1
   fi
@@ -179,7 +180,7 @@ ui_run_transmitter_with_input() {
   local output="$UI_TEMPORARY_DIRECTORY/transmitter.log"
   local input_output="$UI_TEMPORARY_DIRECTORY/input.log"
   local title="Warning!"
-  local binary input report
+  local binary input report input_report
 
   while [ "$1" != "--" ]; do
     input_command+=("$1")
@@ -217,10 +218,12 @@ ui_run_transmitter_with_input() {
     if [ "$UI_JOB_STATUS" -ne 0 ]; then
       title="Error!"
       report=${report:-"$binary ended with status $UI_JOB_STATUS"}
-    elif [ "$UI_JOB_INPUT_FAILED" = true ]; then
+    fi
+    if [ "$UI_JOB_INPUT_STATUS" -ne 0 ]; then
       # The command that fed the transmitter failed: its last lines name the cause
       title="Error!"
-      report+=${report:+$'\n'}$(tail -n "$UI_REPORT_LINES" "$input_output")
+      input_report=$(tail -n "$UI_REPORT_LINES" "$input_output")
+      report+=${report:+$'\n'}${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS"}
     fi
   fi
   if [[ "$report" == *"[ERROR] "* ]]; then
