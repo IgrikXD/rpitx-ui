@@ -37,8 +37,8 @@ do_transmit() {
     *) picture_size=320x256 ;;
   esac
   # A binary PPM: the picture is scaled to fit the picture size and centred on a black background
-  ui_prepare convert "$picture_file" -resize "$picture_size" -background black -gravity center \
-    -extent "$picture_size" -depth 8 "ppm:$picture" || return
+  ui_prepare "Preparing the picture" convert "$picture_file" -resize "$picture_size" -background black \
+    -gravity center -extent "$picture_size" -depth 8 "ppm:$picture" || return
 
   ui_run_transmitter pisstv --image "$picture" --mode "${mode,,}" ${loop_option:+"$loop_option"}
 }

@@ -41,8 +41,10 @@ _ui_wait_for_end() {
 
 # Close the status window that the user has not closed: _ui_close_window
 _ui_close_window() {
-  kill "$UI_WINDOW" 2> /dev/null
-  wait "$UI_WINDOW" 2> /dev/null
+  # Only a window that still runs is waited for: bash loses the status of a process that ends as a signal arrives
+  if kill "$UI_WINDOW" 2> /dev/null; then
+    wait "$UI_WINDOW" 2> /dev/null
+  fi
   UI_WINDOW=""
   # A window that is killed does not restore the terminal
   stty "$UI_TERMINAL_SETTINGS" 2> /dev/null
@@ -123,12 +125,13 @@ _ui_end_jobs() {
   if [ -n "$UI_WINDOW" ]; then
     _ui_close_window
   fi
-  if [ -n "$UI_JOB" ]; then
-    kill -TERM "$UI_JOB" 2> /dev/null
+  # Only what still runs is waited for, as for the window
+  if [ -n "$UI_JOB" ] && kill -TERM "$UI_JOB" 2> /dev/null; then
     wait "$UI_JOB" 2> /dev/null
-    UI_JOB=""
   fi
-  _ui_end_job_input
+  if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
+    _ui_end_job_input
+  fi
 }
 
 # Show the last lines that a failed command wrote, its exit status when it wrote none:
@@ -140,13 +143,23 @@ _ui_report_failure() {
   ui_error "${report:-"$1 ended with status $2!"}"
 }
 
-# Run a command that prepares a transmission and show its last lines when it fails: ui_prepare <command> [arguments...]
+# Run a command that prepares a transmission, in a status window when it takes long, and show its last lines when it
+# fails; status 1 when it failed or the user stopped it: ui_prepare <text> <command> [arguments...]
 ui_prepare() {
+  local text=$1
   local output="$UI_TEMPORARY_DIRECTORY/preparation.log"
+  shift
 
-  "$@" < /dev/null > "$output" 2>&1 && return
-  _ui_report_failure "$1" "$?" "$output"
-  return 1
+  "$@" < /dev/null > "$output" 2>&1 &
+  UI_JOB=$!
+  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "$text"
+  if [ "$UI_JOB_STOPPED" = true ]; then
+    return 1
+  fi
+  if [ "$UI_JOB_STATUS" -ne 0 ]; then
+    _ui_report_failure "$1" "$UI_JOB_STATUS" "$output"
+    return 1
+  fi
 }
 
 # Run a command of the module, one that runs until the user stops it, in a status window, and show its last lines

@@ -48,12 +48,12 @@ do_transmit() {
   loop_option=$(ui_select_loop_option) || return
 
   if [ "$picture_source" = "Camera" ]; then
-    ui_prepare "$camera_tool" -n -t 1 --width "${PICTURE_SIZE%x*}" --height "${PICTURE_SIZE#*x}" \
-      -o "$picture_file" || return
+    ui_prepare "Taking the snapshot" "$camera_tool" -n -t 1 --width "${PICTURE_SIZE%x*}" \
+      --height "${PICTURE_SIZE#*x}" -o "$picture_file" || return
   fi
   # A binary PGM: flipped for the waterfall, scaled down when larger, its contrast stretched for dark pictures
-  ui_prepare convert "$picture_file" -flip -resize "$PICTURE_SIZE>" -colorspace Gray -contrast-stretch 0.2% \
-    -depth 8 "pgm:$picture" || return
+  ui_prepare "Preparing the picture" convert "$picture_file" -flip -resize "$PICTURE_SIZE>" -colorspace Gray \
+    -contrast-stretch 0.2% -depth 8 "pgm:$picture" || return
 
   ui_run_transmitter pispectrumpaint --bandwidth "$BANDWIDTH" --image "$picture" ${loop_option:+"$loop_option"}
 }
