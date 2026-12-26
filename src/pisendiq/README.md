@@ -16,7 +16,7 @@ The receiver and the decoder of the signal that the samples hold, tuned as for t
 | `--freq` | Hz | Carrier frequency, the 0 Hz of the IQ samples, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--iq` | Path | File with the IQ samples. Either `--iq` or `--stdin` is required. |
-| `--stdin` | N/A | Read the IQ samples from stdin instead of a file; with `--format wav` a stream with a header, in the formats of a sound file except FLAC. |
+| `--stdin` | N/A | Read the IQ samples from stdin instead of a file; with `--format wav` a stream with a header, in the formats of a sound file with [a few exceptions](../utils/audio/README.md). |
 | `--loop` | N/A | Replay the file from its start when it ends. Refused with `--stdin`. |
 | `--format` | `wav`, `u8`, `s16`, `f32`, `f64` | Format of the input. `wav` is a stereo sound file in a format libsndfile supports, I in the left and Q in the right channel; the others are raw interleaved I / Q samples, little-endian: unsigned 8-bit, signed 16-bit, 32-bit float or 64-bit float. `wav` by default. |
 | `--sample-rate` | 8000 - 3200000 Hz | Sample rate of raw IQ samples: required with them, refused with `wav`. A sound file states its own, which has to lie within the same range. |

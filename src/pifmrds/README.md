@@ -22,7 +22,7 @@ The "_**WFM**_" entry of the main menu asks for the audio file, the PI code, the
 | `--freq` | Hz | Carrier frequency, e.g. `107900000` or `107.9e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
-| `--stdin` | N/A | Read the audio from stdin instead of a file: a stream with a header, in the same formats except FLAC. |
+| `--stdin` | N/A | Read the audio from stdin instead of a file: a stream with a header, in the same formats with [a few exceptions](../utils/audio/README.md). |
 | `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--rds-pi` | 1 - 4 hexadecimal digits | Programme Identification, with or without `0x` in front. `0x1234` by default. |
 | `--rds-ps` | 1 - 8 characters | Programme Service name in printable ASCII without `[ ] ^ { } ~` and the backtick. `rpitx-ui` by default. |

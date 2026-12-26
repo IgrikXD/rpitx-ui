@@ -545,12 +545,12 @@ TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
 
 namespace {
     /**
-     * @brief Frame count of the WAV streams: their bytes fit into the smallest pipe buffer Linux gives, one page.
+     * @brief Frame count of the streams: their bytes fit into the smallest pipe buffer Linux gives, one page.
      */
     constexpr int STREAM_FRAMES{64};
 
     /**
-     * @brief Channel count of the WAV streams: stereo, so that a frame holds more than one sample.
+     * @brief Channel count of the streams: stereo, so that a frame holds more than one sample.
      */
     constexpr int STREAM_CHANNELS{2};
 
@@ -672,6 +672,39 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
     ASSERT_NE(streamSource, nullptr);
     EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
     EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+}
+
+/**
+ * @brief A FLAC stream that arrives in parts is decoded like the file it comes from.
+ *
+ * libsndfile takes the first 12 bytes of the stream out of the pipe to find its format, in one read, and the FLAC
+ * decoder needs them again: without them, or with a part of them, the source would not open. The stream holds a FLAC
+ * file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin that hands over one write per read, a
+ * part of the marker alone first: the source must deliver the samples the file decodes to and a clean end.
+ */
+TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
+    TempFileGuard guard{
+        writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
+    const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
+    ASSERT_NE(fileSource, nullptr);
+    const std::vector<float> fileSamples{readToEnd(*fileSource)};
+    const std::vector<char> streamBytes{fileBytes(guard.path)};
+    std::array<int, 2> ends{};
+    ASSERT_EQ(pipe2(ends.data(), O_DIRECT | O_NONBLOCK), 0);
+    const StdinRedirect stdinRedirect{ends[0]};
+    std::span<const char> rest{streamBytes};
+    for (const std::size_t part: {std::size_t{2}, std::size_t{10}, streamBytes.size() - 12}) {
+        ASSERT_EQ(write(ends[1], rest.data(), part), static_cast<ssize_t>(part));
+        rest = rest.subspan(part);
+    }
+    close(ends[1]);
+
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+
+    ASSERT_NE(streamSource, nullptr);
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
+    EXPECT_EQ(readToEnd(*streamSource), fileSamples);
+    EXPECT_FALSE(streamSource->error());
 }
 
 /**

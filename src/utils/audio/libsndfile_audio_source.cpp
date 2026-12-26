@@ -11,9 +11,12 @@
 
 #include "libsndfile_audio_source.h"
 
+#include <fcntl.h>
 #include <sndfile.h>
+#include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <iostream>
@@ -147,6 +150,80 @@ namespace rpitx::audio {
         using OwnedSndfile = std::unique_ptr<SNDFILE, decltype(&sf_close)>;
 
         /**
+         * @brief FLAC stream in a pipe on stdin, read through the virtual I/O of libsndfile.
+         *
+         * libsndfile finds the format in the first bytes of a stream and goes back to them for the FLAC decoder,
+         * which it cannot do on a pipe. They are kept here, so the decoder gets the stream from its first byte on.
+         */
+        class FlacPipe {
+        public:
+            /**
+             * @brief Whether a FLAC stream waits in a pipe on stdin, by the bytes of its marker that have arrived.
+             *        Blocks until the first byte arrives and takes nothing out of the pipe.
+             */
+            [[nodiscard]] static bool waitsOnStdin() {
+                constexpr std::string_view marker{"fLaC"};
+                std::array<char, marker.size()> start{};
+                std::array<int, 2> copyEnds{};
+                if (pipe(copyEnds.data()) != 0) {
+                    return false;
+                }
+                // tee() copies and leaves the bytes where they are; the copy stays empty when stdin is no pipe.
+                tee(STDIN_FILENO, copyEnds[1], start.size(), 0);
+                close(copyEnds[1]);
+                const ssize_t arrived{::read(copyEnds[0], start.data(), start.size())};
+                close(copyEnds[0]);
+                return arrived > 0 &&
+                       marker.starts_with(std::string_view{start.data(), static_cast<std::size_t>(arrived)});
+            }
+
+            /**
+             * @brief Open the stream with libsndfile. The stream must outlive the returned handle.
+             */
+            [[nodiscard]] SNDFILE* open(SF_INFO& info) {
+                SF_VIRTUAL_IO callbacks{
+                    .get_filelen = [](void* /*stream*/) -> sf_count_t { return SF_COUNT_MAX; },
+                    .seek        = [](sf_count_t offset, int /*whence*/, void* stream) -> sf_count_t {
+                        // Back to the start for the decoder; behind damaged data it seeks again, but reads no more.
+                        static_cast<FlacPipe*>(stream)->position_ = offset;
+                        return offset;
+                    },
+                    .read = [](void* destination, sf_count_t count, void* stream) -> sf_count_t {
+                        return static_cast<FlacPipe*>(stream)->read(static_cast<char*>(destination), count);
+                    },
+                    .write = nullptr,
+                    .tell  = [](void* stream) -> sf_count_t { return static_cast<FlacPipe*>(stream)->position_; },
+                };
+                return sf_open_virtual(&callbacks, SFM_READ, &info, this);
+            }
+
+        private:
+            [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) {
+                // libsndfile needs the format bytes in one read, the pipe may hold them in parts.
+                while (kept_ < std::ssize(start_)) {
+                    const ssize_t bytesRead{::read(STDIN_FILENO, &start_[kept_], start_.size() - kept_)};
+                    if (bytesRead <= 0) {
+                        break;
+                    }
+                    kept_ += bytesRead;
+                }
+                if (position_ < kept_) {
+                    count = std::min(count, kept_ - position_);
+                    std::copy_n(&start_[position_], count, destination);
+                } else {
+                    // The virtual I/O cannot report an error, so one ends the stream.
+                    count = std::max<sf_count_t>(::read(STDIN_FILENO, destination, count), 0);
+                }
+                position_ += count;
+                return count;
+            }
+
+            std::array<char, 12> start_{};  ///< The bytes libsndfile finds the format in.
+            sf_count_t kept_{0};            ///< Bytes of start_ read so far.
+            sf_count_t position_{0};
+        };
+
+        /**
          * @brief AudioSource backed by libsndfile.
          *
          * Hidden implementation returned through the AudioSource interface by
@@ -164,9 +241,12 @@ namespace rpitx::audio {
              * @param info        Format metadata populated by the backend.
              * @param seekable    Whether the source can seek back to the start.
              * @param description Human-readable format description.
+             * @param flacPipe    Stream the handle reads, when it reads one through the virtual I/O.
              */
-            LibsndfileAudioSource(OwnedSndfile handle, const SF_INFO& info, bool seekable, std::string description)
-                : handle_{std::move(handle)},
+            LibsndfileAudioSource(OwnedSndfile handle, const SF_INFO& info, bool seekable, std::string description,
+                                  std::unique_ptr<FlacPipe> flacPipe = nullptr)
+                : flacPipe_{std::move(flacPipe)},
+                  handle_{std::move(handle)},
                   format_{.channels = info.channels, .sampleRate = info.samplerate},
                   seekable_{seekable},
                   description_{std::move(description)} {
@@ -283,6 +363,7 @@ namespace rpitx::audio {
             }
 
         private:
+            std::unique_ptr<FlacPipe> flacPipe_;  ///< Declared in front of the handle, which is closed first.
             OwnedSndfile handle_;
             AudioFormat format_;
             bool seekable_;
@@ -309,10 +390,15 @@ namespace rpitx::audio {
 
     std::unique_ptr<AudioSource> makeStdinAudioSource(const std::optional<RawAudioFormat>& rawFormat) {
         SF_INFO info{openInfo(rawFormat)};
+        // Raw samples may start with any bytes, those of a FLAC stream included.
+        const bool isFlac{rawFormat == std::nullopt && FlacPipe::waitsOnStdin()};
+        auto flacPipe{isFlac ? std::make_unique<FlacPipe>() : nullptr};
         // close_desc = SF_FALSE: stdin is owned by the runtime, libsndfile must
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
-        OwnedSndfile handle{sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE), sf_close};
+        OwnedSndfile handle{
+            flacPipe != nullptr ? flacPipe->open(info) : sf_open_fd(fileno(stdin), SFM_READ, &info, SF_FALSE),
+            sf_close};
         // libsndfile has read such a stream up to its first sample, so the rest is read as raw samples to its end.
         if (handle != nullptr && hasUnknownWavLength(info)) {
             const int endianness{(info.format & SF_FORMAT_ENDMASK) == SF_ENDIAN_BIG ? SF_ENDIAN_BIG : SF_ENDIAN_LITTLE};
@@ -335,7 +421,7 @@ namespace rpitx::audio {
         // consistent diagnostic instead of one that depends on how stdin was
         // wired up at the shell.
         return std::make_unique<LibsndfileAudioSource>(
-            std::move(handle), info, false, "stdin / " + formatDescription(info));
+            std::move(handle), info, false, "stdin / " + formatDescription(info), std::move(flacPipe));
     }
 
     std::unique_ptr<AudioSource> makeAudioSource(bool useStdin, const std::string& path,
