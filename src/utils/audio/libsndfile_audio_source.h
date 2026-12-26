@@ -68,14 +68,15 @@ namespace rpitx::audio {
      * consistently fails fast through validateLoopSupport() instead of
      * intermittently working only when stdin happens to be a file.
      *
-     * Practical formats: WAV / AIFF / FLAC / Ogg streams work over a pipe, and
-     * so do MP3 streams without an ID3v2 tag of 50 KiB or more, e.g. with a
-     * cover picture. Containers that require seeking back may fail at open time
-     * with a libsndfile diagnostic, open without delivering a sample (CAF) or
-     * lose their first samples (RF64); rerun with `--audio <path>` in that
-     * case. A WAV stream of PCM, float, mu-law or A-law samples whose header
-     * states the data size of a stream of unknown length, as ffmpeg writes it
-     * to a pipe, is read to its end instead of the 4 GiB it states.
+     * Practical formats: WAV / AIFF / FLAC / Ogg / MP3 streams work over a
+     * pipe, except FLAC with an ID3v2 tag and MP3 with one larger than 50 KiB,
+     * e.g. with a cover picture. Containers that require seeking back may fail
+     * at open time with a libsndfile diagnostic, open without delivering a
+     * sample (CAF) or lose their first samples (RF64); rerun with
+     * `--audio <path>` in that case. A WAV stream of PCM, float, mu-law or
+     * A-law samples whose header states the data size of a stream of unknown
+     * length, as ffmpeg writes it to a pipe, is read to its end instead of the
+     * 4 GiB it states.
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
