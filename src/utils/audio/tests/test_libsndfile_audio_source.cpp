@@ -545,12 +545,12 @@ TEST(MakeAudioSourceTest, PassesTheRawFormatToTheStdinFactory) {
 
 namespace {
     /**
-     * @brief Frame count of the WAV streams: their bytes fit into the smallest pipe buffer Linux gives, one page.
+     * @brief Frame count of the streams: their bytes fit into the smallest pipe buffer Linux gives, one page.
      */
     constexpr int STREAM_FRAMES{64};
 
     /**
-     * @brief Channel count of the WAV streams: stereo, so that a frame holds more than one sample.
+     * @brief Channel count of the streams: stereo, so that a frame holds more than one sample.
      */
     constexpr int STREAM_CHANNELS{2};
 
@@ -675,6 +675,29 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
 }
 
 /**
+ * @brief A FLAC stream on stdin is decoded like the file it comes from.
+ *
+ * libsndfile goes back to the first bytes of a stream for the FLAC decoder, which it cannot do on a pipe. The stream
+ * holds a FLAC file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin, and is read beyond its
+ * last frame: the source must deliver the samples the file decodes to and a clean end.
+ */
+TEST(MakeStdinAudioSourceTest, DecodesAFlacStream) {
+    TempFileGuard guard{
+        writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
+    const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
+    ASSERT_NE(fileSource, nullptr);
+    const std::vector<float> fileSamples{readToEnd(*fileSource)};
+    const StdinRedirect stdinRedirect{pipeHolding(fileBytes(guard.path))};
+
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+
+    ASSERT_NE(streamSource, nullptr);
+    EXPECT_EQ(fileSamples.size(), static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
+    EXPECT_EQ(readToEnd(*streamSource, STREAM_FRAMES + 1), fileSamples);
+    EXPECT_FALSE(streamSource->error());
+}
+
+/**
  * @brief A system error of the read fails the source.
  *
  * A WAV file takes the place of stdin and, once the source is open, a directory takes the place of the file: the
@@ -692,6 +715,28 @@ TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheRead) {
     const std::size_t samplesRead{streamSource->read(samples)};
 
     EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(streamSource->error());
+}
+
+/**
+ * @brief A system error of the read fails the source of a FLAC stream as well.
+ *
+ * For libsndfile such a stream ends at the error. The stream holds a FLAC file of STREAM_FRAMES 16-bit stereo frames
+ * and is read beyond its last frame, when a directory has taken the place of stdin: the source must deliver the frames
+ * and report the error.
+ */
+TEST(MakeStdinAudioSourceTest, ReportsASystemErrorOfTheReadOfAFlacStream) {
+    TempFileGuard guard{
+        writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
+    const StdinRedirect stdinRedirect{pipeHolding(fileBytes(guard.path))};
+    const auto streamSource{rpitx::audio::makeStdinAudioSource()};
+    ASSERT_NE(streamSource, nullptr);
+    const StdinRedirect directoryRedirect{open(std::filesystem::temp_directory_path().c_str(), O_RDONLY | O_DIRECTORY)};
+    std::vector<float> samples(static_cast<std::size_t>((STREAM_FRAMES + 1) * STREAM_CHANNELS), 0.0F);
+
+    const std::size_t samplesRead{streamSource->read(samples)};
+
+    EXPECT_EQ(samplesRead, static_cast<std::size_t>(STREAM_FRAMES * STREAM_CHANNELS));
     EXPECT_TRUE(streamSource->error());
 }
 

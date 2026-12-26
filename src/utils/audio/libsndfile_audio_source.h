@@ -67,9 +67,9 @@ namespace rpitx::audio {
      * stream so that `--loop` consistently fails fast through validateLoopSupport()
      * instead of intermittently working only when stdin happens to be a file.
      *
-     * Practical formats: WAV / AIFF / FLAC headers can be parsed sequentially,
-     * so those usually work over a pipe. Containers that require seeking back
-     * (e.g. some Ogg / Opus muxes) may fail at open time with a libsndfile
+     * Practical formats: WAV / AIFF / FLAC / Ogg / MP3 streams usually work over
+     * a pipe, FLAC through `sf_open_virtual`. Containers that require seeking back
+     * (e.g. CAF, RF64) may lose samples or fail at open time with a libsndfile
      * diagnostic; rerun with `--audio <path>` in that case. A WAV stream of
      * PCM, float, mu-law or A-law samples whose header states the data size of
      * a stream of unknown length, as ffmpeg writes it to a pipe, is read to
