@@ -1,0 +1,221 @@
+# shellcheck shell=bash
+
+# Author: Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+# Date: 26.12.2026
+# License: GPL-3.0
+# Fork: https://github.com/IgrikXD/rpitx-ui
+# RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+
+# Transmissions of the UI scripts: a transmitter runs as a process of its own until it ends or the user stops it,
+# and what it reported is shown.
+
+# Time that a job gets to refuse its start before its status window opens, in seconds
+UI_START_CHECK_TIME=0.3
+# Time that a stopped job gets to end before the wait for it is shown, in seconds
+UI_STOP_WAIT_TIME=0.5
+# Largest number of lines of a job that a window shows
+UI_REPORT_LINES=10
+
+# Processes of the running job, of the command that feeds it and of its status window; empty without one
+UI_JOB=""
+UI_JOB_INPUT=""
+UI_WINDOW=""
+
+# Wait for the end of a process for at most the given time; status 1 when it still runs, else its exit status in
+# UI_ENDED_STATUS: _ui_wait_for_end <process> <seconds>
+_ui_wait_for_end() {
+  local ended=""
+  local timer
+
+  sleep "$2" &
+  timer=$!
+  wait -n -p ended "$1" "$timer"
+  UI_ENDED_STATUS=$?
+  if [ "$ended" != "$1" ]; then
+    return 1
+  fi
+  kill "$timer" 2> /dev/null
+  wait "$timer" 2> /dev/null
+  return 0
+}
+
+# Close the status window that the user has not closed: _ui_close_window
+_ui_close_window() {
+  kill "$UI_WINDOW" 2> /dev/null
+  wait "$UI_WINDOW" 2> /dev/null
+  UI_WINDOW=""
+  # A whiptail that is ended leaves the terminal as it is: its settings and the screen are restored here
+  stty "$UI_TERMINAL_SETTINGS" 2> /dev/null
+  tput sgr0 2> /dev/null
+  tput cnorm 2> /dev/null
+  tput rmcup 2> /dev/null
+}
+
+# Stop the job and wait until it has ended, in a window when it takes long: _ui_stop_job <title>
+_ui_stop_job() {
+  local wait_window wait_window_input
+
+  kill -TERM "$UI_JOB" 2> /dev/null
+  if _ui_wait_for_end "$UI_JOB" "$UI_STOP_WAIT_TIME"; then
+    return
+  fi
+  # The window closes when its input does
+  exec {wait_window_input}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
+  wait_window=$!
+  wait "$UI_JOB"
+  UI_ENDED_STATUS=$?
+  exec {wait_window_input}>&-
+  wait "$wait_window"
+}
+
+# Show the status window of the job until the job ends or the user stops it; UI_JOB_STATUS gets the exit status of
+# the job, UI_JOB_STOPPED tells whether the user stopped it: _ui_supervise_job <title> <text>
+_ui_supervise_job() {
+  local ended=""
+
+  UI_JOB_STOPPED=false
+  # A job that refuses to start gets no status window
+  if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME"; then
+    UI_TERMINAL_SETTINGS=$(stty -g)
+    whiptail --title "$1" --ok-button "Stop" --msgbox "$2" 8 "$UI_WINDOW_WIDTH" &
+    UI_WINDOW=$!
+    wait -n -p ended "$UI_JOB" "$UI_WINDOW"
+    UI_ENDED_STATUS=$?
+    if [ "$ended" = "$UI_JOB" ]; then
+      _ui_close_window
+    else
+      UI_WINDOW=""
+      UI_JOB_STOPPED=true
+      _ui_stop_job "$1"
+    fi
+  fi
+  UI_JOB_STATUS=$UI_ENDED_STATUS
+  UI_JOB=""
+}
+
+# End the command that feeds the job once the job has ended; UI_JOB_INPUT_FAILED tells whether the command had ended
+# with an error by itself: _ui_end_job_input
+_ui_end_job_input() {
+  local processes status
+
+  UI_JOB_INPUT_FAILED=false
+  if [ -z "$UI_JOB_INPUT" ]; then
+    return
+  fi
+  # A command that still runs is ended with the processes it started, before they end it with a status of their own
+  processes=$(pgrep -P "$UI_JOB_INPUT")
+  # shellcheck disable=SC2086 # One argument for every process
+  kill -TERM "$UI_JOB_INPUT" $processes 2> /dev/null
+  wait "$UI_JOB_INPUT" 2> /dev/null
+  status=$?
+  # 141 and 143: ended by its closed output or here
+  if [ "$status" -ne 0 ] && [ "$status" -ne 141 ] && [ "$status" -ne 143 ]; then
+    UI_JOB_INPUT_FAILED=true
+  fi
+  UI_JOB_INPUT=""
+}
+
+# End what a UI script leaves running when it ends: _ui_end_jobs
+_ui_end_jobs() {
+  if [ -n "$UI_WINDOW" ]; then
+    _ui_close_window
+  fi
+  if [ -n "$UI_JOB" ]; then
+    kill -TERM "$UI_JOB" 2> /dev/null
+    wait "$UI_JOB" 2> /dev/null
+    UI_JOB=""
+  fi
+  _ui_end_job_input
+}
+
+# Run a command that prepares a transmission and show its last lines when it fails: ui_prepare <command> [arguments...]
+ui_prepare() {
+  local output="$UI_TEMPORARY_DIRECTORY/preparation.log"
+
+  if ! "$@" < /dev/null > "$output" 2>&1; then
+    ui_error "$(tail -n "$UI_REPORT_LINES" "$output")"
+    return 1
+  fi
+}
+
+# Run a command of the module in a status window until it ends or the user stops it, and show its last lines when it
+# failed: ui_run_command <title> <text> <command> [arguments...]
+ui_run_command() {
+  local title=$1
+  local text=$2
+  local output="$UI_TEMPORARY_DIRECTORY/command.log"
+  shift 2
+
+  "$@" < /dev/null > "$output" 2>&1 &
+  UI_JOB=$!
+  _ui_supervise_job "$title" "$text"
+  if [ "$UI_JOB_STOPPED" = false ] && [ "$UI_JOB_STATUS" -ne 0 ]; then
+    ui_error "$(tail -n "$UI_REPORT_LINES" "$output")"
+    return 1
+  fi
+}
+
+# Run a transmitter with the shared settings until it ends or the user stops it, and show the errors and warnings it
+# reported: ui_run_transmitter <binary> [options...]
+ui_run_transmitter() {
+  ui_run_transmitter_with_input -- "$@"
+}
+
+# The same for a transmitter that reads the standard output of a command of the module from its standard input:
+# ui_run_transmitter_with_input <command> [arguments...] -- <binary> [options...]
+ui_run_transmitter_with_input() {
+  local input_command=()
+  local output="$UI_TEMPORARY_DIRECTORY/transmitter.log"
+  local input_output="$UI_TEMPORARY_DIRECTORY/input.log"
+  local title="Warning!"
+  local binary input report
+
+  while [ "$1" != "--" ]; do
+    input_command+=("$1")
+    shift
+  done
+  binary=$2
+  shift 2
+
+  # sudo asks for its password here, where the terminal is free for the prompt
+  if ! sudo true; then
+    ui_error "Root rights are needed to transmit!"
+    return 1
+  fi
+  ui_transmitter_options
+  # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
+  if ((${#input_command[@]} > 0)); then
+    exec {input}< <(
+      set -o pipefail
+      "${input_command[@]}" < /dev/null 2> "$input_output"
+    )
+    UI_JOB_INPUT=$!
+    sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$input" > "$output" 2>&1 &
+    UI_JOB=$!
+    exec {input}<&-
+  else
+    sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" < /dev/null > "$output" 2>&1 &
+    UI_JOB=$!
+  fi
+  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting"
+  _ui_end_job_input
+
+  # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too
+  report=$(LC_ALL=C grep -E '^(\[(ERROR|WARNING)\]|sudo:) ' "$output" | tail -n "$UI_REPORT_LINES")
+  if [ "$UI_JOB_STOPPED" = false ]; then
+    if [ "$UI_JOB_STATUS" -ne 0 ]; then
+      title="Error!"
+      report=${report:-"$binary ended with status $UI_JOB_STATUS"}
+    elif [ "$UI_JOB_INPUT_FAILED" = true ]; then
+      # The command that fed the transmitter failed: its last lines name the cause
+      title="Error!"
+      report+=${report:+$'\n'}$(tail -n "$UI_REPORT_LINES" "$input_output")
+    fi
+  fi
+  if [[ "$report" == *"[ERROR] "* ]]; then
+    title="Error!"
+  fi
+  if [ -n "$report" ]; then
+    ui_message "$title" "$report"
+  fi
+}

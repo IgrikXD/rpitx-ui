@@ -8,8 +8,7 @@
  * subcarrier when stereo + 57 kHz RDS subcarrier with EN 50067 PI / PS / RT /
  * CT data), and drives librpitx::ngfmdmasync at 228 kHz to produce the on-air
  * signal. Transmission runs until the audio ends (or forever when --loop is
- * set), or until a stop signal (the rpitx-ui launcher stops the process
- * centrally via killall when the user dismisses the dialog).
+ * set), or until a stop signal.
  *
  * @note Usage: pifmrds --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop]
  *               [--rds-pi <hex>] [--rds-ps <text>] [--rds-rt <text>]

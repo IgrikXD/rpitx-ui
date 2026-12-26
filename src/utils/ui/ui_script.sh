@@ -1,0 +1,108 @@
+# shellcheck shell=bash
+
+# Author: Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+# Date: 26.12.2026
+# License: GPL-3.0
+# Fork: https://github.com/IgrikXD/rpitx-ui
+# RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+
+# Run of a UI script: its start and end, and the menu of the UI script of a module.
+
+# End the jobs of the UI script and remove its temporary files: _ui_clean_up
+_ui_clean_up() {
+  _ui_end_jobs
+  rm -rf "${UI_TEMPORARY_DIRECTORY:?}"
+}
+
+# Start a UI script, which takes no arguments but -h and --help: ui_start <mode> <help text> [arguments...]
+ui_start() {
+  UI_MODE=$1
+  local usage="Usage: ${0##*/} [-h | --help]"$'\n'"$2"
+  shift 2
+
+  if [ "$#" -gt 0 ]; then
+    case "$1" in
+      -h | --help)
+        echo "$usage"
+        exit 0
+        ;;
+      *)
+        echo "[ERROR] Unknown option: $1" >&2
+        echo "$usage" >&2
+        exit 1
+        ;;
+    esac
+  fi
+
+  UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
+  # A transmitter left running would go on: it is stopped however the UI script ends
+  trap _ui_clean_up EXIT
+  trap 'exit 1' INT TERM HUP
+  ui_load_settings
+}
+
+# Show the last window of a UI script and end the script: ui_finish
+ui_finish() {
+  ui_message "Bye bye" "Thanks for using rpitx-ui!"
+  exit 0
+}
+
+# Show the menu of the UI script of a module until the user leaves it, and end the script; the menu has the shared
+# settings unless they were handed over: _ui_module_menu <text> <rows function> <action function>
+_ui_module_menu() {
+  local text=$1
+  local rows_function=$2
+  local action_function=$3
+  local entry=""
+  local button="Exit"
+
+  UI_SETTINGS_ROWS=()
+  if [ "$UI_SETTINGS_HANDED_OVER" = true ]; then
+    button="Back"
+  fi
+  while true; do
+    "$rows_function"
+    if [ "$UI_SETTINGS_HANDED_OVER" = false ]; then
+      ui_settings_rows
+    fi
+    entry=$(ui_navigation_menu "$button" "$UI_MODE on $RPITX_UI_FREQUENCY MHz" "$text" "$entry" \
+      "${UI_MODULE_ROWS[@]}" "${UI_SETTINGS_ROWS[@]}") || break
+    ui_modify_setting "$entry" || "$action_function" "$entry"
+  done
+  if [ "$UI_SETTINGS_HANDED_OVER" = false ]; then
+    ui_finish
+  fi
+  exit 0
+}
+
+# Menu row of the UI script of a module with one transmission: _ui_transmit_row
+_ui_transmit_row() {
+  UI_MODULE_ROWS=("Transmit" "Start the transmission")
+}
+
+# Run the UI script of a module with one transmission to its end: at once with the shared settings handed over, from
+# its menu otherwise; the transmit function asks for the parameters of the mode and transmits:
+# ui_module_main <mode> <description> <transmit function> [arguments...]
+ui_module_main() {
+  local description=$2
+  local transmit_function=$3
+
+  ui_start "$1" "User interface of the $1 mode of rpitx-ui: $description" "${@:4}"
+  if [ "$UI_SETTINGS_HANDED_OVER" = true ]; then
+    "$transmit_function"
+    exit 0
+  fi
+  _ui_module_menu "$description" _ui_transmit_row "$transmit_function"
+}
+
+# Run the UI script of a module with a menu of its own to its end; the rows function fills UI_MODULE_ROWS with an
+# entry and its description each, the action function takes the chosen entry:
+# ui_module_menu <mode> <description> <rows function> <action function> [arguments...]
+ui_module_menu() {
+  local description=$2
+  local rows_function=$3
+  local action_function=$4
+
+  ui_start "$1" "User interface of the $1 mode of rpitx-ui: $description" "${@:5}"
+  _ui_module_menu "$description" "$rows_function" "$action_function"
+}

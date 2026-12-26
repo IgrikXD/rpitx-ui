@@ -5,8 +5,7 @@
  * Emits an RF waveform centered on the requested carrier frequency,
  * spread across the specified bandwidth. The waveform can be uniform
  * pseudo-random noise, a fast sawtooth sweep, or random multi-tone hopping.
- * Transmission runs until a stop signal (the rpitx-ui launcher stops
- * the process centrally via killall when the user dismisses the dialog).
+ * Transmission runs until a stop signal.
  *
  * @note Usage: pirfgen --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> [--sample-rate <Hz>]
  *               [--mode noise|sweep|multitone] [--tone-count <count>] [-h | --help]
