@@ -14,7 +14,6 @@
   },
   // A README cannot switch the check off for itself
   "noInlineConfig": true,
-  // Only the first override that matches a file applies
   "overrides": [
     {
       // README of a shared library
