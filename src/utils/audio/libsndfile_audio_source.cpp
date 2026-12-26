@@ -161,28 +161,27 @@ namespace rpitx::audio {
              * @brief Whether a FLAC stream waits in a pipe on stdin, by the bytes of its marker that have arrived.
              *        Blocks until the first byte arrives and takes nothing out of the pipe.
              */
-            [[nodiscard]] static bool waitsOnStdin() {
+            [[nodiscard]] static bool waitsOnStdin() noexcept {
                 std::array<char, MARKER.size()> start{};
                 std::array<int, 2> copyEnds{};
                 if (pipe(copyEnds.data()) != 0) {
                     return false;
                 }
-                // tee() copies and leaves the bytes where they are; the copy stays empty when stdin is no pipe.
+                // The copy stays empty when stdin is no pipe.
                 tee(STDIN_FILENO, copyEnds[1], start.size(), 0);
                 close(copyEnds[1]);
                 const ssize_t arrived{::read(copyEnds[0], start.data(), start.size())};
                 close(copyEnds[0]);
-                return arrived > 0 &&
-                       MARKER.starts_with(std::string_view{start.data(), static_cast<std::size_t>(arrived)});
+                return arrived > 0 && MARKER.starts_with(std::string_view{start.begin(), start.begin() + arrived});
             }
 
             /**
              * @brief Open the stream with libsndfile. The stream must outlive the returned handle.
              */
-            [[nodiscard]] SNDFILE* open(SF_INFO& info) {
+            [[nodiscard]] SNDFILE* open(SF_INFO& info) noexcept {
                 SF_VIRTUAL_IO callbacks{
                     .get_filelen = [](void* /*stream*/) -> sf_count_t { return SF_COUNT_MAX; },
-                    // Back to the start for the decoder, where the pipe still is.
+                    // To the start, where the pipe still is, or after damaged data, where nothing is read any more.
                     .seek = [](sf_count_t offset, int /*whence*/, void* /*stream*/) -> sf_count_t { return offset; },
                     .read = [](void* destination, sf_count_t count, void* stream) -> sf_count_t {
                         return static_cast<FlacPipe*>(stream)->read(static_cast<char*>(destination), count);
@@ -203,7 +202,7 @@ namespace rpitx::audio {
         private:
             static constexpr std::string_view MARKER{"fLaC"};  ///< The first bytes of a FLAC stream.
 
-            [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) {
+            [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) noexcept {
                 if (formatRead_ == false) {
                     formatRead_ = true;
                     std::fill_n(destination, count, '\0');
@@ -393,8 +392,7 @@ namespace rpitx::audio {
     std::unique_ptr<AudioSource> makeStdinAudioSource(const std::optional<RawAudioFormat>& rawFormat) {
         SF_INFO info{openInfo(rawFormat)};
         // Raw samples may start with any bytes, those of a FLAC stream included.
-        const bool isFlac{rawFormat == std::nullopt && FlacPipe::waitsOnStdin()};
-        auto flacPipe{isFlac ? std::make_unique<FlacPipe>() : nullptr};
+        auto flacPipe{rawFormat == std::nullopt && FlacPipe::waitsOnStdin() ? std::make_unique<FlacPipe>() : nullptr};
         // close_desc = SF_FALSE: stdin is owned by the runtime, libsndfile must
         // not close fd 0 on sf_close. The factory still owns the SNDFILE handle
         // itself and releases it through sf_close as usual on destruction.
