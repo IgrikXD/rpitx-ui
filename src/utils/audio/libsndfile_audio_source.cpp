@@ -152,8 +152,8 @@ namespace rpitx::audio {
         /**
          * @brief FLAC stream in a pipe on stdin, read through the virtual I/O of libsndfile.
          *
-         * libsndfile reads the first bytes of a stream to find its format and goes back to them for the FLAC decoder,
-         * which it cannot do on a pipe. Here that read gets the marker of FLAC, and the bytes stay in the pipe.
+         * libsndfile finds the format with one read of the first bytes of a stream and goes back to them for the FLAC
+         * decoder, which it cannot do on a pipe. Here that read gets the marker of FLAC; the bytes stay in the pipe.
          */
         class FlacPipe {
         public:
