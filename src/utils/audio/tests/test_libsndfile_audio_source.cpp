@@ -679,10 +679,11 @@ TEST(MakeStdinAudioSourceTest, EndsAWavStreamOfStatedLengthBehindItsDataChunk) {
  *
  * libsndfile takes the first 12 bytes of the stream out of the pipe to find its format, in one read, and the FLAC
  * decoder needs them again: without them, or with a part of them, the source would not open. The stream holds a FLAC
- * file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin that hands over one write per read, a
- * part of the marker alone first: the source must deliver the samples the file decodes to and a clean end.
+ * file of STREAM_FRAMES 16-bit stereo frames, on a pipe in the place of stdin whose first read gives a part of the
+ * marker alone: the source must deliver the samples the file decodes to and a clean end.
  */
 TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
+    constexpr std::size_t firstPart{2};
     TempFileGuard guard{
         writeTempWav(STREAM_CHANNELS, kBroadcastRateHz, STREAM_FRAMES, SF_FORMAT_FLAC | SF_FORMAT_PCM_16)};
     const auto fileSource{rpitx::audio::makeFileAudioSource(guard.path)};
@@ -692,11 +693,11 @@ TEST(MakeStdinAudioSourceTest, DecodesAFlacStreamThatArrivesInParts) {
     std::array<int, 2> ends{};
     ASSERT_EQ(pipe2(ends.data(), O_DIRECT | O_NONBLOCK), 0);
     const StdinRedirect stdinRedirect{ends[0]};
-    std::span<const char> rest{streamBytes};
-    for (const std::size_t part: {std::size_t{2}, std::size_t{10}, streamBytes.size() - 12}) {
-        ASSERT_EQ(write(ends[1], rest.data(), part), static_cast<ssize_t>(part));
-        rest = rest.subspan(part);
-    }
+    // A read does not go beyond bytes written with O_DIRECT.
+    ASSERT_EQ(write(ends[1], streamBytes.data(), firstPart), static_cast<ssize_t>(firstPart));
+    ASSERT_EQ(fcntl(ends[1], F_SETFL, O_NONBLOCK), 0);
+    const std::span<const char> rest{std::span{streamBytes}.subspan(firstPart)};
+    ASSERT_EQ(write(ends[1], rest.data(), rest.size()), std::ssize(rest));
     close(ends[1]);
 
     const auto streamSource{rpitx::audio::makeStdinAudioSource()};
