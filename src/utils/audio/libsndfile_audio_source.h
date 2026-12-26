@@ -59,24 +59,21 @@ namespace rpitx::audio {
     /**
      * @brief Open stdin as an audio source via libsndfile.
      *
-     * Wraps `fileno(stdin)` through `sf_open_fd` with `close_desc=SF_FALSE`,
-     * a FLAC stream on a pipe through `sf_open_virtual`, so libsndfile never
-     * closes the inherited stdin file descriptor on us. The resulting source is
-     * always reported as non-seekable, regardless of what libsndfile's metadata
-     * claims about the underlying fd: a pipe or terminal cannot be rewound, and
-     * even a redirected regular file is treated as a stream so that `--loop`
-     * consistently fails fast through validateLoopSupport() instead of
-     * intermittently working only when stdin happens to be a file.
+     * Wraps `fileno(stdin)` through `sf_open_fd` with `close_desc=SF_FALSE` so
+     * libsndfile never closes the inherited stdin file descriptor on us. The
+     * resulting source is always reported as non-seekable, regardless of what
+     * libsndfile's metadata claims about the underlying fd: a pipe or terminal
+     * cannot be rewound, and even a redirected regular file is treated as a
+     * stream so that `--loop` consistently fails fast through validateLoopSupport()
+     * instead of intermittently working only when stdin happens to be a file.
      *
-     * Practical formats: WAV / AIFF / FLAC / Ogg / MP3 streams work over a
-     * pipe, except FLAC with an ID3v2 tag and MP3 with one larger than 50 KiB,
-     * e.g. with a cover picture. Containers that require seeking back may fail
-     * at open time with a libsndfile diagnostic, open without delivering a
-     * sample (CAF) or lose their first samples (RF64); rerun with
-     * `--audio <path>` in that case. A WAV stream of PCM, float, mu-law or
-     * A-law samples whose header states the data size of a stream of unknown
-     * length, as ffmpeg writes it to a pipe, is read to its end instead of the
-     * 4 GiB it states.
+     * Practical formats: WAV / AIFF / FLAC / Ogg / MP3 streams usually work over
+     * a pipe, FLAC through `sf_open_virtual`. Containers that require seeking back
+     * (e.g. CAF, RF64) may lose samples or fail at open time with a libsndfile
+     * diagnostic; rerun with `--audio <path>` in that case. A WAV stream of
+     * PCM, float, mu-law or A-law samples whose header states the data size of
+     * a stream of unknown length, as ffmpeg writes it to a pipe, is read to
+     * its end instead of the 4 GiB it states.
      *
      * On failure prints a diagnostic to stderr and returns nullptr.
      *
