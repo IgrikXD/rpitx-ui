@@ -10,7 +10,7 @@
 
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
-DEFAULT_RTTY_MESSAGE="HELLO WORLD FROM RPITX"
+DEFAULT_RTTY_MESSAGE="HELLO WORLD FROM RPITX-UI"
 DEFAULT_RTTY_MODE="RTTY-45"
 
 # Ask for the message and the RTTY mode, and transmit: do_transmit

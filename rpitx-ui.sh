@@ -74,6 +74,8 @@ do_group() {
 }
 
 ui_start "rpitx-ui" "Main menu of rpitx-ui: the groups of the modes and the shared settings of their transmitters" "$@"
+# The UI script of a mode keeps its own settings in this directory until the main menu ends
+export RPITX_UI_SESSION_DIRECTORY=$UI_TEMPORARY_DIRECTORY
 set_group_rows
 
 entry=""

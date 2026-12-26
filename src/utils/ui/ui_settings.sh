@@ -9,7 +9,7 @@
 # Shared settings of the UI scripts: every UI script shows and modifies them in the same way, and a UI script hands
 # them to the UI scripts it starts.
 
-# Transmit frequency of a UI script started on its own, in MHz
+# Output frequency of a UI script started on its own, in MHz
 UI_DEFAULT_FREQUENCY=434.0
 # File of the crystal error stored for the board, which every transmitter reads
 UI_CRYSTAL_ERROR_FILE="/etc/rpitx-ui-crystal-ppm"
@@ -46,12 +46,12 @@ _ui_print_crystal_error() {
   printf '%s\n' "$crystal_error"
 }
 
-# Ask for the transmit frequency: _ui_set_frequency
+# Ask for the output frequency: _ui_set_frequency
 _ui_set_frequency() {
   local frequency
 
-  frequency=$(ui_input_frequency "rpitx-ui transmit frequency" \
-    "Enter output frequency (in MHz, range 0.15 - 1000). Current is $RPITX_UI_FREQUENCY MHz" \
+  frequency=$(ui_input_frequency "rpitx-ui output frequency" \
+    "Enter output frequency (in MHz, 0.15-1000). Current is $RPITX_UI_FREQUENCY MHz" \
     "$RPITX_UI_FREQUENCY") || return
   RPITX_UI_FREQUENCY=$frequency
 }
@@ -74,7 +74,7 @@ _ui_set_crystal_error() {
 # ui_set_settings_rows
 ui_set_settings_rows() {
   UI_SETTINGS_ROWS=(
-    "Set frequency" "Modify frequency (actual $RPITX_UI_FREQUENCY MHz)"
+    "Set output frequency" "Modify output frequency (actual $RPITX_UI_FREQUENCY MHz)"
     "Set crystal error" "Modify crystal error (actual $(_ui_print_crystal_error) ppm)"
   )
 }
@@ -82,7 +82,7 @@ ui_set_settings_rows() {
 # Modify the shared setting of a menu entry; status 1 for an entry of no shared setting: ui_modify_setting <entry>
 ui_modify_setting() {
   case "$1" in
-    "Set frequency") _ui_set_frequency ;;
+    "Set output frequency") _ui_set_frequency ;;
     "Set crystal error") _ui_set_crystal_error ;;
     *) return 1 ;;
   esac
