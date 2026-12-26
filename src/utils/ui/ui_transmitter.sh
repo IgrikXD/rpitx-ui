@@ -128,12 +128,23 @@ _ui_end_jobs() {
   _ui_end_job_input
 }
 
+# Show the last lines that a failed command wrote, its exit status when it wrote none:
+# _ui_report_failure <command> <status> <output file>
+_ui_report_failure() {
+  local report
+
+  report=$(tail -n "$UI_REPORT_LINES" "$3")
+  ui_error "${report:-"$1 ended with status $2"}"
+}
+
 # Run a command that prepares a transmission and show its last lines when it fails: ui_prepare <command> [arguments...]
 ui_prepare() {
   local output="$UI_TEMPORARY_DIRECTORY/preparation.log"
+  local status=0
 
-  if ! "$@" < /dev/null > "$output" 2>&1; then
-    ui_error "$(tail -n "$UI_REPORT_LINES" "$output")"
+  "$@" < /dev/null > "$output" 2>&1 || status=$?
+  if [ "$status" -ne 0 ]; then
+    _ui_report_failure "$1" "$status" "$output"
     return 1
   fi
 }
@@ -150,7 +161,7 @@ ui_run_command() {
   UI_JOB=$!
   _ui_supervise_job "$title" "$text"
   if [ "$UI_JOB_STOPPED" = false ] && [ "$UI_JOB_STATUS" -ne 0 ]; then
-    ui_error "$(tail -n "$UI_REPORT_LINES" "$output")"
+    _ui_report_failure "$1" "$UI_JOB_STATUS" "$output"
     return 1
   fi
 }
