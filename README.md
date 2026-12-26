@@ -94,7 +94,7 @@ The original [rpitx] is taken as of commit [`cce1fe6`](https://github.com/F5OEO/
 You no longer need to run the `./easytest.sh` command of the original [rpitx] from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`rpitx-ui.sh`](./rpitx-ui.sh) to `/usr/bin/rpitx-ui`.  
 ![rpitx-ui-running](./doc/rpitx-ui-running.gif)
 
-The main menu shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_", "_**Test signals**_" and "_**Raw signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the transmit frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
+The main menu shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_", "_**Test signals**_" and "_**Raw signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the output frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
 
 The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
@@ -107,7 +107,9 @@ After selecting a file for transmission, you can choose the playback mode: "_**l
 
 Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
-Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in the original menu_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules). The "_**FreeDV**_" mode of the original menu was removed. The "_**RfMyFace**_" entry of the original menu is the "_**Camera**_" picture source of the "_**Spectrum**_" mode, and the separate `rtlmenu.sh` menu of the original [rpitx] is the "_**IQ**_" mode, without its "_**Fm->SSB**_" entry.
+Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
+
+The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is the "_**Camera**_" picture source of the "_**Spectrum**_" mode, and the separate `./rtlmenu.sh` UI script of the original [rpitx] is the "_**IQ**_" mode, without its "_**Fm->SSB**_" entry.
 
 Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 

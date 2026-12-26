@@ -11,7 +11,7 @@ The message is a sentence that starts with the callsign of the sender, sent in a
 A receiver in USB mode tuned to the carrier frequency hears the tones at 1350 - 1631 Hz, where FSQ decoders look for them by default. An FSQ decoder reads the message whatever FSQ mode it was sent in (_e.g. fldigi in its FSQ mode_).
 
 ## User interface
-The "_**FSQ**_" entry of the "_**Digital modes**_" group of the main menu asks for your callsign, the message type ("_**Directed**_" or "_**Undirected**_"), the callsign of the destination of a directed message, the message and the FSQ mode ("_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_"). The `pifsq-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
+The `pifsq-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for your callsign, the message type ("_**Directed**_" or "_**Undirected**_"), the callsign of the destination of a directed message, the message and the FSQ mode ("_**FSQ-2**_", "_**FSQ-3**_", "_**FSQ-4.5**_" or "_**FSQ-6**_").  
 ![pifsq-ui](./pifsq-ui.gif)
 
 ## CLI parameters

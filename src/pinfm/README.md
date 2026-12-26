@@ -11,7 +11,7 @@ The audio is downmixed to mono and resampled to 48 kHz, passes a 30 Hz high-pass
 An FM receiver or a scanner in NFM mode on the carrier frequency: a 25 kHz channel for the wide mode, a 12.5 kHz channel for the narrow one. With an SDR receiver, any program that has an NFM demodulator.
 
 ## User interface
-The "_**NFM**_" entry of the "_**Analog modes**_" group of the main menu asks for the audio file, the deviation mode ("_**Wide**_" or "_**Narrow**_") and the playback mode ("_**loop**_" or "_**once**_"). The `pinfm-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
+The `pinfm-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the audio file, the deviation mode ("_**Wide**_" or "_**Narrow**_") and the playback mode ("_**loop**_" or "_**once**_").  
 ![pinfm-ui](./pinfm-ui.gif)
 
 ## CLI parameters

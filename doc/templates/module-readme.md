@@ -19,7 +19,7 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 
 ## User interface
 <!-- The GIF lies beside this README and has the name of the UI script of the module. -->
-\<The entry and the group of the main menu that start the UI script of the module, what it asks for, and the command that starts it on its own.\>  
+\<The command that starts the UI script of the module, the entries of its menu and what a transmission asks for.\>  
 ![\<module\>-ui](./<module>-ui.gif)
 
 ## CLI parameters

@@ -11,7 +11,7 @@ The message is sent in the ITA2 alphabet with the figures case of the US telepri
 A receiver in USB mode tuned to the carrier frequency hears the space tone at 1000 Hz and the mark tone at 1170 Hz. An RTTY decoder set to the baud rate of the mode and a shift of 170 Hz prints the message (_e.g. fldigi in its RTTY-45, RTTY-50 or RTTY-75N mode_).
 
 ## User interface
-The "_**RTTY**_" entry of the "_**Digital modes**_" group of the main menu asks for the message and for the RTTY mode ("_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_"). The `pirtty-ui` command starts the UI of the mode on its own: its menu starts the transmission and holds the [shared settings](../utils/ui/README.md).  
+The `pirtty-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the message and for the RTTY mode ("_**RTTY-45**_", "_**RTTY-50**_" or "_**RTTY-75**_").  
 ![pirtty-ui](./pirtty-ui.gif)
 
 ## CLI parameters
