@@ -180,9 +180,11 @@ namespace rpitx::audio {
              */
             [[nodiscard]] SNDFILE* open(SF_INFO& info) noexcept {
                 SF_VIRTUAL_IO callbacks{
-                    .get_filelen = [](void* /*stream*/) -> sf_count_t { return SF_COUNT_MAX; },
+                    .get_filelen = []([[maybe_unused]] void* stream) -> sf_count_t { return SF_COUNT_MAX; },
                     // To the start, where the pipe still is, or after damaged data, where nothing is read any more.
-                    .seek = [](sf_count_t offset, int /*whence*/, void* /*stream*/) -> sf_count_t { return offset; },
+                    .seek = [](sf_count_t offset,
+                               [[maybe_unused]] int whence,
+                               [[maybe_unused]] void* stream) -> sf_count_t { return offset; },
                     .read = [](void* destination, sf_count_t count, void* stream) -> sf_count_t {
                         return static_cast<FlacPipe*>(stream)->read(static_cast<char*>(destination), count);
                     },
@@ -200,7 +202,10 @@ namespace rpitx::audio {
             }
 
         private:
-            static constexpr std::string_view MARKER{"fLaC"};  ///< The first bytes of a FLAC stream.
+            /**
+             * @brief The first bytes of a FLAC stream.
+             */
+            static constexpr std::string_view MARKER{"fLaC"};
 
             [[nodiscard]] sf_count_t read(char* destination, sf_count_t count) noexcept {
                 if (formatRead_ == false) {
