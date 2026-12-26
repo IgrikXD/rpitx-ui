@@ -11,8 +11,8 @@ The finish beacon sends `MO` continuously. Transmitters 1 - 5 send `MOE`, `MOI`,
 A direction finding receiver of the band, or any receiver in CW mode for A1A and in AM mode for A2A. The code is read by ear or by a Morse decoder (_e.g. `multimon-ng`_).
 
 ## User interface
-The "_**Foxhunt**_" entry of the main menu asks for the transmitter ("_**MO**_", the finish beacon, or "_**MOE**_" - "_**MO5**_"), the emission mode ("_**A1A**_" or "_**A2A**_"), the keying speed and an optional callsign.  
-![foxhunt-ui](./foxhunt-ui.gif)
+The "_**Foxhunt**_" entry of the "_**Digital modes**_" group of the main menu asks for the transmitter ("_**MO**_", the finish beacon, or "_**MOE**_" - "_**MO5**_"), the emission mode ("_**A1A**_" or "_**A2A**_"), the keying speed and an optional callsign. The `pifoxhunt-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+![pifoxhunt-ui](./pifoxhunt-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

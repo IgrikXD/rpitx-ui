@@ -14,7 +14,7 @@
   },
   // A README cannot switch the check off for itself
   "noInlineConfig": true,
-  // Only the first override that matches a file applies: a module without the optional section stands before the rest
+  // Only the first override that matches a file applies
   "overrides": [
     {
       // README of a shared library
@@ -28,21 +28,7 @@
       "combine": "merge"
     },
     {
-      // README of a transmitter module without an entry in the main menu of rpitx-ui: no "User interface"
-      "filter": [ "src/pisendiq/README.md" ],
-      "config": {
-        "MD043": {
-          "headings": [
-            "?", "## Purpose", "## Transmitted signal", "## Reception", "## CLI parameters", "## Usage",
-            "## Differences from the original [rpitx]"
-          ],
-          "match_case": true
-        }
-      },
-      "combine": "merge"
-    },
-    {
-      // README of every other transmitter module
+      // README of a transmitter module
       "filter": [ "src/*/README.md", "doc/templates/module-readme.md" ],
       "config": {
         "MD043": {

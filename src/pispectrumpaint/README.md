@@ -11,8 +11,8 @@ Every row of the picture is one sweep across the bandwidth around the center fre
 An SDR program with a waterfall display at least as wide as the painted band, centered on the carrier frequency.
 
 ## User interface
-The "_**Spectrum**_" entry of the main menu asks for the picture (_`.jpg`, pictures larger than 320x256 are scaled down_) and for the playback mode ("_**loop**_" or "_**once**_"); the picture is painted 100 kHz wide. The "_**RfMyFace**_" entry takes a snapshot with the camera of the board and paints it once.  
-![spectrum-ui](./spectrum-ui.gif)
+The "_**Spectrum**_" entry of the "_**Analog modes**_" group of the main menu asks for the picture source ("_**File**_", a `.jpg` picture, of which a larger one than 320x256 is scaled down, or "_**Camera**_", a snapshot taken with the camera of the board) and for the playback mode ("_**loop**_" or "_**once**_"); the picture is painted 100 kHz wide. The `pispectrumpaint-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+![pispectrumpaint-ui](./pispectrumpaint-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

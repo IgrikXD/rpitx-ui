@@ -22,8 +22,8 @@ A callsign in angle brackets is sent as its hash, which receivers print as the c
 A receiver in USB mode tuned to the carrier frequency, the dial frequency of the band (_e.g. 14.074 MHz_), hears the signal at the audio frequency of `--offset`. WSJT-X decodes it.
 
 ## User interface
-The "_**FT8**_" entry of the main menu asks for the message type ("_**CQ**_" with your callsign and grid locator, or "_**Text**_" of up to 13 characters) and for the time slot ("_**Even**_", "_**Odd**_" or "_**Any**_"). The message is sent once, in the next period of the slot, 1500 Hz above the frequency of the menu.  
-![ft8-ui](./ft8-ui.gif)
+The "_**FT8**_" entry of the "_**Digital modes**_" group of the main menu asks for the message type ("_**CQ**_" with your callsign and grid locator, or "_**Text**_" of up to 13 characters) and for the time slot ("_**Even**_", "_**Odd**_" or "_**Any**_"). The message is sent once, in the next period of the slot, 1500 Hz above the frequency of the menu. The `pift8-ui` command starts the UI of the mode on its own: its menu starts the transmission and sets the transmit frequency and the crystal error of the board.  
+![pift8-ui](./pift8-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |
