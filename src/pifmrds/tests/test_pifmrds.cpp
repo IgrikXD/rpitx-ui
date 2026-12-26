@@ -375,7 +375,7 @@ namespace {
 
     /**
      * @brief The two pre-emphasis time constants of FM broadcasting in microseconds: 50 in Europe and most of the
-     *        world, 75 in the Americas.
+     *        world, 75 in most of the Americas and in some countries of Africa and Asia.
      */
     std::vector<PreEmphasisTestCase> makePreEmphasisTestCases() {
         return {

@@ -199,10 +199,12 @@ private:
      *
      * RdsModulator emits samples normalised to [-1, +1] (the worst-case
      * 3-pulse overlap-add peak is divided out internally), so this gain has
-     * the literal physical meaning "peak RDS contribution as a fraction of
-     * peakDeviation". 0.05 -> 5 % of 75 kHz = 3.75 kHz peak deviation; for
-     * the all-zeroes stream of EN 50067:1998 1.3 (footnote 1) about 3.7 kHz,
-     * within its +-1.0 to +-7.5 kHz.
+     * the literal physical meaning "peak RDS contribution to a sample as a
+     * fraction of peakDeviation": 0.05 -> 5 % of 75 kHz = 3.75 kHz. The
+     * transmitter holds a sample for 1/228000 s, which leaves
+     * sin(pi/4) / (pi/4) = 90 % of a 57 kHz tone: 3.4 kHz peak deviation on
+     * air; for the all-zeroes stream of EN 50067:1998 1.3 (footnote 1) about
+     * 3.3 kHz, within its +-1.0 to +-7.5 kHz.
      */
     static constexpr float RDS_GAIN{0.05F};
 
