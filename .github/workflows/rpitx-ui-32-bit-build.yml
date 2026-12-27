@@ -190,7 +190,7 @@ jobs:
             done
             echo "PASS: all scripts installed"
 
-            mapfile -t EXPECTED_UI_LIBRARY < <(find src/utils/ui -name '*.sh' -printf '%P\n' | sort)
+            mapfile -t EXPECTED_UI_LIBRARY < <(find src/utils/ui -name '*.sh' -not -path '*/tests/*' -printf '%P\n' | sort)
             test "${#EXPECTED_UI_LIBRARY[@]}" -gt 0 || { echo "FAIL: src/utils/ui does not contain files"; exit 1; }
 
             for file in "${EXPECTED_UI_LIBRARY[@]}"; do

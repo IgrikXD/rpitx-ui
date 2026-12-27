@@ -5,6 +5,7 @@ on:
     branches: [ "**" ]
     paths:
       - '**/*.sh'
+      - '**/*.bats'
       - '.shellcheckrc'
       - '.editorconfig'
       - '.github/workflows/shell-lint.yml'
@@ -36,7 +37,7 @@ jobs:
         id: shellcheck
         run: |
           # The parts of the UI library are checked through the file that sources them
-          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' ':!src/utils/ui/ui_*.sh')
+          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' '*.bats' ':!src/utils/ui/ui_*.sh')
           status=0
           shellcheck "${shell_scripts[@]}" || status=1
           shellcheck --check-sourced src/utils/ui/ui.sh || status=1
@@ -46,5 +47,5 @@ jobs:
         # Also after a failed ShellCheck run, so that one run reports the findings of both
         if: ${{ !cancelled() && steps.shellcheck.outcome != 'skipped' }}
         run: |
-          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh')
+          mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' '*.bats')
           shfmt --diff "${shell_scripts[@]}"

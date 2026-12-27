@@ -1,0 +1,274 @@
+#!/usr/bin/env bats
+
+# Author: Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
+# Date: 27.12.2026
+# License: GPL-3.0
+# Fork: https://github.com/IgrikXD/rpitx-ui
+# RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+
+# Unit tests of the windows of the UI library: menus, input boxes, messages and the check of an input.
+
+source "$BATS_TEST_DIRNAME/test_helper.sh"
+
+setup() {
+  set_up_test
+}
+
+@test "ui_menu shows the entries with their descriptions and prints the entry that the user chose" {
+  answer "Narrow"
+
+  run ui_menu "NFM deviation mode" "Select NFM deviation mode:" "Wide" \
+    "Wide" "+-5 kHz deviation" "Narrow" "+-2.5 kHz deviation"
+
+  assert_success
+  assert_output "Narrow"
+  assert_window 1 --title "NFM deviation mode" --cancel-button "Cancel" --default-item "Wide" --menu -- \
+    "Select NFM deviation mode:" 10 78 2 "Wide" "+-5 kHz deviation" "Narrow" "+-2.5 kHz deviation"
+  assert_window_count 1
+}
+
+@test "ui_menu fails without an entry when the user cancels" {
+  answer cancel
+
+  run ui_menu "NFM deviation mode" "Select NFM deviation mode:" "Wide" \
+    "Wide" "+-5 kHz deviation" "Narrow" "+-2.5 kHz deviation"
+
+  assert_failure 1
+  assert_output ""
+}
+
+@test "ui_menu shows twelve rows of a longer menu at once" {
+  local entries=()
+  local number
+
+  for number in {1..13}; do
+    entries+=("Mode $number" "Description $number")
+  done
+  answer "Mode 13"
+
+  run ui_menu "Modes" "Choose a mode:" "Mode 1" "${entries[@]}"
+
+  assert_success
+  assert_output "Mode 13"
+  assert_window 1 --title "Modes" --cancel-button "Cancel" --default-item "Mode 1" --menu -- \
+    "Choose a mode:" 20 78 12 "${entries[@]}"
+}
+
+@test "ui_menu sizes its window for a text of several rows" {
+  # The second line is folded at the 74 columns that a window has for its text
+  local text=$'Choose audio file\nlocated in a directory with a very long name that does not fit into the width of the window:'
+
+  answer "a.wav"
+
+  run ui_menu "Select a file to transmit" "$text" "" "a.wav" "" "b.wav" ""
+
+  assert_success
+  assert_window 1 --title "Select a file to transmit" --cancel-button "Cancel" --default-item "" --menu -- \
+    "$text" 12 78 2 "a.wav" "" "b.wav" ""
+}
+
+@test "ui_navigation_menu names the button that leaves the menu" {
+  answer "Tune"
+
+  run ui_navigation_menu "Back" "Test signals" "Choose a mode:" "Tune" "Chirp" "Frequency sweep" "Tune" "Carrier"
+
+  assert_success
+  assert_output "Tune"
+  assert_window 1 --title "Test signals" --cancel-button "Back" --default-item "Tune" --menu -- \
+    "Choose a mode:" 10 78 2 "Chirp" "Frequency sweep" "Tune" "Carrier"
+}
+
+@test "ui_input shows the initial value and prints the value that the user entered" {
+  answer "Hello world"
+
+  run ui_input "RDS radio text" "Enter the radio text:" "-initial text-"
+
+  assert_success
+  assert_output "Hello world"
+  assert_window 1 --title "RDS radio text" --inputbox -- "Enter the radio text:" 8 78 "-initial text-"
+  assert_window_count 1
+}
+
+@test "ui_input fails without a value when the user cancels" {
+  answer cancel
+
+  run ui_input "RDS radio text" "Enter the radio text:" "Initial text"
+
+  assert_failure 1
+  assert_output ""
+}
+
+@test "ui_input_message asks for the message of a mode and prints it" {
+  answer "CQ CQ DE Q0CAL"
+
+  run ui_input_message "CW" "CQ DE Q1A"
+
+  assert_success
+  assert_output "CQ CQ DE Q0CAL"
+  assert_window 1 --title "Enter message to transmit" --inputbox -- "Type custom CW message:" 8 78 "CQ DE Q1A"
+  assert_window_count 1
+}
+
+@test "ui_input_message refuses an empty message" {
+  answer "" ok
+
+  run ui_input_message "CW" "CQ DE Q1A"
+
+  assert_failure 1
+  assert_output ""
+  assert_window 2 --title "Error!" --msgbox -- "Empty message!" 8 78
+  assert_window_count 2
+}
+
+@test "ui_input_message fails without a message when the user cancels" {
+  answer cancel
+
+  run ui_input_message "CW" "CQ DE Q1A"
+
+  assert_failure 1
+  assert_output ""
+  assert_window_count 1
+}
+
+# ui_input_frequency prints a frequency as the user entered it: check_accepted_frequency <frequency>
+check_accepted_frequency() {
+  answer "$1"
+
+  run ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
+
+  assert_success
+  assert_output "$1"
+  assert_window 1 --title "Receiver frequency" --inputbox -- "Enter receiver frequency (in MHz):" 8 78 "434.0"
+  assert_window_count 1
+}
+
+for frequency in 434 434.0 0.1375 434.123456 1000 007.50; do
+  bats_test_function --description "ui_input_frequency accepts '$frequency'" \
+    -- check_accepted_frequency "$frequency"
+done
+
+# ui_input_frequency refuses what is no number of MHz with up to 6 decimals: check_refused_frequency <frequency>
+check_refused_frequency() {
+  answer "$1" ok
+
+  run ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
+
+  assert_failure 1
+  assert_output ""
+  assert_window 2 --title "Error!" --msgbox -- "Frequency must be a number of MHz with up to 6 decimals!" 8 78
+  assert_window_count 2
+}
+
+for frequency in "" "434." ".5" "434.1234567" "4e2" "-434" "+434" "434,5" " 434" "434 " "0x1F" "٤٣٤"; do
+  bats_test_function --description "ui_input_frequency refuses '$frequency'" \
+    -- check_refused_frequency "$frequency"
+done
+
+@test "ui_input_frequency fails without a frequency when the user cancels" {
+  answer cancel
+
+  run ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
+
+  assert_failure 1
+  assert_output ""
+  assert_window_count 1
+}
+
+@test "ui_message sizes its window for the rows of the text" {
+  answer ok
+
+  run ui_message "Warning!" $'[WARNING] pinfm: The audio is clipped!\n[WARNING] pinfm: The audio is mono!'
+
+  assert_success
+  assert_output ""
+  assert_window 1 --title "Warning!" --msgbox -- \
+    $'[WARNING] pinfm: The audio is clipped!\n[WARNING] pinfm: The audio is mono!' 9 78
+  assert_window_count 1
+}
+
+@test "ui_message shows the last rows of a text that is taller than the terminal" {
+  TERMINAL_ROWS=12
+  answer ok
+
+  run ui_message "Error!" "$(printf 'Line %d\n' {1..8})"
+
+  assert_success
+  assert_window 1 --title "Error!" --msgbox -- "$(printf 'Line %d\n' {4..8})" 12 78
+}
+
+@test "ui_message shows the whole text when the terminal does not tell its size" {
+  tput() {
+    return 1
+  }
+  answer ok
+
+  run ui_message "Error!" "$(printf 'Line %d\n' {1..30})"
+
+  assert_success
+  assert_output ""
+  assert_window 1 --title "Error!" --msgbox -- "$(printf 'Line %d\n' {1..30})" 37 78
+}
+
+@test "ui_check accepts a value that matches the pattern, without a window" {
+  run ui_check "1A2B" '^[0-9A-F]{4}$' "PI must be four hexadecimal digits!"
+
+  assert_success
+  assert_output ""
+  assert_window_count 0
+}
+
+@test "ui_check refuses a value that does not match the pattern, with the error message" {
+  answer ok
+
+  run ui_check "1A2G" '^[0-9A-F]{4}$' "PI must be four hexadecimal digits!"
+
+  assert_failure 1
+  assert_output ""
+  assert_window 1 --title "Error!" --msgbox -- "PI must be four hexadecimal digits!" 8 78
+  assert_window_count 1
+}
+
+@test "ui_check matches in the C locale, whatever the locale of the session" {
+  require_locale C.UTF-8
+  LC_ALL=C.UTF-8
+  answer ok
+
+  run ui_check "CAFÉ" '^[[:alnum:]]+$' "Message must contain only Latin letters and digits!"
+
+  assert_failure 1
+  assert_window_count 1
+}
+
+# ui_check_integer accepts a decimal integer within the range: check_accepted_integer <value> <minimum> <maximum>
+check_accepted_integer() {
+  run ui_check_integer "$1" "$2" "$3" "Value must be a whole number in [$2, $3]!"
+
+  assert_success
+  assert_output ""
+  assert_window_count 0
+}
+
+for integer in "1 1 200" "200 1 200" "007 1 200" "008 1 200" "010 10 10" "0 0 0" \
+  "999999999999999999 0 999999999999999999"; do
+  # shellcheck disable=SC2086 # The value, the minimum and the maximum
+  bats_test_function --description "ui_check_integer accepts '${integer%% *}' within [${integer#* }]" \
+    -- check_accepted_integer $integer
+done
+
+# ui_check_integer refuses what is no decimal integer within [1, 200], also 2^64 + 5, which is 5 in the 64 bits of
+# the shell arithmetic: check_refused_integer <value>
+check_refused_integer() {
+  answer ok
+
+  run ui_check_integer "$1" 1 200 "Value must be a whole number in [1, 200]!"
+
+  assert_failure 1
+  assert_output ""
+  assert_window 1 --title "Error!" --msgbox -- "Value must be a whole number in [1, 200]!" 8 78
+  assert_window_count 1
+}
+
+for integer in "0" "201" "18446744073709551621" "5a" "" " 5" "-5" "+5" "0x10" "5.0"; do
+  bats_test_function --description "ui_check_integer refuses '$integer' outside [1, 200]" \
+    -- check_refused_integer "$integer"
+done
