@@ -4,8 +4,7 @@
 # Date: 27.12.2026
 # License: GPL-3.0
 # Fork: https://github.com/IgrikXD/rpitx-ui
-# Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core,
-# with a unified CLI, a TUI and reusable libraries for DSP and hardware control.
+# Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core.
 
 # Unit tests of the windows of the UI library: menus, input boxes, messages and the check of an input.
 

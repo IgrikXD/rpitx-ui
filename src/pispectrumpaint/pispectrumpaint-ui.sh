@@ -4,8 +4,7 @@
 # Date: 26.12.2026
 # License: GPL-3.0
 # Fork: https://github.com/IgrikXD/rpitx-ui
-# Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core,
-# with a unified CLI, a TUI and reusable libraries for DSP and hardware control.
+# Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core.
 
 # UI script of the pispectrumpaint module: paints a picture file or a snapshot of the camera onto the waterfall of a
 # receiver.

@@ -26,8 +26,7 @@
  * @date 16.11.2026
  * @copyright GPL-3.0
  * @see https://github.com/IgrikXD/rpitx-ui
- * @note Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core,
- *       with a unified CLI, a TUI and reusable libraries for DSP and hardware control.
+ * @note Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core.
  */
 
 #include "pipocsag.h"
