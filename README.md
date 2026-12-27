@@ -51,6 +51,11 @@ To run the tests for the [shared utility libraries](#changes-to-core-functionali
 ./install.sh --enable-testing
 ```
 
+The tests for the [`ui`](./src/utils/ui/README.md) library are no part of the installation: they run from the repository with [Bats](https://github.com/bats-core/bats-core) and its `bats-assert` and `bats-support` libraries (_`sudo apt install bats bats-assert bats-support`_):
+```sh
+bats src/utils/ui/tests
+```
+
 Before making any change to the system, the installer checks that it is running on [supported hardware](#supported-hardware) and aborts the installation otherwise. To skip this check (_e.g. in an emulated build environment or on unsupported hardware_), use the `--skip-hardware-check` flag:
 ```sh
 ./install.sh --skip-hardware-check
