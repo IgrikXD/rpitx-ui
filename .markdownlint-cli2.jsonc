@@ -14,9 +14,21 @@
   },
   // A README cannot switch the check off for itself
   "noInlineConfig": true,
+  // Only the first override that matches a file applies: the README with a section of its own stands before the rest
   "overrides": [
     {
-      // README of a shared library
+      // README of the UI library, whose unit tests are run on their own: a "Tests" section
+      "filter": [ "src/utils/ui/README.md" ],
+      "config": {
+        "MD043": {
+          "headings": [ "?", "## Purpose", "## Features", "## Tests" ],
+          "match_case": true
+        }
+      },
+      "combine": "merge"
+    },
+    {
+      // README of every other shared library
       "filter": [ "src/utils/*/README.md", "doc/templates/library-readme.md" ],
       "config": {
         "MD043": {
