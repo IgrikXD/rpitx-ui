@@ -18,6 +18,9 @@ do_transmit() {
   local message wpm
 
   message=$(ui_input_message "CW" "$DEFAULT_CW_MESSAGE") || return
+  # Characters of the Morse code table only (letters are sent whatever their case)
+  ui_check "$message" "^[[:alnum:] !\"'()+,./:;=?@-]*\$" \
+    "Message must contain only characters of the Morse code table (Latin letters, digits, space and ! \" ' ( ) + , - . / : ; = ? @)!" || return
   wpm=$(ui_input "CW speed" "Enter CW speed (WPM):" "$DEFAULT_CW_WPM") || return
   ui_check "$wpm" '.' "Empty WPM value!" || return
   ui_check_integer "$wpm" 1 200 "WPM must be an integer in [1, 200]!" || return
