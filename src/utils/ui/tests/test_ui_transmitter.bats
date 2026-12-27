@@ -477,6 +477,28 @@ done
   assert_window_count 1
 }
 
+@test "ui_run_transmitter_with_input reports no feeding command that fails on the end of the transmitter" {
+  feed() {
+    feed_until_closed "$BATS_TEST_TMPDIR/feed"
+  }
+  transmitter() {
+    wait_for_window 1
+    echo "[ERROR] transmitter: The clock is lost!" >&2
+    return 1
+  }
+  # The terminal takes its time: a feeding command that met a closed output would have failed by then
+  stty() {
+    sleep 0.2
+  }
+  answer wait ok
+
+  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
+
+  assert_window 2 --title "Error!" --msgbox -- "[ERROR] transmitter: The clock is lost!" 8 78
+  assert_window_count 2
+  assert_equal "$(< "$BATS_TEST_TMPDIR/feed")" "The feeding command met its closed output"
+}
+
 @test "a transmission shows no warning of the feeding command of an earlier one" {
   feed() {
     echo "WARNING: Failed to set center freq." >&2

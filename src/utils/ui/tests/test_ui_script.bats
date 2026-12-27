@@ -215,7 +215,7 @@ done
   assert_no_temporary_directory
 }
 
-@test "a signal that ends a UI script closes the wait for its stopped transmitter once the transmitter has ended" {
+@test "a signal that ends a UI script waits for its stopped transmitter, closes the wait, ends the feeding command" {
   export RPITX_UI_FREQUENCY=434.0
   whiptail() {
     if [[ " $* " == *" --gauge "* ]]; then
@@ -227,6 +227,9 @@ done
       echo "Transmission that the user stops at once" >> "$WINDOWS_FILE"
     fi
   }
+  feed() {
+    feed_until_closed "$BATS_TEST_TMPDIR/order"
+  }
   transmitter() {
     run_until_stopped
     # Ends after the signal, later than a wait window would that the signal itself closed
@@ -235,7 +238,7 @@ done
     echo "The transmitter ended" >> "$BATS_TEST_TMPDIR/order"
   }
   transmit() {
-    ui_run_transmitter transmitter
+    ui_run_transmitter_with_input feed -- transmitter
   }
   end_ui_script() {
     end_by_signal TERM 2 ui_module_main "Test" "Test mode" transmit
@@ -245,8 +248,10 @@ done
   run end_ui_script
 
   assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" \
-    $'The transmitter ended\nThe wait window closed\nThe UI script ended'
+  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" "The transmitter ended
+The wait window closed
+The feeding command met its closed output
+The UI script ended"
 }
 
 @test "a second signal does not interrupt the end of a UI script" {

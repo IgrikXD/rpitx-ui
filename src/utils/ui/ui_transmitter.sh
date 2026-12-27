@@ -109,21 +109,24 @@ _ui_supervise_job() {
 # Stop the command that fed the job and wait for its end; UI_JOB_INPUT_STATUS gets its exit status when it failed
 # by itself, else 0: _ui_end_job_input
 _ui_end_job_input() {
+  local running=false
+
   UI_JOB_INPUT_STATUS=0
   if [ -z "$UI_JOB_INPUT" ]; then
     return
   fi
   if kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
-    # A command that still runs ends with the processes it started, or by itself when it has none
+    running=true
+  fi
+  # Open until this look: a command that has ended did so by itself, one that still runs loses its reader first
+  exec {UI_JOB_INPUT_PIPE}<&-
+  if [ "$running" = true ]; then
+    # It ends with the processes it started, or by itself when it has none
     pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
     wait "$UI_JOB_INPUT" 2> /dev/null
   else
     wait "$UI_JOB_INPUT" 2> /dev/null
     UI_JOB_INPUT_STATUS=$?
-    # 141 (SIGPIPE): the job ended first and closed the pipe, no failure
-    if [ "$UI_JOB_INPUT_STATUS" -eq 141 ]; then
-      UI_JOB_INPUT_STATUS=0
-    fi
   fi
   UI_JOB_INPUT=""
 }
@@ -137,12 +140,12 @@ _ui_end_jobs() {
   if [ -n "$UI_JOB" ] && kill -TERM "$UI_JOB" 2> /dev/null; then
     wait "$UI_JOB" 2> /dev/null
   fi
-  if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
-    _ui_end_job_input
-  fi
-  # The wait for the end of the job is shown until the job has ended
+  # Shown until the job has ended; closed before the feeding command ends, whose output a window holds open too
   if [ -n "$UI_WAIT_WINDOW" ]; then
     _ui_close_wait_window
+  fi
+  if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
+    _ui_end_job_input
   fi
 }
 
@@ -232,6 +235,8 @@ ui_run_transmitter_with_input() {
       "${input_command[@]}" < /dev/null 2> "$input_output"
     )
     UI_JOB_INPUT=$!
+    # A second descriptor keeps the output of the command open until the look at the command
+    exec {UI_JOB_INPUT_PIPE}<&"$input"
   else
     exec {input}< /dev/null
   fi

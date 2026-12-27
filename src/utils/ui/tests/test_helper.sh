@@ -13,8 +13,9 @@
 #
 # A stand-in is a function of the name of its program: a program that the library starts to use needs one here, or
 # the real program runs. A stand-in or a job of a test that goes on running does so through `idle` or
-# `run_until_stopped`, the only processes that `teardown` finds and ends. This file sets every test up and ends it;
-# a test file that needs more defines its own `setup`, which calls `set_up_test` first.
+# `run_until_stopped`, the only processes that `teardown` finds and ends, or through `feed_until_closed`, which ends
+# by itself. This file sets every test up and ends it; a test file that needs more defines its own `setup`, which
+# calls `set_up_test` first.
 
 bats_require_minimum_version 1.11.0
 bats_load_library bats-support
@@ -142,6 +143,23 @@ run_until_stopped() {
   idle_process=$!
   wait "$idle_process"
   trap '' TERM
+}
+
+# Feed a job as a program does that SIGTERM does not end while it writes: until nobody reads its output any more,
+# five seconds at most. It then notes that in a file and fails with a line on its standard error:
+# feed_until_closed <file of the note>
+feed_until_closed() {
+  local round
+
+  trap '' TERM PIPE
+  for ((round = 0; round < 100; round++)); do
+    if ! echo "sample" 2> /dev/null; then
+      echo "The feeding command met its closed output" >> "$1"
+      echo "Error writing trailer: Broken pipe" >&2
+      return 1
+    fi
+    sleep 0.05
+  done
 }
 
 # Wait until a command succeeds, ten seconds at most: wait_until <command> [arguments...]
