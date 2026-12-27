@@ -212,6 +212,8 @@ ui_run_transmitter_with_input() {
     return 1
   fi
   _ui_set_transmitter_options
+  # What an earlier run left in the log of the feeding command is no report of this one
+  : > "$input_output"
   if [ "${#input_command[@]}" -gt 0 ]; then
     exec {input}< <(
       set -o pipefail
@@ -231,7 +233,7 @@ ui_run_transmitter_with_input() {
   # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too
   report=$(LC_ALL=C grep -E '^(\[(ERROR|WARNING)\]|sudo:) ' "$output" | tail -n "$UI_REPORT_LINES")
   # The warnings of the command that fed the transmitter
-  input_report=$(LC_ALL=C grep '^WARNING' "$input_output" 2> /dev/null | tail -n "$UI_REPORT_LINES")
+  input_report=$(LC_ALL=C grep '^WARNING' "$input_output" | tail -n "$UI_REPORT_LINES")
   if [ "$UI_JOB_STOPPED" = false ]; then
     if [ "$UI_JOB_STATUS" -ne 0 ]; then
       title="Error!"
