@@ -148,9 +148,15 @@ for crystal_error in "" "200.5" "200.01" "201" "-201" "1000" "1e1" "5." "abc" "-
     -- check_refused_crystal_error "$crystal_error"
 done
 
-@test "ui_modify_setting tells that the crystal error could not be stored" {
+# ui_modify_setting tells that the crystal error could not be stored when writing the file or setting its access
+# rights fails: check_unstored_crystal_error <program that fails>
+check_unstored_crystal_error() {
+  FAILING_PROGRAM=$1
   sudo() {
-    return 1
+    if [ "$1" = "$FAILING_PROGRAM" ]; then
+      return 1
+    fi
+    "$@"
   }
   answer "5.5" ok
 
@@ -160,6 +166,22 @@ done
   assert_output ""
   assert_window 2 --title "Error!" --msgbox -- "The crystal error could not be stored in crystal-ppm!" 8 78
   assert_window_count 2
+}
+
+for program in tee chmod; do
+  bats_test_function --description "ui_modify_setting tells that the crystal error could not be stored when $program fails" \
+    -- check_unstored_crystal_error "$program"
+done
+
+@test "the crystal error is stored in the file that the transmitters read" {
+  print_crystal_error_file() {
+    bash -c 'source "$1" && echo "$UI_CRYSTAL_ERROR_FILE"' bash "$BATS_TEST_DIRNAME/../ui.sh"
+  }
+
+  run print_crystal_error_file
+
+  assert_success
+  assert_output "/etc/rpitx-ui-crystal-ppm"
 }
 
 @test "ui_modify_setting fails for an entry of no shared setting, without a window" {

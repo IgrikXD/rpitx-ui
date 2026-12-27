@@ -151,17 +151,19 @@ done
   assert_output $'Typed by the user\n434.0\nThe UI script goes on'
 }
 
-# Run a UI script in a process of its own, send it a signal once it has shown its first window and wait for its
-# end: end_by_signal <signal> <function> [arguments...]
+# Run a UI script in a process of its own, send it a signal once it has shown a number of windows and wait for its
+# end: end_by_signal <signal> <windows> <function> [arguments...]
 end_by_signal() {
   local signal=$1
+  local windows=$2
   local script_process
-  shift
+  shift 2
 
   "$@" &
   script_process=$!
-  wait_for_window 1
+  wait_for_window "$windows"
   kill "-$signal" "$script_process"
+  touch "$BATS_TEST_TMPDIR/signal-sent"
   wait "$script_process"
 }
 
@@ -182,7 +184,7 @@ check_transmission_ended_by() {
   }
   answer wait
 
-  run end_by_signal "$1" ui_module_main "Test" "Test mode" transmit
+  run end_by_signal "$1" 1 ui_module_main "Test" "Test mode" transmit
 
   assert_failure 1
   assert_output ""
@@ -192,10 +194,32 @@ check_transmission_ended_by() {
   assert_no_temporary_directory
 }
 
-for signal in TERM HUP; do
+for signal in INT TERM HUP; do
   bats_test_function --description "SIG$signal ends a UI script with its transmitter stopped and its temporary files removed" \
     -- check_transmission_ended_by "$signal"
 done
+
+@test "a signal ends a UI script that waits for a stopped transmitter, once the transmitter has ended" {
+  export RPITX_UI_FREQUENCY=434.0
+  transmitter() {
+    run_until_stopped
+    # Ends only after the signal
+    wait_until [ -e "$BATS_TEST_TMPDIR/signal-sent" ]
+    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
+  }
+  transmit() {
+    ui_run_transmitter transmitter
+  }
+  answer stop
+
+  run end_by_signal TERM 2 ui_module_main "Test" "Test mode" transmit
+
+  assert_failure 1
+  assert_output ""
+  assert_window_count 2
+  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
+  assert_no_temporary_directory
+}
 
 @test "a second signal does not interrupt the end of a UI script" {
   export RPITX_UI_FREQUENCY=434.0
@@ -250,7 +274,7 @@ done
   }
   answer wait
 
-  run end_by_signal TERM main_script
+  run end_by_signal TERM 1 main_script
 
   assert_failure 1
   assert_output ""

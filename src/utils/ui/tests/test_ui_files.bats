@@ -17,17 +17,19 @@ setup() {
 }
 
 @test "ui_select_file offers the files whose names match the pattern in any letter case and prints the chosen path" {
-  touch files/b.wav files/A.AIF files/c.Wav "files/My song.wav" files/-dash.wav files/notes.txt files/wav
+  touch files/b.wav files/A.AIF files/c.Wav "files/My song.wav" "files/ space.wav" 'files/back\slash.wav' \
+    files/-dash.wav files/notes.txt files/wav
   mkdir files/directory.wav
   answer "My song.wav"
 
-  run ui_select_file "audio" "files" '\.(aif|wav)$'
+  run --separate-stderr ui_select_file "audio" "files" '\.(aif|wav)$'
 
   assert_success
   assert_output "files/My song.wav"
+  assert_equal "$stderr" ""
   assert_window 1 --title "Select a file to transmit" --cancel-button "Cancel" --default-item "" --menu -- \
-    $'Choose audio file\nlocated in files:' 14 78 5 \
-    "-dash.wav" "" "A.AIF" "" "My song.wav" "" "b.wav" "" "c.Wav" ""
+    $'Choose audio file\nlocated in files:' 16 78 7 \
+    " space.wav" "" "-dash.wav" "" "A.AIF" "" "My song.wav" "" "b.wav" "" 'back\slash.wav' "" "c.Wav" ""
   assert_window_count 1
 }
 
@@ -92,7 +94,8 @@ setup() {
 }
 
 @test "ui_select_audio_file offers the audio files of the directory of the files for transmission" {
-  touch files/a.aif files/b.aiff files/c.caf files/d.flac files/e.mp3 files/f.wav files/g.jpg files/h.wav.txt
+  touch files/a.aif files/b.aiff files/c.caf files/d.flac files/e.mp3 files/f.wav files/g.jpg files/h.wav.txt \
+    files/wav
   answer "d.flac"
 
   run ui_select_audio_file
@@ -105,7 +108,7 @@ setup() {
 }
 
 @test "ui_select_picture_file offers the .jpg files of the directory of the files for transmission" {
-  touch files/a.jpg files/B.JPG files/c.jpeg files/d.png
+  touch files/a.jpg files/B.JPG files/c.jpeg files/d.png files/jpg
   answer "a.jpg"
 
   run ui_select_picture_file
@@ -155,10 +158,11 @@ print_resources_location() {
 @test "ui_select_loop_option prints the option of a transmitter for the loop mode" {
   answer "loop"
 
-  run ui_select_loop_option
+  run --separate-stderr ui_select_loop_option
 
   assert_success
   assert_output "--loop"
+  assert_equal "$stderr" ""
 }
 
 @test "ui_select_loop_option prints nothing for a single playback" {

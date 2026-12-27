@@ -53,7 +53,7 @@ teardown() {
   cat "$COMMANDS_FILE"
   mapfile -t left_processes < <(pgrep -f "^$BATS_TEST_TMPDIR/idle")
   if ((${#left_processes[@]} > 0)); then
-    kill "${left_processes[@]}"
+    kill -KILL "${left_processes[@]}"
     fail "The test left ${#left_processes[@]} process(es) running!"
   fi
 }
@@ -109,7 +109,7 @@ idle() {
   exec -a "$BATS_TEST_TMPDIR/idle" sleep 60 > /dev/null 2>&1 3>&-
 }
 
-# Run until SIGTERM arrives, as a transmitter does: run_until_stopped
+# Run until SIGTERM arrives, as a transmitter does; a further SIGTERM does it no harm: run_until_stopped
 run_until_stopped() {
   local idle_process
 
@@ -117,7 +117,7 @@ run_until_stopped() {
   idle &
   idle_process=$!
   wait "$idle_process"
-  trap - TERM
+  trap '' TERM
 }
 
 # Wait until a command succeeds, ten seconds at most: wait_until <command> [arguments...]
@@ -148,16 +148,20 @@ wait_for_window() {
 # answer the user leaves the window with Esc. The wait window of a stopped job stays until its input ends.
 whiptail() {
   local answer
+  local answered=true
 
-  printf '%s\n' "${*@Q}" >> "$WINDOWS_FILE"
   if [[ " $* " == *" --gauge "* ]]; then
+    printf '%s\n' "${*@Q}" >> "$WINDOWS_FILE"
     cat > /dev/null
     return 0
   fi
-  if ! IFS= read -r answer < "$ANSWERS_FILE"; then
+  # The answer leaves the queue before the window is recorded: a job that ends on the record gets its window closed
+  IFS= read -r answer < "$ANSWERS_FILE" || answered=false
+  sed -i 1d "$ANSWERS_FILE"
+  printf '%s\n' "${*@Q}" >> "$WINDOWS_FILE"
+  if [ "$answered" = false ]; then
     return 255
   fi
-  sed -i 1d "$ANSWERS_FILE"
   case "$answer" in
     cancel) return 1 ;;
     wait) idle ;;

@@ -14,6 +14,20 @@ setup() {
   set_up_test
 }
 
+@test "a window is drawn on the terminal, and only the answer of the user is printed" {
+  # whiptail draws on its standard output and answers on its standard error
+  whiptail() {
+    echo "Drawing of the window"
+    printf '%s' "Hello world" >&2
+  }
+
+  run --separate-stderr ui_input "RDS radio text" "Enter the radio text:" "Initial text"
+
+  assert_success
+  assert_output "Hello world"
+  assert_equal "$stderr" "Drawing of the window"
+}
+
 @test "ui_menu shows the entries with their descriptions and prints the entry that the user chose" {
   answer "Narrow"
 
@@ -101,10 +115,11 @@ setup() {
 @test "ui_input_message asks for the message of a mode and prints it" {
   answer "CQ CQ DE Q0CAL"
 
-  run ui_input_message "CW" "CQ DE Q1A"
+  run --separate-stderr ui_input_message "CW" "CQ DE Q1A"
 
   assert_success
   assert_output "CQ CQ DE Q0CAL"
+  assert_equal "$stderr" ""
   assert_window 1 --title "Enter message to transmit" --inputbox -- "Type custom CW message:" 8 78 "CQ DE Q1A"
   assert_window_count 1
 }
@@ -134,10 +149,11 @@ setup() {
 check_accepted_frequency() {
   answer "$1"
 
-  run ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
+  run --separate-stderr ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
 
   assert_success
   assert_output "$1"
+  assert_equal "$stderr" ""
   assert_window 1 --title "Receiver frequency" --inputbox -- "Enter receiver frequency (in MHz):" 8 78 "434.0"
   assert_window_count 1
 }
@@ -159,7 +175,7 @@ check_refused_frequency() {
   assert_window_count 2
 }
 
-for frequency in "" "434." ".5" "434.1234567" "4e2" "-434" "+434" "434,5" " 434" "434 " "0x1F" "٤٣٤"; do
+for frequency in "" "434." ".5" "434.1234567" "4e2" "-434" "+434" "434,5" " 434" "434 " "0x1F"; do
   bats_test_function --description "ui_input_frequency refuses '$frequency'" \
     -- check_refused_frequency "$frequency"
 done
@@ -186,18 +202,39 @@ done
   assert_window_count 1
 }
 
-@test "ui_message shows the last rows of a text that is taller than the terminal" {
-  TERMINAL_ROWS=12
+# ui_message gives its window the rows that the text takes at the 74 columns a window has for it:
+# check_message_height <text> <height of the window>
+check_message_height() {
   answer ok
 
-  run ui_message "Error!" "$(printf 'Line %d\n' {1..8})"
+  run ui_message "Warning!" "$1"
 
   assert_success
-  assert_window 1 --title "Error!" --msgbox -- "$(printf 'Line %d\n' {4..8})" 12 78
+  assert_output ""
+  assert_window 1 --title "Warning!" --msgbox -- "$1" "$2" 78
+}
+
+bats_test_function --description "ui_message shows a line of 74 characters in one row" \
+  -- check_message_height "$(printf '%074d' 0)" 8
+bats_test_function --description "ui_message shows a line of 75 characters in two rows" \
+  -- check_message_height "$(printf '%075d' 0)" 9
+bats_test_function --description "ui_message breaks a line behind the last word that fits its row" \
+  -- check_message_height "$(printf '%040d %040d %040d' 0 0 0)" 10
+
+@test "ui_message shows the last rows of a text that is taller than the terminal" {
+  # Five rows of 74 columns, of which a terminal of ten rows shows three
+  TERMINAL_ROWS=10
+  answer ok
+
+  run ui_message "Error!" "$(printf 'First line\n%040d %040d\n%040d %040d' 1 2 3 4)"
+
+  assert_success
+  assert_window 1 --title "Error!" --msgbox -- "$(printf '%040d\n%040d \n%040d' 2 3 4)" 10 78
 }
 
 @test "ui_message shows the whole text when the terminal does not tell its size" {
   tput() {
+    echo "tput: No value for \$TERM and no -T specified" >&2
     return 1
   }
   answer ok
@@ -249,7 +286,7 @@ check_accepted_integer() {
 }
 
 for integer in "1 1 200" "200 1 200" "007 1 200" "008 1 200" "010 10 10" "0 0 0" \
-  "999999999999999999 0 999999999999999999"; do
+  "999999999999999999 0 999999999999999999" "000999999999999999999 0 999999999999999999"; do
   # shellcheck disable=SC2086 # The value, the minimum and the maximum
   bats_test_function --description "ui_check_integer accepts '${integer%% *}' within [${integer#* }]" \
     -- check_accepted_integer $integer

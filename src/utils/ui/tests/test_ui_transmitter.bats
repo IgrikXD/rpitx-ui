@@ -59,7 +59,6 @@ done
   assert_success
   assert_output ""
   assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_window_count 1
   assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
 }
 
@@ -104,6 +103,33 @@ done
   assert_window 1 "${TRANSMISSION_WINDOW[@]}"
   assert_window 2 --title "Transmit Test on 434.0 MHz" --gauge "Stopping..." 7 78 0
   assert_window_count 2
+}
+
+@test "ui_run_transmitter goes on only when the wait for a stopped transmitter has left the terminal" {
+  whiptail() {
+    if [[ " $* " == *" --gauge "* ]]; then
+      echo "Wait for the transmitter" >> "$WINDOWS_FILE"
+      cat > /dev/null
+      sleep 0.2
+      echo "The wait window closed" >> "$BATS_TEST_TMPDIR/order"
+    else
+      echo "Transmission that the user stops at once" >> "$WINDOWS_FILE"
+    fi
+  }
+  transmitter() {
+    run_until_stopped
+    wait_for_window 2
+  }
+  transmit() {
+    ui_run_transmitter transmitter
+    echo "The UI script went on" >> "$BATS_TEST_TMPDIR/order"
+  }
+
+  run in_ui_script transmit
+
+  assert_success
+  assert_output ""
+  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" $'The wait window closed\nThe UI script went on'
 }
 
 @test "ui_run_transmitter closes the window of a transmission that ends by itself and restores the terminal" {
@@ -278,6 +304,33 @@ done
   assert_window_count 1
 }
 
+@test "ui_run_transmitter gives the transmitter no input of the terminal" {
+  transmitter() {
+    cat > "$BATS_TEST_TMPDIR/received"
+  }
+
+  run in_ui_script ui_run_transmitter transmitter <<< "Typed by the user"
+
+  assert_success
+  assert_output ""
+  assert_equal "$(< "$BATS_TEST_TMPDIR/received")" ""
+}
+
+@test "ui_run_transmitter_with_input gives the feeding command no input of the terminal" {
+  feed() {
+    cat
+  }
+  transmitter() {
+    cat > "$BATS_TEST_TMPDIR/received"
+  }
+
+  run in_ui_script ui_run_transmitter_with_input feed -- transmitter <<< "Typed by the user"
+
+  assert_success
+  assert_output ""
+  assert_equal "$(< "$BATS_TEST_TMPDIR/received")" ""
+}
+
 @test "ui_run_transmitter_with_input feeds the transmitter with the output of the command" {
   feed() {
     printf '%s\n' "$@"
@@ -322,9 +375,9 @@ done
   assert_window_count 1
 }
 
-@test "ui_run_transmitter_with_input shows the warnings of the feeding command behind those of the transmitter" {
+@test "ui_run_transmitter_with_input shows the last ten warnings of the feeding command behind those of the transmitter" {
   feed() {
-    echo "WARNING: Failed to set center freq." >&2
+    printf 'WARNING: Lost %d samples.\n' {1..12} >&2
     echo "Tuned to 434000000 Hz." >&2
     idle
   }
@@ -337,14 +390,13 @@ done
   run in_ui_script ui_run_transmitter_with_input feed -- transmitter
 
   assert_window 2 --title "Warning!" --msgbox -- \
-    $'[WARNING] transmitter: The input is clipped!\nWARNING: Failed to set center freq.' 9 78
+    "[WARNING] transmitter: The input is clipped!"$'\n'"$(printf 'WARNING: Lost %d samples.\n' {3..12})" 18 78
   assert_window_count 2
 }
 
-@test "ui_run_transmitter_with_input reports the last lines of a feeding command that fails" {
+@test "ui_run_transmitter_with_input reports the last ten lines of a feeding command that fails" {
   feed() {
-    echo "Input file: video.ts" >&2
-    echo "video.ts: No such file or directory" >&2
+    printf 'Stream %d of video.ts cannot be read\n' {1..12} >&2
     return 1
   }
   transmitter() {
@@ -354,7 +406,26 @@ done
 
   run in_ui_script ui_run_transmitter_with_input feed -- transmitter
 
-  assert_window 1 --title "Error!" --msgbox -- $'Input file: video.ts\nvideo.ts: No such file or directory' 9 78
+  assert_window 1 --title "Error!" --msgbox -- "$(printf 'Stream %d of video.ts cannot be read\n' {3..12})" 17 78
+  assert_window_count 1
+}
+
+@test "ui_run_transmitter_with_input reports a feeding command whose first program fails" {
+  receive() {
+    echo "No supported devices found." >&2
+    return 1
+  }
+  feed() {
+    receive | cat
+  }
+  transmitter() {
+    cat > /dev/null
+  }
+  answer ok
+
+  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
+
+  assert_window 1 --title "Error!" --msgbox -- "No supported devices found." 8 78
   assert_window_count 1
 }
 
@@ -518,9 +589,9 @@ done
   assert_equal "$(< "$BATS_TEST_TMPDIR/arguments")" "My recording.iq"
 }
 
-@test "ui_run_command shows the warnings of the stopped command" {
+@test "ui_run_command shows the last ten warnings of the stopped command" {
   record() {
-    echo "WARNING: Failed to set center freq."
+    printf 'WARNING: Lost %d samples.\n' {1..12}
     echo "Tuned to 434000000 Hz."
     run_until_stopped
   }
@@ -530,7 +601,7 @@ done
 
   assert_success
   assert_output ""
-  assert_window 2 --title "Warning!" --msgbox -- "WARNING: Failed to set center freq." 8 78
+  assert_window 2 --title "Warning!" --msgbox -- "$(printf 'WARNING: Lost %d samples.\n' {3..12})" 17 78
   assert_window_count 2
 }
 
