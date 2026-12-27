@@ -11,8 +11,8 @@
 
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
-# Frequency of the receiver in MHz and its gain: a gain of its tuner in dB, or "auto" for the automatic gain, which
-# rtl_sdr takes as 0 dB
+# Frequency of the receiver in MHz and its gain: a gain of its tuner in dB, or "AGC" for the automatic gain control
+# of the tuner, which rtl_sdr takes as 0 dB
 RECEIVER_FREQUENCY=434.0
 RECEIVER_GAIN=28.0
 # File that keeps both until the main menu that started the UI script ends; empty for a UI script started on its own
@@ -50,7 +50,7 @@ do_set_receiver_frequency() {
 
 # Ask for the gain of the receiver, one of the gains that the connected receiver has: do_set_receiver_gain
 do_set_receiver_gain() {
-  local rows=("auto" "Automatic gain of the tuner")
+  local rows=("AGC" "Automatic gain control of the tuner")
   local report gains gain
 
   # A test of the receiver names the gains of its tuner
@@ -61,7 +61,7 @@ do_set_receiver_gain() {
   fi
   # The gains stand behind the colon of the line
   for gain in ${gains#*: }; do
-    # A gain of 0 dB cannot be asked for: it stands for the automatic gain
+    # A gain of 0 dB cannot be asked for: it stands for the automatic gain control
     if [ "$gain" != "0.0" ]; then
       rows+=("$gain" "dB")
     fi
@@ -73,7 +73,7 @@ do_set_receiver_gain() {
 
 # Write what the receiver receives to the standard output: receive
 receive() {
-  rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/auto/0}" -f "${RECEIVER_FREQUENCY}e6" - | buffer
+  rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/AGC/0}" -f "${RECEIVER_FREQUENCY}e6" - | buffer
 }
 
 # Record what the receiver receives into a new file until the user stops it: do_record
@@ -82,7 +82,7 @@ do_record() {
 
   recording="$RECORDINGS_LOCATION/rpitx-ui-iq-record-$(date +%Y%m%d-%H%M%S).iq"
   ui_run_command "Record IQ on $RECEIVER_FREQUENCY MHz" "Recording" \
-    rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/auto/0}" -f "${RECEIVER_FREQUENCY}e6" "$recording"
+    rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/AGC/0}" -f "${RECEIVER_FREQUENCY}e6" "$recording"
   # A recording without a sample leaves no file
   if [ ! -s "$recording" ]; then
     rm -f "$recording"
@@ -116,10 +116,10 @@ do_transponder() {
 
 # Fill UI_MODULE_ROWS with the menu rows of the mode: set_rows
 set_rows() {
-  local gain="automatic"
+  local gain=$RECEIVER_GAIN
 
-  if [ "$RECEIVER_GAIN" != "auto" ]; then
-    gain="$RECEIVER_GAIN dB"
+  if [ "$gain" != "AGC" ]; then
+    gain+=" dB"
   fi
   UI_MODULE_ROWS=(
     "Record" "Record spectrum on $RECEIVER_FREQUENCY MHz"
