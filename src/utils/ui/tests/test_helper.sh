@@ -14,9 +14,8 @@
 #
 # A stand-in is a function of the name of its program: a program that the library starts to use needs one here, or
 # the real program runs. A stand-in or a job of a test that goes on running does so through `idle` or
-# `run_until_stopped`, the only processes that `teardown` finds and ends, or through `feed_until_closed`, which ends
-# by itself. This file sets every test up and ends it; a test file that needs more defines its own `setup`, which
-# calls `set_up_test` first.
+# `run_until_stopped`, the only processes that `teardown` finds and ends, or through `wait_for_window` or
+# `feed_until_closed`, which end by themselves.
 
 bats_require_minimum_version 1.11.0
 bats_load_library bats-support
@@ -27,23 +26,19 @@ export BATS_TEST_TIMEOUT=20
 
 source "$BATS_TEST_DIRNAME/../ui.sh"
 
-# Prepare a test: its directory with the empty records, and the settings that keep the library off the machine:
-# set_up_test
-set_up_test() {
+# Set a test up: its directory with the empty records, and the settings that keep the library off the machine: setup
+setup() {
   # The texts of the tools and the order of the files of a menu do not depend on the locale of the session
   export LC_ALL=C
-  # The temporary directory of a UI script lies in the directory of the test
-  export TMPDIR=$BATS_TEST_TMPDIR
   cd "$BATS_TEST_TMPDIR" || return
   touch answers windows commands terminal events
+  # The files for transmission and the temporary files of a UI script
+  mkdir files temporary
+  export TMPDIR=$BATS_TEST_TMPDIR/temporary
   unset RPITX_UI_FREQUENCY
+  UI_RESOURCES_LOCATION="files"
   UI_CRYSTAL_ERROR_FILE="crystal-ppm"
   TERMINAL_ROWS=24
-}
-
-# Set a test up: setup
-setup() {
-  set_up_test
 }
 
 # End a test, which fails when an `idle` of it still runs or an answer is left in the queue; bats prints the records
@@ -64,11 +59,11 @@ teardown() {
     echo "No window took the answers that are left!"
     failed=1
   fi
-  # bats goes on behind a failed command of teardown: its status has to tell what was found
+  # bats goes on after a failed command of teardown: its status has to tell what was found
   return "$failed"
 }
 
-# Run a function of the library in a UI script that has started: in_ui_script <function> [arguments...]
+# Run a function in a UI script that has started: in_ui_script <function> [arguments...]
 in_ui_script() {
   ui_start "Test" "Test mode"
   "$@"
@@ -135,11 +130,12 @@ run_until_stopped() {
   idle &
   idle_process=$!
   wait "$idle_process"
+  # Ends with status 0 from here on, as a stopped transmitter does
   trap '' TERM
 }
 
 # Feed a transmitter as a program does that SIGTERM does not end while it writes: until nobody reads its output any
-# more, ten seconds at most; it then notes that and fails with a line on its standard error: feed_until_closed
+# more, ten seconds at most; it then notes that and fails: feed_until_closed
 feed_until_closed() {
   local round
 
@@ -147,7 +143,6 @@ feed_until_closed() {
   for ((round = 0; round < 200; round++)); do
     if ! echo "sample" 2> /dev/null; then
       echo "The feeding command met its closed output" >> events
-      echo "Error writing trailer: Broken pipe" >&2
       return 1
     fi
     sleep 0.05
@@ -191,7 +186,7 @@ whiptail() {
     echo "The wait window closed" >> events
     return
   fi
-  # The answer leaves the queue before the window is recorded: a job that ends on the record gets its window closed
+  # The answer leaves the queue first: a job may end once the window is recorded, and the library then ends this process
   IFS= read -r answer < answers || answer=esc
   sed -i 1d answers
   printf '%s\n' "${*@Q}" >> windows

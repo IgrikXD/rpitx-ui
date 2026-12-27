@@ -193,18 +193,18 @@ bats_test_function --description "ui_message shows a line of 74 characters in on
   -- check_message_height "$(printf '%074d' 0)" 8
 bats_test_function --description "ui_message shows a line of 75 characters in two rows" \
   -- check_message_height "$(printf '%075d' 0)" 9
-bats_test_function --description "ui_message breaks a line behind the last word that fits its row" \
+bats_test_function --description "ui_message breaks a line after the last word that fits its row" \
   -- check_message_height "$(printf '%040d %040d %040d' 0 0 0)" 10
 
 @test "ui_message shows the last rows of a text that is taller than the terminal" {
-  # Five rows of 74 columns, of which a terminal of ten rows shows three
+  # A line of four words, a row each, of which a terminal of ten rows shows three
   TERMINAL_ROWS=10
   answer ok
 
-  run ui_message "Error!" "$(printf 'First line\n%040d %040d\n%040d %040d' 1 2 3 4)"
+  run ui_message "Error!" "$(printf '%040d %040d %040d %040d' 1 2 3 4)"
 
   assert_success
-  assert_window 1 --title "Error!" --msgbox -- "$(printf '%040d\n%040d \n%040d' 2 3 4)" 10 78
+  assert_window 1 --title "Error!" --msgbox -- "$(printf '%040d \n%040d \n%040d' 2 3 4)" 10 78
 }
 
 @test "ui_message shows the whole text when the terminal does not tell its size" {
@@ -264,7 +264,7 @@ for integer in 1 200 008; do
     -- check_accepted_integer "$integer" 1 200
 done
 bats_test_function --description "ui_check_integer reads '010' as ten" -- check_accepted_integer 010 10 10
-bats_test_function --description "ui_check_integer accepts eighteen digits behind leading zeros" \
+bats_test_function --description "ui_check_integer accepts eighteen digits after leading zeros" \
   -- check_accepted_integer 000999999999999999999 0 999999999999999999
 
 # ui_check_integer refuses what is no decimal integer within [1, 200], also 2^64 + 5, which is 5 in the 64 bits of
@@ -281,6 +281,6 @@ check_refused_integer() {
 }
 
 for integer in "0" "201" "18446744073709551621" "" " 5" "-5" "0x10" "5.0"; do
-  bats_test_function --description "ui_check_integer refuses '$integer' outside [1, 200]" \
+  bats_test_function --description "ui_check_integer refuses '$integer' for the range [1, 200]" \
     -- check_refused_integer "$integer"
 done

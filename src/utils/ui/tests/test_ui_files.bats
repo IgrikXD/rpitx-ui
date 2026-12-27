@@ -10,12 +10,6 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-setup() {
-  set_up_test
-  mkdir files
-  UI_RESOURCES_LOCATION="files"
-}
-
 @test "ui_select_file offers the files whose names match the pattern in any letter case and prints the chosen path" {
   touch files/b.wav files/A.AIF files/c.Wav "files/My song.wav" "files/ space.wav" 'files/back\slash.wav' \
     files/-dash.wav files/notes.txt files/wav

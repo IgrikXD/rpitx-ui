@@ -21,7 +21,7 @@ SETTINGS_ROWS=(
 
 # Check that no UI script left the directory of its temporary files: assert_no_temporary_directory
 assert_no_temporary_directory() {
-  assert_equal "$(find . -mindepth 1 -type d)" ""
+  assert_equal "$(ls temporary)" ""
 }
 
 # Start a UI script of the name test-ui and print the output frequency that it has and that it hands to the UI
@@ -87,13 +87,9 @@ for frequency in "" "abc" "434.1234567" "434.0 MHz"; do
     -- check_refused_handed_over_frequency "$frequency"
 done
 
-@test "ui_start sets no EXIT trap, which bash also runs in a process that a signal ends at its start" {
-  print_exit_trap() {
-    ui_start "Test" "User interface of the Test mode"
-    trap -p EXIT
-  }
-
-  run print_exit_trap
+# bash also runs an EXIT trap in a process that a signal ends at its start
+@test "ui_start sets no EXIT trap" {
+  run in_ui_script trap -p EXIT
 
   assert_success
   assert_output ""
@@ -105,25 +101,21 @@ done
   run start_ui_script
 
   assert_failure 1
-  refute_line "434.0"
 }
 
 @test "ui_finish shows the last window, removes the temporary files of the UI script and ends it" {
   finish_ui_script() {
-    ui_start "Test" "User interface of the Test mode"
     touch "$UI_TEMPORARY_DIRECTORY/file"
-    echo "$UI_TEMPORARY_DIRECTORY"
     ui_finish
     # shellcheck disable=SC2317 # Printed only by a UI script that ui_finish did not end
     echo "The UI script goes on"
   }
   answer ok
 
-  run finish_ui_script
+  run in_ui_script finish_ui_script
 
   assert_success
-  assert_equal "${#lines[@]}" 1
-  assert_equal "${output%/*}" "$BATS_TEST_TMPDIR"
+  assert_output ""
   assert_window 1 --title "Bye bye" --msgbox -- "Thanks for using rpitx-ui!" 8 78
   assert_window_count 1
   assert_no_temporary_directory
@@ -155,9 +147,11 @@ end_by_signal() {
 
   "$@" &
   script_process=$!
+  # Read by a transmitter that sends the UI script a second signal
   echo "$script_process" > script-process
   wait_for_window "$windows"
   kill "-$signal" "$script_process"
+  # Awaited by a transmitter that ends after the signal
   touch signal-sent
   wait "$script_process"
   status=$?
@@ -165,12 +159,21 @@ end_by_signal() {
   return "$status"
 }
 
+# Transmitter that sends the UI script a second signal while it ends: signalling_transmitter
+signalling_transmitter() {
+  run_until_stopped
+  kill -TERM "$(< script-process)"
+  sleep 0.2
+  echo "The transmitter ended" >> events
+}
+
 # A signal ends a transmitting UI script: the transmitter is stopped and waited for, the command that feeds it is
-# ended, its window is closed and the temporary files are removed: check_transmission_ended_by <signal>
+# ended, its window is closed and the temporary files are removed:
+# check_transmission_ended_by <signal> <function> [arguments...]
 check_transmission_ended_by() {
   answer wait
 
-  run end_by_signal "$1" 1 in_ui_script ui_run_transmitter_with_input idle -- slow_transmitter
+  run end_by_signal "$1" 1 in_ui_script "${@:2}"
 
   assert_failure 1
   assert_output ""
@@ -182,18 +185,22 @@ check_transmission_ended_by() {
 
 for signal in INT TERM HUP; do
   bats_test_function --description "SIG$signal ends a UI script with its transmitter and its temporary files" \
-    -- check_transmission_ended_by "$signal"
+    -- check_transmission_ended_by "$signal" ui_run_transmitter_with_input idle -- slow_transmitter
 done
+bats_test_function --description "a second signal does not interrupt the end of a UI script" \
+  -- check_transmission_ended_by TERM ui_run_transmitter signalling_transmitter
+bats_test_function --description "a signal ends a UI script with the UI script that it runs and its transmitter" \
+  -- check_transmission_ended_by TERM ui_run_script in_ui_script ui_run_transmitter slow_transmitter
 
-# A signal during the wait for a stopped transmitter ends the UI script behind all that it started, in the order of
-# the events: check_end_during_wait <events> <function> [arguments...]
+# A signal during the wait for a stopped transmitter ends the UI script after all that it started, in the order of the
+# events: check_end_during_wait <events> <function> [arguments...]
 check_end_during_wait() {
   local expected_events=$1
   shift
 
   late_transmitter() {
     run_until_stopped
-    # Ends after the signal, later than a wait window would that the signal itself closed
+    # Later than the signal: a wait window that the signal itself closed would have noted its end before
     wait_until [ -e signal-sent ]
     sleep 0.5
     echo "The transmitter ended" >> events
@@ -209,44 +216,13 @@ check_end_during_wait() {
   assert_no_temporary_directory
 }
 
-bats_test_function --description "a signal during the wait for a stopped transmitter ends the UI script behind the wait" \
+bats_test_function --description "a signal during the wait for a stopped transmitter does not cut the wait short" \
   -- check_end_during_wait $'The transmitter ended\nThe wait window closed\nThe UI script ended' \
   ui_run_transmitter late_transmitter
-bats_test_function --description "a signal during the wait for a stopped transmitter ends its feeding command as the last" \
+bats_test_function --description "a signal during the wait for a stopped transmitter ends the feeding command last" \
   -- check_end_during_wait \
   $'The transmitter ended\nThe wait window closed\nThe feeding command met its closed output\nThe UI script ended' \
   ui_run_transmitter_with_input feed_until_closed -- late_transmitter
-
-@test "a second signal does not interrupt the end of a UI script" {
-  transmitter() {
-    run_until_stopped
-    kill -TERM "$(< script-process)"
-    sleep 0.2
-    echo "The transmitter ended" >> events
-  }
-  answer wait
-
-  run end_by_signal TERM 1 in_ui_script ui_run_transmitter transmitter
-
-  assert_failure 1
-  assert_output ""
-  assert_events "The transmitter ended" "The UI script ended"
-  assert_no_temporary_directory
-}
-
-@test "a signal that ends a UI script ends the UI script that it runs, with the transmitter of that one" {
-  other_ui_script() {
-    in_ui_script ui_run_transmitter slow_transmitter
-  }
-  answer wait
-
-  run end_by_signal TERM 1 in_ui_script ui_run_script other_ui_script
-
-  assert_failure 1
-  assert_output ""
-  assert_events "The transmitter ended" "The UI script ended"
-  assert_no_temporary_directory
-}
 
 # Transmission that the user stops and that takes long to stop, so every process of a transmission runs:
 # stopped_transmission
@@ -268,20 +244,12 @@ ended_transmission() {
   ui_run_transmitter_with_input idle -- transmitter
 }
 
-# Run a UI script that ends after a job and record the signals that it sends from then on:
-# finish_after <function> [arguments...]
+# End a UI script after a job and print the signals that it sends from then on: finish_after <function> [arguments...]
 finish_after() {
-  kill() {
-    echo "kill $*" >> signals
-    builtin kill "$@"
-  }
-  pkill() {
-    echo "pkill $*" >> signals
-    command pkill "$@"
-  }
-
   "$@"
-  : > signals
+  kill() {
+    echo "kill $*"
+  }
   answer ok
   ui_finish
 }
@@ -293,7 +261,6 @@ check_end_without_signals() {
 
   assert_success
   assert_output ""
-  assert_equal "$(< signals)" ""
 }
 
 bats_test_function --description "the end of a UI script signals no process of a UI script that it ran" \

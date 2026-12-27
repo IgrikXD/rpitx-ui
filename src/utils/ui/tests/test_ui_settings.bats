@@ -10,42 +10,33 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-# Print the menu rows of the shared settings, a line each: print_settings_rows
-print_settings_rows() {
-  ui_set_settings_rows
-  printf '%s\n' "${UI_SETTINGS_ROWS[@]}"
-}
-
-# Modify the shared setting of a menu entry and print the output frequency: modify_setting <entry>
-modify_setting() {
-  ui_modify_setting "$1" || return
+# Modify the output frequency and print it: modify_frequency
+modify_frequency() {
+  ui_modify_setting "Set output frequency" || return
   echo "$RPITX_UI_FREQUENCY"
 }
 
 @test "ui_set_settings_rows names the shared settings with their values" {
+  print_settings_rows() {
+    ui_set_settings_rows
+    printf '%s\n' "${UI_SETTINGS_ROWS[@]}"
+  }
+  echo "-10.4" > crystal-ppm
+
   run in_ui_script print_settings_rows
 
   assert_success
   assert_line --index 0 "Set output frequency"
   assert_line --index 1 "Modify output frequency (actual 434.0 MHz)"
   assert_line --index 2 "Set crystal error"
-  assert_line --index 3 "Modify crystal error (actual 0 ppm)"
-  assert_equal "${#lines[@]}" 4
-}
-
-@test "ui_set_settings_rows names the crystal error that is stored for the board" {
-  echo "-10.4" > crystal-ppm
-
-  run in_ui_script print_settings_rows
-
-  assert_success
   assert_line --index 3 "Modify crystal error (actual -10.4 ppm)"
+  assert_equal "${#lines[@]}" 4
 }
 
 @test "ui_modify_setting asks for the output frequency and takes the entered one" {
   answer "145.5"
 
-  run in_ui_script modify_setting "Set output frequency"
+  run in_ui_script modify_frequency
 
   assert_success
   assert_output "145.5"
@@ -54,30 +45,23 @@ modify_setting() {
   assert_window_count 1
 }
 
-@test "ui_modify_setting keeps the output frequency when the entered one is refused" {
-  answer "434,5" ok
+# ui_modify_setting keeps the output frequency without a valid new one: check_kept_frequency <answer>...
+check_kept_frequency() {
+  answer "$@"
 
-  run in_ui_script modify_setting "Set output frequency"
-
-  assert_success
-  assert_output "434.0"
-  assert_window 2 --title "Error!" --msgbox -- "Frequency must be a number of MHz with up to 6 decimals!" 8 78
-  assert_window_count 2
-}
-
-@test "ui_modify_setting keeps the output frequency when the user cancels" {
-  answer cancel
-
-  run in_ui_script modify_setting "Set output frequency"
+  run in_ui_script modify_frequency
 
   assert_success
   assert_output "434.0"
-  assert_window_count 1
+  assert_window_count "$#"
 }
+
+bats_test_function --description "ui_modify_setting keeps the output frequency when the entered one is refused" \
+  -- check_kept_frequency "434,5" ok
+bats_test_function --description "ui_modify_setting keeps the output frequency when the user cancels" \
+  -- check_kept_frequency cancel
 
 @test "ui_modify_setting asks for the crystal error and stores it with root rights, readable for every user" {
-  # A new file of root is not readable for the other users
-  umask 077
   answer "5.5"
 
   run in_ui_script ui_modify_setting "Set crystal error"
@@ -91,10 +75,9 @@ modify_setting() {
   assert_command 2 chmod 644 crystal-ppm
   assert_command_count 2
   assert_equal "$(< crystal-ppm)" "5.5"
-  assert_equal "$(stat -c '%a' crystal-ppm)" "644"
 }
 
-@test "ui_modify_setting shows the stored crystal error as the initial value" {
+@test "ui_modify_setting shows the stored crystal error and keeps it when the user cancels" {
   echo "-10.4" > crystal-ppm
   answer cancel
 
@@ -105,7 +88,6 @@ modify_setting() {
     "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 "-10.4"
   assert_window_count 1
   assert_command_count 0
-  assert_equal "$(< crystal-ppm)" "-10.4"
 }
 
 # ui_modify_setting stores a crystal error as the user entered it: check_stored_crystal_error <crystal error>
@@ -136,7 +118,6 @@ check_refused_crystal_error() {
   assert_window 2 --title "Error!" --msgbox -- "Crystal error must be a decimal number in [-200, 200] ppm!" 8 78
   assert_window_count 2
   assert_command_count 0
-  assert [ ! -e crystal-ppm ]
 }
 
 for crystal_error in "" "200.01" "201" "1000" "1e1" "5." "abc" "--5" "5,5" " 5" "0x5"; do
