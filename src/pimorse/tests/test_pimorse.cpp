@@ -82,8 +82,8 @@ namespace {
 
     /**
      * @brief Command lines the transmitter cannot run: without one of its three required options, with a frequency that
-     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal and with an empty message, which
-     *        would start a transmission that sends nothing.
+     *        carries a unit, with a crystal error beyond 200 ppm or in hexadecimal, with an empty message, which would
+     *        start a transmission that sends nothing, and with a character the Morse code table does not have.
      */
     std::vector<RefusedCommandLineTestCase> makeRefusedCommandLineTestCases() {
         return {
@@ -110,6 +110,9 @@ namespace {
                                        .expectedDiagnostic = "--message"},
             RefusedCommandLineTestCase{.name      = "EmptyMessage",
                                        .arguments = {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", ""},
+                                       .expectedDiagnostic = "--message"},
+            RefusedCommandLineTestCase{.name      = "MessageWithACharacterOutsideTheCodeTable",
+                                       .arguments = {"pimorse", "--freq", "434e6", "--wpm", "20", "--message", "CQ#"},
                                        .expectedDiagnostic = "--message"},
         };
     }
@@ -216,17 +219,6 @@ TEST_F(PimorseEncodeMessageTest, SeparatesWordsBySevenSilentSymbols) {
     const std::vector<std::string> expectedCharacters{"1000", "0000", "111000"};
 
     EXPECT_EQ(pimorse::encodeMessage("E T"), expectedCharacters);
-}
-
-/**
- * @brief A character without a Morse code is left out of the transmission and reported on stdout with its place
- *        in the message.
- */
-TEST_F(PimorseEncodeMessageTest, SkipsACharacterWithoutAMorseCode) {
-    const std::vector<std::string> expectedCharacters{"1000", "111000"};
-
-    EXPECT_EQ(pimorse::encodeMessage("E#T"), expectedCharacters);
-    EXPECT_NE(capturedStdout().find(R"(message[01]="#", skipped)"), std::string::npos);
 }
 
 /**

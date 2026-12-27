@@ -10,7 +10,7 @@
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --wpm       Speed in words per minute (1 - 200)
- *   - --message   Message to encode and transmit (quote multi-word strings)
+ *   - --message   Message to encode and transmit in the characters of the Morse code table (quote multi-word strings)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -94,9 +94,12 @@ namespace pimorse {
             ->required()
             ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_WPM, MAX_WPM));
-        app.add_option("--message",
-                       params.message,
-                       "Message to encode and transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\")")
+        app.add_option(
+               "--message",
+               params.message,
+               "Message to encode and transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in "
+               "the characters of the Morse code table: Latin letters, digits, space and "
+               "! \" ' ( ) + , - . / : ; = ? @")
             ->required();
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -107,6 +110,11 @@ namespace pimorse {
             std::cerr << "[ERROR] --message must not be empty!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
+        if (std::ranges::any_of(params.message,
+                                [](char ch) { return rpitx::morse::charToMorse(ch) == std::nullopt; })) {
+            std::cerr << "[ERROR] --message must contain only characters of the Morse code table!" << std::endl;
+            return rpitx::cli::ParseResult::Error;
+        }
 
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
@@ -114,17 +122,11 @@ namespace pimorse {
     std::vector<std::string> encodeMessage(std::string_view message) {
         std::vector<std::string> characters;
         for (std::size_t i{0}; i < message.size(); ++i) {
-            const auto morse{rpitx::morse::charToMorse(message[i])};
-            if (morse == std::nullopt) {
-                std::cout << "pimorse: message[" << std::setw(2) << std::setfill('0') << i << "]=\"" << message[i]
-                          << "\", skipped (unsupported character)" << std::endl;
-                continue;
-            }
-
-            auto cw{rpitx::morse::morseToCw(morse.value())};
+            const auto morse{rpitx::morse::charToMorse(message[i]).value()};
+            auto cw{rpitx::morse::morseToCw(morse)};
             std::cout << "pimorse: message[" << std::setw(2) << std::setfill('0') << i << "]=\""
                       << static_cast<char>(std::toupper(static_cast<unsigned char>(message[i]))) << "\", morse=\""
-                      << morse.value() << "\", cw=" << cw << std::endl;
+                      << morse << "\", cw=" << cw << std::endl;
             characters.push_back(std::move(cw));
         }
 
