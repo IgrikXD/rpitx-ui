@@ -12,7 +12,7 @@ For every UI script: the main menu and the UI script of each transmitter module.
 - **Start on its own.** Every UI script is a command of the system that takes no arguments but `-h` / `--help`. A UI script that ends, also on a signal or a closed terminal, stops the transmitter and the other programs it started; the main menu also stops the UI script of the mode it runs.
 
 ## Tests
-The unit tests of the library run only in CI on every change of the library. To run them on your system, install [Bats](https://github.com/bats-core/bats-core) with its assertion libraries and start it from the root of the repository:
+To run the unit tests of the library, install [Bats](https://github.com/bats-core/bats-core) with its assertion libraries and start it from the root of the repository:
 ```sh
 sudo apt install bats bats-assert bats-support
 bats src/utils/ui/tests
