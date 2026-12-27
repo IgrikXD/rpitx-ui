@@ -1,0 +1,44 @@
+name: UI library unit tests
+
+on:
+  pull_request:
+    branches: [ "**" ]
+    paths:
+      - 'src/utils/ui/**/*.sh'
+      - 'src/utils/ui/**/*.bats'
+      - '.github/workflows/ui-library-unit-tests.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui-library-unit-tests:
+    name: UI library unit tests with Bats
+    runs-on: ubuntu-24.04-arm
+    # The release that Raspberry Pi OS is built on: its bash, its tools and its Bats packages
+    container: debian:trixie
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y bats bats-assert bats-support locales procps
+          # One test runs in a Turkish session
+          localedef -i tr_TR -f UTF-8 tr_TR.UTF-8
+
+      - name: Run unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          bats src/utils/ui/tests | tee unit-tests.tap
+          # The container has what every test needs
+          if grep -q '^ok .* # skip' unit-tests.tap; then
+            echo "FAIL: skipped tests"
+            exit 1
+          fi
