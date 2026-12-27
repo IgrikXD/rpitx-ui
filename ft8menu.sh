@@ -4,7 +4,7 @@
 # Date: 04.12.2026
 # License: GPL-3.0
 # Fork: https://github.com/IgrikXD/rpitx-ui
-# Modular SDR transmitter toolkit for Raspberry Pi, derived from rpitx and built on a modern C++20 core.
+# Modular SDR transmitter toolkit for Raspberry Pi, built on a modern C++20 core.
 
 # FT8 QSO sequencer: the chosen message of the standard QSO sequence is sent in every own period until another
 # one or Stop is chosen; the messages of the partner are read on a separate FT8 receiver.
