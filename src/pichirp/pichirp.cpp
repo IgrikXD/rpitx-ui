@@ -4,9 +4,7 @@
  *
  * Emits a sinusoidal frequency sweep centered on the requested carrier,
  * with a peak deviation of bandwidth / 2 and one full cycle every
- * sweep_time seconds. Transmission runs until a stop signal (the
- * rpitx-ui launcher stops the process centrally via killall when the
- * user dismisses the dialog).
+ * sweep_time seconds. Transmission runs until a stop signal.
  *
  * @note Usage: pichirp --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> --sweep-time <seconds> [-h | --help]
  *   - --freq         Carrier frequency in Hz

@@ -1,0 +1,8 @@
+# The UI scripts source their library, which sources its parts: follow them from the directory of the checked script
+external-sources=true
+source-path=SCRIPTDIR
+source-path=SCRIPTDIR/src/utils/ui
+source-path=SCRIPTDIR/../utils/ui
+
+# The UI scripts hand their functions to the library by name, which is no invocation for the check
+disable=SC2329

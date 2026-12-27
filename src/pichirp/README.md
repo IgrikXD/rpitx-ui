@@ -11,8 +11,8 @@ The frequency of the carrier follows a sine wave around the center frequency: it
 An SDR program with a waterfall or a spectrum analyzer shows the carrier moving across the band; a receiver tuned into the band hears it pass.
 
 ## User interface
-The "_**Chirp**_" entry of the main menu starts a sweep of 100 kHz around the frequency of the menu with a cycle of 5 seconds.  
-![chirp-ui](./chirp-ui.gif)
+The `pichirp-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" starts a sweep of 100 kHz around the output frequency with a cycle of 5 seconds.  
+![pichirp-ui](./pichirp-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

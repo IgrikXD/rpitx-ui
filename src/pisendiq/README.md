@@ -10,6 +10,10 @@ The 0 Hz of the samples is the carrier frequency. Every sample is sent as the fr
 ## Reception
 The receiver and the decoder of the signal that the samples hold, tuned as for the original signal with the carrier frequency in the place of the center frequency of the recording.
 
+## User interface
+The `pisendiq-ui` command starts the UI of the mode: its menu holds "_**Record**_", "_**Play**_", "_**Transponder**_", "_**Set receiver frequency**_", "_**Set receiver gain**_" and the [shared settings](../utils/ui/README.md). "_**Record**_" records the 250 kHz around the receiver frequency with an RTL-SDR receiver into a file of the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_). "_**Play**_" asks for one of these recordings and for the playback mode ("_**loop**_" or "_**once**_"). "_**Transponder**_" retransmits the band around the receiver frequency on the output frequency; the two frequencies must lie at least 0.25 MHz apart. "_**Set receiver gain**_" asks for one of the gains of the connected receiver or for "_**AGC**_", the automatic gain control of its tuner. Started from the main menu, the mode keeps the settings of the receiver until the main menu ends.  
+![pisendiq-ui](./pisendiq-ui.gif)
+
 ## CLI parameters
 | Parameter | Value | Description |
 |:---|:---|:---|

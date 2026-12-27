@@ -23,8 +23,8 @@ The picture is sent after the calibration header and the VIS code, which tells a
 A receiver in USB mode tuned to the carrier frequency. An SSTV program takes the mode from the VIS code and draws the picture (_e.g. the `sstv` package from PyPI_).
 
 ## User interface
-The "_**SSTV**_" entry of the main menu asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_**loop**_" or "_**once**_").  
-![sstv-ui](./sstv-ui.gif)
+The `pisstv-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_**loop**_" or "_**once**_").  
+![pisstv-ui](./pisstv-ui.gif)
 
 ## CLI parameters
 | Parameter | Value | Description |

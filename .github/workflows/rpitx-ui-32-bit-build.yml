@@ -9,7 +9,7 @@ on:
       - 'src/**/*.cpp'
       - 'src/**/*.h'
       - 'src/resources/**'
-      - 'scripts/**'
+      - 'src/**/*.sh'
       - 'cmake/**'
       - '**/CMakeLists.txt'
       - '*.sh'
@@ -22,7 +22,7 @@ on:
       - 'src/**/*.cpp'
       - 'src/**/*.h'
       - 'src/resources/**'
-      - 'scripts/**'
+      - 'src/**/*.sh'
       - 'cmake/**'
       - '**/CMakeLists.txt'
       - '*.sh'
@@ -180,11 +180,8 @@ jobs:
             # ==============================================================
             echo "::group::Verify installed scripts"
             INSTALLED_SCRIPTS=(
-              rpitx-ui ft8menu.sh rtlmenu.sh
-              snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
-              testfoxhunt.sh testfsq.sh testft8.sh testmorse.sh testnfm.sh
-              testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
-              testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
+              rpitx-ui ft8menu.sh
+              "${REQUIRED_BINARIES[@]/%/-ui}"
             )
 
             for s in "${INSTALLED_SCRIPTS[@]}"; do
@@ -192,6 +189,15 @@ jobs:
               echo "  OK: /usr/bin/${s}"
             done
             echo "PASS: all scripts installed"
+
+            mapfile -t EXPECTED_UI_LIBRARY < <(find src/utils/ui -name '*.sh' -printf '%P\n' | sort)
+            test "${#EXPECTED_UI_LIBRARY[@]}" -gt 0 || { echo "FAIL: src/utils/ui does not contain files"; exit 1; }
+
+            for file in "${EXPECTED_UI_LIBRARY[@]}"; do
+              test -f "/usr/lib/rpitx-ui/${file}" || { echo "FAIL: UI library file /usr/lib/rpitx-ui/${file} missing"; exit 1; }
+              echo "  OK: /usr/lib/rpitx-ui/${file}"
+            done
+            echo "PASS: UI library installed"
             echo "::endgroup::"
 
             # ==============================================================
@@ -222,6 +228,11 @@ jobs:
 
             # Verify it's a shell script (not a broken symlink, etc.)
             file "${RPITX_PATH}" | grep -qi "script\|text" || { echo "FAIL: rpitx-ui is not a shell script"; exit 1; }
+
+            # Every UI script finds its library and answers --help
+            for s in rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}"; do
+              "${s}" --help > /dev/null || { echo "FAIL: ${s} --help failed"; exit 1; }
+            done
             popd > /dev/null
             echo "PASS: rpitx-ui is callable from any directory"
             echo "::endgroup::"
@@ -257,11 +268,8 @@ jobs:
             # ==============================================================
             echo "::group::Verify scripts removed"
             ALL_SCRIPTS=(
-              rpitx-ui ft8menu.sh rtlmenu.sh
-              snap2spectrum.sh testam.sh testchirp.sh testdvb.sh testfmrds.sh
-              testfoxhunt.sh testfsq.sh testft8.sh testmorse.sh testnfm.sh
-              testook.sh testopera.sh testpocsag.sh testrfgen.sh testrtty.sh
-              testspectrum.sh testssb.sh testsstv.sh testtune.sh transponder.sh
+              rpitx-ui ft8menu.sh
+              "${REQUIRED_BINARIES[@]/%/-ui}"
             )
 
             for s in "${ALL_SCRIPTS[@]}"; do
@@ -270,6 +278,10 @@ jobs:
                 exit 1
               fi
             done
+            if test -d /usr/lib/rpitx-ui; then
+              echo "FAIL: /usr/lib/rpitx-ui still exists after uninstall"
+              exit 1
+            fi
             echo "PASS: all scripts removed"
             echo "::endgroup::"
 
