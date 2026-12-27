@@ -1,6 +1,6 @@
 ![rpitx-ui-logo](./doc/rpitx-ui-logo.png)
 ## About rpitx-ui
-**rpitx-ui** is a general radio frequency SDR transmitter for Raspberry Pi that works on frequencies from **150 kHz** up to **1000 MHz**.
+**rpitx-ui** is a modular SDR transmitter toolkit for Raspberry Pi that works on frequencies from **150 kHz** up to **1000 MHz**.
 
 It is a modernized fork of [rpitx] that rewrites every transmitter in modern C++20 as a [standalone module](#transmitter-modules) around shared DSP / audio / CLI libraries (_see [changes to core functionality](#changes-to-core-functionality) for the full list_), ships a [convenient console user interface](#user-interface-changes), and replaces the legacy Makefiles with a modern CMake-based build system.
 
