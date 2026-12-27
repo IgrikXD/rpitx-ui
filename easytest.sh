@@ -135,6 +135,18 @@ fi
 
 }
 
+do_check_cw_message()
+{
+
+# Characters of the Morse code table only (letters are sent whatever their case)
+if printf '%s' "$MESSAGE" | LC_ALL=C grep -q "[^[:alnum:] !\"'()+,./:;=?@-]"; then
+	whiptail --title "Error!" --msgbox "Message must contain only characters of the Morse code table (Latin letters, digits, space and ! \" ' ( ) + , - . / : ; = ? @)!" 8 78
+	return 1
+fi
+return 0
+
+}
+
 do_enter_wpm()
 {
 
@@ -1044,7 +1056,7 @@ do_freq_setup
 			;;
 
 			12\ *) do_enter_message "CW" "$DEFAULT_CW_MESSAGE"
-			if [ $abort_action -eq 0 ]; then
+			if [ $abort_action -eq 0 ] && do_check_cw_message; then
 				do_enter_wpm
 				if [ $abort_action -eq 0 ]; then
 					testmorse.sh "$OUTPUT_FREQ""e6" "$CW_WPM" "$MESSAGE" >/dev/null 2>/dev/null &
