@@ -16,10 +16,12 @@ UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
 
-# Processes of the running job, of the command that feeds it and of its status window; empty without one
+# Processes of the running job, of the command that feeds it, of its status window and of the window that shows the
+# wait for its end; empty without one
 UI_JOB=""
 UI_JOB_INPUT=""
 UI_WINDOW=""
+UI_WAIT_WINDOW=""
 
 # Wait for the end of a process for at most the given time; status 1 when it still runs, else its exit status in
 # UI_ENDED_STATUS: _ui_wait_for_end <process> <seconds>
@@ -53,10 +55,18 @@ _ui_close_window() {
   tput rmcup 2> /dev/null
 }
 
+# Close the window that shows the wait for the end of the job: _ui_close_wait_window
+_ui_close_wait_window() {
+  # The window closes when its input does; only a window that still runs is waited for, as the status window
+  exec {UI_WAIT_WINDOW_INPUT}>&-
+  if kill -0 "$UI_WAIT_WINDOW" 2> /dev/null; then
+    wait "$UI_WAIT_WINDOW" 2> /dev/null
+  fi
+  UI_WAIT_WINDOW=""
+}
+
 # Stop the job and wait until it has ended, in a window when it takes long: _ui_stop_job <title>
 _ui_stop_job() {
-  local wait_window wait_window_input
-
   # A job that had ended before is not stopped by the user
   if kill -TERM "$UI_JOB" 2> /dev/null; then
     UI_JOB_STOPPED=true
@@ -64,13 +74,11 @@ _ui_stop_job() {
   if _ui_wait_for_end "$UI_JOB" "$UI_STOP_WAIT_TIME"; then
     return
   fi
-  # The window closes when its input does
-  exec {wait_window_input}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
-  wait_window=$!
+  exec {UI_WAIT_WINDOW_INPUT}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
+  UI_WAIT_WINDOW=$!
   wait "$UI_JOB"
   UI_ENDED_STATUS=$?
-  exec {wait_window_input}>&-
-  wait "$wait_window"
+  _ui_close_wait_window
 }
 
 # Show the status window of the job until the job ends or the user stops it; UI_JOB_STATUS gets the exit status of
@@ -131,6 +139,10 @@ _ui_end_jobs() {
   fi
   if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
     _ui_end_job_input
+  fi
+  # The wait for the end of the job is shown until the job has ended
+  if [ -n "$UI_WAIT_WINDOW" ]; then
+    _ui_close_wait_window
   fi
 }
 

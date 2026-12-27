@@ -215,6 +215,40 @@ done
   assert_no_temporary_directory
 }
 
+@test "a signal that ends a UI script closes the wait for its stopped transmitter once the transmitter has ended" {
+  export RPITX_UI_FREQUENCY=434.0
+  whiptail() {
+    if [[ " $* " == *" --gauge "* ]]; then
+      echo "Wait for the transmitter" >> "$WINDOWS_FILE"
+      cat > /dev/null
+      sleep 0.2
+      echo "The wait window closed" >> "$BATS_TEST_TMPDIR/order"
+    else
+      echo "Transmission that the user stops at once" >> "$WINDOWS_FILE"
+    fi
+  }
+  transmitter() {
+    run_until_stopped
+    # Ends after the signal, later than a wait window would that the signal itself closed
+    wait_until [ -e "$BATS_TEST_TMPDIR/signal-sent" ]
+    sleep 0.5
+    echo "The transmitter ended" >> "$BATS_TEST_TMPDIR/order"
+  }
+  transmit() {
+    ui_run_transmitter transmitter
+  }
+  end_ui_script() {
+    end_by_signal TERM 2 ui_module_main "Test" "Test mode" transmit
+    echo "The UI script ended" >> "$BATS_TEST_TMPDIR/order"
+  }
+
+  run end_ui_script
+
+  assert_output ""
+  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" \
+    $'The transmitter ended\nThe wait window closed\nThe UI script ended'
+}
+
 @test "a second signal does not interrupt the end of a UI script" {
   export RPITX_UI_FREQUENCY=434.0
   transmitter() {
@@ -290,6 +324,15 @@ stopped_transmission() {
   ui_run_transmitter_with_input feed -- transmitter
 }
 
+slowly_stopped_transmission() {
+  slow_transmitter() {
+    run_until_stopped
+    wait_for_window 2
+  }
+  answer stop
+  ui_run_transmitter slow_transmitter
+}
+
 ended_transmission() {
   feed() {
     idle
@@ -333,6 +376,8 @@ bats_test_function --description "the end of a UI script signals no process of a
   -- check_end_without_signals other_ui_script
 bats_test_function --description "the end of a UI script signals no process of a transmission that the user stopped" \
   -- check_end_without_signals stopped_transmission
+bats_test_function --description "the end of a UI script signals no process of a transmission that took long to stop" \
+  -- check_end_without_signals slowly_stopped_transmission
 bats_test_function --description "the end of a UI script signals no process of a transmission that ended by itself" \
   -- check_end_without_signals ended_transmission
 
