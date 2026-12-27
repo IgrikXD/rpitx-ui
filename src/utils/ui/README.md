@@ -10,3 +10,10 @@ For every UI script: the main menu and the UI script of each transmitter module.
 - **Shared settings.** The output frequency and the [crystal error of the board](../../../README.md#crystal-error-of-the-board) are shown and modified in the same way in the main menu and in a UI script started on its own. The main menu hands its output frequency to the UI script of a mode. The frequency is entered in MHz with up to 6 decimals and reaches the transmitter without rounding; the crystal error is the stored one, which every transmitter reads at its start.
 - **Transmission.** A window is shown while a transmitter runs. "_**Stop**_" ends the transmitter, and the menu comes back once it has ended and released the [transmitter lock](../runtime/README.md). A transmission does not start while another transmitter holds the lock. A transmission that ends by itself closes its window. A preparation that takes long, such as the conversion of a large picture, has such a window too. A transmitter that refuses to start or fails is shown with its own error message, and so is a program that prepares or feeds the transmission; the warnings of the transmitter and of the program that feeds it are shown after the transmission.
 - **Start on its own.** Every UI script is a command of the system that takes no arguments but `-h` / `--help`. A UI script that ends, also on a signal or a closed terminal, stops the transmitter and the other programs it started; the main menu also stops the UI script of the mode it runs.
+
+## Tests
+To run the unit tests of the library, install [Bats](https://github.com/bats-core/bats-core) with its assertion libraries and start it from the root of the repository:
+```sh
+sudo apt install bats bats-assert bats-support
+bats src/utils/ui/tests
+```

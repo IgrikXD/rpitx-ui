@@ -16,10 +16,12 @@ UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
 
-# Processes of the running job, of the command that feeds it and of its status window; empty without one
+# Processes of the running job, of the command that feeds it and of its status window, and the input of the window
+# that shows the wait for its end; empty without one
 UI_JOB=""
 UI_JOB_INPUT=""
 UI_WINDOW=""
+UI_WAIT_WINDOW_INPUT=""
 
 # Wait for the end of a process for at most the given time; status 1 when it still runs, else its exit status in
 # UI_ENDED_STATUS: _ui_wait_for_end <process> <seconds>
@@ -39,6 +41,14 @@ _ui_wait_for_end() {
   return 0
 }
 
+# Restore the terminal, which a window that is killed does not do: _ui_restore_terminal
+_ui_restore_terminal() {
+  stty "$UI_TERMINAL_SETTINGS" 2> /dev/null
+  tput sgr0 2> /dev/null
+  tput cnorm 2> /dev/null
+  tput rmcup 2> /dev/null
+}
+
 # Close the status window that the user has not closed: _ui_close_window
 _ui_close_window() {
   # Only a window that still runs is waited for: bash loses the status of a process that ends as a signal arrives
@@ -46,17 +56,21 @@ _ui_close_window() {
     wait "$UI_WINDOW" 2> /dev/null
   fi
   UI_WINDOW=""
-  # A window that is killed does not restore the terminal
-  stty "$UI_TERMINAL_SETTINGS" 2> /dev/null
-  tput sgr0 2> /dev/null
-  tput cnorm 2> /dev/null
-  tput rmcup 2> /dev/null
+  _ui_restore_terminal
+}
+
+# Close the window that shows the wait for the end of the job: _ui_close_wait_window
+_ui_close_wait_window() {
+  # The window, the last process that was started, closes when its input does; it is waited for as the status window
+  exec {UI_WAIT_WINDOW_INPUT}>&-
+  if kill -0 "$!" 2> /dev/null; then
+    wait "$!" 2> /dev/null
+  fi
+  UI_WAIT_WINDOW_INPUT=""
 }
 
 # Stop the job and wait until it has ended, in a window when it takes long: _ui_stop_job <title>
 _ui_stop_job() {
-  local wait_window wait_window_input
-
   # A job that had ended before is not stopped by the user
   if kill -TERM "$UI_JOB" 2> /dev/null; then
     UI_JOB_STOPPED=true
@@ -64,13 +78,10 @@ _ui_stop_job() {
   if _ui_wait_for_end "$UI_JOB" "$UI_STOP_WAIT_TIME"; then
     return
   fi
-  # The window closes when its input does
-  exec {wait_window_input}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
-  wait_window=$!
+  exec {UI_WAIT_WINDOW_INPUT}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
   wait "$UI_JOB"
   UI_ENDED_STATUS=$?
-  exec {wait_window_input}>&-
-  wait "$wait_window"
+  _ui_close_wait_window
 }
 
 # Show the status window of the job until the job ends or the user stops it; UI_JOB_STATUS gets the exit status of
@@ -102,22 +113,19 @@ _ui_supervise_job() {
 # by itself, else 0: _ui_end_job_input
 _ui_end_job_input() {
   UI_JOB_INPUT_STATUS=0
-  if [ -z "$UI_JOB_INPUT" ]; then
-    return
-  fi
-  if kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
-    # A command that still runs ends with the processes it started, or by itself when it has none
-    pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
-    wait "$UI_JOB_INPUT" 2> /dev/null
-  else
+  # The output of the command is open until this look: a command that has ended did so by itself
+  if [ -n "$UI_JOB_INPUT" ] && ! kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
     wait "$UI_JOB_INPUT" 2> /dev/null
     UI_JOB_INPUT_STATUS=$?
-    # 141 (SIGPIPE): the job ended first and closed the pipe, no failure
-    if [ "$UI_JOB_INPUT_STATUS" -eq 141 ]; then
-      UI_JOB_INPUT_STATUS=0
-    fi
+    UI_JOB_INPUT=""
   fi
-  UI_JOB_INPUT=""
+  exec {UI_JOB_INPUT_PIPE}<&-
+  # A command that still runs has lost its reader and ends with the processes it started, or by itself without any
+  if [ -n "$UI_JOB_INPUT" ]; then
+    pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
+    wait "$UI_JOB_INPUT" 2> /dev/null
+    UI_JOB_INPUT=""
+  fi
 }
 
 # End what a UI script leaves running when it ends: _ui_end_jobs
@@ -128,6 +136,12 @@ _ui_end_jobs() {
   # Only what still runs is waited for, as for the window
   if [ -n "$UI_JOB" ] && kill -TERM "$UI_JOB" 2> /dev/null; then
     wait "$UI_JOB" 2> /dev/null
+  fi
+  # Shown until the job has ended; closed before the feeding command ends, whose output a window holds open too
+  if [ -n "$UI_WAIT_WINDOW_INPUT" ]; then
+    _ui_close_wait_window
+    # A signal to all processes of the terminal kills the window too
+    _ui_restore_terminal
   fi
   if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
     _ui_end_job_input
@@ -197,7 +211,7 @@ ui_run_transmitter_with_input() {
   local output="$UI_TEMPORARY_DIRECTORY/transmitter.log"
   local input_output="$UI_TEMPORARY_DIRECTORY/input.log"
   local title="Warning!"
-  local binary input report input_report
+  local binary report input_report
 
   while [ "$1" != "--" ]; do
     input_command+=("$1")
@@ -215,18 +229,17 @@ ui_run_transmitter_with_input() {
   # What an earlier run left in the log of the feeding command is no report of this one
   : > "$input_output"
   if [ "${#input_command[@]}" -gt 0 ]; then
-    exec {input}< <(
+    exec {UI_JOB_INPUT_PIPE}< <(
       set -o pipefail
       "${input_command[@]}" < /dev/null 2> "$input_output"
     )
     UI_JOB_INPUT=$!
   else
-    exec {input}< /dev/null
+    exec {UI_JOB_INPUT_PIPE}< /dev/null
   fi
   # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
-  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$input" > "$output" 2>&1 &
+  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" > "$output" 2>&1 &
   UI_JOB=$!
-  exec {input}<&-
   _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting"
   _ui_end_job_input
 

@@ -1,0 +1,52 @@
+name: Unit tests (UI library)
+
+on:
+  pull_request:
+    branches: [ "**" ]
+    paths:
+      - 'src/utils/ui/**/*.sh'
+      - 'src/utils/ui/**/*.bats'
+      - '.github/workflows/unit-tests-ui-library.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests-ui-library:
+    name: Unit tests (UI library) with Bats
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Bats
+        id: bats
+        uses: bats-core/bats-action@4.1.0
+        with:
+          bats-version: 1.14.0
+          support-version: 0.3.0
+          assert-version: 2.2.4
+          detik-install: false
+          file-install: false
+
+      - name: Run unit tests
+        # bash with pipefail: a failed run of bats fails the step
+        shell: bash
+        env:
+          BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
+        run: |
+          bats src/utils/ui/tests | tee unit-tests.tap
+          # A run that finds no test checks nothing
+          if grep -q '^1\.\.0$' unit-tests.tap; then
+            echo "FAIL: no tests"
+            exit 1
+          fi
+          # bats runs nothing for a test that it lists without its name
+          if grep -qE '^ok [0-9]+ *$' unit-tests.tap; then
+            echo "FAIL: tests without a name"
+            exit 1
+          fi

@@ -1,6 +1,7 @@
 * text=auto
 *.cmake text eol=lf
 *.sh text eol=lf
+*.bats text eol=lf
 *.py text eol=lf
 *.txt text eol=lf
 *.patch text eol=lf -whitespace

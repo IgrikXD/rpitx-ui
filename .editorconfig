@@ -1,9 +1,12 @@
 root = true
 
-[*.sh]
+[*.{sh,bats}]
 indent_style = space
 indent_size = 2
 shell_variant = bash
 switch_case_indent = true
 binary_next_line = true
 space_redirects = true
+
+[*.bats]
+shell_variant = bats
