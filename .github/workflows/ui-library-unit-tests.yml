@@ -33,10 +33,15 @@ jobs:
           localedef -i tr_TR -f UTF-8 tr_TR.UTF-8
 
       - name: Run unit tests
+        # bash fails the step when bats fails in the pipe; the shell of a container job is sh otherwise
         shell: bash
         run: |
-          set -o pipefail
           bats src/utils/ui/tests | tee unit-tests.tap
+          # A run that finds no test checks nothing
+          if grep -q '^1\.\.0$' unit-tests.tap; then
+            echo "FAIL: no tests"
+            exit 1
+          fi
           # The container has what every test needs
           if grep -q '^ok .* # skip' unit-tests.tap; then
             echo "FAIL: skipped tests"

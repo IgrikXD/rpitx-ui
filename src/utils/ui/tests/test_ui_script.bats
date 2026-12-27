@@ -19,15 +19,9 @@ SETTINGS_ROWS=(
   "Set crystal error" "Modify crystal error (actual 0 ppm)"
 )
 
-setup() {
-  set_up_test
-}
-
 # Check that no UI script left the directory of its temporary files: assert_no_temporary_directory
 assert_no_temporary_directory() {
-  run compgen -G "$TMPDIR/rpitx-ui.*"
-
-  assert_failure
+  assert_equal "$(find "$BATS_TEST_TMPDIR" -mindepth 1 -maxdepth 1 -type d)" ""
 }
 
 # Start a UI script of the name test-ui and print the output frequency that it has and that it hands to the UI
@@ -129,7 +123,7 @@ done
 
   assert_success
   assert_equal "${#lines[@]}" 1
-  assert_equal "${output%.*}" "$BATS_TEST_TMPDIR/rpitx-ui"
+  assert_equal "${output%/*}" "$BATS_TEST_TMPDIR"
   assert_window 1 --title "Bye bye" --msgbox -- "Thanks for using rpitx-ui!" 8 78
   assert_window_count 1
   assert_no_temporary_directory
@@ -310,8 +304,12 @@ ended_transmission() {
 # Run a UI script that ends after a job and record the signals that it sends from then on: finish_after <job>
 finish_after() {
   kill() {
-    echo "$*" >> "$BATS_TEST_TMPDIR/signals"
+    echo "kill $*" >> "$BATS_TEST_TMPDIR/signals"
     builtin kill "$@"
+  }
+  pkill() {
+    echo "pkill $*" >> "$BATS_TEST_TMPDIR/signals"
+    command pkill "$@"
   }
 
   ui_start "Test" "User interface of the Test mode"

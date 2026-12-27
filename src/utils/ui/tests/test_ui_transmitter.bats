@@ -14,10 +14,6 @@ source "$BATS_TEST_DIRNAME/test_helper.sh"
 # Window of a running transmission
 TRANSMISSION_WINDOW=(--title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox "Transmitting" 8 78)
 
-setup() {
-  set_up_test
-}
-
 # The transmitter gets the output frequency as its text in MHz with the exponent of MHz:
 # check_transmitter_frequency <frequency>
 check_transmitter_frequency() {

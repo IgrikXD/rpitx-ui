@@ -10,6 +10,11 @@
 # the transmitter, so a test needs no terminal, no root rights and no hardware. A test queues the answers of the
 # user, calls the library through `run`, and checks the windows that the library showed, the commands that it ran
 # with root rights and what it did to the terminal.
+#
+# A stand-in is a function of the name of its program: a program that the library starts to use needs one here, or
+# the real program runs. A stand-in or a job of a test that goes on running does so through `idle` or
+# `run_until_stopped`, the only processes that `teardown` finds and ends. This file sets every test up and ends it;
+# a test file that needs more defines its own `setup`, which calls `set_up_test` first.
 
 bats_require_minimum_version 1.11.0
 bats_load_library bats-support
@@ -42,7 +47,13 @@ set_up_test() {
   TERMINAL_ROWS=24
 }
 
-# End a test, which fails when it left a process running; bats prints the records for a failed test: teardown
+# Set a test up: setup
+setup() {
+  set_up_test
+}
+
+# End a test, which fails when an `idle` of it still runs or an answer is left in the queue; bats prints the records
+# for a failed test: teardown
 teardown() {
   local left_processes
 
@@ -55,6 +66,9 @@ teardown() {
   if ((${#left_processes[@]} > 0)); then
     kill -KILL "${left_processes[@]}"
     fail "The test left ${#left_processes[@]} process(es) running!"
+  fi
+  if [ -s "$ANSWERS_FILE" ]; then
+    fail "No window took the answer(s): $(tr '\n' ' ' < "$ANSWERS_FILE")"
   fi
 }
 
@@ -144,8 +158,9 @@ wait_for_window() {
 
 # Stand-in for whiptail: records its command line and answers as the next queued answer says: "cancel" - the user
 # leaves the window with its Cancel button; "wait" - the user does not close the window, which is the window of a job
-# that the library closes; any other text - the user chooses or enters it and presses the OK button. Without an
-# answer the user leaves the window with Esc. The wait window of a stopped job stays until its input ends.
+# that the library closes; any other text - the user presses the OK button, in a menu or an input box after choosing
+# or entering the text. Without an answer the user leaves the window with Esc. The wait window of a stopped job
+# stays until its input ends.
 whiptail() {
   local answer
   local answered=true
@@ -166,8 +181,8 @@ whiptail() {
     cancel) return 1 ;;
     wait) idle ;;
     *)
-      # A message has no answer but its button
-      if [[ " $* " != *" --msgbox "* ]]; then
+      # Only a menu and an input box print an answer
+      if [[ " $* " == *" --menu "* || " $* " == *" --inputbox "* ]]; then
         printf '%s' "$answer" >&2
       fi
       ;;

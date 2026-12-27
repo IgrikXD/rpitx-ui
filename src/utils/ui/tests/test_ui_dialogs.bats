@@ -10,10 +10,6 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-setup() {
-  set_up_test
-}
-
 @test "a window is drawn on the terminal, and only the answer of the user is printed" {
   # whiptail draws on its standard output and answers on its standard error
   whiptail() {

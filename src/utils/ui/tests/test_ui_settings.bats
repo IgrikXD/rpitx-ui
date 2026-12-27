@@ -10,10 +10,6 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-setup() {
-  set_up_test
-}
-
 # Print the menu rows of the shared settings, a line each: print_settings_rows
 print_settings_rows() {
   ui_set_settings_rows
@@ -38,7 +34,7 @@ modify_setting() {
 }
 
 @test "ui_set_settings_rows names the crystal error that is stored for the board" {
-  echo "-10.4" > "$UI_CRYSTAL_ERROR_FILE"
+  echo "-10.4" > crystal-ppm
 
   run in_ui_script print_settings_rows
 
@@ -91,15 +87,15 @@ modify_setting() {
   assert_window 1 --title "rpitx-ui crystal error" --inputbox -- \
     "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 "0"
   assert_window_count 1
-  assert_command 1 tee "crystal-ppm"
-  assert_command 2 chmod 644 "crystal-ppm"
+  assert_command 1 tee crystal-ppm
+  assert_command 2 chmod 644 crystal-ppm
   assert_command_count 2
-  assert_equal "$(< "$UI_CRYSTAL_ERROR_FILE")" "5.5"
-  assert_equal "$(stat -c '%a' "$UI_CRYSTAL_ERROR_FILE")" "644"
+  assert_equal "$(< crystal-ppm)" "5.5"
+  assert_equal "$(stat -c '%a' crystal-ppm)" "644"
 }
 
 @test "ui_modify_setting shows the stored crystal error as the initial value" {
-  echo "-10.4" > "$UI_CRYSTAL_ERROR_FILE"
+  echo "-10.4" > crystal-ppm
   answer cancel
 
   run in_ui_script ui_modify_setting "Set crystal error"
@@ -109,7 +105,7 @@ modify_setting() {
     "Enter crystal error (ppm, above 0 when the board transmits too high):" 8 78 "-10.4"
   assert_window_count 1
   assert_command_count 0
-  assert_equal "$(< "$UI_CRYSTAL_ERROR_FILE")" "-10.4"
+  assert_equal "$(< crystal-ppm)" "-10.4"
 }
 
 # ui_modify_setting stores a crystal error as the user entered it: check_stored_crystal_error <crystal error>
@@ -121,7 +117,7 @@ check_stored_crystal_error() {
   assert_success
   assert_output ""
   assert_window_count 1
-  assert_equal "$(< "$UI_CRYSTAL_ERROR_FILE")" "$1"
+  assert_equal "$(< crystal-ppm)" "$1"
 }
 
 for crystal_error in 0 5 -10.4 +0.5 .5 -.5 199.999 200 -200 200.0 007.5; do
@@ -140,7 +136,7 @@ check_refused_crystal_error() {
   assert_window 2 --title "Error!" --msgbox -- "Crystal error must be a decimal number in [-200, 200] ppm!" 8 78
   assert_window_count 2
   assert_command_count 0
-  assert [ ! -e "$UI_CRYSTAL_ERROR_FILE" ]
+  assert [ ! -e crystal-ppm ]
 }
 
 for crystal_error in "" "200.5" "200.01" "201" "-201" "1000" "1e1" "5." "abc" "--5" "5,5" " 5" "0x5"; do
