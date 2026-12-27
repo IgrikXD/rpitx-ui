@@ -80,10 +80,14 @@ setup() {
   assert_window_count 1
 }
 
-@test "ui_select_file matches the letter case as the C locale does, whatever the locale of the session" {
-  # A Turkish session folds "I" to a letter that is no "i"
-  require_locale tr_TR.UTF-8
-  LC_ALL=tr_TR.UTF-8
+@test "ui_select_file matches the names in the C locale, whatever the locale of the session" {
+  # A Turkish session folds "I" to a letter that is no "i": TEST.AIF would be no .aif file there
+  require_locale C.UTF-8
+  LC_ALL=C.UTF-8
+  grep() {
+    echo "$LC_ALL" >> "$BATS_TEST_TMPDIR/locales-of-grep"
+    command grep "$@"
+  }
   touch files/TEST.AIF
   answer "TEST.AIF"
 
@@ -91,6 +95,7 @@ setup() {
 
   assert_success
   assert_output "files/TEST.AIF"
+  assert_equal "$(< "$BATS_TEST_TMPDIR/locales-of-grep")" "C"
 }
 
 @test "ui_select_audio_file offers the audio files of the directory of the files for transmission" {

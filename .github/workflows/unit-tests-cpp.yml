@@ -1,4 +1,4 @@
-name: C++ unit tests
+name: Unit tests (C++)
 
 on:
   pull_request:
@@ -8,7 +8,7 @@ on:
       - 'src/**/*.h'
       - 'cmake/**'
       - '**/CMakeLists.txt'
-      - '.github/workflows/cpp-unit-tests.yml'
+      - '.github/workflows/unit-tests-cpp.yml'
   workflow_dispatch:
 
 concurrency:
@@ -16,8 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cpp-unit-tests:
-    name: C++ unit tests with ASan, UBSan and libstdc++ assertions
+  unit-tests-cpp:
+    name: Unit tests (C++) with ASan, UBSan and libstdc++ assertions
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     env:

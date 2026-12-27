@@ -1,4 +1,4 @@
-name: UI library unit tests
+name: Unit tests (UI library)
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'src/utils/ui/**/*.sh'
       - 'src/utils/ui/**/*.bats'
-      - '.github/workflows/ui-library-unit-tests.yml'
+      - '.github/workflows/unit-tests-ui-library.yml'
   workflow_dispatch:
 
 concurrency:
@@ -14,27 +14,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ui-library-unit-tests:
-    name: UI library unit tests with Bats
-    runs-on: ubuntu-24.04-arm
-    # The release that Raspberry Pi OS is built on: its bash, its tools and its Bats packages
-    container: debian:trixie
+  unit-tests-ui-library:
+    name: Unit tests (UI library) with Bats
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Install dependencies
-        run: |
-          apt-get update
-          apt-get install -y bats bats-assert bats-support locales procps
-          # One test runs in a Turkish session
-          localedef -i tr_TR -f UTF-8 tr_TR.UTF-8
+      - name: Install Bats
+        id: bats
+        uses: bats-core/bats-action@4.1.0
+        with:
+          bats-version: 1.14.0
+          support-version: 0.3.0
+          assert-version: 2.2.4
+          detik-install: false
+          file-install: false
 
       - name: Run unit tests
-        # bash fails the step when bats fails in the pipe; the shell of a container job is sh otherwise
+        # bash with pipefail: a failed run of bats fails the step
         shell: bash
+        env:
+          BATS_LIB_PATH: ${{ steps.bats.outputs.lib-path }}
         run: |
           bats src/utils/ui/tests | tee unit-tests.tap
           # A run that finds no test checks nothing
@@ -42,7 +45,7 @@ jobs:
             echo "FAIL: no tests"
             exit 1
           fi
-          # The container has what every test needs
+          # The runner has what every test needs
           if grep -q '^ok .* # skip' unit-tests.tap; then
             echo "FAIL: skipped tests"
             exit 1
