@@ -75,7 +75,7 @@ namespace pimorse {
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PimorseParameters& params);
 
     /**
-     * @brief Convert a text message into the CW OOK binary stream of each supported character.
+     * @brief Convert a text message in the characters of the Morse code table into the CW OOK binary stream of each.
      */
     [[nodiscard]] std::vector<std::string> encodeMessage(std::string_view message);
 
