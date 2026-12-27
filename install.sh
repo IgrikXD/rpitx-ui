@@ -4,7 +4,7 @@
 # Date: 27.03.2026
 # License: GPL-3.0
 # Fork: https://github.com/IgrikXD/rpitx-ui
-# RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+# Modular SDR transmitter toolkit for Raspberry Pi, built on a modern C++20 core.
 
 # Re-run under bash when started by another shell (e.g. `sh install.sh`)
 if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = install.sh ]; then

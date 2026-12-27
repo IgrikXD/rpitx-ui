@@ -6,7 +6,7 @@
  * @date 26.04.2026
  * @copyright GPL-3.0
  * @see https://github.com/IgrikXD/rpitx-ui
- * @note RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
+ * @note Modular SDR transmitter toolkit for Raspberry Pi, built on a modern C++20 core.
  */
 
 #include "fmrds_processor.h"
