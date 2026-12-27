@@ -8,8 +8,9 @@
 
 # Shared part of the unit tests of the UI library: the library runs with stand-ins for whiptail, sudo, sleep, tput,
 # stty and the transmitter, so a test needs no terminal, no root rights and no hardware. A test queues the answers
-# of the user, calls the library through `run`, and checks the windows that the library showed, the commands that
-# it ran with root rights and what it did to the terminal.
+# of the user, calls the library through `run`, and checks what the stand-ins recorded: the windows, the commands
+# with root rights, the changes of the terminal and the events. The records are files of the directory of the test,
+# in which every test runs.
 #
 # A stand-in is a function of the name of its program: a program that the library starts to use needs one here, or
 # the real program runs. A stand-in or a job of a test that goes on running does so through `idle` or
@@ -26,25 +27,17 @@ export BATS_TEST_TIMEOUT=20
 
 source "$BATS_TEST_DIRNAME/../ui.sh"
 
-# Prepare a test: the records of the stand-ins and the settings that keep the library off the machine: set_up_test
+# Prepare a test: its directory with the empty records, and the settings that keep the library off the machine:
+# set_up_test
 set_up_test() {
   # The texts of the tools and the order of the files of a menu do not depend on the locale of the session
   export LC_ALL=C
   # The temporary directory of a UI script lies in the directory of the test
   export TMPDIR=$BATS_TEST_TMPDIR
-  # A file of the test has the same short path on every machine, for the texts that name it
   cd "$BATS_TEST_TMPDIR" || return
+  touch answers windows commands terminal events
   unset RPITX_UI_FREQUENCY
   UI_CRYSTAL_ERROR_FILE="crystal-ppm"
-
-  ANSWERS_FILE="$BATS_TEST_TMPDIR/answers"
-  WINDOWS_FILE="$BATS_TEST_TMPDIR/windows"
-  COMMANDS_FILE="$BATS_TEST_TMPDIR/commands"
-  TERMINAL_FILE="$BATS_TEST_TMPDIR/terminal"
-  : > "$ANSWERS_FILE"
-  : > "$WINDOWS_FILE"
-  : > "$COMMANDS_FILE"
-  : > "$TERMINAL_FILE"
   TERMINAL_ROWS=24
 }
 
@@ -60,18 +53,15 @@ teardown() {
   local failed=0
 
   echo "Output of the last call: $output"
-  echo "Windows:"
-  cat "$WINDOWS_FILE"
-  echo "Commands with root rights:"
-  cat "$COMMANDS_FILE"
+  tail -n +1 answers windows commands terminal events
   mapfile -t left_processes < <(pgrep -f "^$BATS_TEST_TMPDIR/idle")
   if ((${#left_processes[@]} > 0)); then
     kill -KILL "${left_processes[@]}"
     echo "The test left ${#left_processes[@]} process(es) running!"
     failed=1
   fi
-  if [ -s "$ANSWERS_FILE" ]; then
-    echo "No window took the answer(s): $(tr '\n' ' ' < "$ANSWERS_FILE")"
+  if [ -s answers ]; then
+    echo "No window took the answers that are left!"
     failed=1
   fi
   # bats goes on behind a failed command of teardown: its status has to tell what was found
@@ -89,16 +79,9 @@ print_library_variable() {
   bash -c 'source "$1" && echo "${!2}"' bash "$BATS_TEST_DIRNAME/../ui.sh" "$1"
 }
 
-# Skip a test whose locale the machine does not have: require_locale <locale>
-require_locale() {
-  if [ "$(LC_ALL=$1 locale charmap 2> /dev/null)" != "UTF-8" ]; then
-    skip "The locale $1 is not installed"
-  fi
-}
-
 # Queue the answers of the user to the next windows, see whiptail: answer <answer>...
 answer() {
-  printf '%s\n' "$@" >> "$ANSWERS_FILE"
+  printf '%s\n' "$@" >> answers
 }
 
 # Check the command line of a window by its number in the order of the windows: assert_window <number> <argument>...
@@ -106,12 +89,12 @@ assert_window() {
   local number=$1
   shift
 
-  assert_equal "$(sed -n "${number}p" "$WINDOWS_FILE")" "${*@Q}"
+  assert_equal "$(sed -n "${number}p" windows)" "${*@Q}"
 }
 
 # Check the number of windows that the library showed: assert_window_count <number>
 assert_window_count() {
-  assert_equal "$(wc -l < "$WINDOWS_FILE")" "$1"
+  assert_equal "$(wc -l < windows)" "$1"
 }
 
 # Check the command line of a command that the library ran with root rights, by its number in their order:
@@ -120,12 +103,22 @@ assert_command() {
   local number=$1
   shift
 
-  assert_equal "$(sed -n "${number}p" "$COMMANDS_FILE")" "${*@Q}"
+  assert_equal "$(sed -n "${number}p" commands)" "${*@Q}"
 }
 
 # Check the number of commands that the library ran with root rights: assert_command_count <number>
 assert_command_count() {
-  assert_equal "$(wc -l < "$COMMANDS_FILE")" "$1"
+  assert_equal "$(wc -l < commands)" "$1"
+}
+
+# Check the events that the stand-ins and the test itself noted, in their order: assert_events <event>...
+assert_events() {
+  assert_equal "$(< events)" "$(printf '%s\n' "$@")"
+}
+
+# Check that the library restored the terminal once: assert_restored_terminal
+assert_restored_terminal() {
+  assert_equal "$(< terminal)" $'stty terminal-settings\ntput sgr0\ntput cnorm\ntput rmcup'
 }
 
 # Wait until a signal ends the process, a minute at most; the command line names the directory of the test, so that
@@ -145,16 +138,15 @@ run_until_stopped() {
   trap '' TERM
 }
 
-# Feed a job as a program does that SIGTERM does not end while it writes: until nobody reads its output any more,
-# five seconds at most. It then notes that in a file and fails with a line on its standard error:
-# feed_until_closed <file of the note>
+# Feed a transmitter as a program does that SIGTERM does not end while it writes: until nobody reads its output any
+# more, ten seconds at most; it then notes that and fails with a line on its standard error: feed_until_closed
 feed_until_closed() {
   local round
 
   trap '' TERM PIPE
-  for ((round = 0; round < 100; round++)); do
+  for ((round = 0; round < 200; round++)); do
     if ! echo "sample" 2> /dev/null; then
-      echo "The feeding command met its closed output" >> "$1"
+      echo "The feeding command met its closed output" >> events
       echo "Error writing trailer: Broken pipe" >&2
       return 1
     fi
@@ -176,7 +168,7 @@ wait_until() {
 
 # Tell whether the library has shown a number of windows: has_shown_windows <number>
 has_shown_windows() {
-  [ "$(wc -l < "$WINDOWS_FILE")" -ge "$1" ]
+  [ "$(wc -l < windows)" -ge "$1" ]
 }
 
 # Wait until the library has shown a number of windows: wait_for_window <number>
@@ -185,28 +177,27 @@ wait_for_window() {
 }
 
 # Stand-in for whiptail: records its command line and answers as the next queued answer says: "cancel" - the user
-# leaves the window with its Cancel button; "wait" - the user does not close the window, which is the window of a job
-# that the library closes; any other text - the user presses the OK button, in a menu or an input box after choosing
-# or entering the text. Without an answer the user leaves the window with Esc. The wait window of a stopped job
-# stays until its input ends.
+# leaves the window with its Cancel button; "esc" - with Esc, as without an answer; "wait" - the user does not close
+# the window, which is the window of a job that the library closes; any other text - the user presses the OK button,
+# in a menu or an input box after choosing or entering the text. The wait window of a stopped job stays until its
+# input ends, takes its time to leave the terminal and notes that.
 whiptail() {
   local answer
-  local answered=true
 
   if [[ " $* " == *" --gauge "* ]]; then
-    printf '%s\n' "${*@Q}" >> "$WINDOWS_FILE"
+    printf '%s\n' "${*@Q}" >> windows
     cat > /dev/null
-    return 0
+    sleep 0.2
+    echo "The wait window closed" >> events
+    return
   fi
   # The answer leaves the queue before the window is recorded: a job that ends on the record gets its window closed
-  IFS= read -r answer < "$ANSWERS_FILE" || answered=false
-  sed -i 1d "$ANSWERS_FILE"
-  printf '%s\n' "${*@Q}" >> "$WINDOWS_FILE"
-  if [ "$answered" = false ]; then
-    return 255
-  fi
+  IFS= read -r answer < answers || answer=esc
+  sed -i 1d answers
+  printf '%s\n' "${*@Q}" >> windows
   case "$answer" in
     cancel) return 1 ;;
+    esc) return 255 ;;
     wait) idle ;;
     *)
       # Only a menu and an input box print an answer
@@ -219,7 +210,7 @@ whiptail() {
 
 # Stand-in for sudo: records its command line and runs the command as the user of the test
 sudo() {
-  printf '%s\n' "${*@Q}" >> "$COMMANDS_FILE"
+  printf '%s\n' "${*@Q}" >> commands
   if [ "$1" = "-n" ]; then
     shift
   fi
@@ -237,7 +228,7 @@ tput() {
   if [ "$1" = "lines" ]; then
     echo "$TERMINAL_ROWS"
   else
-    echo "tput $*" >> "$TERMINAL_FILE"
+    echo "tput $*" >> terminal
   fi
 }
 
@@ -246,7 +237,7 @@ stty() {
   if [ "$1" = "-g" ]; then
     echo "terminal-settings"
   else
-    echo "stty $*" >> "$TERMINAL_FILE"
+    echo "stty $*" >> terminal
   fi
 }
 
@@ -254,4 +245,11 @@ stty() {
 # function anew
 transmitter() {
   run_until_stopped
+}
+
+# Stand-in for a transmitter that takes its time to end and notes its end
+slow_transmitter() {
+  run_until_stopped
+  sleep 0.2
+  echo "The transmitter ended" >> events
 }

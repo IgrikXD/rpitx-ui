@@ -147,9 +147,10 @@ done
 # ui_modify_setting tells that the crystal error could not be stored when writing the file or setting its access
 # rights fails: check_unstored_crystal_error <program that fails>
 check_unstored_crystal_error() {
-  FAILING_PROGRAM=$1
+  local failing_program=$1
+
   sudo() {
-    if [ "$1" = "$FAILING_PROGRAM" ]; then
+    if [ "$1" = "$failing_program" ]; then
       return 1
     fi
     "$@"

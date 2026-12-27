@@ -37,16 +37,6 @@ source "$BATS_TEST_DIRNAME/test_helper.sh"
   assert_window_count 1
 }
 
-@test "ui_menu fails without an entry when the user cancels" {
-  answer cancel
-
-  run ui_menu "NFM deviation mode" "Select NFM deviation mode:" "Wide" \
-    "Wide" "+-5 kHz deviation" "Narrow" "+-2.5 kHz deviation"
-
-  assert_failure 1
-  assert_output ""
-}
-
 @test "ui_menu shows twelve rows of a longer menu at once" {
   local entries=()
   local number
@@ -100,14 +90,26 @@ source "$BATS_TEST_DIRNAME/test_helper.sh"
   assert_window_count 1
 }
 
-@test "ui_input fails without a value when the user cancels" {
+# A function that asks the user fails and prints nothing when the user cancels:
+# check_cancelled <function> [arguments...]
+check_cancelled() {
   answer cancel
 
-  run ui_input "RDS radio text" "Enter the radio text:" "Initial text"
+  run "$@"
 
   assert_failure 1
   assert_output ""
+  assert_window_count 1
 }
+
+bats_test_function --description "ui_menu fails without an entry when the user cancels" \
+  -- check_cancelled ui_menu "Modes" "Choose a mode:" "" "Tune" "Carrier"
+bats_test_function --description "ui_input fails without a value when the user cancels" \
+  -- check_cancelled ui_input "RDS radio text" "Enter the radio text:" "Initial text"
+bats_test_function --description "ui_input_message fails without a message when the user cancels" \
+  -- check_cancelled ui_input_message "CW" "CQ DE Q1A"
+bats_test_function --description "ui_input_frequency fails without a frequency when the user cancels" \
+  -- check_cancelled ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
 
 @test "ui_input_message asks for the message of a mode and prints it" {
   answer "CQ CQ DE Q0CAL"
@@ -130,16 +132,6 @@ source "$BATS_TEST_DIRNAME/test_helper.sh"
   assert_output ""
   assert_window 2 --title "Error!" --msgbox -- "Empty message!" 8 78
   assert_window_count 2
-}
-
-@test "ui_input_message fails without a message when the user cancels" {
-  answer cancel
-
-  run ui_input_message "CW" "CQ DE Q1A"
-
-  assert_failure 1
-  assert_output ""
-  assert_window_count 1
 }
 
 # ui_input_frequency prints a frequency as the user entered it: check_accepted_frequency <frequency>
@@ -182,28 +174,6 @@ done
   check_refused_frequency "434 "
 }
 
-@test "ui_input_frequency fails without a frequency when the user cancels" {
-  answer cancel
-
-  run ui_input_frequency "Receiver frequency" "Enter receiver frequency (in MHz):" "434.0"
-
-  assert_failure 1
-  assert_output ""
-  assert_window_count 1
-}
-
-@test "ui_message sizes its window for the rows of the text" {
-  answer ok
-
-  run ui_message "Warning!" $'[WARNING] pinfm: The audio is clipped!\n[WARNING] pinfm: The audio is mono!'
-
-  assert_success
-  assert_output ""
-  assert_window 1 --title "Warning!" --msgbox -- \
-    $'[WARNING] pinfm: The audio is clipped!\n[WARNING] pinfm: The audio is mono!' 9 78
-  assert_window_count 1
-}
-
 # ui_message gives its window the rows that the text takes at the 74 columns a window has for it:
 # check_message_height <text> <height of the window>
 check_message_height() {
@@ -214,8 +184,11 @@ check_message_height() {
   assert_success
   assert_output ""
   assert_window 1 --title "Warning!" --msgbox -- "$1" "$2" 78
+  assert_window_count 1
 }
 
+bats_test_function --description "ui_message shows every line of a text in a row of its own" \
+  -- check_message_height $'pinfm: The audio is clipped!\npinfm: The audio is mono!' 9
 bats_test_function --description "ui_message shows a line of 74 characters in one row" \
   -- check_message_height "$(printf '%074d' 0)" 8
 bats_test_function --description "ui_message shows a line of 75 characters in two rows" \
@@ -268,7 +241,6 @@ bats_test_function --description "ui_message breaks a line behind the last word 
 }
 
 @test "ui_check matches in the C locale, whatever the locale of the session" {
-  require_locale C.UTF-8
   LC_ALL=C.UTF-8
   answer ok
 
@@ -287,11 +259,13 @@ check_accepted_integer() {
   assert_window_count 0
 }
 
-for integer in "1 1 200" "200 1 200" "008 1 200" "010 10 10" "000999999999999999999 0 999999999999999999"; do
-  # shellcheck disable=SC2086 # The value, the minimum and the maximum
-  bats_test_function --description "ui_check_integer accepts '${integer%% *}' within [${integer#* }]" \
-    -- check_accepted_integer $integer
+for integer in 1 200 008; do
+  bats_test_function --description "ui_check_integer accepts '$integer' within [1, 200]" \
+    -- check_accepted_integer "$integer" 1 200
 done
+bats_test_function --description "ui_check_integer reads '010' as ten" -- check_accepted_integer 010 10 10
+bats_test_function --description "ui_check_integer accepts eighteen digits behind leading zeros" \
+  -- check_accepted_integer 000999999999999999999 0 999999999999999999
 
 # ui_check_integer refuses what is no decimal integer within [1, 200], also 2^64 + 5, which is 5 in the 64 bits of
 # the shell arithmetic: check_refused_integer <value>

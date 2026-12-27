@@ -21,7 +21,7 @@ SETTINGS_ROWS=(
 
 # Check that no UI script left the directory of its temporary files: assert_no_temporary_directory
 assert_no_temporary_directory() {
-  assert_equal "$(find "$BATS_TEST_TMPDIR" -mindepth 1 -maxdepth 1 -type d)" ""
+  assert_equal "$(find . -mindepth 1 -type d)" ""
 }
 
 # Start a UI script of the name test-ui and print the output frequency that it has and that it hands to the UI
@@ -145,46 +145,38 @@ done
   assert_output $'Typed by the user\n434.0\nThe UI script goes on'
 }
 
-# Run a UI script in a process of its own, send it a signal once it has shown a number of windows and wait for its
-# end: end_by_signal <signal> <windows> <function> [arguments...]
+# Run a UI script in a process of its own, send it a signal once it has shown a number of windows, wait for its end
+# and note that: end_by_signal <signal> <windows> <function> [arguments...]
 end_by_signal() {
   local signal=$1
   local windows=$2
-  local script_process
+  local script_process status
   shift 2
 
   "$@" &
   script_process=$!
+  echo "$script_process" > script-process
   wait_for_window "$windows"
   kill "-$signal" "$script_process"
-  touch "$BATS_TEST_TMPDIR/signal-sent"
+  touch signal-sent
   wait "$script_process"
+  status=$?
+  echo "The UI script ended" >> events
+  return "$status"
 }
 
 # A signal ends a transmitting UI script: the transmitter is stopped and waited for, the command that feeds it is
 # ended, its window is closed and the temporary files are removed: check_transmission_ended_by <signal>
 check_transmission_ended_by() {
-  export RPITX_UI_FREQUENCY=434.0
-  feed() {
-    idle
-  }
-  transmitter() {
-    run_until_stopped
-    sleep 0.2
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-  transmit() {
-    ui_run_transmitter_with_input feed -- transmitter
-  }
   answer wait
 
-  run end_by_signal "$1" 1 ui_module_main "Test" "Test mode" transmit
+  run end_by_signal "$1" 1 in_ui_script ui_run_transmitter_with_input idle -- slow_transmitter
 
   assert_failure 1
   assert_output ""
   assert_window_count 1
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
-  assert_equal "$(< "$TERMINAL_FILE")" $'stty terminal-settings\ntput sgr0\ntput cnorm\ntput rmcup'
+  assert_events "The transmitter ended" "The UI script ended"
+  assert_restored_terminal
   assert_no_temporary_directory
 }
 
@@ -193,202 +185,127 @@ for signal in INT TERM HUP; do
     -- check_transmission_ended_by "$signal"
 done
 
-@test "a signal ends a UI script that waits for a stopped transmitter, once the transmitter has ended" {
-  export RPITX_UI_FREQUENCY=434.0
-  transmitter() {
+# A signal during the wait for a stopped transmitter ends the UI script behind all that it started, in the order of
+# the events: check_end_during_wait <events> <function> [arguments...]
+check_end_during_wait() {
+  local expected_events=$1
+  shift
+
+  late_transmitter() {
     run_until_stopped
-    # Ends only after the signal
-    wait_until [ -e "$BATS_TEST_TMPDIR/signal-sent" ]
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-  transmit() {
-    ui_run_transmitter transmitter
+    # Ends after the signal, later than a wait window would that the signal itself closed
+    wait_until [ -e signal-sent ]
+    sleep 0.5
+    echo "The transmitter ended" >> events
   }
   answer stop
 
-  run end_by_signal TERM 2 ui_module_main "Test" "Test mode" transmit
+  run end_by_signal TERM 2 in_ui_script "$@"
 
   assert_failure 1
   assert_output ""
-  assert_window_count 2
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
+  assert_events "$expected_events"
+  assert_restored_terminal
   assert_no_temporary_directory
 }
 
-@test "a signal that ends a UI script waits for its stopped transmitter, closes the wait, ends the feeding command" {
-  export RPITX_UI_FREQUENCY=434.0
-  whiptail() {
-    if [[ " $* " == *" --gauge "* ]]; then
-      echo "Wait for the transmitter" >> "$WINDOWS_FILE"
-      cat > /dev/null
-      sleep 0.2
-      echo "The wait window closed" >> "$BATS_TEST_TMPDIR/order"
-    else
-      echo "Transmission that the user stops at once" >> "$WINDOWS_FILE"
-    fi
-  }
-  feed() {
-    feed_until_closed "$BATS_TEST_TMPDIR/order"
-  }
-  transmitter() {
-    run_until_stopped
-    # Ends after the signal, later than a wait window would that the signal itself closed
-    wait_until [ -e "$BATS_TEST_TMPDIR/signal-sent" ]
-    sleep 0.5
-    echo "The transmitter ended" >> "$BATS_TEST_TMPDIR/order"
-  }
-  transmit() {
-    ui_run_transmitter_with_input feed -- transmitter
-  }
-  end_ui_script() {
-    end_by_signal TERM 2 ui_module_main "Test" "Test mode" transmit
-    echo "The UI script ended" >> "$BATS_TEST_TMPDIR/order"
-  }
-
-  run end_ui_script
-
-  assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" "The transmitter ended
-The wait window closed
-The feeding command met its closed output
-The UI script ended"
-}
+bats_test_function --description "a signal during the wait for a stopped transmitter ends the UI script behind the wait" \
+  -- check_end_during_wait $'The transmitter ended\nThe wait window closed\nThe UI script ended' \
+  ui_run_transmitter late_transmitter
+bats_test_function --description "a signal during the wait for a stopped transmitter ends its feeding command as the last" \
+  -- check_end_during_wait \
+  $'The transmitter ended\nThe wait window closed\nThe feeding command met its closed output\nThe UI script ended' \
+  ui_run_transmitter_with_input feed_until_closed -- late_transmitter
 
 @test "a second signal does not interrupt the end of a UI script" {
-  export RPITX_UI_FREQUENCY=434.0
   transmitter() {
     run_until_stopped
-    touch "$BATS_TEST_TMPDIR/stopping"
-    # Ends only after the second signal
-    wait_until [ -e "$BATS_TEST_TMPDIR/second-signal" ]
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-  transmit() {
-    ui_run_transmitter transmitter
-  }
-  end_by_two_signals() {
-    local script_process
-
-    ui_module_main "Test" "Test mode" transmit &
-    script_process=$!
-    wait_for_window 1
-    kill -TERM "$script_process"
-    wait_until [ -e "$BATS_TEST_TMPDIR/stopping" ]
-    kill -TERM "$script_process"
-    touch "$BATS_TEST_TMPDIR/second-signal"
-    wait "$script_process"
+    kill -TERM "$(< script-process)"
+    sleep 0.2
+    echo "The transmitter ended" >> events
   }
   answer wait
 
-  run end_by_two_signals
+  run end_by_signal TERM 1 in_ui_script ui_run_transmitter transmitter
 
   assert_failure 1
   assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
+  assert_events "The transmitter ended" "The UI script ended"
   assert_no_temporary_directory
 }
 
 @test "a signal that ends a UI script ends the UI script that it runs, with the transmitter of that one" {
-  transmitter() {
-    run_until_stopped
-    sleep 0.2
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-  transmit() {
-    ui_run_transmitter transmitter
-  }
-  module_script() {
-    ui_module_main "Test" "Test mode" transmit
-  }
-  main_script() {
-    ui_start "Main" "User interface of the main menu"
-    ui_run_script module_script
-    echo "The main menu goes on"
+  other_ui_script() {
+    in_ui_script ui_run_transmitter slow_transmitter
   }
   answer wait
 
-  run end_by_signal TERM 1 main_script
+  run end_by_signal TERM 1 in_ui_script ui_run_script other_ui_script
 
   assert_failure 1
   assert_output ""
-  assert_window_count 1
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
+  assert_events "The transmitter ended" "The UI script ended"
   assert_no_temporary_directory
 }
 
-# Jobs of a UI script that have ended when the script ends
-other_ui_script() {
-  ui_run_script true
-}
-
+# Transmission that the user stops and that takes long to stop, so every process of a transmission runs:
+# stopped_transmission
 stopped_transmission() {
-  feed() {
-    idle
-  }
-  answer stop
-  ui_run_transmitter_with_input feed -- transmitter
-}
-
-slowly_stopped_transmission() {
-  slow_transmitter() {
+  transmitter() {
     run_until_stopped
     wait_for_window 2
   }
   answer stop
-  ui_run_transmitter slow_transmitter
+  ui_run_transmitter_with_input idle -- transmitter
 }
 
+# Transmission that ends by itself: ended_transmission
 ended_transmission() {
-  feed() {
-    idle
-  }
-  beacon() {
+  transmitter() {
     wait_for_window 1
   }
   answer wait
-  ui_run_transmitter_with_input feed -- beacon
+  ui_run_transmitter_with_input idle -- transmitter
 }
 
-# Run a UI script that ends after a job and record the signals that it sends from then on: finish_after <job>
+# Run a UI script that ends after a job and record the signals that it sends from then on:
+# finish_after <function> [arguments...]
 finish_after() {
   kill() {
-    echo "kill $*" >> "$BATS_TEST_TMPDIR/signals"
+    echo "kill $*" >> signals
     builtin kill "$@"
   }
   pkill() {
-    echo "pkill $*" >> "$BATS_TEST_TMPDIR/signals"
+    echo "pkill $*" >> signals
     command pkill "$@"
   }
 
-  ui_start "Test" "User interface of the Test mode"
-  "$1"
-  : > "$BATS_TEST_TMPDIR/signals"
+  "$@"
+  : > signals
   answer ok
   ui_finish
 }
 
 # The end of a UI script signals no process of a job that has ended: the number of such a process may belong to
-# another process by then: check_end_without_signals <job>
+# another process by then: check_end_without_signals <function> [arguments...]
 check_end_without_signals() {
-  run finish_after "$1"
+  run in_ui_script finish_after "$@"
 
   assert_success
   assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/signals")" ""
+  assert_equal "$(< signals)" ""
 }
 
 bats_test_function --description "the end of a UI script signals no process of a UI script that it ran" \
-  -- check_end_without_signals other_ui_script
+  -- check_end_without_signals ui_run_script true
 bats_test_function --description "the end of a UI script signals no process of a transmission that the user stopped" \
   -- check_end_without_signals stopped_transmission
-bats_test_function --description "the end of a UI script signals no process of a transmission that took long to stop" \
-  -- check_end_without_signals slowly_stopped_transmission
 bats_test_function --description "the end of a UI script signals no process of a transmission that ended by itself" \
   -- check_end_without_signals ended_transmission
 
 @test "ui_module_main shows the menu of a module that is started on its own until the user leaves it" {
   transmit() {
-    echo "transmission" >> "$BATS_TEST_TMPDIR/actions"
+    echo "The module transmitted" >> events
   }
   answer "Transmit" cancel ok
 
@@ -402,14 +319,14 @@ bats_test_function --description "the end of a UI script signals no process of a
     "Test mode. Choose an action:" 11 78 3 "Transmit" "Start the transmission" "${SETTINGS_ROWS[@]}"
   assert_window 3 --title "Bye bye" --msgbox -- "Thanks for using rpitx-ui!" 8 78
   assert_window_count 3
-  assert_equal "$(< "$BATS_TEST_TMPDIR/actions")" "transmission"
+  assert_events "The module transmitted"
   assert_no_temporary_directory
 }
 
 @test "ui_module_main transmits at once and ends when the starting UI script handed the shared settings over" {
   export RPITX_UI_FREQUENCY=145.5
   transmit() {
-    echo "transmission on $RPITX_UI_FREQUENCY MHz" >> "$BATS_TEST_TMPDIR/actions"
+    echo "The module transmitted on $RPITX_UI_FREQUENCY MHz" >> events
   }
 
   run ui_module_main "Test" "Test mode" transmit
@@ -417,33 +334,23 @@ bats_test_function --description "the end of a UI script signals no process of a
   assert_success
   assert_output ""
   assert_window_count 0
-  assert_equal "$(< "$BATS_TEST_TMPDIR/actions")" "transmission on 145.5 MHz"
+  assert_events "The module transmitted on 145.5 MHz"
   assert_no_temporary_directory
 }
 
-@test "ui_module_main names the mode and its description in the usage of the UI script" {
-  describe_module() {
-    BASH_ARGV0="/usr/bin/test-ui"
-    ui_module_main "Test" "Test mode" true --help
-  }
-
-  run describe_module
-
-  assert_success
-  assert_line --index 1 "User interface of the Test mode of rpitx-ui: Test mode"
-}
-
-@test "ui_module_menu names the mode and its description in the usage of the UI script" {
-  describe_module() {
-    BASH_ARGV0="/usr/bin/test-ui"
-    ui_module_menu "IQ" "IQ recordings" true true -h
-  }
-
-  run describe_module
+# The usage of the UI script of a module names its mode and its description:
+# check_module_usage <function> [functions of the module...]
+check_module_usage() {
+  run "$1" "IQ" "IQ recordings" "${@:2}" --help
 
   assert_success
   assert_line --index 1 "User interface of the IQ mode of rpitx-ui: IQ recordings"
 }
+
+bats_test_function --description "ui_module_main names the mode and its description in the usage of the UI script" \
+  -- check_module_usage ui_module_main true
+bats_test_function --description "ui_module_menu names the mode and its description in the usage of the UI script" \
+  -- check_module_usage ui_module_menu true true
 
 @test "a shared setting that the user modified in the menu of a module applies to the next transmission" {
   transmit() {
@@ -471,7 +378,7 @@ bats_test_function --description "the end of a UI script signals no process of a
     UI_MODULE_ROWS=("Record" "Record the band" "Play" "Play a recording (played $played times)")
   }
   act() {
-    echo "$1" >> "$BATS_TEST_TMPDIR/actions"
+    echo "The action got the entry $1" >> events
     played=1
   }
   answer "Play" cancel ok
@@ -488,7 +395,7 @@ bats_test_function --description "the end of a UI script signals no process of a
     "Record" "Record the band" "Play" "Play a recording (played 1 times)" "${SETTINGS_ROWS[@]}"
   assert_window 3 --title "Bye bye" --msgbox -- "Thanks for using rpitx-ui!" 8 78
   assert_window_count 3
-  assert_equal "$(< "$BATS_TEST_TMPDIR/actions")" "Play"
+  assert_events "The action got the entry Play"
   assert_no_temporary_directory
 }
 
@@ -498,7 +405,7 @@ bats_test_function --description "the end of a UI script signals no process of a
     UI_MODULE_ROWS=("Record" "Record the band" "Play" "Play a recording")
   }
   act() {
-    echo "$1" >> "$BATS_TEST_TMPDIR/actions"
+    echo "The action got the entry $1" >> events
   }
   answer "Record" cancel
 
@@ -509,6 +416,6 @@ bats_test_function --description "the end of a UI script signals no process of a
   assert_window 1 --title "IQ on 145.5 MHz" --cancel-button "Back" --default-item "" --menu -- \
     "IQ recordings. Choose an action:" 10 78 2 "Record" "Record the band" "Play" "Play a recording"
   assert_window_count 2
-  assert_equal "$(< "$BATS_TEST_TMPDIR/actions")" "Record"
+  assert_events "The action got the entry Record"
   assert_no_temporary_directory
 }

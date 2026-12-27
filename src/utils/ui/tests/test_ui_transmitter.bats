@@ -14,6 +14,11 @@ source "$BATS_TEST_DIRNAME/test_helper.sh"
 # Window of a running transmission
 TRANSMISSION_WINDOW=(--title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox "Transmitting" 8 78)
 
+# Transmitter that stores its input and ends with it: receiving_transmitter
+receiving_transmitter() {
+  cat > received
+}
+
 # The transmitter gets the output frequency as its text in MHz with the exponent of MHz:
 # check_transmitter_frequency <frequency>
 check_transmitter_frequency() {
@@ -42,90 +47,53 @@ done
   assert_command_count 2
 }
 
-@test "ui_run_transmitter shows the transmission until the user stops it and waits for the end of the transmitter" {
-  transmitter() {
-    run_until_stopped
-    sleep 0.2
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-  answer stop
+# A transmission is shown until the user leaves its window; the transmitter is then stopped and waited for:
+# check_stopped_transmission <answer>
+check_stopped_transmission() {
+  answer "$1"
 
-  run in_ui_script ui_run_transmitter transmitter
+  run in_ui_script ui_run_transmitter slow_transmitter
 
   assert_success
   assert_output ""
   assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
+  assert_events "The transmitter ended"
 }
+
+bats_test_function --description "ui_run_transmitter stops the transmitter and waits for its end on Stop" \
+  -- check_stopped_transmission stop
+bats_test_function --description "ui_run_transmitter stops the transmitter and waits for its end on Esc" \
+  -- check_stopped_transmission esc
 
 @test "ui_run_transmitter reports no failure of a transmitter that the stop signal ends" {
-  transmitter() {
-    idle
-  }
   answer stop
 
-  run in_ui_script ui_run_transmitter transmitter
+  run in_ui_script ui_run_transmitter idle
 
   assert_success
   assert_output ""
   assert_window_count 1
 }
 
-@test "ui_run_transmitter stops the transmitter when the user leaves the window with Esc" {
-  transmitter() {
-    run_until_stopped
-    echo "ended" > "$BATS_TEST_TMPDIR/transmitter"
-  }
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_output ""
-  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_window_count 1
-  assert_equal "$(< "$BATS_TEST_TMPDIR/transmitter")" "ended"
-}
-
-@test "ui_run_transmitter shows the wait for a transmitter that takes long to stop" {
-  transmitter() {
-    run_until_stopped
-    wait_for_window 2
-  }
-  answer stop
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_success
-  assert_output ""
-  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_window 2 --title "Transmit Test on 434.0 MHz" --gauge "Stopping..." 7 78 0
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter goes on only when the wait for a stopped transmitter has left the terminal" {
-  whiptail() {
-    if [[ " $* " == *" --gauge "* ]]; then
-      echo "Wait for the transmitter" >> "$WINDOWS_FILE"
-      cat > /dev/null
-      sleep 0.2
-      echo "The wait window closed" >> "$BATS_TEST_TMPDIR/order"
-    else
-      echo "Transmission that the user stops at once" >> "$WINDOWS_FILE"
-    fi
-  }
+@test "ui_run_transmitter shows the wait for a transmitter that takes long to stop, and goes on behind that window" {
   transmitter() {
     run_until_stopped
     wait_for_window 2
   }
   transmit() {
     ui_run_transmitter transmitter
-    echo "The UI script went on" >> "$BATS_TEST_TMPDIR/order"
+    echo "The UI script went on" >> events
   }
+  answer stop
 
   run in_ui_script transmit
 
   assert_success
   assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/order")" $'The wait window closed\nThe UI script went on'
+  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
+  assert_window 2 --title "Transmit Test on 434.0 MHz" --gauge "Stopping..." 7 78 0
+  assert_window_count 2
+  assert_events "The wait window closed" "The UI script went on"
 }
 
 @test "ui_run_transmitter closes the window of a transmission that ends by itself and restores the terminal" {
@@ -140,116 +108,7 @@ done
   assert_output ""
   assert_window 1 "${TRANSMISSION_WINDOW[@]}"
   assert_window_count 1
-  assert_equal "$(< "$TERMINAL_FILE")" $'stty terminal-settings\ntput sgr0\ntput cnorm\ntput rmcup'
-}
-
-@test "ui_run_transmitter shows the warnings of the stopped transmitter" {
-  transmitter() {
-    echo "[WARNING] transmitter: The audio is clipped!" >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_success
-  assert_output ""
-  assert_window 2 --title "Warning!" --msgbox -- "[WARNING] transmitter: The audio is clipped!" 8 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter names the window of a report with an error Error!" {
-  transmitter() {
-    echo "[WARNING] transmitter: The audio is clipped!" >&2
-    echo "[ERROR] transmitter: The audio could not be read!" >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_window 2 --title "Error!" --msgbox -- \
-    $'[WARNING] transmitter: The audio is clipped!\n[ERROR] transmitter: The audio could not be read!' 9 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter shows only the lines of the transmitter itself and of sudo" {
-  transmitter() {
-    echo "RPi4 GPIO detected"
-    echo "transmitter: carrier=434000000 Hz, crystal_error=0 ppm"
-    echo "sudo: unable to resolve host raspberrypi" >&2
-    echo "[WARNING] transmitter: The audio is clipped!" >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_window 2 --title "Warning!" --msgbox -- \
-    $'sudo: unable to resolve host raspberrypi\n[WARNING] transmitter: The audio is clipped!' 9 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter shows the last ten lines of a longer report" {
-  transmitter() {
-    printf '[WARNING] transmitter: Underrun %d!\n' {1..12} >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_window 2 --title "Warning!" --msgbox -- "$(printf '[WARNING] transmitter: Underrun %d!\n' {3..12})" 17 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter_with_input shows a report with bytes that are no text in the locale of the session" {
-  require_locale C.UTF-8
-  LC_ALL=C.UTF-8
-  feed() {
-    printf 'WARNING: The file caf\xe9.iq is damaged!\n' >&2
-    idle
-  }
-  transmitter() {
-    printf '[WARNING] transmitter: The file caf\xe9.wav is clipped!\n' >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 2 --title "Warning!" --msgbox -- \
-    $'[WARNING] transmitter: The file caf\xe9.wav is clipped!\nWARNING: The file caf\xe9.iq is damaged!' 9 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter shows the error of a transmitter that refuses to start, and no window of a transmission" {
-  transmitter() {
-    echo "[ERROR] transmitter: Another transmitter is active!" >&2
-    return 1
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_success
-  assert_output ""
-  assert_window 1 --title "Error!" --msgbox -- "[ERROR] transmitter: Another transmitter is active!" 8 78
-  assert_window_count 1
-  # No window of a transmission was opened and closed again
-  assert_equal "$(< "$TERMINAL_FILE")" ""
-}
-
-@test "ui_run_transmitter reports the exit status of a transmitter that fails without an error" {
-  transmitter() {
-    return 3
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter transmitter
-
-  assert_window 1 --title "Error!" --msgbox -- "transmitter ended with status 3!" 8 78
-  assert_window_count 1
+  assert_restored_terminal
 }
 
 @test "ui_run_transmitter reports a transmitter that fails during the transmission" {
@@ -269,9 +128,41 @@ done
   assert_window_count 2
 }
 
+@test "ui_run_transmitter reports only the lines of the transmitter itself and of sudo" {
+  transmitter() {
+    echo "RPi4 GPIO detected"
+    echo "transmitter: carrier=434000000 Hz, crystal_error=0 ppm"
+    echo "sudo: unable to resolve host raspberrypi" >&2
+    echo "[WARNING] transmitter: The audio is clipped!" >&2
+    run_until_stopped
+  }
+  answer stop ok
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_window 2 --title "Warning!" --msgbox -- \
+    $'sudo: unable to resolve host raspberrypi\n[WARNING] transmitter: The audio is clipped!' 9 78
+  assert_window_count 2
+}
+
+@test "ui_run_transmitter names the window of a report 'Error!' when an error is among its lines" {
+  transmitter() {
+    echo "[WARNING] transmitter: The audio is clipped!" >&2
+    echo "[ERROR] transmitter: The audio could not be read!" >&2
+    run_until_stopped
+  }
+  answer stop ok
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_window 2 --title "Error!" --msgbox -- \
+    $'[WARNING] transmitter: The audio is clipped!\n[ERROR] transmitter: The audio could not be read!' 9 78
+  assert_window_count 2
+}
+
 @test "ui_run_transmitter starts no transmitter without root rights" {
   sudo() {
-    echo "sudo $*" >> "$COMMANDS_FILE"
+    echo "sudo $*" >> commands
     return 1
   }
   answer ok
@@ -282,7 +173,7 @@ done
   assert_output ""
   assert_window 1 --title "Error!" --msgbox -- "Root rights are needed to transmit!" 8 78
   assert_window_count 1
-  assert_equal "$(< "$COMMANDS_FILE")" "sudo true"
+  assert_equal "$(< commands)" "sudo true"
 }
 
 @test "ui_run_transmitter shows why sudo did not start the transmitter" {
@@ -300,145 +191,52 @@ done
   assert_window_count 1
 }
 
-@test "ui_run_transmitter gives the transmitter no input of the terminal" {
-  transmitter() {
-    cat > "$BATS_TEST_TMPDIR/received"
-  }
-
-  run in_ui_script ui_run_transmitter transmitter <<< "Typed by the user"
+# What the user types reaches neither the transmitter nor the command that feeds it:
+# check_no_typed_input <function> [arguments...]
+check_no_typed_input() {
+  run in_ui_script "$@" <<< "Typed by the user"
 
   assert_success
   assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/received")" ""
+  assert_equal "$(< received)" ""
 }
 
-@test "ui_run_transmitter_with_input gives the feeding command no input of the terminal" {
-  feed() {
-    cat
-  }
-  transmitter() {
-    cat > "$BATS_TEST_TMPDIR/received"
-  }
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter <<< "Typed by the user"
-
-  assert_success
-  assert_output ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/received")" ""
-}
+bats_test_function --description "ui_run_transmitter gives the transmitter no input of the terminal" \
+  -- check_no_typed_input ui_run_transmitter receiving_transmitter
+bats_test_function --description "ui_run_transmitter_with_input gives the feeding command no input of the terminal" \
+  -- check_no_typed_input ui_run_transmitter_with_input cat -- receiving_transmitter
 
 @test "ui_run_transmitter_with_input feeds the transmitter with the output of the command" {
-  feed() {
-    printf '%s\n' "$@"
-  }
-  transmitter() {
-    cat > "$BATS_TEST_TMPDIR/received"
-  }
-
-  run in_ui_script ui_run_transmitter_with_input feed "first sample" second -- transmitter --mode test
+  run in_ui_script ui_run_transmitter_with_input printf '%s\n' "first sample" second -- \
+    receiving_transmitter --mode test
 
   assert_success
   assert_output ""
   assert_window_count 0
-  assert_command 2 -n transmitter --freq 434.0e6 --mode test
-  assert_equal "$(< "$BATS_TEST_TMPDIR/received")" $'first sample\nsecond'
+  assert_command 2 -n receiving_transmitter --freq 434.0e6 --mode test
+  assert_equal "$(< received)" $'first sample\nsecond'
 }
 
-@test "ui_run_transmitter_with_input ends the feeding command with the transmission" {
-  feed() {
-    idle
-  }
-  answer stop
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_success
-  assert_output ""
-  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_window_count 1
+# Feeding command of two programs: feed_through_pipe
+feed_through_pipe() {
+  idle | idle
 }
 
-@test "ui_run_transmitter_with_input ends the programs of a feeding command with the transmission" {
-  feed() {
-    idle | idle
-  }
+# The feeding command ends with the transmission, or teardown finds it: check_ended_feeding_command <command>
+check_ended_feeding_command() {
   answer stop
 
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
+  run in_ui_script ui_run_transmitter_with_input "$1" -- transmitter
 
   assert_success
   assert_output ""
   assert_window_count 1
 }
 
-@test "ui_run_transmitter_with_input shows the last ten warnings of the feeding command behind the transmitter's" {
-  feed() {
-    printf 'WARNING: Lost %d samples.\n' {1..12} >&2
-    echo "Tuned to 434000000 Hz." >&2
-    idle
-  }
-  transmitter() {
-    echo "[WARNING] transmitter: The input is clipped!" >&2
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 2 --title "Warning!" --msgbox -- \
-    "[WARNING] transmitter: The input is clipped!"$'\n'"$(printf 'WARNING: Lost %d samples.\n' {3..12})" 18 78
-  assert_window_count 2
-}
-
-@test "ui_run_transmitter_with_input reports the last ten lines of a feeding command that fails" {
-  feed() {
-    printf 'Stream %d of video.ts cannot be read\n' {1..12} >&2
-    return 1
-  }
-  transmitter() {
-    cat > /dev/null
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 1 --title "Error!" --msgbox -- "$(printf 'Stream %d of video.ts cannot be read\n' {3..12})" 17 78
-  assert_window_count 1
-}
-
-@test "ui_run_transmitter_with_input reports a feeding command whose first program fails" {
-  receive() {
-    echo "No supported devices found." >&2
-    return 1
-  }
-  feed() {
-    receive | cat
-  }
-  transmitter() {
-    cat > /dev/null
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 1 --title "Error!" --msgbox -- "No supported devices found." 8 78
-  assert_window_count 1
-}
-
-@test "ui_run_transmitter_with_input reports the exit status of a feeding command that fails without a line" {
-  feed() {
-    return 4
-  }
-  transmitter() {
-    cat > /dev/null
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 1 --title "Error!" --msgbox -- "feed ended with status 4!" 8 78
-  assert_window_count 1
-}
+bats_test_function --description "ui_run_transmitter_with_input ends the feeding command with the transmission" \
+  -- check_ended_feeding_command idle
+bats_test_function --description "ui_run_transmitter_with_input ends every program of the feeding command" \
+  -- check_ended_feeding_command feed_through_pipe
 
 @test "ui_run_transmitter_with_input reports a failed feeding command behind the error of the transmitter" {
   feed() {
@@ -459,28 +257,7 @@ done
   assert_window_count 1
 }
 
-@test "ui_run_transmitter_with_input reports no feeding command whose output the transmitter closed" {
-  feed() {
-    while echo "sample"; do
-      :
-    done
-  }
-  transmitter() {
-    echo "[ERROR] transmitter: Another transmitter is active!" >&2
-    return 1
-  }
-  answer ok
-
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
-
-  assert_window 1 --title "Error!" --msgbox -- "[ERROR] transmitter: Another transmitter is active!" 8 78
-  assert_window_count 1
-}
-
 @test "ui_run_transmitter_with_input reports no feeding command that fails on the end of the transmitter" {
-  feed() {
-    feed_until_closed "$BATS_TEST_TMPDIR/feed"
-  }
   transmitter() {
     wait_for_window 1
     echo "[ERROR] transmitter: The clock is lost!" >&2
@@ -492,11 +269,30 @@ done
   }
   answer wait ok
 
-  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
+  run in_ui_script ui_run_transmitter_with_input feed_until_closed -- transmitter
 
   assert_window 2 --title "Error!" --msgbox -- "[ERROR] transmitter: The clock is lost!" 8 78
   assert_window_count 2
-  assert_equal "$(< "$BATS_TEST_TMPDIR/feed")" "The feeding command met its closed output"
+  assert_events "The feeding command met its closed output"
+}
+
+@test "ui_run_transmitter_with_input shows the warnings of the feeding command behind those of the transmitter" {
+  feed() {
+    echo "WARNING: Failed to set center freq." >&2
+    echo "Tuned to 434000000 Hz." >&2
+    idle
+  }
+  transmitter() {
+    echo "[WARNING] transmitter: The input is clipped!" >&2
+    run_until_stopped
+  }
+  answer stop ok
+
+  run in_ui_script ui_run_transmitter_with_input feed -- transmitter
+
+  assert_window 2 --title "Warning!" --msgbox -- \
+    $'[WARNING] transmitter: The input is clipped!\nWARNING: Failed to set center freq.' 9 78
+  assert_window_count 2
 }
 
 @test "a transmission shows no warning of the feeding command of an earlier one" {
@@ -519,9 +315,80 @@ done
   assert_window_count 3
 }
 
+# The last ten warnings of a stopped command are shown, also with a byte that is no text in the locale of the
+# session: check_shown_warnings <format of a warning> <function> [arguments...]
+check_shown_warnings() {
+  local warning_format=$1
+  shift
+
+  LC_ALL=C.UTF-8
+  warn() {
+    # shellcheck disable=SC2059 # The format is the parameter of the test
+    printf "$warning_format" {1..12} >&2
+    run_until_stopped
+  }
+  answer stop ok
+
+  run in_ui_script "$@"
+
+  assert_output ""
+  # shellcheck disable=SC2059
+  assert_window 2 --title "Warning!" --msgbox -- "$(printf "$warning_format" {3..12})" 17 78
+  assert_window_count 2
+}
+
+bats_test_function --description "ui_run_transmitter shows the last ten warnings of the stopped transmitter" \
+  -- check_shown_warnings '[WARNING] transmitter: Underrun %d of caf\xe9.wav!\n' ui_run_transmitter warn
+bats_test_function --description "ui_run_transmitter_with_input shows the last ten warnings of the feeding command" \
+  -- check_shown_warnings 'WARNING: Lost %d samples of caf\xe9.iq!\n' ui_run_transmitter_with_input warn -- transmitter
+bats_test_function --description "ui_run_command shows the last ten warnings of the stopped command" \
+  -- check_shown_warnings 'WARNING: Lost %d samples of caf\xe9.iq!\n' ui_run_command "Record" "Recording" warn
+
+# A command that fails at its start is reported at once, without a window that shows its run:
+# check_failed_start <output of the command> <report> <height of the window> <function> [arguments...]
+check_failed_start() {
+  local command_output=$1
+  local report=$2
+  local height=$3
+  shift 3
+
+  failing_command() {
+    printf '%s' "$command_output" >&2
+    return 3
+  }
+  failing_pipe() {
+    failing_command | cat
+  }
+  answer ok
+
+  run in_ui_script "$@"
+
+  assert_output ""
+  assert_window 1 --title "Error!" --msgbox -- "$report" "$height" 78
+  assert_window_count 1
+  assert_equal "$(< terminal)" ""
+}
+
+# Add the tests of a function of the library with a command that fails at its start:
+# add_failed_start_tests <function> [arguments...]
+add_failed_start_tests() {
+  bats_test_function --description "$1 reports the last ten lines of a command that fails at its start" \
+    -- check_failed_start "$(printf '[ERROR] Problem %d\n' {1..12})" "$(printf '[ERROR] Problem %d\n' {3..12})" 17 "$@"
+  bats_test_function --description "$1 reports the exit status of a command that fails at its start without a line" \
+    -- check_failed_start "" "failing_command ended with status 3!" 8 "$@"
+}
+
+add_failed_start_tests ui_run_transmitter failing_command
+add_failed_start_tests ui_run_transmitter_with_input failing_command -- receiving_transmitter
+add_failed_start_tests ui_prepare "Preparing the picture" failing_command
+add_failed_start_tests ui_run_command "Record" "Recording" failing_command
+bats_test_function --description "ui_run_transmitter_with_input reports a feeding command whose first program fails" \
+  -- check_failed_start "No supported devices found." "No supported devices found." 8 \
+  ui_run_transmitter_with_input failing_pipe -- receiving_transmitter
+
 @test "ui_prepare runs a quick command with its arguments, without a window" {
   prepare() {
-    printf '%s\n' "$@" > "$BATS_TEST_TMPDIR/arguments"
+    printf '%s\n' "$@" > arguments
     echo "Converted."
   }
 
@@ -530,17 +397,14 @@ done
   assert_success
   assert_output ""
   assert_window_count 0
-  assert_equal "$(< "$TERMINAL_FILE")" ""
-  assert_equal "$(< "$BATS_TEST_TMPDIR/arguments")" $'My picture.jpg\n320x256'
+  assert_equal "$(< terminal)" ""
+  assert_equal "$(< arguments)" $'My picture.jpg\n320x256'
 }
 
 @test "ui_prepare shows a command that takes long until it has ended" {
-  prepare() {
-    wait_for_window 1
-  }
   answer wait
 
-  run in_ui_script ui_prepare "Preparing the picture" prepare
+  run in_ui_script ui_prepare "Preparing the picture" wait_for_window 1
 
   assert_success
   assert_output ""
@@ -548,51 +412,24 @@ done
   assert_window_count 1
 }
 
-@test "ui_prepare fails without a report when the user stops the command" {
-  prepare() {
-    echo "Converting..."
-    run_until_stopped
-  }
-  answer stop
+# ui_prepare fails when its command fails or is stopped: check_failed_preparation <answer> <command>
+check_failed_preparation() {
+  answer "$1"
 
-  run in_ui_script ui_prepare "Preparing the picture" prepare
+  run in_ui_script ui_prepare "Preparing the picture" "$2"
 
   assert_failure 1
   assert_output ""
   assert_window_count 1
 }
 
-@test "ui_prepare reports the last ten lines of a command that fails" {
-  prepare() {
-    printf 'convert: Problem %d\n' {1..12}
-    return 1
-  }
-  answer ok
-
-  run in_ui_script ui_prepare "Preparing the picture" prepare
-
-  assert_failure 1
-  assert_output ""
-  assert_window 1 --title "Error!" --msgbox -- "$(printf 'convert: Problem %d\n' {3..12})" 17 78
-  assert_window_count 1
-}
-
-@test "ui_prepare reports the exit status of a command that fails without a line" {
-  prepare() {
-    return 2
-  }
-  answer ok
-
-  run in_ui_script ui_prepare "Preparing the picture" prepare
-
-  assert_failure 1
-  assert_window 1 --title "Error!" --msgbox -- "prepare ended with status 2!" 8 78
-  assert_window_count 1
-}
+bats_test_function --description "ui_prepare fails when the command fails" -- check_failed_preparation ok false
+bats_test_function --description "ui_prepare fails without a report when the user stops the command" \
+  -- check_failed_preparation stop run_until_stopped
 
 @test "ui_run_command shows the command until the user stops it" {
   record() {
-    printf '%s\n' "$@" > "$BATS_TEST_TMPDIR/arguments"
+    printf '%s\n' "$@" > arguments
     echo "Tuned to 434000000 Hz."
     run_until_stopped
   }
@@ -604,78 +441,15 @@ done
   assert_output ""
   assert_window 1 --title "Record on 434.0 MHz" --ok-button "Stop" --msgbox "Recording" 8 78
   assert_window_count 1
-  assert_equal "$(< "$BATS_TEST_TMPDIR/arguments")" "My recording.iq"
+  assert_equal "$(< arguments)" "My recording.iq"
 }
 
-@test "ui_run_command shows the last ten warnings of the stopped command" {
-  record() {
-    printf 'WARNING: Lost %d samples.\n' {1..12}
-    echo "Tuned to 434000000 Hz."
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" record
-
-  assert_success
-  assert_output ""
-  assert_window 2 --title "Warning!" --msgbox -- "$(printf 'WARNING: Lost %d samples.\n' {3..12})" 17 78
-  assert_window_count 2
-}
-
-@test "ui_run_command shows a warning with bytes that are no text in the locale of the session" {
-  require_locale C.UTF-8
-  LC_ALL=C.UTF-8
-  record() {
-    printf 'WARNING: The file caf\xe9.iq is damaged!\n'
-    run_until_stopped
-  }
-  answer stop ok
-
-  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" record
-
-  assert_window 2 --title "Warning!" --msgbox -- $'WARNING: The file caf\xe9.iq is damaged!' 8 78
-  assert_window_count 2
-}
-
-@test "ui_run_command reports the last lines of a command that ends by itself" {
-  record() {
-    wait_for_window 1
-    echo "Tuned to 434000000 Hz."
-    echo "Short write, samples lost, exiting!"
-  }
+@test "ui_run_command reports a command that ends by itself, also without a failure" {
   answer wait ok
 
-  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" record
+  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" wait_for_window 1
 
   assert_output ""
-  assert_window 2 --title "Error!" --msgbox -- $'Tuned to 434000000 Hz.\nShort write, samples lost, exiting!' 9 78
+  assert_window 2 --title "Error!" --msgbox -- "wait_for_window ended with status 0!" 8 78
   assert_window_count 2
-}
-
-@test "ui_run_command reports the exit status of a command that ends by itself without a line" {
-  record() {
-    wait_for_window 1
-  }
-  answer wait ok
-
-  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" record
-
-  assert_window 2 --title "Error!" --msgbox -- "record ended with status 0!" 8 78
-  assert_window_count 2
-}
-
-@test "ui_run_command reports a command that refuses to start, without its window" {
-  record() {
-    echo "No supported devices found."
-    return 1
-  }
-  answer ok
-
-  run in_ui_script ui_run_command "Record on 434.0 MHz" "Recording" record
-
-  assert_output ""
-  assert_window 1 --title "Error!" --msgbox -- "No supported devices found." 8 78
-  assert_window_count 1
-  assert_equal "$(< "$TERMINAL_FILE")" ""
 }

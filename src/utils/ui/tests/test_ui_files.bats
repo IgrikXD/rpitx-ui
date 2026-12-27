@@ -82,10 +82,9 @@ setup() {
 
 @test "ui_select_file matches the names in the C locale, whatever the locale of the session" {
   # A Turkish session folds "I" to a letter that is no "i": TEST.AIF would be no .aif file there
-  require_locale C.UTF-8
   LC_ALL=C.UTF-8
   grep() {
-    echo "$LC_ALL" >> "$BATS_TEST_TMPDIR/locales-of-grep"
+    echo "The names were matched in the locale $LC_ALL" >> events
     command grep "$@"
   }
   touch files/TEST.AIF
@@ -95,7 +94,7 @@ setup() {
 
   assert_success
   assert_output "files/TEST.AIF"
-  assert_equal "$(< "$BATS_TEST_TMPDIR/locales-of-grep")" "C"
+  assert_events "The names were matched in the locale C"
 }
 
 @test "ui_select_audio_file offers the audio files of the directory of the files for transmission" {
@@ -155,24 +154,22 @@ setup() {
   assert_window_count 1
 }
 
-@test "ui_select_loop_option prints the option of a transmitter for the loop mode" {
-  answer "loop"
+# ui_select_loop_option prints the option that a transmitter has for a playback mode:
+# check_loop_option <playback mode> <option>
+check_loop_option() {
+  answer "$1"
 
   run --separate-stderr ui_select_loop_option
 
   assert_success
-  assert_output "--loop"
+  assert_output "$2"
   assert_equal "$stderr" ""
 }
 
-@test "ui_select_loop_option prints nothing for a single playback" {
-  answer "once"
-
-  run ui_select_loop_option
-
-  assert_success
-  assert_output ""
-}
+bats_test_function --description "ui_select_loop_option prints --loop for the loop mode" \
+  -- check_loop_option loop --loop
+bats_test_function --description "ui_select_loop_option prints nothing for a single playback" \
+  -- check_loop_option once ""
 
 @test "ui_select_loop_option fails when the user cancels" {
   answer cancel
