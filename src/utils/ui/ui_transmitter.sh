@@ -234,9 +234,9 @@ ui_run_transmitter_with_input() {
       set -o pipefail
       "${input_command[@]}" < /dev/null 2> "$input_output"
     )
-    UI_JOB_INPUT=$!
     # A second descriptor keeps the output of the command open until the look at the command
     exec {UI_JOB_INPUT_PIPE}<&"$input"
+    UI_JOB_INPUT=$!
   else
     exec {input}< /dev/null
   fi
