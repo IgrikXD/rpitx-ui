@@ -51,8 +51,9 @@ To run the tests for the [shared utility libraries](#changes-to-core-functionali
 ./install.sh --enable-testing
 ```
 
-The tests for the [`ui`](./src/utils/ui/README.md) library are no part of the installation: they run from the repository with [Bats](https://github.com/bats-core/bats-core) and its `bats-assert` and `bats-support` libraries (_`sudo apt install bats bats-assert bats-support`_):
+The tests for the [`ui`](./src/utils/ui/README.md) library run in CI on every change of the library. To run them on your system, install [Bats](https://github.com/bats-core/bats-core) with its assertion libraries and start it from the root of the repository:
 ```sh
+sudo apt install bats bats-assert bats-support
 bats src/utils/ui/tests
 ```
 
