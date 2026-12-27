@@ -63,7 +63,7 @@ To remove **rpitx-ui** from the system, run the uninstallation script from the p
 ```sh
 ./uninstall.sh
 ```
-This will remove all **rpitx-ui** binaries, shell scripts, the UI library `/usr/lib/rpitx-ui`, the resource directory `/usr/share/rpitx-ui` (_with the files you added to it_) and the stored crystal error of the board, and remove the settings of **rpitx-ui** from the Raspberry Pi boot configuration.
+This will remove all **rpitx-ui** binaries, shell scripts, the UI library `/usr/lib/rpitx-ui`, the resource directory `/usr/share/rpitx-ui` (_with the files you added to it_), the stored crystal error of the board and the settings of **rpitx-ui** in the Raspberry Pi boot configuration.
 
 ## Usage
 Connect a wire (_acts as an antenna_) to [GPIO 4](https://www.raspberrypi.com/documentation/computers/images/GPIO-Pinout-Diagram-2.png) or use [a separate PCB with SMA output](https://github.com/IgrikXD/rpitx-coax-pcb). Using an expansion board is the preferred option, as it allows you to use a coaxial SMA connector to connect radio equipment and an output filter to suppress interference.
@@ -94,7 +94,7 @@ The original [rpitx] is taken as of commit [`cce1fe6`](https://github.com/F5OEO/
 You no longer need to run the `./easytest.sh` command of the original [rpitx] from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`rpitx-ui.sh`](./rpitx-ui.sh) to `/usr/bin/rpitx-ui`.  
 ![rpitx-ui-running](./doc/rpitx-ui-running.gif)
 
-The main menu now shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_" and "_**Test signals**_"; the "_**IQ**_" mode is an entry of the main menu itself. Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the output frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
+The main menu now shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_" and "_**Test signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_). The main menu starts this script and passes it the output frequency you have set; started on its own, the script has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
 
 The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
@@ -109,13 +109,13 @@ Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", 
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
 
-The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has now become a mode of the main menu: "_**IQ**_" records, plays and retransmits with an RTL-SDR receiver.
+The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has become the independent UI of the "_**IQ**_" mode, `pisendiq-ui`, which can also be opened from the main menu. It records, plays and retransmits with an RTL-SDR receiver.
 
 Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
-A transmission is shown in a window of its own: "_**Stop**_" ends it, and the menu comes back once the transmitter has ended, so the next transmission finds the hardware free. The window closes by itself when the transmission ends. A transmitter that refuses to start or fails is shown with its error message, e.g. on a frequency that it cannot transmit.
+A window with a "_**Stop**_" button is shown while a transmission runs, and closes by itself when the transmission ends. The UI respects the [transmitter lock](./src/utils/runtime/README.md): after "_**Stop**_" it returns to the menu only when the transmitter has ended and released the lock, and a transmission does not start while another transmitter holds it. If a transmitter refuses to start or fails, its error message is shown, e.g. for a frequency that it cannot transmit.
 
 ### Transmitter modules
 Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:
