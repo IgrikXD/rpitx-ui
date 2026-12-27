@@ -163,11 +163,12 @@ ui_prepare() {
 }
 
 # Run a command of the module, one that runs until the user stops it, in a status window, and show its last lines
-# when it ended by itself: ui_run_command <title> <text> <command> [arguments...]
+# when it ended by itself, its warnings when the user stopped it: ui_run_command <title> <text> <command> [arguments...]
 ui_run_command() {
   local title=$1
   local text=$2
   local output="$UI_TEMPORARY_DIRECTORY/command.log"
+  local report
   shift 2
 
   "$@" < /dev/null > "$output" 2>&1 &
@@ -175,6 +176,11 @@ ui_run_command() {
   _ui_supervise_job "$title" "$text"
   if [ "$UI_JOB_STOPPED" = false ]; then
     _ui_report_failure "$1" "$UI_JOB_STATUS" "$output"
+    return
+  fi
+  report=$(LC_ALL=C grep '^WARNING' "$output" | tail -n "$UI_REPORT_LINES")
+  if [ -n "$report" ]; then
+    ui_message "Warning!" "$report"
   fi
 }
 
@@ -224,6 +230,8 @@ ui_run_transmitter_with_input() {
 
   # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too
   report=$(LC_ALL=C grep -E '^(\[(ERROR|WARNING)\]|sudo:) ' "$output" | tail -n "$UI_REPORT_LINES")
+  # The warnings of the command that fed the transmitter
+  input_report=$(LC_ALL=C grep '^WARNING' "$input_output" 2> /dev/null | tail -n "$UI_REPORT_LINES")
   if [ "$UI_JOB_STOPPED" = false ]; then
     if [ "$UI_JOB_STATUS" -ne 0 ]; then
       title="Error!"
@@ -233,9 +241,10 @@ ui_run_transmitter_with_input() {
       # The command that fed the transmitter failed: its last lines name the cause
       title="Error!"
       input_report=$(tail -n "$UI_REPORT_LINES" "$input_output")
-      report+=${report:+$'\n'}${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS!"}
+      input_report=${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS!"}
     fi
   fi
+  report+=${report:+${input_report:+$'\n'}}$input_report
   if [[ "$report" == *"[ERROR] "* ]]; then
     title="Error!"
   fi
