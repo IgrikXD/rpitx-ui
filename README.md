@@ -94,7 +94,7 @@ The original [rpitx] is taken as of commit [`cce1fe6`](https://github.com/F5OEO/
 You no longer need to run the `./easytest.sh` command of the original [rpitx] from the project directory every time. You can simply run the `rpitx-ui` command from anywhere on the system - during installation, the CMake install step copies [`rpitx-ui.sh`](./rpitx-ui.sh) to `/usr/bin/rpitx-ui`.  
 ![rpitx-ui-running](./doc/rpitx-ui-running.gif)
 
-The main menu shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_", "_**Test signals**_" and "_**Raw signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the output frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
+The main menu shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_" and "_**Test signals**_"; the "_**IQ**_" mode is an entry of the main menu itself. Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_): the main menu starts it with the output frequency set there, and a UI script started on its own has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
 
 The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
