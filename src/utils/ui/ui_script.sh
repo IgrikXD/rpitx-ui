@@ -45,6 +45,15 @@ ui_start() {
   trap '_ui_exit 1' INT TERM HUP
 }
 
+# Run another UI script to its end; a signal that ends this UI script ends that one first: ui_run_script <command>
+ui_run_script() {
+  # A job, so that a signal interrupts the wait for it; its standard input stays the terminal
+  "$@" <&0 &
+  UI_JOB=$!
+  wait "$UI_JOB"
+  UI_JOB=""
+}
+
 # Show the last window of a UI script and end the script: ui_finish
 ui_finish() {
   ui_message "Bye bye" "Thanks for using rpitx-ui!"

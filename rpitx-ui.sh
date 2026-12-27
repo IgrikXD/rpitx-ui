@@ -69,7 +69,7 @@ do_group() {
 
   while mode=$(ui_navigation_menu "Back" "$group on $RPITX_UI_FREQUENCY MHz" "Choose a mode:" "$mode" \
     "${mode_rows[@]}"); do
-    "${ui_script_of_mode[$mode]}"
+    ui_run_script "${ui_script_of_mode[$mode]}"
   done
 }
 
