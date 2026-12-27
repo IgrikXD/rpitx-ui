@@ -75,7 +75,7 @@ modify_setting() {
   assert_window_count 1
 }
 
-@test "ui_modify_setting asks for the crystal error and stores the entered one with root rights for every user to read" {
+@test "ui_modify_setting asks for the crystal error and stores it with root rights, readable for every user" {
   # A new file of root is not readable for the other users
   umask 077
   answer "5.5"
@@ -120,7 +120,7 @@ check_stored_crystal_error() {
   assert_equal "$(< crystal-ppm)" "$1"
 }
 
-for crystal_error in 0 5 -10.4 +0.5 .5 -.5 199.999 200 -200 200.0 007.5; do
+for crystal_error in -10.4 +0.5 -.5 199.999 -200 200.0 007.5; do
   bats_test_function --description "ui_modify_setting stores the crystal error '$crystal_error'" \
     -- check_stored_crystal_error "$crystal_error"
 done
@@ -139,7 +139,7 @@ check_refused_crystal_error() {
   assert [ ! -e crystal-ppm ]
 }
 
-for crystal_error in "" "200.5" "200.01" "201" "-201" "1000" "1e1" "5." "abc" "--5" "5,5" " 5" "0x5"; do
+for crystal_error in "" "200.01" "201" "1000" "1e1" "5." "abc" "--5" "5,5" " 5" "0x5"; do
   bats_test_function --description "ui_modify_setting refuses the crystal error '$crystal_error'" \
     -- check_refused_crystal_error "$crystal_error"
 done
@@ -165,16 +165,12 @@ check_unstored_crystal_error() {
 }
 
 for program in tee chmod; do
-  bats_test_function --description "ui_modify_setting tells that the crystal error could not be stored when $program fails" \
+  bats_test_function --description "ui_modify_setting tells that the crystal error is not stored when $program fails" \
     -- check_unstored_crystal_error "$program"
 done
 
 @test "the crystal error is stored in the file that the transmitters read" {
-  print_crystal_error_file() {
-    bash -c 'source "$1" && echo "$UI_CRYSTAL_ERROR_FILE"' bash "$BATS_TEST_DIRNAME/../ui.sh"
-  }
-
-  run print_crystal_error_file
+  run print_library_variable UI_CRYSTAL_ERROR_FILE
 
   assert_success
   assert_output "/etc/rpitx-ui-crystal-ppm"

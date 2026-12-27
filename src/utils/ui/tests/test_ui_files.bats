@@ -119,15 +119,10 @@ setup() {
     $'Choose .jpg file\nlocated in files:' 11 78 2 "B.JPG" "" "a.jpg" ""
 }
 
-# The directory of the files for transmission that a UI script has: print_resources_location
-print_resources_location() {
-  bash -c 'source "$1" && echo "$UI_RESOURCES_LOCATION"' bash "$BATS_TEST_DIRNAME/../ui.sh"
-}
-
 @test "the files for transmission lie in /usr/share/rpitx-ui" {
   unset RPITX_RESOURCES_LOCATION
 
-  run print_resources_location
+  run print_library_variable UI_RESOURCES_LOCATION
 
   assert_success
   assert_output "/usr/share/rpitx-ui"
@@ -136,7 +131,7 @@ print_resources_location() {
 @test "the files for transmission lie in the directory that RPITX_RESOURCES_LOCATION names" {
   export RPITX_RESOURCES_LOCATION="/home/user/My files"
 
-  run print_resources_location
+  run print_library_variable UI_RESOURCES_LOCATION
 
   assert_success
   assert_output "/home/user/My files"

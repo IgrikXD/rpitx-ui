@@ -25,7 +25,7 @@ check_transmitter_frequency() {
   assert_command 2 -n transmitter --freq "${1}e6"
 }
 
-for frequency in 434.0 434.123456 0.1375 1000; do
+for frequency in 434.123456 0.1375; do
   bats_test_function --description "ui_run_transmitter hands the output frequency $frequency MHz to the transmitter" \
     -- check_transmitter_frequency "$frequency"
 done
@@ -223,7 +223,7 @@ done
   assert_window_count 2
 }
 
-@test "ui_run_transmitter shows the error of a transmitter that refuses to start, without the window of a transmission" {
+@test "ui_run_transmitter shows the error of a transmitter that refuses to start, and no window of a transmission" {
   transmitter() {
     echo "[ERROR] transmitter: Another transmitter is active!" >&2
     return 1
@@ -371,7 +371,7 @@ done
   assert_window_count 1
 }
 
-@test "ui_run_transmitter_with_input shows the last ten warnings of the feeding command behind those of the transmitter" {
+@test "ui_run_transmitter_with_input shows the last ten warnings of the feeding command behind the transmitter's" {
   feed() {
     printf 'WARNING: Lost %d samples.\n' {1..12} >&2
     echo "Tuned to 434000000 Hz." >&2

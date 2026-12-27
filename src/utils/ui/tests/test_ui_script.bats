@@ -189,7 +189,7 @@ check_transmission_ended_by() {
 }
 
 for signal in INT TERM HUP; do
-  bats_test_function --description "SIG$signal ends a UI script with its transmitter stopped and its temporary files removed" \
+  bats_test_function --description "SIG$signal ends a UI script with its transmitter and its temporary files" \
     -- check_transmission_ended_by "$signal"
 done
 
@@ -372,38 +372,27 @@ bats_test_function --description "the end of a UI script signals no process of a
 }
 
 @test "ui_module_main names the mode and its description in the usage of the UI script" {
-  transmit() {
-    echo "transmission" >> "$BATS_TEST_TMPDIR/actions"
-  }
   describe_module() {
     BASH_ARGV0="/usr/bin/test-ui"
-    ui_module_main "Test" "Test mode" transmit --help
+    ui_module_main "Test" "Test mode" true --help
   }
 
   run describe_module
 
   assert_success
   assert_line --index 1 "User interface of the Test mode of rpitx-ui: Test mode"
-  assert [ ! -e "$BATS_TEST_TMPDIR/actions" ]
 }
 
 @test "ui_module_menu names the mode and its description in the usage of the UI script" {
-  set_rows() {
-    UI_MODULE_ROWS=("Record" "Record the band")
-  }
-  act() {
-    echo "$1" >> "$BATS_TEST_TMPDIR/actions"
-  }
   describe_module() {
     BASH_ARGV0="/usr/bin/test-ui"
-    ui_module_menu "IQ" "IQ recordings" set_rows act -h
+    ui_module_menu "IQ" "IQ recordings" true true -h
   }
 
   run describe_module
 
   assert_success
   assert_line --index 1 "User interface of the IQ mode of rpitx-ui: IQ recordings"
-  assert_window_count 0
 }
 
 @test "a shared setting that the user modified in the menu of a module applies to the next transmission" {

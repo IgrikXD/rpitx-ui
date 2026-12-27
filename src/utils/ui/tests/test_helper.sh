@@ -6,10 +6,10 @@
 # Fork: https://github.com/IgrikXD/rpitx-ui
 # RF transmitter for Raspberry Pi with improved UI functionality, built with CMake.
 
-# Shared part of the unit tests of the UI library: the library runs with stand-ins for whiptail, sudo, tput, stty and
-# the transmitter, so a test needs no terminal, no root rights and no hardware. A test queues the answers of the
-# user, calls the library through `run`, and checks the windows that the library showed, the commands that it ran
-# with root rights and what it did to the terminal.
+# Shared part of the unit tests of the UI library: the library runs with stand-ins for whiptail, sudo, sleep, tput,
+# stty and the transmitter, so a test needs no terminal, no root rights and no hardware. A test queues the answers
+# of the user, calls the library through `run`, and checks the windows that the library showed, the commands that
+# it ran with root rights and what it did to the terminal.
 #
 # A stand-in is a function of the name of its program: a program that the library starts to use needs one here, or
 # the real program runs. A stand-in or a job of a test that goes on running does so through `idle` or
@@ -56,6 +56,7 @@ setup() {
 # for a failed test: teardown
 teardown() {
   local left_processes
+  local failed=0
 
   echo "Output of the last call: $output"
   echo "Windows:"
@@ -65,17 +66,26 @@ teardown() {
   mapfile -t left_processes < <(pgrep -f "^$BATS_TEST_TMPDIR/idle")
   if ((${#left_processes[@]} > 0)); then
     kill -KILL "${left_processes[@]}"
-    fail "The test left ${#left_processes[@]} process(es) running!"
+    echo "The test left ${#left_processes[@]} process(es) running!"
+    failed=1
   fi
   if [ -s "$ANSWERS_FILE" ]; then
-    fail "No window took the answer(s): $(tr '\n' ' ' < "$ANSWERS_FILE")"
+    echo "No window took the answer(s): $(tr '\n' ' ' < "$ANSWERS_FILE")"
+    failed=1
   fi
+  # bats goes on behind a failed command of teardown: its status has to tell what was found
+  return "$failed"
 }
 
 # Run a function of the library in a UI script that has started: in_ui_script <function> [arguments...]
 in_ui_script() {
   ui_start "Test" "Test mode"
   "$@"
+}
+
+# Print the value that a UI script finds in a variable of the library: print_library_variable <variable>
+print_library_variable() {
+  bash -c 'source "$1" && echo "${!2}"' bash "$BATS_TEST_DIRNAME/../ui.sh" "$1"
 }
 
 # Skip a test whose locale the machine does not have: require_locale <locale>
@@ -196,6 +206,12 @@ sudo() {
     shift
   fi
   "$@"
+}
+
+# Stand-in for sleep: a wait of the shell itself. bats sets an EXIT trap, with which bash loses a SIGTERM to a
+# program that it has just started in the background: a timer of the library would run its whole time
+sleep() {
+  read -r -t "$1" <> <(:) || true
 }
 
 # Stand-in for tput: a terminal of TERMINAL_ROWS rows; the other calls are recorded
