@@ -25,7 +25,7 @@ SAMPLE_RATE=250000
 # Smallest distance of the receiver frequency from the output frequency of a transponder in MHz, the width of the
 # received band: a receiver that hears the transmission of its own board retransmits it again and again
 TRANSPONDER_DISTANCE=0.25
-# Time that a test of the receiver gets to name the gains of its tuner, in seconds: it goes on for some tuners
+# Time that a test of the receiver gets, in seconds: the one that names the gains of a tuner goes on for some tuners
 RECEIVER_TEST_TIME=5
 # Directory of the recordings and the pattern of their names
 RECORDINGS_LOCATION=$HOME
@@ -71,18 +71,32 @@ do_set_receiver_gain() {
   keep_receiver_settings
 }
 
+# Check in a short run of the receiver that it takes its settings, and show its report otherwise; RECEIVER_OPTIONS
+# gets the options of rtl_sdr for the settings: check_receiver
+check_receiver() {
+  local report
+
+  RECEIVER_OPTIONS=(-s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/AGC/0}" -f "${RECEIVER_FREQUENCY}e6")
+  # One block of 16384 bytes ends the run right after the set-up of the receiver
+  if ! report=$(timeout "$RECEIVER_TEST_TIME" rtl_sdr "${RECEIVER_OPTIONS[@]}" -b 16384 -n 1 /dev/null 2>&1) \
+    || LC_ALL=C grep -q '^WARNING' <<< "$report"; then
+    ui_error "$report"
+    return 1
+  fi
+}
+
 # Write what the receiver receives to the standard output: receive
 receive() {
-  rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/AGC/0}" -f "${RECEIVER_FREQUENCY}e6" - | buffer
+  rtl_sdr "${RECEIVER_OPTIONS[@]}" - | buffer
 }
 
 # Record what the receiver receives into a new file until the user stops it: do_record
 do_record() {
   local recording
 
+  check_receiver || return
   recording="$RECORDINGS_LOCATION/rpitx-ui-iq-record-$(date +%Y%m%d-%H%M%S).iq"
-  ui_run_command "Record IQ on $RECEIVER_FREQUENCY MHz" "Recording" \
-    rtl_sdr -s "$SAMPLE_RATE" -g "${RECEIVER_GAIN/AGC/0}" -f "${RECEIVER_FREQUENCY}e6" "$recording"
+  ui_run_command "Record IQ on $RECEIVER_FREQUENCY MHz" "Recording" rtl_sdr "${RECEIVER_OPTIONS[@]}" "$recording"
   # A recording without a sample leaves no file
   if [ ! -s "$recording" ]; then
     rm -f "$recording"
@@ -111,6 +125,7 @@ do_transponder() {
     ui_error "Receiver frequency must differ from the output frequency by at least $TRANSPONDER_DISTANCE MHz!"
     return
   fi
+  check_receiver || return
   ui_run_transmitter_with_input receive -- pisendiq --stdin --format u8 --sample-rate "$SAMPLE_RATE"
 }
 
