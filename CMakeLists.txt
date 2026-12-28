@@ -67,7 +67,7 @@ endif()
 add_subdirectory(src)
 
 # ----------------------------------------------------------
-# Install shell scripts to /usr/bin
+# Install the main UI script to /usr/bin
 # ----------------------------------------------------------
 # Main UI entry point (installed as 'rpitx-ui')
 install(PROGRAMS rpitx-ui.sh
