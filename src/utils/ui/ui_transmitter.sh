@@ -9,36 +9,35 @@
 # Transmissions of the UI scripts: a transmitter runs as a process of its own until it ends or the user stops it,
 # and what it reported is shown.
 
-# Time that a job gets to refuse its start before its status window opens, in seconds
+# Time after which a job that has neither ended nor reported its start gets a status window, in seconds
 UI_START_CHECK_TIME=0.3
 # Time that a stopped job gets to end before the wait for it is shown, in seconds
 UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
 
-# Processes of the running job, of the command that feeds it and of its status window, and the input of the window
-# that shows the wait for its end; empty without one
+# Processes of the running job and of the command that feeds it, and the input of the window that shows the wait for
+# its end; empty without one
 UI_JOB=""
 UI_JOB_INPUT=""
-UI_WINDOW=""
 UI_WAIT_WINDOW_INPUT=""
+# Whether a status window of the job is open, which is then the last process that was started
+UI_WINDOW_OPEN=false
 
-# Wait for the end of a process for at most the given time; status 1 when it still runs, else its exit status in
-# UI_ENDED_STATUS: _ui_wait_for_end <process> <seconds>
+# Wait for the end of a process for at most the given time and, when given, no longer than until another process ends;
+# status 1 unless it ended first: _ui_wait_for_end <process> <seconds> [process]
 _ui_wait_for_end() {
   local ended=""
   local timer
 
   sleep "$2" &
   timer=$!
-  wait -n -p ended "$1" "$timer" 2> /dev/null
-  UI_ENDED_STATUS=$?
-  if [ "$ended" != "$1" ]; then
-    return 1
+  wait -n -p ended "$1" "$timer" "${@:3}" 2> /dev/null
+  if [ "$ended" != "$timer" ]; then
+    kill "$timer" 2> /dev/null
+    wait "$timer" 2> /dev/null
   fi
-  kill "$timer" 2> /dev/null
-  wait "$timer" 2> /dev/null
-  return 0
+  [ "$ended" = "$1" ]
 }
 
 # Restore the terminal, which a window that is killed does not do: _ui_restore_terminal
@@ -52,11 +51,11 @@ _ui_restore_terminal() {
 # Close the status window that the user has not closed: _ui_close_window
 _ui_close_window() {
   # Only a window that still runs is waited for: bash loses the status of a process that ends as a signal arrives
-  if kill "$UI_WINDOW" 2> /dev/null; then
-    wait "$UI_WINDOW" 2> /dev/null
+  if kill "$!" 2> /dev/null; then
+    wait "$!" 2> /dev/null
   fi
-  UI_WINDOW=""
   _ui_restore_terminal
+  UI_WINDOW_OPEN=false
 }
 
 # Close the window that shows the wait for the end of the job: _ui_close_wait_window
@@ -80,32 +79,42 @@ _ui_stop_job() {
   fi
   exec {UI_WAIT_WINDOW_INPUT}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
   wait "$UI_JOB"
-  UI_ENDED_STATUS=$?
   _ui_close_wait_window
 }
 
-# Show the status window of the job until the job ends or the user stops it; UI_JOB_STATUS gets the exit status of
-# the job, UI_JOB_STOPPED tells whether the user stopped it: _ui_supervise_job <title> <text>
-_ui_supervise_job() {
+# Show a status window of the job while a process runs, the job itself or the one that waits for its start, or until
+# the user stops the job; no window when the process has ended: _ui_show_status <title> <text> <process>
+_ui_show_status() {
   local ended=""
 
+  if ! kill -0 "$3" 2> /dev/null; then
+    return
+  fi
+  # Noted first: a signal may arrive while the window starts
+  UI_WINDOW_OPEN=true
+  whiptail --title "$1" --ok-button "Stop" --msgbox "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
+    "$UI_WINDOW_WIDTH" &
+  wait -n -p ended "$!" "$3" 2> /dev/null
+  if [ "$ended" = "$!" ]; then
+    UI_WINDOW_OPEN=false
+    _ui_stop_job "$1"
+  else
+    _ui_close_window
+  fi
+}
+
+# Show the status of the job until the job ends or the user stops it, and the wait for its start before that when a
+# process is given that ends with the start; UI_JOB_STATUS gets the exit status of the job, UI_JOB_STOPPED tells
+# whether the user stopped it: _ui_supervise_job <title> <text> [process]
+_ui_supervise_job() {
   UI_JOB_STOPPED=false
   # A job that refuses to start gets no status window
-  if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME"; then
-    UI_TERMINAL_SETTINGS=$(stty -g)
-    whiptail --title "$1" --ok-button "Stop" --msgbox "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
-      "$UI_WINDOW_WIDTH" &
-    UI_WINDOW=$!
-    wait -n -p ended "$UI_JOB" "$UI_WINDOW" 2> /dev/null
-    UI_ENDED_STATUS=$?
-    if [ "$ended" = "$UI_JOB" ]; then
-      _ui_close_window
-    else
-      UI_WINDOW=""
-      _ui_stop_job "$1"
-    fi
+  if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME" "${@:3}"; then
+    _ui_show_status "$1" "Waiting for the start of the transmission" "$3"
+    _ui_show_status "$1" "$2" "$UI_JOB"
   fi
-  UI_JOB_STATUS=$UI_ENDED_STATUS
+  wait "$UI_JOB" 2> /dev/null
+  UI_JOB_STATUS=$?
   UI_JOB=""
 }
 
@@ -130,7 +139,7 @@ _ui_end_job_input() {
 
 # End what a UI script leaves running when it ends: _ui_end_jobs
 _ui_end_jobs() {
-  if [ -n "$UI_WINDOW" ]; then
+  if [ "$UI_WINDOW_OPEN" = true ]; then
     _ui_close_window
   fi
   # Only what still runs is waited for, as for the window
@@ -199,7 +208,8 @@ ui_run_command() {
 }
 
 # Run a transmitter with the shared settings until it ends or the user stops it, and show the errors and warnings it
-# reported: ui_run_transmitter <binary> [options...]
+# reported; it is shown as transmitting from its line "<binary>: transmission started." on:
+# ui_run_transmitter <binary> [options...]
 ui_run_transmitter() {
   ui_run_transmitter_with_input -- "$@"
 }
@@ -226,7 +236,8 @@ ui_run_transmitter_with_input() {
     return 1
   fi
   _ui_set_transmitter_options
-  # What an earlier run left in the log of the feeding command is no report of this one
+  # What an earlier run left in the logs is no report of this one
+  : > "$output"
   : > "$input_output"
   if [ "${#input_command[@]}" -gt 0 ]; then
     exec {UI_JOB_INPUT_PIPE}< <(
@@ -238,9 +249,12 @@ ui_run_transmitter_with_input() {
     exec {UI_JOB_INPUT_PIPE}< /dev/null
   fi
   # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
-  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" > "$output" 2>&1 &
+  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" >> "$output" 2>&1 &
   UI_JOB=$!
-  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting"
+  # Ends with the line of the start, or right after the transmitter
+  LC_ALL=C grep -qxF "$binary: transmission started." \
+    < <(tail --pid="$UI_JOB" -s 0.1 -n +1 -f "$output" 2> /dev/null) &
+  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting" "$!"
   _ui_end_job_input
 
   # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too

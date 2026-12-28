@@ -41,6 +41,8 @@ ui_start() {
   _ui_load_settings
   # Directory of the temporary files of the UI script, removed at its end
   UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
+  # Settings of the terminal that _ui_restore_terminal restores
+  UI_TERMINAL_SETTINGS=$(stty -g)
   # A signal stops the transmitter before the script ends; no EXIT trap, bash may run it in a child too
   trap '_ui_exit 1' INT TERM HUP
 }

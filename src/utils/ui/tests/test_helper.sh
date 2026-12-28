@@ -236,14 +236,21 @@ stty() {
   fi
 }
 
+# Report the start of the transmission, as the transmitter does whose stand-in calls this: report_start
+report_start() {
+  echo "${FUNCNAME[1]}: transmission started."
+}
+
 # Stand-in for a transmitter, which transmits until it is stopped; a test with another transmitter defines the
 # function anew
 transmitter() {
+  report_start
   run_until_stopped
 }
 
 # Stand-in for a transmitter that takes its time to end and notes its end
 slow_transmitter() {
+  report_start
   run_until_stopped
   sleep 0.2
   echo "The transmitter ended" >> events

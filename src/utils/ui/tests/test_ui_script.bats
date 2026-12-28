@@ -161,6 +161,7 @@ end_by_signal() {
 
 # Transmitter that sends the UI script a second signal while it ends: signalling_transmitter
 signalling_transmitter() {
+  report_start
   run_until_stopped
   kill -TERM "$(< script-process)"
   sleep 0.2
@@ -224,6 +225,31 @@ bats_test_function --description "a signal during the wait for a stopped transmi
   $'The transmitter ended\nThe wait window closed\nThe feeding command met its closed output\nThe UI script ended' \
   ui_run_transmitter_with_input feed_until_closed -- late_transmitter
 
+@test "a signal while the library closes a window does not leave the terminal to the window" {
+  transmitter() {
+    report_start
+    wait_for_window 1
+  }
+  # The signal arrives as the library begins to restore the terminal
+  stty() {
+    if [ "$1" = "-g" ]; then
+      echo "terminal-settings"
+    elif [ ! -e signal-sent ]; then
+      touch signal-sent
+      kill -TERM "$BASHPID"
+    else
+      echo "stty $*" >> terminal
+    fi
+  }
+  answer wait
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_failure 1
+  assert_output ""
+  assert_restored_terminal
+}
+
 # Transmission that the user stops and that takes long to stop, so every process of a transmission runs:
 # stopped_transmission
 stopped_transmission() {
@@ -238,6 +264,7 @@ stopped_transmission() {
 # Transmission that ends by itself: ended_transmission
 ended_transmission() {
   transmitter() {
+    report_start
     wait_for_window 1
   }
   answer wait
