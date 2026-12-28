@@ -235,7 +235,7 @@ bats_test_function --description "a signal ends a UI script with the UI script t
 # Feeding command whose program is a process of its own: feed_from_program
 feed_from_program() {
   idle &
-  wait
+  wait "$!"
 }
 
 # Run a function of the library in which a signal arrives after the start of its first program, idle, ahead of the next
