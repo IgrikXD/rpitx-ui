@@ -15,7 +15,7 @@
 #include "transmission_report.h"
 
 /**
- * @brief The first call prints the line that the UI waits for, a further one prints nothing.
+ * @brief The first call prints the line of the start, a further one prints nothing.
  *
  * A transmitter whose signal starts with its input calls the function for every block it reads. The function prints
  * once per process: its calls stand in the child process of an exit assertion, which compares the stderr of the child.

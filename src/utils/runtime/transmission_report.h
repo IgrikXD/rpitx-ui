@@ -17,11 +17,11 @@ namespace rpitx::runtime {
     /**
      * @brief Report the start of a transmission on stdout, at the first call only.
      *
-     * The UI shows the transmission from this line on. A transmitter calls the function right before its signal starts:
-     * behind the start, an output that blocks would keep an unmodulated carrier on the air. Where the signal starts
-     * with the input, the call stands in the loop that reads it.
+     * A transmitter calls the function right before its signal starts: behind the start, an output that blocks would
+     * keep an unmodulated carrier on the air. Where the signal starts with the input, the call stands in the loop that
+     * reads it.
      *
      * @param transmitter Name of the transmitter, the one of its binary.
      */
-    void reportTransmissionStart(std::string_view transmitter);
+    void reportTransmissionStart(std::string_view transmitter) noexcept;
 }  // namespace rpitx::runtime

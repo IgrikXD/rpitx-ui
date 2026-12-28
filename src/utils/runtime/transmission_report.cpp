@@ -14,7 +14,7 @@
 #include <iostream>
 
 namespace rpitx::runtime {
-    void reportTransmissionStart(std::string_view transmitter) {
+    void reportTransmissionStart(std::string_view transmitter) noexcept {
         static bool reported{false};
         if (reported) {
             return;

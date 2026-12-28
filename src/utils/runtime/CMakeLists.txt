@@ -17,8 +17,8 @@
 # lets the transmitter stop the DMA engine and the clock generator before it
 # exits on SIGTERM, SIGINT, SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin
 # input, so that a stop is not held up by a producer that delivers nothing.
-# The report of the start tells the UI that the signal of the transmitter
-# starts.
+# The report of the start is the line that a transmitter prints right before
+# its signal starts.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_runtime_utils)
 
