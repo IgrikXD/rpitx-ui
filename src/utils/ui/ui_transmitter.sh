@@ -61,8 +61,8 @@ _ui_close_window() {
   UI_WINDOW_OPEN=false
 }
 
-# Signal a process until it has ended: a program that is just starting, such as sudo or rtl_sdr, can refuse the signal
-# or lose it: _ui_end_process <process>
+# Signal a process until it has ended, as a program that is just starting can refuse the signal or lose it:
+# _ui_end_process <process>
 _ui_end_process() {
   while [[ "$(LC_ALL=C kill -TERM "$1" 2>&1)" != *"No such process"* ]]; do
     sleep 0.1
@@ -147,7 +147,6 @@ _ui_end_job_input() {
     while pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null; do
       sleep 0.1
     done
-    wait "$UI_JOB_INPUT" 2> /dev/null
     UI_JOB_INPUT=""
   fi
 }

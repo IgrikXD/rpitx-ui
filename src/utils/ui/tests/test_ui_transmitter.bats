@@ -330,10 +330,12 @@ feed_through_pipe() {
   idle | idle
 }
 
-# Feeding command that loses the first stop signal, as rtl_sdr does while it sets the receiver up: inattentive_feed
+# Feeding command whose program loses the first stop signal, as one that is just starting can: inattentive_feed
 inattentive_feed() {
-  run_until_stopped
-  run_until_stopped
+  (
+    run_until_stopped
+    run_until_stopped
+  )
 }
 
 # A stopped transmission ends its processes, or teardown finds them, and reports nothing:
@@ -354,7 +356,7 @@ bats_test_function --description "ui_run_transmitter_with_input ends the feeding
   -- check_quiet_stop ui_run_transmitter_with_input idle -- transmitter
 bats_test_function --description "ui_run_transmitter_with_input ends every program of the feeding command" \
   -- check_quiet_stop ui_run_transmitter_with_input feed_through_pipe -- transmitter
-bats_test_function --description "ui_run_transmitter_with_input ends a feeding command that loses the first signal" \
+bats_test_function --description "ui_run_transmitter_with_input ends a feeding command whose program loses the first signal" \
   -- check_quiet_stop ui_run_transmitter_with_input inattentive_feed -- transmitter
 
 @test "ui_run_transmitter_with_input reports a failed feeding command after the error of the transmitter" {
