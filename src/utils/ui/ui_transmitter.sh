@@ -19,7 +19,8 @@ UI_REPORT_LINES=10
 UI_TRANSMISSION_TEXT="Transmitting"
 
 # Processes of the running job and of the command that feeds it, and the input of the window that shows the wait for
-# its end; empty without one
+# its end; empty without one. A signal may arrive as a process starts, which is "starting after" the process that was
+# started before it until it is known
 UI_JOB=""
 UI_JOB_INPUT=""
 UI_WAIT_WINDOW_INPUT=""
@@ -112,6 +113,7 @@ _ui_supervise_job() {
   UI_JOB_STOPPED=false
   # A job that refuses to start gets no status window
   if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME" "${@:3}"; then
+    UI_TERMINAL_SETTINGS=$(stty -g)
     _ui_show_status "$1" "Waiting for the start of the transmission" "$3"
     _ui_show_status "$1" "$2" "$UI_JOB"
   fi
@@ -144,9 +146,20 @@ _ui_end_jobs() {
   if [ "$UI_WINDOW_OPEN" = true ]; then
     _ui_close_window
   fi
-  # Only what still runs is waited for, as for the window
-  if [ -n "$UI_JOB" ] && kill -TERM "$UI_JOB" 2> /dev/null; then
-    wait "$UI_JOB" 2> /dev/null
+  # A process that was still starting is the last one that was started, if it was started at all
+  case "$UI_JOB" in
+    "starting after $!") UI_JOB="" ;;
+    starting*) UI_JOB=$! ;;
+  esac
+  case "$UI_JOB_INPUT" in
+    "starting after $!") UI_JOB_INPUT="" ;;
+    starting*) UI_JOB_INPUT=$! ;;
+  esac
+  if [ -n "$UI_JOB" ]; then
+    # A starting sudo can refuse any signal or lose it, so the job is signalled until it has ended
+    while [[ "$(LC_ALL=C kill -TERM "$UI_JOB" 2>&1)" != *"No such process"* ]]; do
+      sleep 0.1
+    done
   fi
   # Shown until the job has ended; closed before the feeding command ends, whose output a window holds open too
   if [ -n "$UI_WAIT_WINDOW_INPUT" ]; then
@@ -175,6 +188,7 @@ ui_prepare() {
   local output="$UI_TEMPORARY_DIRECTORY/preparation.log"
   shift
 
+  UI_JOB="starting after $!"
   "$@" < /dev/null > "$output" 2>&1 &
   UI_JOB=$!
   _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "$text"
@@ -196,6 +210,7 @@ ui_run_command() {
   local report
   shift 2
 
+  UI_JOB="starting after $!"
   "$@" < /dev/null > "$output" 2>&1 &
   UI_JOB=$!
   _ui_supervise_job "$title" "$text"
@@ -242,6 +257,7 @@ ui_run_transmitter_with_input() {
   : > "$output"
   : > "$input_output"
   if [ "${#input_command[@]}" -gt 0 ]; then
+    UI_JOB_INPUT="starting after $!"
     exec {UI_JOB_INPUT_PIPE}< <(
       set -o pipefail
       "${input_command[@]}" < /dev/null 2> "$input_output"
@@ -250,6 +266,7 @@ ui_run_transmitter_with_input() {
   else
     exec {UI_JOB_INPUT_PIPE}< /dev/null
   fi
+  UI_JOB="starting after $!"
   # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
   sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" >> "$output" 2>&1 &
   UI_JOB=$!

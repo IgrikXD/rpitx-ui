@@ -168,6 +168,39 @@ signalling_transmitter() {
   echo "The transmitter ended" >> events
 }
 
+# Transmitter that loses the first stop signal, as sudo can at its start: inattentive_transmitter
+inattentive_transmitter() {
+  run_until_stopped
+  slow_transmitter
+}
+
+# Transmission whose transmitter refuses the first stop signal, as sudo does for a moment of its start:
+# transmit_with_refused_signal
+transmit_with_refused_signal() {
+  kill() {
+    if [ "$1" = "-TERM" ] && [ ! -e refused ]; then
+      touch refused
+      return 1
+    fi
+    builtin kill "$@"
+  }
+  ui_run_transmitter slow_transmitter
+}
+
+# Transmission in a session with translated messages; the stand-in for kill gives none instead of a translated one:
+# transmit_with_translated_messages
+transmit_with_translated_messages() {
+  LC_ALL=C.UTF-8
+  kill() {
+    if [ "$LC_ALL" = C ]; then
+      builtin kill "$@"
+    else
+      builtin kill "$@" 2> /dev/null
+    fi
+  }
+  ui_run_transmitter slow_transmitter
+}
+
 # A signal ends a transmitting UI script: the transmitter is stopped and waited for, the command that feeds it is
 # ended, its window is closed and the temporary files are removed:
 # check_transmission_ended_by <signal> <function> [arguments...]
@@ -190,8 +223,100 @@ for signal in INT TERM HUP; do
 done
 bats_test_function --description "a second signal does not interrupt the end of a UI script" \
   -- check_transmission_ended_by TERM ui_run_transmitter signalling_transmitter
+bats_test_function --description "a signal ends a UI script with a transmitter that loses the first stop signal" \
+  -- check_transmission_ended_by TERM ui_run_transmitter inattentive_transmitter
+bats_test_function --description "a signal ends a UI script with a transmitter that refuses the first stop signal" \
+  -- check_transmission_ended_by TERM transmit_with_refused_signal
+bats_test_function --description "a signal ends a UI script in a session with translated messages" \
+  -- check_transmission_ended_by TERM transmit_with_translated_messages
 bats_test_function --description "a signal ends a UI script with the UI script that it runs and its transmitter" \
   -- check_transmission_ended_by TERM ui_run_script in_ui_script ui_run_transmitter slow_transmitter
+
+# Feeding command whose program is a process of its own: feed_from_program
+feed_from_program() {
+  idle &
+  wait
+}
+
+# Run a function of the library in which a signal arrives after the start of its first program, idle, ahead of the next
+# command that matches a pattern: signal_at_start <pattern> <function> [arguments...]
+signal_at_start() {
+  local next_command=$1
+  local last_process=$!
+  shift
+
+  set -o functrace
+  trap '[[ "$!" = "$last_process" || "$BASH_COMMAND" != $next_command ]] || {
+    trap - DEBUG
+    wait_until pgrep -f "^$BATS_TEST_TMPDIR/idle" > /dev/null
+    kill -TERM "$BASHPID"
+  }' DEBUG
+  "$@"
+}
+
+# A signal that arrives as a UI script starts a program ends that program too, which teardown would find:
+# check_end_at_start <pattern of the next command> <function> [arguments...]
+check_end_at_start() {
+  run in_ui_script signal_at_start "$@"
+
+  assert_failure 1
+  assert_output ""
+  assert_window_count 0
+  assert_no_temporary_directory
+}
+
+bats_test_function --description "a signal at the start of a transmitter ends the UI script with it" \
+  -- check_end_at_start "*" ui_run_transmitter idle
+bats_test_function --description "a signal at the start of a feeding command ends the UI script with it" \
+  -- check_end_at_start "*" ui_run_transmitter_with_input idle -- transmitter
+bats_test_function --description "a signal between a feeding command and its transmitter ends the command" \
+  -- check_end_at_start "sudo -n *" ui_run_transmitter_with_input feed_from_program -- transmitter
+bats_test_function --description "a signal at the start of a preparation ends the UI script with it" \
+  -- check_end_at_start "*" ui_prepare "Preparing the picture" idle
+bats_test_function --description "a signal at the start of a command of the module ends the UI script with it" \
+  -- check_end_at_start "*" ui_run_command "Record on 434.0 MHz" "Recording" idle
+bats_test_function --description "a signal at the start of another UI script ends the UI script with it" \
+  -- check_end_at_start "*" ui_run_script idle
+
+@test "a signal that arrives as the library opens a window closes the window" {
+  # The signal arrives between the start of the window and the next command of the library
+  transmit_with_signal() {
+    local script_process=$BASHPID
+    local last_command=""
+
+    set -o functrace
+    trap '[[ "$BASHPID $last_command" != "$script_process whiptail "* ]] || {
+      trap - DEBUG
+      wait_for_window 1
+      kill -TERM "$BASHPID"
+    }
+    last_command=$BASH_COMMAND' DEBUG
+    ui_run_transmitter transmitter
+  }
+  answer wait
+
+  run in_ui_script transmit_with_signal
+
+  assert_failure 1
+  assert_output ""
+  assert_restored_terminal
+}
+
+@test "a signal that arrives as a substitution begins ends a UI script" {
+  substitute_after_signal() {
+    local script_process=$BASHPID
+
+    # bash handles the signal that the first substitution sends as the second one begins
+    : "$(kill -TERM "$script_process")$(true)"
+    echo "The UI script goes on"
+  }
+
+  run in_ui_script substitute_after_signal
+
+  assert_failure 1
+  assert_output ""
+  assert_no_temporary_directory
+}
 
 # A signal during the wait for a stopped transmitter ends the UI script after all that it started, in the order of the
 # events: check_end_during_wait <events> <function> [arguments...]
@@ -271,11 +396,16 @@ ended_transmission() {
   ui_run_transmitter_with_input idle -- transmitter
 }
 
-# End a UI script after a job and print the signals that it sends from then on: finish_after <function> [arguments...]
+# End a UI script after a job and note only the signals that it sends from then on:
+# finish_after <function> [arguments...]
 finish_after() {
   "$@"
+  : > events
   kill() {
-    echo "kill $*"
+    echo "kill $*" >> events
+    # As for a process that has ended
+    echo "No such process" >&2
+    return 1
   }
   answer ok
   ui_finish
@@ -288,6 +418,7 @@ check_end_without_signals() {
 
   assert_success
   assert_output ""
+  assert_events
 }
 
 bats_test_function --description "the end of a UI script signals no process of a UI script that it ran" \

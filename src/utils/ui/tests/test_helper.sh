@@ -39,6 +39,16 @@ setup() {
   UI_RESOURCES_LOCATION="files"
   UI_CRYSTAL_ERROR_FILE="crystal-ppm"
   TERMINAL_ROWS=24
+  # Pipe into which nobody writes
+  exec {SILENT_INPUT}<> <(:)
+  # Stand-in for sleep: a wait of the shell itself. bats sets an EXIT trap, with which bash loses a SIGTERM to a
+  # program that it has just started in the background: a timer of the library would run its whole time. Defined only
+  # here, as bats uses sleep for its own time limit
+  sleep() {
+    # The time limit of bats does not end a UI script that ends its jobs, which ignores signals
+    ((SECONDS <= BATS_TEST_TIMEOUT)) || exit 1
+    read -r -t "$1" -u "$SILENT_INPUT" || true
+  }
 }
 
 # End a test, which fails when an `idle` of it still runs or an answer is left in the queue; bats prints the records
@@ -210,12 +220,6 @@ sudo() {
     shift
   fi
   "$@"
-}
-
-# Stand-in for sleep: a wait of the shell itself. bats sets an EXIT trap, with which bash loses a SIGTERM to a
-# program that it has just started in the background: a timer of the library would run its whole time
-sleep() {
-  read -r -t "$1" <> <(:) || true
 }
 
 # Stand-in for tput: a terminal of TERMINAL_ROWS rows; the other calls are recorded
