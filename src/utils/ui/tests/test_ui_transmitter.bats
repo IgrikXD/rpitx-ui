@@ -285,6 +285,13 @@ bats_test_function --description "ui_run_transmitter reports a transmitter that 
   assert_window_count 1
 }
 
+# Feeding command that runs a command a moment after its start: bash can lose the exit status of one that ends as it
+# starts: feed_late <command> [arguments...]
+feed_late() {
+  sleep 0.05
+  "$@"
+}
+
 # What the user types reaches neither the transmitter nor the command that feeds it:
 # check_no_typed_input <function> [arguments...]
 check_no_typed_input() {
@@ -298,10 +305,10 @@ check_no_typed_input() {
 bats_test_function --description "ui_run_transmitter gives the transmitter no input of the terminal" \
   -- check_no_typed_input ui_run_transmitter receiving_transmitter
 bats_test_function --description "ui_run_transmitter_with_input gives the feeding command no input of the terminal" \
-  -- check_no_typed_input ui_run_transmitter_with_input cat -- receiving_transmitter
+  -- check_no_typed_input ui_run_transmitter_with_input feed_late cat -- receiving_transmitter
 
 @test "ui_run_transmitter_with_input feeds the transmitter with the output of the command" {
-  run in_ui_script ui_run_transmitter_with_input printf '%s\n' "first sample" second -- \
+  run in_ui_script ui_run_transmitter_with_input feed_late printf '%s\n' "first sample" second -- \
     receiving_transmitter --mode test
 
   assert_success
@@ -449,6 +456,8 @@ check_failed_start() {
   shift 3
 
   failing_command() {
+    # As feed_late
+    sleep 0.05
     printf '%s' "$command_output" >&2
     return 3
   }
