@@ -340,6 +340,8 @@ namespace pifoxhunt {
                     // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol
                     // reaches the air.
                     rpitx::dma::startTransmission(*dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
+                    // An output that blocks lets the period pass: it is looked at again.
+                    continue;
                 }
                 send(codeSamples);
                 if (lastCode) {

@@ -342,8 +342,12 @@ namespace pift8 {
                 if (wait == Wait::Stopped) {
                     break;
                 }
-                // A step of the system clock or a stopped process moves the start: the next period is chosen anew.
-                if (wait == Wait::Passed) {
+                if (wait == Wait::Reached) {
+                    rpitx::runtime::reportTransmissionStart("pift8");
+                }
+                // A step of the system clock, a stopped process or an output that blocks moves the start: the next
+                // period is chosen anew.
+                if (wait == Wait::Passed || std::chrono::system_clock::now() - start > START_TOLERANCE) {
                     std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used."
                               << std::endl;
                     continue;
@@ -354,7 +358,6 @@ namespace pift8 {
                               << std::endl;
                     continue;
                 }
-                rpitx::runtime::reportTransmissionStart("pift8");
                 if (queueWaveform(dma, stepFeedback, waveform, params.offset) == false) {
                     break;
                 }
