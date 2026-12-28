@@ -86,7 +86,7 @@ echo "${INFO} Binaries removed!"
 # Remove rpitx-ui shell scripts from /usr/bin
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui shell scripts...'
 # Every binary has a UI script named after it
-SCRIPTS=(rpitx-ui ft8menu.sh "${REQUIRED_BINARIES[@]/%/-ui}")
+SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
 
 for SCRIPT in "${SCRIPTS[@]}"; do
   if [ -f "/usr/bin/${SCRIPT}" ]; then

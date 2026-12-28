@@ -109,7 +109,7 @@ Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", 
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
 
-The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has become the independent UI of the "_**IQ**_" mode, `pisendiq-ui`, which can also be opened from the main menu. It records, plays and retransmits with an RTL-SDR receiver.
+The "_**FreeDV**_" mode of `./easytest.sh` and the separate `./ft8menu.sh` UI script were removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has become the independent UI of the "_**IQ**_" mode, `pisendiq-ui`, which can also be opened from the main menu. It records, plays and retransmits with an RTL-SDR receiver.
 
 Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 

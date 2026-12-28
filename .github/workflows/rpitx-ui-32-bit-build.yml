@@ -181,10 +181,7 @@ jobs:
             # 6. Verify all installed scripts
             # ==============================================================
             echo "::group::Verify installed scripts"
-            INSTALLED_SCRIPTS=(
-              rpitx-ui ft8menu.sh
-              "${REQUIRED_BINARIES[@]/%/-ui}"
-            )
+            INSTALLED_SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
 
             for s in "${INSTALLED_SCRIPTS[@]}"; do
               test -x "/usr/bin/${s}" || { echo "FAIL: script /usr/bin/${s} missing"; exit 1; }
@@ -232,7 +229,7 @@ jobs:
             file "${RPITX_PATH}" | grep -qi "script\|text" || { echo "FAIL: rpitx-ui is not a shell script"; exit 1; }
 
             # Every UI script finds its library and answers --help
-            for s in rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}"; do
+            for s in "${INSTALLED_SCRIPTS[@]}"; do
               "${s}" --help > /dev/null || { echo "FAIL: ${s} --help failed"; exit 1; }
             done
             popd > /dev/null
@@ -269,10 +266,7 @@ jobs:
             # 11. Verify all scripts removed
             # ==============================================================
             echo "::group::Verify scripts removed"
-            ALL_SCRIPTS=(
-              rpitx-ui ft8menu.sh
-              "${REQUIRED_BINARIES[@]/%/-ui}"
-            )
+            ALL_SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
 
             for s in "${ALL_SCRIPTS[@]}"; do
               if test -f "/usr/bin/${s}"; then
