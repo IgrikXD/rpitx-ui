@@ -12,7 +12,7 @@ if [ -z "${BASH_VERSION:-}" ] && [ "${0##*/}" = uninstall.sh ]; then
 fi
 
 # rpitx-ui package version
-PACKAGE_VERSION='1.89'
+PACKAGE_VERSION='1.90'
 
 # Installed resource directory
 RESOURCE_INSTALL_DIR='/usr/share/rpitx-ui'
@@ -86,7 +86,7 @@ echo "${INFO} Binaries removed!"
 # Remove rpitx-ui shell scripts from /usr/bin
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui shell scripts...'
 # Every binary has a UI script named after it
-SCRIPTS=(rpitx-ui ft8menu.sh "${REQUIRED_BINARIES[@]/%/-ui}")
+SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
 
 for SCRIPT in "${SCRIPTS[@]}"; do
   if [ -f "/usr/bin/${SCRIPT}" ]; then
