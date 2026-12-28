@@ -15,6 +15,8 @@ UI_START_CHECK_TIME=0.3
 UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
+# Text of the window of a running transmission; a mode that is not on the air all the time names its schedule instead
+UI_TRANSMISSION_TEXT="Transmitting"
 
 # Processes of the running job and of the command that feeds it, and the input of the window that shows the wait for
 # its end; empty without one
@@ -254,7 +256,7 @@ ui_run_transmitter_with_input() {
   # Ends with the line of the start, or right after the transmitter
   LC_ALL=C grep -qxF "$binary: transmission started." \
     < <(tail --pid="$UI_JOB" -s 0.1 -n +1 -f "$output" 2> /dev/null) &
-  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting" "$!"
+  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "$UI_TRANSMISSION_TEXT" "$!"
   _ui_end_job_input
 
   # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too

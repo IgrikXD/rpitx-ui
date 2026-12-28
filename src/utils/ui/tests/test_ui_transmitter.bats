@@ -65,6 +65,18 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
   assert_window_count 1
 }
 
+@test "ui_run_transmitter shows the transmission with the text that the mode sets" {
+  UI_TRANSMISSION_TEXT="Transmitting in its minute of every 5 minutes"
+  answer stop
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_success
+  assert_output ""
+  assert_window 1 --title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox \
+    "Transmitting in its minute of every 5 minutes" 8 78
+}
+
 @test "ui_run_transmitter shows the wait for the start until the transmitter reports the start" {
   transmitter() {
     wait_for_window 1
