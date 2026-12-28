@@ -306,7 +306,8 @@ bats_test_function --description "a signal at the start of another UI script end
   substitute_after_signal() {
     local script_process=$BASHPID
 
-    # bash handles the signal that the first substitution sends as the second one begins
+    # bash handles the signal that the first substitution sends as the second one begins; only bash 5.2 loses it
+    # without the bracket in the command of the trap
     : "$(kill -TERM "$script_process")$(true)"
     echo "The UI script goes on"
   }

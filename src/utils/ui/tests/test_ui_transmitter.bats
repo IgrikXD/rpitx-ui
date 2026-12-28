@@ -53,6 +53,12 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
   -- check_stopped_transmission esc
 
 @test "ui_run_transmitter shows the transmission as soon as the transmitter reports the start" {
+  # More lines behind the report than tail shows by itself
+  transmitter() {
+    report_start
+    printf '%s\n' {1..20}
+    run_until_stopped
+  }
   # Longer than the test: only the report opens the window
   UI_START_CHECK_TIME=60
   answer stop
@@ -139,11 +145,12 @@ bats_test_function --description "ui_run_transmitter takes no other line for the
   assert_window_count 2
 }
 
-@test "ui_run_transmitter shows the wait for a transmitter that takes long to stop, and goes on after that window" {
+@test "ui_run_transmitter shows the wait for a transmitter that loses the first stop signal, and goes on after it" {
   transmitter() {
     report_start
     run_until_stopped
     wait_for_window 2
+    run_until_stopped
   }
   transmit() {
     ui_run_transmitter transmitter
@@ -323,6 +330,12 @@ feed_through_pipe() {
   idle | idle
 }
 
+# Feeding command that loses the first stop signal, as rtl_sdr does while it sets the receiver up: inattentive_feed
+inattentive_feed() {
+  run_until_stopped
+  run_until_stopped
+}
+
 # A stopped transmission ends its processes, or teardown finds them, and reports nothing:
 # check_quiet_stop <function> [arguments...]
 check_quiet_stop() {
@@ -341,6 +354,8 @@ bats_test_function --description "ui_run_transmitter_with_input ends the feeding
   -- check_quiet_stop ui_run_transmitter_with_input idle -- transmitter
 bats_test_function --description "ui_run_transmitter_with_input ends every program of the feeding command" \
   -- check_quiet_stop ui_run_transmitter_with_input feed_through_pipe -- transmitter
+bats_test_function --description "ui_run_transmitter_with_input ends a feeding command that loses the first signal" \
+  -- check_quiet_stop ui_run_transmitter_with_input inattentive_feed -- transmitter
 
 @test "ui_run_transmitter_with_input reports a failed feeding command after the error of the transmitter" {
   feed() {

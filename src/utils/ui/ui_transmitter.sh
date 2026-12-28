@@ -15,12 +15,12 @@ UI_START_CHECK_TIME=0.3
 UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
-# Text of the window of a running transmission; a mode that is not on the air all the time names its schedule instead
+# Text of the window of a running transmission; a mode that is silent for minutes names its schedule instead
 UI_TRANSMISSION_TEXT="Transmitting"
 
 # Processes of the running job and of the command that feeds it, and the input of the window that shows the wait for
-# its end; empty without one. A signal may arrive as a process starts, which is "starting after" the process that was
-# started before it until it is known
+# its end; empty without one. While a process starts, its variable holds "starting after <the process started before
+# it>": a signal may arrive before the process is known
 UI_JOB=""
 UI_JOB_INPUT=""
 UI_WAIT_WINDOW_INPUT=""
@@ -61,6 +61,14 @@ _ui_close_window() {
   UI_WINDOW_OPEN=false
 }
 
+# Signal a process until it has ended: a program that is just starting, such as sudo or rtl_sdr, can refuse the signal
+# or lose it: _ui_end_process <process>
+_ui_end_process() {
+  while [[ "$(LC_ALL=C kill -TERM "$1" 2>&1)" != *"No such process"* ]]; do
+    sleep 0.1
+  done
+}
+
 # Close the window that shows the wait for the end of the job: _ui_close_wait_window
 _ui_close_wait_window() {
   # The window, the last process that was started, closes when its input does; it is waited for as the status window
@@ -81,7 +89,7 @@ _ui_stop_job() {
     return
   fi
   exec {UI_WAIT_WINDOW_INPUT}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
-  wait "$UI_JOB"
+  _ui_end_process "$UI_JOB"
   _ui_close_wait_window
 }
 
@@ -133,9 +141,12 @@ _ui_end_job_input() {
     UI_JOB_INPUT=""
   fi
   exec {UI_JOB_INPUT_PIPE}<&-
-  # A command that still runs has lost its reader and ends with the processes it started, or by itself without any
+  # A command that still runs has lost its reader. The processes it started, or itself without any, are signalled until
+  # it has ended, as in _ui_end_process
   if [ -n "$UI_JOB_INPUT" ]; then
-    pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
+    while pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null; do
+      sleep 0.1
+    done
     wait "$UI_JOB_INPUT" 2> /dev/null
     UI_JOB_INPUT=""
   fi
@@ -156,10 +167,7 @@ _ui_end_jobs() {
     starting*) UI_JOB_INPUT=$! ;;
   esac
   if [ -n "$UI_JOB" ]; then
-    # A starting sudo can refuse any signal or lose it, so the job is signalled until it has ended
-    while [[ "$(LC_ALL=C kill -TERM "$UI_JOB" 2>&1)" != *"No such process"* ]]; do
-      sleep 0.1
-    done
+    _ui_end_process "$UI_JOB"
   fi
   # Shown until the job has ended; closed before the feeding command ends, whose output a window holds open too
   if [ -n "$UI_WAIT_WINDOW_INPUT" ]; then
