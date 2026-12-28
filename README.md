@@ -15,7 +15,7 @@ The [`install.sh`](./install.sh) script installs all system dependencies and bui
 Your support helps me continue developing open-source projects like [WSPR-beacon](https://github.com/IgrikXD/WSPR-beacon) and [Easy-SDR](https://github.com/IgrikXD/Easy-SDR), while also enabling the creation of new tools that benefit the community.
 
 ## Current development progress
-[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.89-blue.svg?longCache=true&style=for-the-badge)
+[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.90-blue.svg?longCache=true&style=for-the-badge)
 
 ## Supported hardware
 **rpitx-ui** works only on Raspberry Pi boards built on the SoCs supported by the `librpitx` backend:
@@ -109,7 +109,7 @@ Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", 
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
 
-The "_**FreeDV**_" mode of `./easytest.sh` was removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has become the independent UI of the "_**IQ**_" mode, `pisendiq-ui`, which can also be opened from the main menu. It records, plays and retransmits with an RTL-SDR receiver.
+The "_**FreeDV**_" mode of `./easytest.sh` and the separate `./ft8menu.sh` UI script were removed. The "_**RfMyFace**_" entry of `./easytest.sh` is now the "_**Camera**_" picture source of the "_**Spectrum**_" mode. The separate `./rtlmenu.sh` UI script of the original [rpitx] has become the independent UI of the "_**IQ**_" mode, `pisendiq-ui`, which can also be opened from the main menu. It records, plays and retransmits with an RTL-SDR receiver.
 
 Added the "_**Set crystal error**_" entry to the main menu, which stores the crystal error of the board for every mode - see [crystal error of the board](#crystal-error-of-the-board).
 

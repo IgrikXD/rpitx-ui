@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.26)
 project(rpitx-ui
-    VERSION 1.89
+    VERSION 1.90
     DESCRIPTION "Modular SDR transmitter toolkit for Raspberry Pi, built on a modern C++20 core."
     LANGUAGES CXX
 )
@@ -67,13 +67,9 @@ endif()
 add_subdirectory(src)
 
 # ----------------------------------------------------------
-# Install shell scripts to /usr/bin
+# Install the main UI script to /usr/bin/rpitx-ui
 # ----------------------------------------------------------
-# Main UI entry point (installed as 'rpitx-ui')
 install(PROGRAMS rpitx-ui.sh
     DESTINATION bin
     RENAME rpitx-ui
 )
-
-# UI-related scripts in the source root
-install(PROGRAMS ft8menu.sh DESTINATION bin)
