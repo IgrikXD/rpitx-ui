@@ -147,8 +147,6 @@ end_by_signal() {
 
   "$@" &
   script_process=$!
-  # Read by a transmitter that sends the UI script a second signal
-  echo "$script_process" > script-process
   wait_for_window "$windows"
   kill "-$signal" "$script_process"
   # Awaited by a transmitter that ends after the signal
@@ -159,13 +157,17 @@ end_by_signal() {
   return "$status"
 }
 
-# Transmitter that sends the UI script a second signal while it ends: signalling_transmitter
-signalling_transmitter() {
-  report_start
-  run_until_stopped
-  kill -TERM "$(< script-process)"
-  sleep 0.2
-  echo "The transmitter ended" >> events
+# Transmission during whose end a second signal arrives, as the library restores the terminal:
+# transmit_with_second_signal
+transmit_with_second_signal() {
+  tput() {
+    echo "tput $*" >> terminal
+    if [ ! -e signalled-again ]; then
+      touch signalled-again
+      kill -TERM "$BASHPID"
+    fi
+  }
+  ui_run_transmitter slow_transmitter
 }
 
 # Transmitter that loses the first stop signal, as sudo can at its start: inattentive_transmitter
@@ -222,7 +224,7 @@ for signal in INT TERM HUP; do
     -- check_transmission_ended_by "$signal" ui_run_transmitter_with_input idle -- slow_transmitter
 done
 bats_test_function --description "a second signal does not interrupt the end of a UI script" \
-  -- check_transmission_ended_by TERM ui_run_transmitter signalling_transmitter
+  -- check_transmission_ended_by TERM transmit_with_second_signal
 bats_test_function --description "a signal ends a UI script with a transmitter that loses the first stop signal" \
   -- check_transmission_ended_by TERM ui_run_transmitter inattentive_transmitter
 bats_test_function --description "a signal ends a UI script with a transmitter that refuses the first stop signal" \

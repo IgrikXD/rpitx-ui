@@ -18,8 +18,6 @@ UI_REPORT_LINES=10
 # Text of the window of a running transmission; a mode that is silent for minutes names its schedule instead
 UI_TRANSMISSION_TEXT="Transmitting"
 
-# Process of the job that runs or ran last
-UI_JOB=""
 # Process of the command that feeds the job, "starting" until it is known; empty without one
 UI_JOB_INPUT=""
 # Input of the window that shows the wait for the end of the job; empty without one
@@ -130,12 +128,11 @@ _ui_end_job_input() {
   exec {UI_JOB_INPUT_PIPE}<&-
   # A command that still runs has lost its reader. The processes it started, or itself without any, are signalled until
   # it has ended, as in _ui_end_process
-  if [ -n "$UI_JOB_INPUT" ]; then
-    while pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null; do
-      sleep 0.1
-    done
-    UI_JOB_INPUT=""
-  fi
+  while kill -0 "$UI_JOB_INPUT" 2> /dev/null; do
+    pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
+    sleep 0.1
+  done
+  UI_JOB_INPUT=""
 }
 
 # End what a UI script leaves running when it ends: _ui_end_jobs
@@ -259,7 +256,7 @@ ui_run_transmitter_with_input() {
     exec {UI_JOB_INPUT_PIPE}< /dev/null
   fi
   # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
-  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" >> "$output" 2>&1 &
+  sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" > "$output" 2>&1 &
   UI_JOB=$!
   # Ends with the line of the start, or right after the transmitter. No pipeline: a signal between the starts of its two
   # programs would make the end of the script wait for tail
