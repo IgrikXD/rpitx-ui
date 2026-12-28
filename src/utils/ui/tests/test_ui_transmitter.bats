@@ -12,8 +12,10 @@
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
 # Windows of a running transmitter: before the start of the transmission and from then on
-START_WINDOW=(--title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox
-  "Waiting for the start of the transmission" 8 78)
+START_WINDOW=(
+  --title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox
+  "Waiting for the start of the transmission" 8 78
+)
 TRANSMISSION_WINDOW=(--title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox "Transmitting" 8 78)
 
 # Transmitter that stores its input and ends with it: receiving_transmitter
@@ -101,30 +103,22 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
   assert_restored_terminal
 }
 
-# A transmitter that has not reported its start is shown as waiting for it until it is stopped:
-# check_stopped_wait <transmitter>
-check_stopped_wait() {
+@test "ui_run_transmitter takes no other line for the report of the start, and stops a transmitter that waits for it" {
+  # Its report within another line, and the report of another transmitter
+  transmitter() {
+    echo "transmitter: message=\"transmitter: transmission started.\""
+    echo "another_transmitter: transmission started."
+    run_until_stopped
+  }
   answer stop
 
-  run in_ui_script ui_run_transmitter "$1"
+  run in_ui_script ui_run_transmitter transmitter
 
   assert_success
   assert_output ""
   assert_window 1 "${START_WINDOW[@]}"
   assert_window_count 1
 }
-
-# Transmitter that prints its report within another line, and the report of another transmitter: quoting_transmitter
-quoting_transmitter() {
-  echo "quoting_transmitter: message=\"quoting_transmitter: transmission started.\""
-  echo "transmitter: transmission started."
-  run_until_stopped
-}
-
-bats_test_function --description "ui_run_transmitter stops a transmitter during the wait for the start" \
-  -- check_stopped_wait run_until_stopped
-bats_test_function --description "ui_run_transmitter takes no other line for the report of the start" \
-  -- check_stopped_wait quoting_transmitter
 
 @test "a transmission does not take the start of an earlier one for its own" {
   transmit_twice() {
@@ -292,13 +286,6 @@ bats_test_function --description "ui_run_transmitter reports a transmitter that 
   assert_window_count 1
 }
 
-# Feeding command that runs a command a moment after its start: bash can lose the exit status of one that ends as it
-# starts: feed_late <command> [arguments...]
-feed_late() {
-  sleep 0.05
-  "$@"
-}
-
 # What the user types reaches neither the transmitter nor the command that feeds it:
 # check_no_typed_input <function> [arguments...]
 check_no_typed_input() {
@@ -312,10 +299,10 @@ check_no_typed_input() {
 bats_test_function --description "ui_run_transmitter gives the transmitter no input of the terminal" \
   -- check_no_typed_input ui_run_transmitter receiving_transmitter
 bats_test_function --description "ui_run_transmitter_with_input gives the feeding command no input of the terminal" \
-  -- check_no_typed_input ui_run_transmitter_with_input feed_late cat -- receiving_transmitter
+  -- check_no_typed_input ui_run_transmitter_with_input cat -- receiving_transmitter
 
 @test "ui_run_transmitter_with_input feeds the transmitter with the output of the command" {
-  run in_ui_script ui_run_transmitter_with_input feed_late printf '%s\n' "first sample" second -- \
+  run in_ui_script ui_run_transmitter_with_input printf '%s\n' "first sample" second -- \
     receiving_transmitter --mode test
 
   assert_success
@@ -356,7 +343,7 @@ bats_test_function --description "ui_run_transmitter_with_input ends the feeding
   -- check_quiet_stop ui_run_transmitter_with_input idle -- transmitter
 bats_test_function --description "ui_run_transmitter_with_input ends every program of the feeding command" \
   -- check_quiet_stop ui_run_transmitter_with_input feed_through_pipe -- transmitter
-bats_test_function --description "ui_run_transmitter_with_input ends a feeding command whose program loses the first signal" \
+bats_test_function --description "ui_run_transmitter_with_input ends a feeding command that loses the first signal" \
   -- check_quiet_stop ui_run_transmitter_with_input inattentive_feed -- transmitter
 
 @test "ui_run_transmitter_with_input reports a failed feeding command after the error of the transmitter" {
@@ -416,24 +403,23 @@ bats_test_function --description "ui_run_transmitter_with_input ends a feeding c
   assert_window_count 2
 }
 
-@test "a transmission shows no warning of the feeding command of an earlier one" {
+@test "a transmission reports nothing of the feeding command of an earlier one" {
   feed() {
     echo "WARNING: Failed to set center freq." >&2
-    idle
+    return 1
   }
   transmit_twice() {
-    ui_run_transmitter_with_input feed -- transmitter
-    ui_run_transmitter transmitter
+    ui_run_transmitter_with_input feed -- receiving_transmitter
+    ui_run_transmitter receiving_transmitter
   }
-  answer stop ok stop
+  answer ok
 
   run in_ui_script transmit_twice
 
   assert_success
   assert_output ""
-  assert_window 2 --title "Warning!" --msgbox -- "WARNING: Failed to set center freq." 8 78
-  assert_window 3 "${TRANSMISSION_WINDOW[@]}"
-  assert_window_count 3
+  assert_window 1 --title "Error!" --msgbox -- "WARNING: Failed to set center freq." 8 78
+  assert_window_count 1
 }
 
 # The last ten warnings of a stopped command are shown, also with a byte that is no text in the locale of the
@@ -473,8 +459,6 @@ check_failed_start() {
   shift 3
 
   failing_command() {
-    # As feed_late
-    sleep 0.05
     printf '%s' "$command_output" >&2
     return 3
   }

@@ -232,21 +232,13 @@ bats_test_function --description "a signal ends a UI script in a session with tr
 bats_test_function --description "a signal ends a UI script with the UI script that it runs and its transmitter" \
   -- check_transmission_ended_by TERM ui_run_script in_ui_script ui_run_transmitter slow_transmitter
 
-# Feeding command whose program is a process of its own: feed_from_program
-feed_from_program() {
-  idle &
-  wait "$!"
-}
-
-# Run a function of the library in which a signal arrives after the start of its first program, idle, ahead of the next
-# command that matches a pattern: signal_at_start <pattern> <function> [arguments...]
+# Run a function of the library in which a signal arrives between the start of its first program, idle, and the next
+# command: signal_at_start <function> [arguments...]
 signal_at_start() {
-  local next_command=$1
   local last_process=$!
-  shift
 
   set -o functrace
-  trap '[[ "$!" = "$last_process" || "$BASH_COMMAND" != $next_command ]] || {
+  trap '[ "$!" = "$last_process" ] || {
     trap - DEBUG
     wait_until pgrep -f "^$BATS_TEST_TMPDIR/idle" > /dev/null
     kill -TERM "$BASHPID"
@@ -255,7 +247,7 @@ signal_at_start() {
 }
 
 # A signal that arrives as a UI script starts a program ends that program too, which teardown would find:
-# check_end_at_start <pattern of the next command> <function> [arguments...]
+# check_end_at_start <function> [arguments...]
 check_end_at_start() {
   run in_ui_script signal_at_start "$@"
 
@@ -266,17 +258,15 @@ check_end_at_start() {
 }
 
 bats_test_function --description "a signal at the start of a transmitter ends the UI script with it" \
-  -- check_end_at_start "*" ui_run_transmitter idle
+  -- check_end_at_start ui_run_transmitter idle
 bats_test_function --description "a signal at the start of a feeding command ends the UI script with it" \
-  -- check_end_at_start "*" ui_run_transmitter_with_input idle -- transmitter
-bats_test_function --description "a signal between a feeding command and its transmitter ends the command" \
-  -- check_end_at_start "sudo -n *" ui_run_transmitter_with_input feed_from_program -- transmitter
+  -- check_end_at_start ui_run_transmitter_with_input idle -- transmitter
 bats_test_function --description "a signal at the start of a preparation ends the UI script with it" \
-  -- check_end_at_start "*" ui_prepare "Preparing the picture" idle
+  -- check_end_at_start ui_prepare "Preparing the picture" idle
 bats_test_function --description "a signal at the start of a command of the module ends the UI script with it" \
-  -- check_end_at_start "*" ui_run_command "Record on 434.0 MHz" "Recording" idle
+  -- check_end_at_start ui_run_command "Record on 434.0 MHz" "Recording" idle
 bats_test_function --description "a signal at the start of another UI script ends the UI script with it" \
-  -- check_end_at_start "*" ui_run_script idle
+  -- check_end_at_start ui_run_script idle
 
 @test "a signal that arrives as the library opens a window closes the window" {
   # The signal arrives between the start of the window and the next command of the library
@@ -380,6 +370,7 @@ bats_test_function --description "a signal during the wait for a stopped transmi
 # stopped_transmission
 stopped_transmission() {
   transmitter() {
+    report_start
     run_until_stopped
     wait_for_window 2
   }

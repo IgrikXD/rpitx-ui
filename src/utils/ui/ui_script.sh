@@ -43,17 +43,15 @@ ui_start() {
   UI_TEMPORARY_DIRECTORY=$(mktemp -d --tmpdir rpitx-ui.XXXXXXXXXX) || exit 1
   # A signal stops the transmitter before the script ends; no EXIT trap, bash may run it in a child too. The bracket is
   # for bash 5.2, which reads the command of a signal that arrives as a substitution begins as a part of that one
+  # shellcheck disable=SC1089 # The bracket has no match in the command of the trap
   trap $'_ui_exit 1\n)' INT TERM HUP
 }
 
 # Run another UI script to its end; a signal that ends this UI script ends that one first: ui_run_script <command>
 ui_run_script() {
   # A job, so that a signal interrupts the wait for it; its standard input stays the terminal
-  UI_JOB="starting after $!"
   "$@" <&0 &
-  UI_JOB=$!
-  wait "$UI_JOB"
-  UI_JOB=""
+  wait "$!"
 }
 
 # Show the last window of a UI script and end the script: ui_finish

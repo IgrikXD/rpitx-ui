@@ -39,6 +39,8 @@ setup() {
   UI_RESOURCES_LOCATION="files"
   UI_CRYSTAL_ERROR_FILE="crystal-ppm"
   TERMINAL_ROWS=24
+  # The job of bats that keeps its time limit is no job of a UI script
+  disown -a
   # Pipe into which nobody writes
   exec {SILENT_INPUT}<> <(:)
   # Stand-in for sleep: a wait of the shell itself. bats sets an EXIT trap, with which bash loses a SIGTERM to a
