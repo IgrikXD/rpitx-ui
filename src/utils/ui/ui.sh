@@ -8,8 +8,8 @@
 
 # Shared library of the UI scripts: a UI script sources this file, which sources the parts of the library. A UI
 # script calls the functions ui_* and uses RPITX_UI_FREQUENCY, UI_RESOURCES_LOCATION, UI_SETTINGS_ROWS,
-# UI_MODULE_ROWS and, from ui_start on, UI_TEMPORARY_DIRECTORY; the functions _ui_* and the other variables UI_*
-# belong to the library.
+# UI_MODULE_ROWS, UI_TRANSMISSION_TEXT and, from ui_start on, UI_TEMPORARY_DIRECTORY; the functions _ui_* and the
+# other variables UI_* belong to the library.
 
 # Directory of the library
 UI_LIBRARY_LOCATION=${BASH_SOURCE[0]%/*}

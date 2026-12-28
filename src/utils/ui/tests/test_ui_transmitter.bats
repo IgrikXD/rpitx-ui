@@ -11,7 +11,11 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-# Window of a running transmission
+# Windows of a running transmitter: before the start of the transmission and from then on
+START_WINDOW=(
+  --title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox
+  "Waiting for the start of the transmission" 8 78
+)
 TRANSMISSION_WINDOW=(--title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox "Transmitting" 8 78)
 
 # Transmitter that stores its input and ends with it: receiving_transmitter
@@ -50,10 +54,97 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
 bats_test_function --description "ui_run_transmitter stops the transmitter and waits for its end on Esc" \
   -- check_stopped_transmission esc
 
-@test "ui_run_transmitter shows the wait for a transmitter that takes long to stop, and goes on after that window" {
+@test "ui_run_transmitter shows the transmission as soon as the transmitter reports the start" {
+  # More lines behind the report than tail shows by itself
   transmitter() {
+    report_start
+    printf '%s\n' {1..20}
+    run_until_stopped
+  }
+  # Longer than the test: only the report opens the window
+  UI_START_CHECK_TIME=60
+  answer stop
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_success
+  assert_output ""
+  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
+  assert_window_count 1
+}
+
+@test "ui_run_transmitter shows the transmission with the text that the mode sets" {
+  UI_TRANSMISSION_TEXT="Transmitting in its minute of every 5 minutes"
+  answer stop
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_success
+  assert_output ""
+  assert_window 1 --title "Transmit Test on 434.0 MHz" --ok-button "Stop" --msgbox \
+    "Transmitting in its minute of every 5 minutes" 8 78
+}
+
+@test "ui_run_transmitter shows the wait for the start until the transmitter reports the start" {
+  transmitter() {
+    wait_for_window 1
+    report_start
+    run_until_stopped
+  }
+  answer wait stop
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_success
+  assert_output ""
+  assert_window 1 "${START_WINDOW[@]}"
+  assert_window 2 "${TRANSMISSION_WINDOW[@]}"
+  assert_window_count 2
+  assert_restored_terminal
+}
+
+@test "ui_run_transmitter takes no other line for the report of the start, and stops a transmitter that waits for it" {
+  # Its report within another line, and the report of another transmitter
+  transmitter() {
+    echo "transmitter: message=\"transmitter: transmission started.\""
+    echo "another_transmitter: transmission started."
+    run_until_stopped
+  }
+  answer stop
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_success
+  assert_output ""
+  assert_window 1 "${START_WINDOW[@]}"
+  assert_window_count 1
+}
+
+@test "a transmission does not take the start of an earlier one for its own" {
+  transmit_twice() {
+    ui_run_transmitter transmitter
+    transmitter() {
+      run_until_stopped
+    }
+    ui_run_transmitter transmitter
+  }
+  answer stop stop
+
+  run in_ui_script transmit_twice
+
+  assert_success
+  assert_output ""
+  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
+  assert_window 2 "${START_WINDOW[@]}"
+  assert_window_count 2
+}
+
+@test "ui_run_transmitter shows the wait for a transmitter that loses the first stop signal, and goes on after it" {
+  transmitter() {
+    report_start
     run_until_stopped
     wait_for_window 2
+    run_until_stopped
   }
   transmit() {
     ui_run_transmitter transmitter
@@ -73,6 +164,7 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
 
 @test "ui_run_transmitter closes the window of a transmission that ends by itself and restores the terminal" {
   transmitter() {
+    report_start
     wait_for_window 1
   }
   answer wait
@@ -86,11 +178,56 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
   assert_restored_terminal
 }
 
-@test "ui_run_transmitter reports a transmitter that fails during the transmission" {
+# A transmitter that fails while a window shows it is reported instead of the window:
+# check_reported_failure <transmitter> <argument of the first window>...
+check_reported_failure() {
+  local transmitter=$1
+  shift
+
+  answer wait ok
+
+  run in_ui_script ui_run_transmitter "$transmitter"
+
+  assert_success
+  assert_output ""
+  assert_window 1 "$@"
+  assert_window 2 --title "Error!" --msgbox -- "[ERROR] transmitter: The audio could not be read!" 8 78
+  assert_window_count 2
+}
+
+# Transmitter that fails before the start of its transmission: refusing_transmitter
+refusing_transmitter() {
+  wait_for_window 1
+  echo "[ERROR] transmitter: The audio could not be read!" >&2
+  return 1
+}
+
+# Transmitter that fails during its transmission: broken_transmitter
+broken_transmitter() {
+  report_start
+  refusing_transmitter
+}
+
+bats_test_function --description "ui_run_transmitter reports a transmitter that fails before the start" \
+  -- check_reported_failure refusing_transmitter "${START_WINDOW[@]}"
+bats_test_function --description "ui_run_transmitter reports a transmitter that fails during the transmission" \
+  -- check_reported_failure broken_transmitter "${TRANSMISSION_WINDOW[@]}"
+
+@test "ui_run_transmitter reports a transmitter that a signal ends while the library closes a window" {
   transmitter() {
+    echo "$BASHPID" > transmitter-process
     wait_for_window 1
-    echo "[ERROR] transmitter: The audio could not be read!" >&2
-    return 1
+    report_start
+    idle
+  }
+  # The transmitter ends while the shell waits for the program that restores the terminal
+  stty() {
+    if [ "$1" = "-g" ]; then
+      echo "terminal-settings"
+    else
+      kill -KILL "$(< transmitter-process)"
+      tail --pid="$(< transmitter-process)" -s 0.01 -f /dev/null
+    fi
   }
   answer wait ok
 
@@ -98,8 +235,8 @@ bats_test_function --description "ui_run_transmitter stops the transmitter and w
 
   assert_success
   assert_output ""
-  assert_window 1 "${TRANSMISSION_WINDOW[@]}"
-  assert_window 2 --title "Error!" --msgbox -- "[ERROR] transmitter: The audio could not be read!" 8 78
+  assert_window 1 "${START_WINDOW[@]}"
+  assert_window 2 --title "Error!" --msgbox -- "transmitter ended with status 137!" 8 78
   assert_window_count 2
 }
 
@@ -180,6 +317,14 @@ feed_through_pipe() {
   idle | idle
 }
 
+# Feeding command whose program loses the first stop signal, as one that is just starting can: inattentive_feed
+inattentive_feed() {
+  (
+    run_until_stopped
+    run_until_stopped
+  )
+}
+
 # A stopped transmission ends its processes, or teardown finds them, and reports nothing:
 # check_quiet_stop <function> [arguments...]
 check_quiet_stop() {
@@ -198,6 +343,8 @@ bats_test_function --description "ui_run_transmitter_with_input ends the feeding
   -- check_quiet_stop ui_run_transmitter_with_input idle -- transmitter
 bats_test_function --description "ui_run_transmitter_with_input ends every program of the feeding command" \
   -- check_quiet_stop ui_run_transmitter_with_input feed_through_pipe -- transmitter
+bats_test_function --description "ui_run_transmitter_with_input ends a feeding command that loses the first signal" \
+  -- check_quiet_stop ui_run_transmitter_with_input inattentive_feed -- transmitter
 
 @test "ui_run_transmitter_with_input reports a failed feeding command after the error of the transmitter" {
   feed() {
@@ -256,24 +403,23 @@ bats_test_function --description "ui_run_transmitter_with_input ends every progr
   assert_window_count 2
 }
 
-@test "a transmission shows no warning of the feeding command of an earlier one" {
+@test "a transmission reports nothing of the feeding command of an earlier one" {
   feed() {
     echo "WARNING: Failed to set center freq." >&2
-    idle
+    return 1
   }
   transmit_twice() {
-    ui_run_transmitter_with_input feed -- transmitter
-    ui_run_transmitter transmitter
+    ui_run_transmitter_with_input feed -- receiving_transmitter
+    ui_run_transmitter receiving_transmitter
   }
-  answer stop ok stop
+  answer ok
 
   run in_ui_script transmit_twice
 
   assert_success
   assert_output ""
-  assert_window 2 --title "Warning!" --msgbox -- "WARNING: Failed to set center freq." 8 78
-  assert_window 3 "${TRANSMISSION_WINDOW[@]}"
-  assert_window_count 3
+  assert_window 1 --title "Error!" --msgbox -- "WARNING: Failed to set center freq." 8 78
+  assert_window_count 1
 }
 
 # The last ten warnings of a stopped command are shown, also with a byte that is no text in the locale of the

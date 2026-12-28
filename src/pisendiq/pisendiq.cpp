@@ -58,6 +58,7 @@
 #include "polar_converter.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pisendiq {
@@ -298,6 +299,10 @@ namespace pisendiq {
                 stepFeedback.apply(deviations);
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
                     polarBuf[i].real(deviations[i]);
+                }
+                // The signal starts with the first sample that keys the carrier.
+                if (converter.peak() >= CARRIER_ON_MAGNITUDE) {
+                    rpitx::runtime::reportTransmissionStart("pisendiq");
                 }
                 dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
             }

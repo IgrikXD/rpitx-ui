@@ -147,8 +147,6 @@ end_by_signal() {
 
   "$@" &
   script_process=$!
-  # Read by a transmitter that sends the UI script a second signal
-  echo "$script_process" > script-process
   wait_for_window "$windows"
   kill "-$signal" "$script_process"
   # Awaited by a transmitter that ends after the signal
@@ -159,12 +157,50 @@ end_by_signal() {
   return "$status"
 }
 
-# Transmitter that sends the UI script a second signal while it ends: signalling_transmitter
-signalling_transmitter() {
+# Transmission during whose end a second signal arrives, as the library restores the terminal:
+# transmit_with_second_signal
+transmit_with_second_signal() {
+  tput() {
+    echo "tput $*" >> terminal
+    if [ ! -e signalled-again ]; then
+      touch signalled-again
+      kill -TERM "$BASHPID"
+    fi
+  }
+  ui_run_transmitter slow_transmitter
+}
+
+# Transmitter that loses the first stop signal, as sudo can at its start: inattentive_transmitter
+inattentive_transmitter() {
   run_until_stopped
-  kill -TERM "$(< script-process)"
-  sleep 0.2
-  echo "The transmitter ended" >> events
+  slow_transmitter
+}
+
+# Transmission whose transmitter refuses the first stop signal, as sudo does for a moment of its start:
+# transmit_with_refused_signal
+transmit_with_refused_signal() {
+  kill() {
+    if [ "$1" = "-TERM" ] && [ ! -e refused ]; then
+      touch refused
+      return 1
+    fi
+    builtin kill "$@"
+  }
+  ui_run_transmitter slow_transmitter
+}
+
+# Transmission in a session with translated messages; the stand-in for kill gives none instead of a translated one:
+# transmit_with_translated_messages
+transmit_with_translated_messages() {
+  LC_ALL=C.UTF-8
+  kill() {
+    if [ "$LC_ALL" = C ]; then
+      builtin kill "$@"
+    else
+      builtin kill "$@" 2> /dev/null
+    fi
+  }
+  ui_run_transmitter slow_transmitter
 }
 
 # A signal ends a transmitting UI script: the transmitter is stopped and waited for, the command that feeds it is
@@ -188,9 +224,92 @@ for signal in INT TERM HUP; do
     -- check_transmission_ended_by "$signal" ui_run_transmitter_with_input idle -- slow_transmitter
 done
 bats_test_function --description "a second signal does not interrupt the end of a UI script" \
-  -- check_transmission_ended_by TERM ui_run_transmitter signalling_transmitter
+  -- check_transmission_ended_by TERM transmit_with_second_signal
+bats_test_function --description "a signal ends a UI script with a transmitter that loses the first stop signal" \
+  -- check_transmission_ended_by TERM ui_run_transmitter inattentive_transmitter
+bats_test_function --description "a signal ends a UI script with a transmitter that refuses the first stop signal" \
+  -- check_transmission_ended_by TERM transmit_with_refused_signal
+bats_test_function --description "a signal ends a UI script in a session with translated messages" \
+  -- check_transmission_ended_by TERM transmit_with_translated_messages
 bats_test_function --description "a signal ends a UI script with the UI script that it runs and its transmitter" \
   -- check_transmission_ended_by TERM ui_run_script in_ui_script ui_run_transmitter slow_transmitter
+
+# Run a function of the library in which a signal arrives between the start of its first program, idle, and the next
+# command: signal_at_start <function> [arguments...]
+signal_at_start() {
+  local last_process=$!
+
+  set -o functrace
+  trap '[ "$!" = "$last_process" ] || {
+    trap - DEBUG
+    wait_until pgrep -f "^$BATS_TEST_TMPDIR/idle" > /dev/null
+    kill -TERM "$BASHPID"
+  }' DEBUG
+  "$@"
+}
+
+# A signal that arrives as a UI script starts a program ends that program too, which teardown would find:
+# check_end_at_start <function> [arguments...]
+check_end_at_start() {
+  run in_ui_script signal_at_start "$@"
+
+  assert_failure 1
+  assert_output ""
+  assert_window_count 0
+  assert_no_temporary_directory
+}
+
+bats_test_function --description "a signal at the start of a transmitter ends the UI script with it" \
+  -- check_end_at_start ui_run_transmitter idle
+bats_test_function --description "a signal at the start of a feeding command ends the UI script with it" \
+  -- check_end_at_start ui_run_transmitter_with_input idle -- transmitter
+bats_test_function --description "a signal at the start of a preparation ends the UI script with it" \
+  -- check_end_at_start ui_prepare "Preparing the picture" idle
+bats_test_function --description "a signal at the start of a command of the module ends the UI script with it" \
+  -- check_end_at_start ui_run_command "Record on 434.0 MHz" "Recording" idle
+bats_test_function --description "a signal at the start of another UI script ends the UI script with it" \
+  -- check_end_at_start ui_run_script idle
+
+@test "a signal that arrives as the library opens a window closes the window" {
+  # The signal arrives between the start of the window and the next command of the library
+  transmit_with_signal() {
+    local script_process=$BASHPID
+    local last_command=""
+
+    set -o functrace
+    trap '[[ "$BASHPID $last_command" != "$script_process whiptail "* ]] || {
+      trap - DEBUG
+      wait_for_window 1
+      kill -TERM "$BASHPID"
+    }
+    last_command=$BASH_COMMAND' DEBUG
+    ui_run_transmitter transmitter
+  }
+  answer wait
+
+  run in_ui_script transmit_with_signal
+
+  assert_failure 1
+  assert_output ""
+  assert_restored_terminal
+}
+
+@test "a signal that arrives as a substitution begins ends a UI script" {
+  substitute_after_signal() {
+    local script_process=$BASHPID
+
+    # bash handles the signal that the first substitution sends as the second one begins; only bash 5.2 loses it
+    # without the bracket in the command of the trap
+    : "$(kill -TERM "$script_process")$(true)"
+    echo "The UI script goes on"
+  }
+
+  run in_ui_script substitute_after_signal
+
+  assert_failure 1
+  assert_output ""
+  assert_no_temporary_directory
+}
 
 # A signal during the wait for a stopped transmitter ends the UI script after all that it started, in the order of the
 # events: check_end_during_wait <events> <function> [arguments...]
@@ -224,10 +343,36 @@ bats_test_function --description "a signal during the wait for a stopped transmi
   $'The transmitter ended\nThe wait window closed\nThe feeding command met its closed output\nThe UI script ended' \
   ui_run_transmitter_with_input feed_until_closed -- late_transmitter
 
+@test "a signal while the library closes a window does not leave the terminal to the window" {
+  transmitter() {
+    report_start
+    wait_for_window 1
+  }
+  # The signal arrives as the library begins to restore the terminal
+  stty() {
+    if [ "$1" = "-g" ]; then
+      echo "terminal-settings"
+    elif [ ! -e signal-sent ]; then
+      touch signal-sent
+      kill -TERM "$BASHPID"
+    else
+      echo "stty $*" >> terminal
+    fi
+  }
+  answer wait
+
+  run in_ui_script ui_run_transmitter transmitter
+
+  assert_failure 1
+  assert_output ""
+  assert_restored_terminal
+}
+
 # Transmission that the user stops and that takes long to stop, so every process of a transmission runs:
 # stopped_transmission
 stopped_transmission() {
   transmitter() {
+    report_start
     run_until_stopped
     wait_for_window 2
   }
@@ -238,17 +383,23 @@ stopped_transmission() {
 # Transmission that ends by itself: ended_transmission
 ended_transmission() {
   transmitter() {
+    report_start
     wait_for_window 1
   }
   answer wait
   ui_run_transmitter_with_input idle -- transmitter
 }
 
-# End a UI script after a job and print the signals that it sends from then on: finish_after <function> [arguments...]
+# End a UI script after a job and note only the signals that it sends from then on:
+# finish_after <function> [arguments...]
 finish_after() {
   "$@"
+  : > events
   kill() {
-    echo "kill $*"
+    echo "kill $*" >> events
+    # As for a process that has ended
+    echo "No such process" >&2
+    return 1
   }
   answer ok
   ui_finish
@@ -261,6 +412,7 @@ check_end_without_signals() {
 
   assert_success
   assert_output ""
+  assert_events
 }
 
 bats_test_function --description "the end of a UI script signals no process of a UI script that it ran" \

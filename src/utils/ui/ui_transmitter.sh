@@ -9,36 +9,34 @@
 # Transmissions of the UI scripts: a transmitter runs as a process of its own until it ends or the user stops it,
 # and what it reported is shown.
 
-# Time that a job gets to refuse its start before its status window opens, in seconds
+# Time after which a job that has neither ended nor reported its start gets a status window, in seconds
 UI_START_CHECK_TIME=0.3
 # Time that a stopped job gets to end before the wait for it is shown, in seconds
 UI_STOP_WAIT_TIME=0.5
 # Largest number of lines of a job that a window shows
 UI_REPORT_LINES=10
+# Text of the window of a running transmission; a mode that is silent for minutes names its schedule instead
+UI_TRANSMISSION_TEXT="Transmitting"
 
-# Processes of the running job, of the command that feeds it and of its status window, and the input of the window
-# that shows the wait for its end; empty without one
-UI_JOB=""
+# Process of the command that feeds the job, "starting" until it is known; empty without one
 UI_JOB_INPUT=""
-UI_WINDOW=""
+# Input of the window that shows the wait for the end of the job; empty without one
 UI_WAIT_WINDOW_INPUT=""
+# Whether a status window of the job is open, which is then the last process that was started
+UI_WINDOW_OPEN=false
 
-# Wait for the end of a process for at most the given time; status 1 when it still runs, else its exit status in
-# UI_ENDED_STATUS: _ui_wait_for_end <process> <seconds>
+# Wait for the end of a process for at most the given time and, when given, no longer than until another process ends;
+# status 1 unless it ended first: _ui_wait_for_end <process> <seconds> [process]
 _ui_wait_for_end() {
   local ended=""
   local timer
 
   sleep "$2" &
   timer=$!
-  wait -n -p ended "$1" "$timer" 2> /dev/null
-  UI_ENDED_STATUS=$?
-  if [ "$ended" != "$1" ]; then
-    return 1
-  fi
+  wait -n -p ended "$1" "$timer" "${@:3}" 2> /dev/null
   kill "$timer" 2> /dev/null
   wait "$timer" 2> /dev/null
-  return 0
+  [ "$ended" = "$1" ]
 }
 
 # Restore the terminal, which a window that is killed does not do: _ui_restore_terminal
@@ -52,11 +50,19 @@ _ui_restore_terminal() {
 # Close the status window that the user has not closed: _ui_close_window
 _ui_close_window() {
   # Only a window that still runs is waited for: bash loses the status of a process that ends as a signal arrives
-  if kill "$UI_WINDOW" 2> /dev/null; then
-    wait "$UI_WINDOW" 2> /dev/null
+  if kill "$!" 2> /dev/null; then
+    wait "$!" 2> /dev/null
   fi
-  UI_WINDOW=""
   _ui_restore_terminal
+  UI_WINDOW_OPEN=false
+}
+
+# Signal a process until it has ended, as a program that is just starting can refuse the signal or lose it:
+# _ui_end_process <process>
+_ui_end_process() {
+  while [[ "$(LC_ALL=C kill -TERM "$1" 2>&1)" != *"No such process"* ]]; do
+    sleep 0.1
+  done
 }
 
 # Close the window that shows the wait for the end of the job: _ui_close_wait_window
@@ -79,69 +85,76 @@ _ui_stop_job() {
     return
   fi
   exec {UI_WAIT_WINDOW_INPUT}> >(whiptail --title "$1" --gauge "Stopping..." 7 "$UI_WINDOW_WIDTH" 0)
-  wait "$UI_JOB"
-  UI_ENDED_STATUS=$?
+  _ui_end_process "$UI_JOB"
   _ui_close_wait_window
 }
 
-# Show the status window of the job until the job ends or the user stops it; UI_JOB_STATUS gets the exit status of
-# the job, UI_JOB_STOPPED tells whether the user stopped it: _ui_supervise_job <title> <text>
-_ui_supervise_job() {
+# Show a status window of the job while a process runs, the job itself or the one that waits for its start, or until
+# the user stops the job; no window without a process that runs: _ui_show_status <title> <text> [process]
+_ui_show_status() {
   local ended=""
 
-  UI_JOB_STOPPED=false
-  # A job that refuses to start gets no status window
-  if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME"; then
-    UI_TERMINAL_SETTINGS=$(stty -g)
-    whiptail --title "$1" --ok-button "Stop" --msgbox "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
-      "$UI_WINDOW_WIDTH" &
-    UI_WINDOW=$!
-    wait -n -p ended "$UI_JOB" "$UI_WINDOW" 2> /dev/null
-    UI_ENDED_STATUS=$?
-    if [ "$ended" = "$UI_JOB" ]; then
-      _ui_close_window
-    else
-      UI_WINDOW=""
-      _ui_stop_job "$1"
-    fi
+  kill -0 "$3" 2> /dev/null || return
+  # Noted first: a signal may arrive while the window starts
+  UI_WINDOW_OPEN=true
+  whiptail --title "$1" --ok-button "Stop" --msgbox "$2" "$((UI_FRAME_ROWS + $(_ui_count_text_rows "$2")))" \
+    "$UI_WINDOW_WIDTH" &
+  wait -n -p ended "$!" "$3" 2> /dev/null
+  if [ "$ended" = "$!" ]; then
+    UI_WINDOW_OPEN=false
+    _ui_stop_job "$1"
+  else
+    _ui_close_window
   fi
-  UI_JOB_STATUS=$UI_ENDED_STATUS
-  UI_JOB=""
 }
 
-# Stop the command that fed the job and wait for its end; UI_JOB_INPUT_STATUS gets its exit status when it failed
-# by itself, else 0: _ui_end_job_input
+# Show the status of the job until the job ends or the user stops it, and the wait for its start before that when a
+# process is given that ends with the start; UI_JOB_STATUS gets the exit status of the job, UI_JOB_STOPPED tells
+# whether the user stopped it: _ui_supervise_job <title> <text> [process]
+_ui_supervise_job() {
+  UI_JOB_STOPPED=false
+  # A job that refuses to start gets no status window
+  if ! _ui_wait_for_end "$UI_JOB" "$UI_START_CHECK_TIME" "${@:3}"; then
+    UI_TERMINAL_SETTINGS=$(stty -g)
+    _ui_show_status "$1" "Waiting for the start of the transmission" "$3"
+    _ui_show_status "$1" "$2" "$UI_JOB"
+  fi
+  wait "$UI_JOB" 2> /dev/null
+  UI_JOB_STATUS=$?
+}
+
+# Stop the command that fed the job and wait for its end: _ui_end_job_input
 _ui_end_job_input() {
-  UI_JOB_INPUT_STATUS=0
-  # The output of the command is open until this look: a command that has ended did so by itself
-  if [ -n "$UI_JOB_INPUT" ] && ! kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
-    wait "$UI_JOB_INPUT" 2> /dev/null
-    UI_JOB_INPUT_STATUS=$?
-    UI_JOB_INPUT=""
-  fi
   exec {UI_JOB_INPUT_PIPE}<&-
-  # A command that still runs has lost its reader and ends with the processes it started, or by itself without any
-  if [ -n "$UI_JOB_INPUT" ]; then
+  # A command that still runs has lost its reader. The processes it started, or itself without any, are signalled until
+  # it has ended, as in _ui_end_process
+  while kill -0 "$UI_JOB_INPUT" 2> /dev/null; do
     pkill -TERM -P "$UI_JOB_INPUT" || kill -TERM "$UI_JOB_INPUT" 2> /dev/null
-    wait "$UI_JOB_INPUT" 2> /dev/null
-    UI_JOB_INPUT=""
-  fi
+    sleep 0.1
+  done
+  UI_JOB_INPUT=""
 }
 
 # End what a UI script leaves running when it ends: _ui_end_jobs
 _ui_end_jobs() {
-  if [ -n "$UI_WINDOW" ]; then
+  local process
+
+  if [ "$UI_WINDOW_OPEN" = true ]; then
     _ui_close_window
   fi
-  # Only what still runs is waited for, as for the window
-  if [ -n "$UI_JOB" ] && kill -TERM "$UI_JOB" 2> /dev/null; then
-    wait "$UI_JOB" 2> /dev/null
-  fi
+  # From the job table of bash: a signal may arrive before a variable names the job that has just been started
+  for process in $(jobs -rp); do
+    _ui_end_process "$process"
+  done
   # Shown until the job has ended; closed before the feeding command ends, whose output a window holds open too
   if [ -n "$UI_WAIT_WINDOW_INPUT" ]; then
     _ui_close_wait_window
     # A signal to all processes of the terminal kills the window too
     _ui_restore_terminal
+  fi
+  # The feeding command is no job of that table, but the last process that was started, if it was started at all
+  if [ "$UI_JOB_INPUT" = starting ]; then
+    UI_JOB_INPUT=$!
   fi
   if [ -n "$UI_JOB_INPUT" ] && kill -0 "$UI_JOB_INPUT" 2> /dev/null; then
     _ui_end_job_input
@@ -199,7 +212,8 @@ ui_run_command() {
 }
 
 # Run a transmitter with the shared settings until it ends or the user stops it, and show the errors and warnings it
-# reported: ui_run_transmitter <binary> [options...]
+# reported; it is shown as transmitting from its line "<binary>: transmission started." on:
+# ui_run_transmitter <binary> [options...]
 ui_run_transmitter() {
   ui_run_transmitter_with_input -- "$@"
 }
@@ -210,8 +224,9 @@ ui_run_transmitter_with_input() {
   local input_command=()
   local output="$UI_TEMPORARY_DIRECTORY/transmitter.log"
   local input_output="$UI_TEMPORARY_DIRECTORY/input.log"
+  local input_failure="$UI_TEMPORARY_DIRECTORY/input.status"
   local title="Warning!"
-  local binary report input_report
+  local binary input_status report input_report
 
   while [ "$1" != "--" ]; do
     input_command+=("$1")
@@ -226,12 +241,15 @@ ui_run_transmitter_with_input() {
     return 1
   fi
   _ui_set_transmitter_options
-  # What an earlier run left in the log of the feeding command is no report of this one
+  # What an earlier run left in the files is no report of this one
+  : > "$output"
   : > "$input_output"
+  : > "$input_failure"
   if [ "${#input_command[@]}" -gt 0 ]; then
+    UI_JOB_INPUT=starting
     exec {UI_JOB_INPUT_PIPE}< <(
       set -o pipefail
-      "${input_command[@]}" < /dev/null 2> "$input_output"
+      "${input_command[@]}" < /dev/null 2> "$input_output" || echo "$?" > "$input_failure"
     )
     UI_JOB_INPUT=$!
   else
@@ -240,7 +258,13 @@ ui_run_transmitter_with_input() {
   # shellcheck disable=SC2024 # The output of the transmitter goes into a file of the user
   sudo -n "$binary" "${UI_TRANSMITTER_OPTIONS[@]}" "$@" <&"$UI_JOB_INPUT_PIPE" > "$output" 2>&1 &
   UI_JOB=$!
-  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "Transmitting"
+  # Ends with the line of the start, or right after the transmitter. No pipeline: a signal between the starts of its two
+  # programs would make the end of the script wait for tail
+  LC_ALL=C grep -qxF "$binary: transmission started." \
+    < <(tail --pid="$UI_JOB" -s 0.1 -n +1 -f "$output" 2> /dev/null) &
+  _ui_supervise_job "Transmit $UI_MODE on $RPITX_UI_FREQUENCY MHz" "$UI_TRANSMISSION_TEXT" "$!"
+  # The output of the feeding command is open until this look: a command that has failed did so by itself
+  input_status=$(< "$input_failure")
   _ui_end_job_input
 
   # Only the lines of the transmitter itself and of sudo: the libraries of the transmitter write to its output too
@@ -252,11 +276,11 @@ ui_run_transmitter_with_input() {
       title="Error!"
       report=${report:-"$binary ended with status $UI_JOB_STATUS!"}
     fi
-    if [ "$UI_JOB_INPUT_STATUS" -ne 0 ]; then
+    if [ -n "$input_status" ]; then
       # The command that fed the transmitter failed: its last lines name the cause
       title="Error!"
       input_report=$(tail -n "$UI_REPORT_LINES" "$input_output")
-      input_report=${input_report:-"${input_command[0]} ended with status $UI_JOB_INPUT_STATUS!"}
+      input_report=${input_report:-"${input_command[0]} ended with status $input_status!"}
     fi
   fi
   report+=${report:+${input_report:+$'\n'}}$input_report

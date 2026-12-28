@@ -58,6 +58,7 @@
 #include "pll_step_feedback.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pift8 {
@@ -341,8 +342,13 @@ namespace pift8 {
                 if (wait == Wait::Stopped) {
                     break;
                 }
-                // A step of the system clock or a stopped process moves the start: the next period is chosen anew.
-                if (wait == Wait::Passed) {
+                // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
+                if (wait == Wait::Reached) {
+                    rpitx::runtime::reportTransmissionStart("pift8");
+                }
+                // A step of the system clock, a stopped process or an output that blocks moves the start: the next
+                // period is chosen anew.
+                if (wait == Wait::Passed || std::chrono::system_clock::now() > start) {
                     std::cerr << "[WARNING] pift8: the start has passed during the wait, the next period is used."
                               << std::endl;
                     continue;

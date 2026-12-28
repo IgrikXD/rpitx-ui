@@ -50,6 +50,7 @@
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pissb {
@@ -228,6 +229,8 @@ namespace pissb {
                     const auto iq{ssb.process(audioBuf[i])};
                     iqBuf[i] = std::complex<float>{iq.i, iq.q};
                 }
+                // The engine starts with the first blocks, which a producer on stdin may deliver late.
+                rpitx::runtime::reportTransmissionStart("pissb");
                 dma.SetIQSamples(iqBuf.data(), iqBuf.size(), DEFAULT_HARMONIC);
             }
 

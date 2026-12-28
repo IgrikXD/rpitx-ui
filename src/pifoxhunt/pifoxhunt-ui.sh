@@ -44,6 +44,11 @@ do_transmit() {
     callsign_option=(--callsign "$callsign")
   fi
 
+  # Transmitters 1 - 5 are silent for the other four minutes
+  if [ "$code" != "MO" ]; then
+    local UI_TRANSMISSION_TEXT="Transmitting in its minute of every 5 minutes"
+  fi
+
   ui_run_transmitter pifoxhunt --code "$code" --mode "$mode" --wpm "$wpm" "${callsign_option[@]}"
 }
 

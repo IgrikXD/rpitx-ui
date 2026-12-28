@@ -15,7 +15,7 @@ The [`install.sh`](./install.sh) script installs all system dependencies and bui
 Your support helps me continue developing open-source projects like [WSPR-beacon](https://github.com/IgrikXD/WSPR-beacon) and [Easy-SDR](https://github.com/IgrikXD/Easy-SDR), while also enabling the creation of new tools that benefit the community.
 
 ## Current development progress
-[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.90-blue.svg?longCache=true&style=for-the-badge)
+[![GitHub Actions: rpitx-ui 64-bit build status][rpitx-ui-64-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-64-bit-build.yml)&nbsp;[![GitHub Actions: rpitx-ui 32-bit build status][rpitx-ui-32-bit-build-badge]](https://github.com/IgrikXD/rpitx-ui/actions/workflows/rpitx-ui-32-bit-build.yml)&nbsp;![Package version](https://img.shields.io/badge/latest%20package%20version-1.91-blue.svg?longCache=true&style=for-the-badge)
 
 ## Supported hardware
 **rpitx-ui** works only on Raspberry Pi boards built on the SoCs supported by the `librpitx` backend:
@@ -115,7 +115,7 @@ Added the "_**Set crystal error**_" entry to the main menu, which stores the cry
 
 In custom-input modes, required values are validated before transmission starts: empty required fields are rejected, and numeric / mode-specific inputs are additionally checked for malformed or out-of-range values. If validation fails, a clear error message is shown and **the transmission is not started**.
 
-A window with a "_**Stop**_" button is shown while a transmission runs, and closes by itself when the transmission ends. The UI respects the [transmitter lock](./src/utils/runtime/README.md): after "_**Stop**_" it returns to the menu only when the transmitter has ended and released the lock, and a transmission does not start while another transmitter holds it. If a transmitter refuses to start or fails, its error message is shown, e.g. for a frequency that it cannot transmit.
+A window with a "_**Stop**_" button is shown while a transmission runs, and closes by itself when the transmission ends. A transmission that starts later, e.g. in the next time slot of FT8, is shown as waiting until its signal is on the air. The UI respects the [transmitter lock](./src/utils/runtime/README.md): after "_**Stop**_" it returns to the menu only when the transmitter has ended and released the lock, and a transmission does not start while another transmitter holds it. If a transmitter refuses to start or fails, its error message is shown, e.g. for a frequency that it cannot transmit.
 
 ### Transmitter modules
 Every transmitter of **rpitx-ui** is a standalone C++20 binary written from scratch. The README of a transmitter describes the signal, how to receive it, the CLI parameters with examples of the command line and, where the transmitter replaces one of the original [rpitx], what has changed against it:

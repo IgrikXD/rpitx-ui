@@ -56,6 +56,7 @@
 #include "realtime_scheduling.h"
 #include "spectrum_painter.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pispectrumpaint {
@@ -111,6 +112,8 @@ namespace pispectrumpaint {
                     return running.load(std::memory_order_relaxed) == 0;
                 }
                 paintRow(row, bandwidth, rowSamples);
+                // The engine starts with the first rows, which a producer on stdin may deliver after the header.
+                rpitx::runtime::reportTransmissionStart("pispectrumpaint");
                 for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     dma.SetIQSamples(rowSamples.data() + offset,
