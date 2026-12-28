@@ -1,6 +1,6 @@
 /**
  * @file transmission_report.cpp
- * @brief Report of the start of a transmission.
+ * @brief Report of the start of a transmission, implementation.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 28.12.2026

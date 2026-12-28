@@ -224,6 +224,7 @@ namespace pifsq {
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, HIGHEST_TONE_HZ};
+            // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pifsq");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);

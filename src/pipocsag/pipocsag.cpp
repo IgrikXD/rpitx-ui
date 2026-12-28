@@ -289,6 +289,7 @@ namespace pipocsag {
             // The idle samples around the transmission are the tone of a 1: a word of ones is a message
             // codeword, a word of zeros an address codeword.
             const float oneDeviation{deviationOfOne(params.invert)};
+            // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pipocsag");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, oneDeviation);

@@ -346,6 +346,7 @@ namespace piook {
             // The DMA engine times the whole chain by itself; wait for its end or for a stop request. A request
             // that came during the set-up leaves the chain unsent.
             if (running.load(std::memory_order_relaxed) != 0) {
+                // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
                 rpitx::runtime::reportTransmissionStart("piook");
                 burst.start();
             }

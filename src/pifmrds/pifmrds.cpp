@@ -330,6 +330,7 @@ namespace pifmrds {
                 params.transmissionFrequency, static_cast<uint32_t>(MPX_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, PEAK_DEVIATION);
+            // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pifmrds");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(MPX_SAMPLE_RATE), IDLE_DEVIATION_HZ);

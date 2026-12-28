@@ -116,6 +116,7 @@ namespace pitune {
             // Programs the PLL and starts the clock generator; the carrier GPIO is still an input.
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);
 
+            // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pitune");
             carrier.enableclk(CARRIER_GPIO);
             while (running.load(std::memory_order_relaxed) != 0) {

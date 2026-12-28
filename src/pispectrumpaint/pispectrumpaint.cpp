@@ -111,9 +111,9 @@ namespace pispectrumpaint {
                     // A stop request may have ended a read that waited for its producer.
                     return running.load(std::memory_order_relaxed) == 0;
                 }
+                paintRow(row, bandwidth, rowSamples);
                 // The engine starts with the first rows, which a producer on stdin may deliver after the header.
                 rpitx::runtime::reportTransmissionStart("pispectrumpaint");
-                paintRow(row, bandwidth, rowSamples);
                 for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
                     dma.SetIQSamples(rowSamples.data() + offset,

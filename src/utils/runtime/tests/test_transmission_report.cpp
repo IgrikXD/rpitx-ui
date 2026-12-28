@@ -15,19 +15,21 @@
 #include "transmission_report.h"
 
 /**
- * @brief The first call prints the line of the start, a further one prints nothing.
+ * @brief The first call prints the line of the start on stdout, a further one prints nothing.
  *
  * A transmitter whose signal starts with its input calls the function for every block it reads. The function prints
  * once per process: its calls stand in the child process of an exit assertion, which compares the stderr of the child.
+ * Stdout takes the place of that stderr; _exit() does not flush it, so a line left in its buffer is missing.
  */
 TEST(ReportTransmissionStartTest, PrintsTheLineOnce) {
     EXPECT_EXIT(
         {
             dup2(STDERR_FILENO, STDOUT_FILENO);
-            rpitx::runtime::reportTransmissionStart("pitune");
-            rpitx::runtime::reportTransmissionStart("pitune");
+            close(STDERR_FILENO);
+            rpitx::runtime::reportTransmissionStart("transmitter");
+            rpitx::runtime::reportTransmissionStart("transmitter");
             _exit(0);
         },
         ::testing::ExitedWithCode(0),
-        ::testing::Eq("pitune: transmission started.\n"));
+        ::testing::Eq("transmitter: transmission started.\n"));
 }

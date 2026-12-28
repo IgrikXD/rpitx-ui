@@ -75,11 +75,6 @@ namespace pift8 {
     inline constexpr std::chrono::milliseconds SETUP_TIME{200};
 
     /**
-     * @brief Largest delay of a start that receivers still accept: FT8 needs it within 1 s of UTC.
-     */
-    inline constexpr std::chrono::seconds START_TOLERANCE{1};
-
-    /**
      * @brief Default audio frequency of the lowest tone in Hz: the default transmit frequency of WSJT-X.
      */
     inline constexpr uint32_t DEFAULT_OFFSET_HZ{1'500};
