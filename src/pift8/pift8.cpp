@@ -353,6 +353,7 @@ namespace pift8 {
                               << std::endl;
                     continue;
                 }
+                std::cout << "pift8: transmission started." << std::endl;
                 if (queueWaveform(dma, stepFeedback, waveform, params.offset) == false) {
                     break;
                 }

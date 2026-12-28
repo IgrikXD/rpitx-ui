@@ -185,6 +185,7 @@ namespace pirtty {
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, MARK_TONE_HZ};
+            std::cout << "pirtty: transmission started." << std::endl;
             // Slot 0 and the start-up burst of the engine get the idle mark, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, MARK_TONE_HZ);
 

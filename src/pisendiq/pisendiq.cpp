@@ -277,6 +277,8 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
+            // The signal starts with the first sample that keys the carrier.
+            bool started{false};
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{iq.read(iqBuf)};
                 // A stop request may have ended a read that waited for its producer.
@@ -298,6 +300,10 @@ namespace pisendiq {
                 stepFeedback.apply(deviations);
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
                     polarBuf[i].real(deviations[i]);
+                }
+                if (started == false && converter.peak() >= CARRIER_ON_MAGNITUDE) {
+                    std::cout << "pisendiq: transmission started." << std::endl;
+                    started = true;
                 }
                 dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
             }

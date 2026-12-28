@@ -164,6 +164,7 @@ namespace pimorse {
         // One DMA chain per character: SetSymbols returns once it is sent, so a stop request ends the message there.
         std::vector<unsigned char> samples;
         samples.reserve(maxSamples);
+        std::cout << "pimorse: transmission started." << std::endl;
         for (std::size_t index{0}; index < characters.size(); ++index) {
             if (running.load(std::memory_order_relaxed) == 0) {
                 break;

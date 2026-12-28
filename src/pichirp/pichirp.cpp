@@ -161,6 +161,7 @@ namespace pichirp {
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
+            std::cout << "pichirp: transmission started." << std::endl;
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 

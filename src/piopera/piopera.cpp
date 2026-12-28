@@ -165,6 +165,7 @@ namespace piopera {
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
+            std::cout << "piopera: transmission started." << std::endl;
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 

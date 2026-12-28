@@ -345,6 +345,7 @@ namespace piook {
             // The DMA engine times the whole chain by itself; wait for its end or for a stop request. A request
             // that came during the set-up leaves the chain unsent.
             if (running.load(std::memory_order_relaxed) != 0) {
+                std::cout << "piook: transmission started." << std::endl;
                 burst.start();
             }
             while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {

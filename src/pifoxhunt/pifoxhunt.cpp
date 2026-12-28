@@ -335,6 +335,7 @@ namespace pifoxhunt {
                 if (dma.has_value() == false) {
                     loopGains.emplace(DMA_CHANNEL);
                     dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
+                    std::cout << "pifoxhunt: transmission started." << std::endl;
                     // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol
                     // reaches the air.
                     rpitx::dma::startTransmission(*dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);

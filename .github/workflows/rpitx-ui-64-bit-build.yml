@@ -170,6 +170,8 @@ jobs:
 
             for bin in "${REQUIRED_BINARIES[@]}"; do
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
+              # The UI shows a transmission from this line of its transmitter on
+              grep -qF "${bin}: transmission started." "/usr/bin/${bin}" || { echo "FAIL: ${bin} does not report the start of its transmission"; exit 1; }
               echo "  OK: /usr/bin/${bin}"
             done
             echo "PASS: all required binaries installed"

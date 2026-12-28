@@ -265,6 +265,7 @@ namespace pidvb {
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, modulator.maxDeviation());
             paceFrequencySamples(dma);
+            std::cout << "pidvb: transmission started." << std::endl;
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, symbolRate, IDLE_DEVIATION_HZ);
 

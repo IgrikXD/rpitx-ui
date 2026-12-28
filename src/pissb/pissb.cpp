@@ -212,6 +212,8 @@ namespace pissb {
             std::vector<float> audioBuf(audio.outputSamplesPerBlock());
             std::vector<std::complex<float>> iqBuf(audio.outputFrames());
 
+            // The engine starts with the first blocks, which a producer on stdin may deliver late.
+            bool started{false};
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(audioBuf)};
                 // A stop request may have ended a read that waited for its producer.
@@ -227,6 +229,10 @@ namespace pissb {
                 for (std::size_t i{0}; i < iqBuf.size(); ++i) {
                     const auto iq{ssb.process(audioBuf[i])};
                     iqBuf[i] = std::complex<float>{iq.i, iq.q};
+                }
+                if (started == false) {
+                    std::cout << "pissb: transmission started." << std::endl;
+                    started = true;
                 }
                 dma.SetIQSamples(iqBuf.data(), iqBuf.size(), DEFAULT_HARMONIC);
             }
