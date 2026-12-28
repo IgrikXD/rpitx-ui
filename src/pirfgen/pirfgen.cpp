@@ -45,6 +45,7 @@
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pirfgen {
@@ -219,7 +220,7 @@ namespace pirfgen {
                 params.transmissionFrequency, static_cast<uint32_t>(params.sampleRate), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
-            std::cout << "pirfgen: transmission started." << std::endl;
+            rpitx::runtime::reportTransmissionStart("pirfgen");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(params.sampleRate), IDLE_DEVIATION_HZ);
 

@@ -56,6 +56,7 @@
 #include "realtime_scheduling.h"
 #include "spectrum_painter.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pispectrumpaint {
@@ -99,12 +100,10 @@ namespace pispectrumpaint {
 
         /**
          * @brief Paint the rows of the current picture that are left, until a stop is requested.
-         * @param started Whether the start of the transmission has been reported, set with the first row.
          * @return false when a row cannot be read.
          */
         [[nodiscard]] bool paintRows(iqdmasync& dma, rpitx::image::PnmReader& reader, float bandwidth,
-                                     std::span<std::uint8_t> row, std::span<std::complex<float>> rowSamples,
-                                     bool& started) {
+                                     std::span<std::uint8_t> row, std::span<std::complex<float>> rowSamples) {
             // SetIQSamples blocks until the block is in the DMA FIFO (see
             // iqdmasync.cpp upstream), so no manual pacing is needed here.
             while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
@@ -112,10 +111,8 @@ namespace pispectrumpaint {
                     // A stop request may have ended a read that waited for its producer.
                     return running.load(std::memory_order_relaxed) == 0;
                 }
-                if (started == false) {
-                    std::cout << "pispectrumpaint: transmission started." << std::endl;
-                    started = true;
-                }
+                // The engine starts with the first rows, which a producer on stdin may deliver after the header.
+                rpitx::runtime::reportTransmissionStart("pispectrumpaint");
                 paintRow(row, bandwidth, rowSamples);
                 for (std::size_t offset{0}; offset < rowSamples.size() && running.load(std::memory_order_relaxed) != 0;
                      offset += DMA_BLOCK_SAMPLES) {
@@ -281,8 +278,6 @@ namespace pispectrumpaint {
             std::vector<std::uint8_t> row;
             std::vector<std::complex<float>> rowSamples;
             auto status{rpitx::image::PnmReadStatus::Ok};
-            // The signal starts with the first row, which a producer on stdin may deliver after the header.
-            bool started{false};
 
             while (running.load(std::memory_order_relaxed) != 0) {
                 if (status == rpitx::image::PnmReadStatus::End) {
@@ -312,7 +307,7 @@ namespace pispectrumpaint {
                 row.resize(static_cast<std::size_t>(header.width));
                 rowSamples.resize(static_cast<std::size_t>(header.width));
 
-                if (paintRows(dma, *reader, params.bandwidth, row, rowSamples, started) == false) {
+                if (paintRows(dma, *reader, params.bandwidth, row, rowSamples) == false) {
                     std::cerr << "[ERROR] pispectrumpaint: " << reader->lastError() << std::endl;
                     rpitx::dma::stopEngine(dma);
                     return 1;

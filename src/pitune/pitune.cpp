@@ -37,6 +37,7 @@
 #include "crystal_correction.h"
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pitune {
@@ -115,7 +116,7 @@ namespace pitune {
             // Programs the PLL and starts the clock generator; the carrier GPIO is still an input.
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);
 
-            std::cout << "pitune: transmission started." << std::endl;
+            rpitx::runtime::reportTransmissionStart("pitune");
             carrier.enableclk(CARRIER_GPIO);
             while (running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);

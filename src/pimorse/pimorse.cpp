@@ -47,6 +47,7 @@
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pimorse {
@@ -164,7 +165,7 @@ namespace pimorse {
         // One DMA chain per character: SetSymbols returns once it is sent, so a stop request ends the message there.
         std::vector<unsigned char> samples;
         samples.reserve(maxSamples);
-        std::cout << "pimorse: transmission started." << std::endl;
+        rpitx::runtime::reportTransmissionStart("pimorse");
         for (std::size_t index{0}; index < characters.size(); ++index) {
             if (running.load(std::memory_order_relaxed) == 0) {
                 break;

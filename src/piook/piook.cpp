@@ -57,6 +57,7 @@
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace piook {
@@ -345,7 +346,7 @@ namespace piook {
             // The DMA engine times the whole chain by itself; wait for its end or for a stop request. A request
             // that came during the set-up leaves the chain unsent.
             if (running.load(std::memory_order_relaxed) != 0) {
-                std::cout << "piook: transmission started." << std::endl;
+                rpitx::runtime::reportTransmissionStart("piook");
                 burst.start();
             }
             while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {

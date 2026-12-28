@@ -57,6 +57,7 @@
 #include "sstv_encoder.h"
 #include "stop_signals.h"
 #include "tone_sampler.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pisstv {
@@ -266,7 +267,7 @@ namespace pisstv {
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, WHITE_HZ};
-            std::cout << "pisstv: transmission started." << std::endl;
+            rpitx::runtime::reportTransmissionStart("pisstv");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, IDLE_DEVIATION_HZ);
 

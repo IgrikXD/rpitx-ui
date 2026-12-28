@@ -58,6 +58,7 @@
 #include "pll_step_feedback.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pift8 {
@@ -353,7 +354,7 @@ namespace pift8 {
                               << std::endl;
                     continue;
                 }
-                std::cout << "pift8: transmission started." << std::endl;
+                rpitx::runtime::reportTransmissionStart("pift8");
                 if (queueWaveform(dma, stepFeedback, waveform, params.offset) == false) {
                     break;
                 }

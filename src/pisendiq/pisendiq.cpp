@@ -58,6 +58,7 @@
 #include "polar_converter.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pisendiq {
@@ -277,8 +278,6 @@ namespace pisendiq {
             std::vector<float> deviations(iq.outputFrames());
             std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
 
-            // The signal starts with the first sample that keys the carrier.
-            bool started{false};
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{iq.read(iqBuf)};
                 // A stop request may have ended a read that waited for its producer.
@@ -301,9 +300,9 @@ namespace pisendiq {
                 for (std::size_t i{0}; i < polarBuf.size(); ++i) {
                     polarBuf[i].real(deviations[i]);
                 }
-                if (started == false && converter.peak() >= CARRIER_ON_MAGNITUDE) {
-                    std::cout << "pisendiq: transmission started." << std::endl;
-                    started = true;
+                // The signal starts with the first sample that keys the carrier.
+                if (converter.peak() >= CARRIER_ON_MAGNITUDE) {
+                    rpitx::runtime::reportTransmissionStart("pisendiq");
                 }
                 dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
             }

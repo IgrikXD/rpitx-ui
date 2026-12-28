@@ -52,6 +52,7 @@
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace pinfm {
@@ -215,7 +216,7 @@ namespace pinfm {
                 params.transmissionFrequency, static_cast<uint32_t>(TARGET_SAMPLE_RATE), DMA_CHANNEL, DMA_FIFO_SIZE};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, peakDeviation);
-            std::cout << "pinfm: transmission started." << std::endl;
+            rpitx::runtime::reportTransmissionStart("pinfm");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), IDLE_DEVIATION_HZ);
 

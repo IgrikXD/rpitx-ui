@@ -49,6 +49,7 @@
 #include "pll_loop_gains.h"
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
+#include "transmission_report.h"
 #include "transmitter_lock.h"
 
 namespace piam {
@@ -191,8 +192,6 @@ namespace piam {
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
             std::vector<std::complex<float>> samples(outputBuf.size());
 
-            // The engine starts with the first blocks, which a producer on stdin may deliver late.
-            bool started{false};
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(outputBuf)};
                 // A stop request may have ended a read that waited for its producer.
@@ -208,10 +207,8 @@ namespace piam {
                 for (std::size_t i{0}; i < samples.size(); ++i) {
                     samples[i] = std::complex<float>{0.0F, am.process(outputBuf[i]) * AMPLITUDE_LEVELS};
                 }
-                if (started == false) {
-                    std::cout << "piam: transmission started." << std::endl;
-                    started = true;
-                }
+                // The engine starts with the first blocks, which a producer on stdin may deliver late.
+                rpitx::runtime::reportTransmissionStart("piam");
                 dma.SetIQSamples(samples.data(), samples.size(), DEFAULT_HARMONIC);
             }
 
