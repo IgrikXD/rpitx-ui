@@ -48,15 +48,14 @@ namespace rpitx::clock {
      *
      * The DMA engines of librpitx modulate the carrier by rewriting the fraction of the PLL
      * multiplier (clkgpio::GetMasterFrac), so every frequency sample is rounded down to the
-     * grid of this step. The step is the nominal one: the clock correction of librpitx,
-     * at most 200 parts per million, is left out.
+     * grid of this step. The step holds the clock correction of librpitx, as the fraction does.
      *
-     * @tparam Clock clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY and PllFixDivider.
+     * @tparam Clock clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY, PllFixDivider and Getppm().
      * @param clock  Carrier clock whose PLL divider has been chosen.
      */
     template <typename Clock>
     [[nodiscard]] double carrierStepHz(const Clock& clock) noexcept {
-        // PLL multiplier per Hz of the carrier, in units of 1 / XOSC_FREQUENCY.
+        // PLL multiplier per Hz of the carrier, in units of 1 / crystal frequency.
         double multiplierScale{static_cast<double>(clock.PllFixDivider)};
         if (clock.pi_is_2711) {
             multiplierScale *= 2.0;
@@ -64,7 +63,9 @@ namespace rpitx::clock {
             // A divider of 1 takes half the carrier on the earlier SoCs.
             multiplierScale = 0.5;
         }
-        return static_cast<double>(clock.XOSC_FREQUENCY) / (multiplierScale * PLL_FRACTION_UNITS);
+        // The crystal frequency as librpitx corrects it for the fraction.
+        const double crystalFrequency{static_cast<double>(clock.XOSC_FREQUENCY) * (1.0 - (clock.Getppm() * 1e-6))};
+        return crystalFrequency / (multiplierScale * PLL_FRACTION_UNITS);
     }
 
     /**
@@ -111,15 +112,15 @@ namespace rpitx::clock {
      * The DMA engines of librpitx rewrite only the fraction of the multiplier, so a frequency sample
      * behind an integer step is transmitted a whole step away from its frequency.
      *
-     * @tparam Clock           clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY, PllFixDivider and
-     *                         GetMasterFrac().
+     * @tparam Clock           clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY, PllFixDivider, Getppm()
+     *                         and GetMasterFrac().
      * @param clock            Carrier clock set up for its carrier.
      * @param lowestDeviation  Lowest frequency deviation of the range, in Hz.
      * @param highestDeviation Highest frequency deviation of the range, in Hz.
      */
     template <typename Clock>
     [[nodiscard]] bool crossesIntegerStep(Clock& clock, double lowestDeviation, double highestDeviation) {
-        // A step in a range narrower than the nominal distance between steps wraps the fraction in one of its halves.
+        // A step in a range narrower than the distance between steps wraps the fraction in one of its halves.
         const uint32_t middleFraction{clock.GetMasterFrac(std::midpoint(lowestDeviation, highestDeviation))};
         return highestDeviation - lowestDeviation >= carrierStepHz(clock) * PLL_FRACTION_UNITS ||
                clock.GetMasterFrac(lowestDeviation) > middleFraction ||

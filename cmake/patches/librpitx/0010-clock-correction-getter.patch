@@ -1,0 +1,12 @@
+diff --git a/src/gpio.h b/src/gpio.h
+index 56ff33f..afa700f 100644
+--- a/src/gpio.h
++++ b/src/gpio.h
+@@ -303,6 +303,7 @@ class clkgpio : public gpio
+ 	void enableclk(int gpio);
+ 	void disableclk(int gpio);
+ 	static void Setppm(double ppm);
++	static double Getppm() { return clk_ppm; }
+ 	void SetppmFromNTP();
+ 	void SetPLLMasterLoop(int Ki, int Kp, int Ka);
+ };

@@ -149,22 +149,25 @@ namespace {
         std::string_view name;
         bool pi4{};
         int divider{};
+        double clockCorrectionPpm{};
         double expectedStepHz{};
     };
 
     /**
-     * @brief Render a CarrierStepTestCase as its name, divider and expected step for gtest listings
-     *        and failure messages.
+     * @brief Render a CarrierStepTestCase as its name, divider, clock correction and expected step for gtest
+     *        listings and failure messages.
      */
     void PrintTo(const CarrierStepTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {divider=" << testCase.divider << ", expectedStepHz=" << testCase.expectedStepHz
+        *os << testCase.name << " {divider=" << testCase.divider
+            << ", clockCorrectionPpm=" << testCase.clockCorrectionPpm << ", expectedStepHz=" << testCase.expectedStepHz
             << "}";
     }
 
     /**
      * @brief The four ways clkgpio::GetMasterFrac turns a carrier into the PLL multiplier: with divider 1
      *        (the pre-divider of the earlier SoCs) and with a plain divider, on the 54 MHz crystal of
-     *        BCM2711 and on the 19.2 MHz crystal of the earlier SoCs.
+     *        BCM2711 and on the 19.2 MHz crystal of the earlier SoCs; and on a crystal frequency corrected
+     *        by 200 ppm either way.
      */
     std::vector<CarrierStepTestCase> makeCarrierStepTestCases() {
         return {
@@ -182,6 +185,18 @@ namespace {
             // 434 MHz on BCM2835: multiplier = 3 * carrier / crystal.
             CarrierStepTestCase{
                 .name = "DividerOnBcm2835", .pi4 = false, .divider = 3, .expectedStepHz = 19.2e6 / 3.0 / 1'048'576.0},
+            // A crystal that runs 200 ppm fast is given as a correction of -200 ppm: 54 010 800 Hz.
+            CarrierStepTestCase{.name               = "FastCrystalOnBcm2711",
+                                .pi4                = true,
+                                .divider            = 1,
+                                .clockCorrectionPpm = -200.0,
+                                .expectedStepHz     = 54'010'800.0 / 2.0 / 1'048'576.0},
+            // A crystal that runs 200 ppm slow: 19 196 160 Hz.
+            CarrierStepTestCase{.name               = "SlowCrystalOnBcm2835",
+                                .pi4                = false,
+                                .divider            = 3,
+                                .clockCorrectionPpm = 200.0,
+                                .expectedStepHz     = 19'196'160.0 / 3.0 / 1'048'576.0},
         };
     }
 }  // namespace
@@ -189,12 +204,15 @@ namespace {
 class CarrierStepTest : public ::testing::TestWithParam<CarrierStepTestCase> {};
 
 /**
- * @brief The carrier step is the crystal frequency over the multiplier scale and the 2^20 fraction units:
- *        25.7 Hz and 5.1 Hz on BCM2711, 36.6 Hz and 6.1 Hz on BCM2835 for the settings above.
+ * @brief The carrier step is the corrected crystal frequency over the multiplier scale and the 2^20 fraction
+ *        units: 25.7 Hz and 5.1 Hz on BCM2711, 36.6 Hz and 6.1 Hz on BCM2835 for the settings without a
+ *        correction.
  */
 TEST_P(CarrierStepTest, FollowsTheMultiplierOfTheSetting) {
     const auto& testCase{GetParam()};
-    const FakeClock fakeClock{.pi_is_2711 = testCase.pi4, .PllFixDivider = testCase.divider};
+    const FakeClock fakeClock{.pi_is_2711         = testCase.pi4,
+                              .PllFixDivider      = testCase.divider,
+                              .clockCorrectionPpm = testCase.clockCorrectionPpm};
 
     EXPECT_DOUBLE_EQ(rpitx::clock::carrierStepHz(fakeClock), testCase.expectedStepHz);
 }

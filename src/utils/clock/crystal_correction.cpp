@@ -19,12 +19,8 @@
 #include <system_error>
 
 #include "cli_crystal_error.h"
-#include "pll_step_feedback.h"
 
 namespace rpitx::clock {
-    static_assert(rpitx::cli::MAX_CRYSTAL_ERROR_PPM * 1e-6 <= MAX_CLOCK_CORRECTION,
-                  "PllStepFeedback must keep room for the largest crystal error");
-
     double readCrystalError(const std::string& crystalErrorFile) {
         std::ifstream stream{crystalErrorFile};
         if (stream.is_open() == false) {

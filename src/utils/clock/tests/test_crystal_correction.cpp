@@ -27,15 +27,6 @@
 
 namespace {
     /**
-     * @brief Reads the clock correction of librpitx, which the clocks of a process share.
-     */
-    struct ClockCorrectionProbe : clkgpio {
-        [[nodiscard]] static double correctionPpm() noexcept {
-            return clk_ppm;
-        }
-    };
-
-    /**
      * @brief Creates a fresh directory for the crystal error file of every test and removes it afterwards.
      */
     template <typename Base>
@@ -278,7 +269,7 @@ TEST_P(ApplyCrystalErrorTest, CorrectsTheClocksForTheCrystalErrorOfItsSource) {
     const double applied{rpitx::clock::applyCrystalError(testCase.crystalError, file)};
 
     EXPECT_DOUBLE_EQ(applied, testCase.expectedPpm);
-    EXPECT_DOUBLE_EQ(ClockCorrectionProbe::correctionPpm(), -testCase.expectedPpm);
+    EXPECT_DOUBLE_EQ(clkgpio::Getppm(), -testCase.expectedPpm);
 }
 
 INSTANTIATE_TEST_SUITE_P(Sources, ApplyCrystalErrorTest, ::testing::ValuesIn(makeCrystalErrorSourceTestCases()),
