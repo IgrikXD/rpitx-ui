@@ -1,0 +1,19 @@
+diff --git a/src/gpio.cpp b/src/gpio.cpp
+index 2946d61..b133c47 100644
+--- a/src/gpio.cpp
++++ b/src/gpio.cpp
+@@ -1009,8 +1009,12 @@ int pcmgpio::SetFrequency(uint64_t Frequency)
+ {
+ 	Prediv = ComputePrediv(Frequency);
+ 	double Freqresult = (double)Pllfrequency / (double)(Frequency * Prediv);
+-	uint32_t FreqDivider = (uint32_t)Freqresult;
+-	uint32_t FreqFractionnal = (uint32_t)(4096 * (Freqresult - (double)FreqDivider));
++	// The divider in steps of its 12-bit fraction, rounded to the nearest step; one that rounds up to 4096 stays below it
++	uint32_t FreqDividerSteps = (uint32_t)(4096 * Freqresult + 0.5);
++	if (FreqDividerSteps == 0x1000000)
++		FreqDividerSteps = 0xFFFFFF;
++	uint32_t FreqDivider = FreqDividerSteps >> 12;
++	uint32_t FreqFractionnal = FreqDividerSteps & 0xFFF;
+ 	dbg_printf(1, "PCM clk=%d / %d\n", FreqDivider, FreqFractionnal);
+ 	if ((FreqDivider > 4096) || (FreqDivider < 2))
+ 		dbg_printf(1, "PCM Frequency out of range\n");
