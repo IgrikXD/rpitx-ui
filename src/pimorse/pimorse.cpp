@@ -98,7 +98,7 @@ namespace pimorse {
         app.add_option(
                "--message",
                params.message,
-               "Message to encode and transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in "
+               "Message to encode and transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX-UI\") in "
                "the characters of the Morse code table: Latin letters, digits, space and "
                "! \" ' ( ) + , - . / : ; = ? @")
             ->required();

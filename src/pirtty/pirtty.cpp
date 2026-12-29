@@ -96,8 +96,8 @@ namespace pirtty {
             ->check(rpitx::cli::validators::crystalErrorPpm());
         app.add_option("--message",
                        params.message,
-                       "Message to transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX\") in the ITA2 "
-                       "alphabet: Latin letters (sent in upper case), digits, space, CR, LF, BELL and "
+                       "Message to transmit (quote multi-word strings, e.g. --message \"CQ CQ DE RPITX-UI\") in the "
+                       "ITA2 alphabet: Latin letters (sent in upper case), digits, space, CR, LF, BELL and "
                        "! \" # $ & ' ( ) , - . / : ; ?")
             ->required();
 
