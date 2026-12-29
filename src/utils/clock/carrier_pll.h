@@ -151,8 +151,8 @@ namespace rpitx::clock {
      *
      * @param clock         Carrier clock set up for its carrier: a librpitx DMA engine.
      * @param frequency     Carrier frequency in Hz.
-     * @param halfBandwidth Half the width of the band modulated around the carrier, in Hz: the highest
-     *                      frequency deviation of the samples to either side of it.
+     * @param halfBandwidth Half the width of the band to keep clear around the carrier, in Hz: at least the
+     *                      highest frequency deviation of the samples to either side of it.
      *
      * @throws std::runtime_error as choosePllDivider() does, or when the band crosses an integer step
      *         of the PLL multiplier also for the divider chosen for it.
