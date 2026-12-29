@@ -1,0 +1,32 @@
+diff --git a/src/gpio.cpp b/src/gpio.cpp
+index b133c47..cef0522 100644
+--- a/src/gpio.cpp
++++ b/src/gpio.cpp
+@@ -344,7 +344,8 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
+ 				continue;
+ 			}
+ 			max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * xtal_freq_recip));
+-			min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * divider * xtal_freq_recip));
++			// The lower band edge as a floating-point difference: it is negative where Bandwidth exceeds Frequency
++			min_int_multiplier = ((int)(((double)Frequency - Bandwidth) * divider * xtal_freq_recip));
+ 			if (min_int_multiplier != max_int_multiplier)
+ 			{
+ 				//dbg_printf(1,"Warning : cross boundary frequency\n");
+@@ -363,7 +364,7 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
+ 		}
+ 		// Whether the band of the chosen divider holds a step with the PPM correction, the multiplier divided as GetMasterFrac() divides it
+ 		const double corrected_xtal_freq = (double)(XOSC_FREQUENCY) * (1 - clk_ppm * 1e-6);
+-		const bool holds_step = !cross_boundary && (int)((double)(Frequency + Bandwidth) * best_divider / corrected_xtal_freq) != (int)((double)(Frequency - Bandwidth) * best_divider / corrected_xtal_freq);
++		const bool holds_step = !cross_boundary && (int)((double)(Frequency + Bandwidth) * best_divider / corrected_xtal_freq) != (int)(((double)Frequency - Bandwidth) * best_divider / corrected_xtal_freq);
+ 		// BCM2711: an even divider above 2 loses cycles from about 670 MHz at its input (half the PLL rate): above 600 MHz replace it, and one whose band holds a step
+ 		if (pi_is_2711 && ((best_divider > 2 && best_divider % 2 == 0 && Frequency * best_divider > 1200e6) || holds_step))
+ 		{
+@@ -374,7 +375,7 @@ int clkgpio::ComputeBestLO(uint64_t Frequency, int Bandwidth)
+ 				if (divider % 2 == 0 && Frequency * divider > 1200e6)
+ 					continue;
+ 				max_int_multiplier = ((int)((double)(Frequency + Bandwidth) * divider * corrected_xtal_freq_recip));
+-				min_int_multiplier = ((int)((double)(Frequency - Bandwidth) * divider * corrected_xtal_freq_recip));
++				min_int_multiplier = ((int)(((double)Frequency - Bandwidth) * divider * corrected_xtal_freq_recip));
+ 				if (min_int_multiplier == max_int_multiplier)
+ 				{
+ 					best_divider=divider;
