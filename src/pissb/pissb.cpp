@@ -29,6 +29,7 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <atomic>
 #include <complex>
 #include <cstddef>
@@ -213,6 +214,15 @@ namespace pissb {
             std::vector<float> audioBuf(audio.outputSamplesPerBlock());
             std::vector<std::complex<float>> iqBuf(audio.outputFrames());
 
+            // Queue the audio block in the DMA engine as IQ samples.
+            const auto transmit{[&dma, &ssb, &audioBuf, &iqBuf] {
+                for (std::size_t i{0}; i < iqBuf.size(); ++i) {
+                    const auto iq{ssb.process(audioBuf[i])};
+                    iqBuf[i] = std::complex<float>{iq.i, iq.q};
+                }
+                dma.SetIQSamples(iqBuf.data(), iqBuf.size(), DEFAULT_HARMONIC);
+            }};
+
             while (running.load(std::memory_order_relaxed) != 0) {
                 const auto status{audio.read(audioBuf)};
                 // A stop request may have ended a read that waited for its producer.
@@ -225,13 +235,15 @@ namespace pissb {
                     return 1;
                 }
 
-                for (std::size_t i{0}; i < iqBuf.size(); ++i) {
-                    const auto iq{ssb.process(audioBuf[i])};
-                    iqBuf[i] = std::complex<float>{iq.i, iq.q};
-                }
                 // The engine starts with the first blocks, which a producer on stdin may deliver late.
                 rpitx::runtime::reportTransmissionStart("pissb");
-                dma.SetIQSamples(iqBuf.data(), iqBuf.size(), DEFAULT_HARMONIC);
+                transmit();
+            }
+
+            // When the audio ended by itself, a block of silence brings its end out of the filters of the processor.
+            if (running.load(std::memory_order_relaxed) != 0) {
+                std::ranges::fill(audioBuf, 0.0F);
+                transmit();
             }
 
             // The queued blocks are transmitted when the audio ended by itself, discarded on a stop request.
