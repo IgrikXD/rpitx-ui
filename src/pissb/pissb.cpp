@@ -191,6 +191,17 @@ namespace pissb {
                       << std::endl;
 
             SsbProcessor ssb{params.mode};
+
+            // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
+            // EOF handling, and source -> 48 kHz rate conversion. Each mono sample
+            // is converted into one complex IQ sample before being handed to DMA.
+            std::vector<float> audioBuf(audio.outputSamplesPerBlock());
+            std::vector<std::complex<float>> iqBuf(audio.outputFrames());
+            // The first block is awaited before the DMA is set up, so an input without one never reaches the hardware.
+            if (rpitx::audio::readFirstBlock(audio, audioBuf) == false) {
+                return 1;
+            }
+
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
@@ -208,12 +219,6 @@ namespace pissb {
             rpitx::dma::startTransmission(
                 dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
-            // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
-            // EOF handling, and source -> 48 kHz rate conversion. Each mono sample
-            // is converted into one complex IQ sample before being handed to DMA.
-            std::vector<float> audioBuf(audio.outputSamplesPerBlock());
-            std::vector<std::complex<float>> iqBuf(audio.outputFrames());
-
             // Queue the audio block in the DMA engine as IQ samples.
             const auto transmit{[&dma, &ssb, &audioBuf, &iqBuf] {
                 for (std::size_t i{0}; i < iqBuf.size(); ++i) {
@@ -223,10 +228,10 @@ namespace pissb {
                 dma.SetIQSamples(iqBuf.data(), iqBuf.size(), DEFAULT_HARMONIC);
             }};
 
+            // The first block is in the buffer: a block is queued in the engine, then the next one is read.
+            auto status{rpitx::audio::AudioPipelineStatus::Ok};
             while (running.load(std::memory_order_relaxed) != 0) {
-                const auto status{audio.read(audioBuf)};
-                // A stop request may have ended a read that waited for its producer.
-                if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
+                if (status == rpitx::audio::AudioPipelineStatus::End) {
                     break;
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
@@ -238,6 +243,8 @@ namespace pissb {
                 // The engine starts with the first blocks, which a producer on stdin may deliver late.
                 rpitx::runtime::reportTransmissionStart("pissb");
                 transmit();
+                // A stop request ends a waiting read like the end of the input: the loop looks at the stop flag first.
+                status = audio.read(audioBuf);
             }
 
             // When the audio ended by itself, a block of silence brings its end out of the filters of the processor.

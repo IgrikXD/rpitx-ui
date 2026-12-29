@@ -27,7 +27,7 @@ The `pisendiq-ui` command starts the UI of the mode: its menu holds "_**Record**
 | `--gain` | `[-100, 100]` dB | Gain applied to the samples, to raise the level of a weak recording. `0` by default. |
 
 ## Usage
-The transmission runs until the input ends or the transmitter is stopped (_Ctrl+C_). The signal of a recording usually lies far below full scale, and `pisendiq` warns at the end of an input in which no sample has reached the level that switches the carrier on. An IQ recording of an SDR program, a stereo sound file, raised by 24 dB:
+The transmission runs until the input ends or the transmitter is stopped (_Ctrl+C_). The signal of a recording usually lies far below full scale, and `pisendiq` warns at the end of an input whose samples have all stayed below the level that switches the carrier on; an input without samples is refused before the transmission starts. An IQ recording of an SDR program, a stereo sound file, raised by 24 dB:
 ```sh
 sudo pisendiq --freq 434000000 --iq recording.wav --gain 24
 ```

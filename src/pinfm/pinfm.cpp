@@ -206,6 +206,16 @@ namespace pinfm {
                       << " Hz), loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             NfmProcessor nfm{static_cast<float>(TARGET_SAMPLE_RATE), peakDeviation};
+
+            // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
+            // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
+            // for NBFM deviation samples in place before handing the block to DMA.
+            std::vector<float> outputBuf(audio.outputSamplesPerBlock());
+            // The first block is awaited before the DMA is set up, so an input without one never reaches the hardware.
+            if (rpitx::audio::readFirstBlock(audio, outputBuf) == false) {
+                return 1;
+            }
+
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
@@ -221,15 +231,10 @@ namespace pinfm {
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), IDLE_DEVIATION_HZ);
 
-            // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
-            // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
-            // for NBFM deviation samples in place before handing the block to DMA.
-            std::vector<float> outputBuf(audio.outputSamplesPerBlock());
-
+            // The first block is in the buffer: a block is queued in the engine, then the next one is read.
+            auto status{rpitx::audio::AudioPipelineStatus::Ok};
             while (running.load(std::memory_order_relaxed) != 0) {
-                const auto status{audio.read(outputBuf)};
-                // A stop request may have ended a read that waited for its producer.
-                if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
+                if (status == rpitx::audio::AudioPipelineStatus::End) {
                     break;
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
@@ -242,6 +247,8 @@ namespace pinfm {
                     sample = nfm.process(sample);
                 }
                 dma.SetFrequencySamples(outputBuf.data(), outputBuf.size());
+                // A stop request ends a waiting read like the end of the input: the loop looks at the stop flag first.
+                status = audio.read(outputBuf);
             }
 
             // The queued blocks are transmitted when the audio ended by itself, discarded on a stop request.

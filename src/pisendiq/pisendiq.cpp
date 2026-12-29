@@ -256,6 +256,18 @@ namespace pisendiq {
                       << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             PolarConverter converter{dmaRate, static_cast<float>(std::pow(10.0, params.gain / 20.0))};
+
+            // AudioPipeline owns the input buffers, loop-aware EOF handling and
+            // the rate conversion of both channels. Each I / Q pair becomes one
+            // frequency / amplitude sample before being handed to DMA.
+            std::vector<float> iqBuf(iq.outputSamplesPerBlock());
+            std::vector<float> deviations(iq.outputFrames());
+            std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
+            // The first block is awaited before the DMA is set up, so an input without one never reaches the hardware.
+            if (rpitx::audio::readFirstBlock(iq, iqBuf) == false) {
+                return 1;
+            }
+
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
@@ -275,17 +287,10 @@ namespace pisendiq {
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(dmaRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
-            // AudioPipeline owns the input buffers, loop-aware EOF handling and
-            // the rate conversion of both channels. Each I / Q pair becomes one
-            // frequency / amplitude sample before being handed to DMA.
-            std::vector<float> iqBuf(iq.outputSamplesPerBlock());
-            std::vector<float> deviations(iq.outputFrames());
-            std::vector<std::complex<float>> polarBuf(iq.outputFrames(), CARRIER_OFF_SAMPLE);
-
+            // The first block is in the buffer: a block is queued in the engine, then the next one is read.
+            auto status{rpitx::audio::AudioPipelineStatus::Ok};
             while (running.load(std::memory_order_relaxed) != 0) {
-                const auto status{iq.read(iqBuf)};
-                // A stop request may have ended a read that waited for its producer.
-                if (status == rpitx::audio::AudioPipelineStatus::End || running.load(std::memory_order_relaxed) == 0) {
+                if (status == rpitx::audio::AudioPipelineStatus::End) {
                     break;
                 }
                 if (status == rpitx::audio::AudioPipelineStatus::Error) {
@@ -309,6 +314,8 @@ namespace pisendiq {
                     rpitx::runtime::reportTransmissionStart("pisendiq");
                 }
                 dma.SetIQSamples(polarBuf.data(), polarBuf.size(), DEFAULT_HARMONIC);
+                // A stop request ends a waiting read like the end of the input: the loop looks at the stop flag first.
+                status = iq.read(iqBuf);
             }
 
             // The queued blocks are transmitted when the input ended by itself, discarded on a stop request.

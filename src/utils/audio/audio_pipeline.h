@@ -213,4 +213,18 @@ namespace rpitx::audio {
         bool draining_{false};  ///< Switched on after the source reports End in non-loop mode.
         bool drained_{false};   ///< Set once drainBlock() has returned all tail samples.
     };
+
+    /**
+     * @brief Read the first block of an input for a caller that sets its output up behind it.
+     *
+     * Prints a concise diagnostic to stderr on failure.
+     *
+     * @param pipeline Pipeline that has delivered no block yet.
+     * @param out      Destination block, as for AudioPipeline::read().
+     * @return true when out holds the first block; false when the input ends or fails before it has delivered
+     *         one.
+     *
+     * @throws std::invalid_argument and std::logic_error as AudioPipeline::read() does.
+     */
+    [[nodiscard]] bool readFirstBlock(AudioPipeline& pipeline, std::span<float> out);
 }  // namespace rpitx::audio

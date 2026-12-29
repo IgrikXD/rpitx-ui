@@ -335,4 +335,12 @@ namespace rpitx::audio {
             }
         }
     }
+
+    bool readFirstBlock(AudioPipeline& pipeline, std::span<float> out) {
+        if (pipeline.read(out) != AudioPipelineStatus::Ok) {
+            std::cerr << "[ERROR] No samples could be read from the input." << std::endl;
+            return false;
+        }
+        return true;
+    }
 }  // namespace rpitx::audio
