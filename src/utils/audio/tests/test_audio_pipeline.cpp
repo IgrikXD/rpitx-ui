@@ -1,6 +1,6 @@
 /**
  * @file test_audio_pipeline.cpp
- * @brief Unit tests for validateAudioFormat, validateLoopSupport, and AudioPipeline.
+ * @brief Unit tests for validateAudioFormat, validateLoopSupport, AudioPipeline, and readFirstBlock.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 15.05.2026
@@ -1281,5 +1281,106 @@ TEST_P(AudioPipelineResampleSweepTest, EmitsTargetRateBlocksWithoutInputDrop) {
 
 INSTANTIATE_TEST_SUITE_P(RatioMatrix, AudioPipelineResampleSweepTest, ::testing::ValuesIn(makeResampleTestCases()),
                          [](const ::testing::TestParamInfo<ResampleTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+class ReadFirstBlockTest : public CapturedStreamsMixin<::testing::Test> {};
+
+/**
+ * @brief The destination gets the first block of the input, and no diagnostic is printed.
+ *
+ * The source holds a ramp of two blocks, so no two samples of the input are equal: a first block that is read and
+ * lost, or one that never reaches the destination, leaves other values there. The samples pass the pipeline as
+ * copies, so gtest's 4-ULP float precision is the right strictness.
+ */
+TEST_F(ReadFirstBlockTest, DeliversStartOfInputAndStaysSilent) {
+    constexpr std::size_t blockFrames{1024};
+    std::vector<float> samples(2 * blockFrames);
+    for (std::size_t frame{0}; frame < samples.size(); ++frame) {
+        samples[frame] = static_cast<float>(frame) / static_cast<float>(samples.size());
+    }
+    const auto referenceSamples{samples};
+    FakeAudioSource source{rpitx::audio::AudioFormat{
+                               .channels   = 1,
+                               .sampleRate = kBroadcastRateHz,
+                           },
+                           std::move(samples),
+                           false};
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = blockFrames,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
+    std::vector<float> firstBlock(pipeline.outputSamplesPerBlock(), 99.0F);
+
+    const bool delivered{rpitx::audio::readFirstBlock(pipeline, firstBlock)};
+
+    EXPECT_TRUE(delivered);
+    for (std::size_t sampleIdx{0}; sampleIdx < firstBlock.size(); ++sampleIdx) {
+        EXPECT_FLOAT_EQ(firstBlock[sampleIdx], referenceSamples[sampleIdx]) << "Mismatch at sample " << sampleIdx;
+    }
+    EXPECT_TRUE(capturedStderr().empty());
+}
+
+namespace {
+    struct ReadFirstBlockRejectTestCase {
+        std::string_view name;
+        bool sourceError{};
+    };
+
+    /**
+     * @brief Render a ReadFirstBlockRejectTestCase as its name plus the error state of its source for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const ReadFirstBlockRejectTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {sourceError=" << testCase.sourceError << "}";
+    }
+
+    /**
+     * @brief A source that ends before its first sample and one that fails there.
+     */
+    std::vector<ReadFirstBlockRejectTestCase> makeReadFirstBlockRejectTestCases() {
+        return {
+            ReadFirstBlockRejectTestCase{.name = "EndOfInput", .sourceError = false},
+            ReadFirstBlockRejectTestCase{.name = "ReadError", .sourceError = true},
+        };
+    }
+}  // namespace
+
+class ReadFirstBlockRejectTest : public CapturedStreamsMixin<::testing::TestWithParam<ReadFirstBlockRejectTestCase>> {};
+
+/**
+ * @brief An input that ends or fails before its first block is refused with the one [ERROR] line.
+ */
+TEST_P(ReadFirstBlockRejectTest, ReturnsFalseAndEmitsDiagnostic) {
+    const auto& testCase{GetParam()};
+    ::testing::NiceMock<MockAudioSource> source;
+    ON_CALL(source, format())
+        .WillByDefault(::testing::Return(rpitx::audio::AudioFormat{
+            .channels   = 1,
+            .sampleRate = kBroadcastRateHz,
+        }));
+    ON_CALL(source, read(::testing::_)).WillByDefault(::testing::Return(0));
+    ON_CALL(source, error()).WillByDefault(::testing::Return(testCase.sourceError));
+    rpitx::audio::AudioPipeline pipeline(source,
+                                         rpitx::audio::AudioPipelineConfig{
+                                             .loop               = false,
+                                             .targetSampleRate   = kBroadcastRateHz,
+                                             .targetOutputFrames = 1024,
+                                             .channelMode        = rpitx::audio::AudioChannelMode::Mono,
+                                         });
+    std::vector<float> firstBlock(pipeline.outputSamplesPerBlock(), 0.0F);
+
+    const bool delivered{rpitx::audio::readFirstBlock(pipeline, firstBlock)};
+
+    EXPECT_FALSE(delivered);
+    EXPECT_EQ(capturedStderr(), "[ERROR] No samples could be read from the input.\n");
+}
+
+INSTANTIATE_TEST_SUITE_P(SourceOutcomes, ReadFirstBlockRejectTest,
+                         ::testing::ValuesIn(makeReadFirstBlockRejectTestCases()),
+                         [](const ::testing::TestParamInfo<ReadFirstBlockRejectTestCase>& info) {
                              return std::string{info.param.name};
                          });
