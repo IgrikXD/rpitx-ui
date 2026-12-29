@@ -24,7 +24,8 @@
  * outcome of librpitx instead of running it.
  * GetMasterFrac() rounds a deviation to the PLL fraction as clkgpio::GetMasterFrac does: the
  * multiplier of the carrier over the corrected crystal frequency is cut down to whole units of
- * the fraction, of which only the 20 bits of the fraction are kept.
+ * the fraction, of which only the 20 bits of the fraction are kept. Getppm() returns the clock
+ * correction of that crystal frequency as clkgpio::Getppm does.
  * gpioreg holds the words of the clock manager a test sets; SetPLLMasterLoop() replaces the gain
  * fields of A2W_PLLC_ANA1 in it as clkgpio::SetPLLMasterLoop does.
  */
@@ -45,6 +46,10 @@ struct FakeClock {
         requestedFrequency = frequency;
         requestedGuardBand = guardBand;
         return result;
+    }
+
+    [[nodiscard]] double Getppm() const noexcept {
+        return clockCorrectionPpm;
     }
 
     [[nodiscard]] std::uint32_t GetMasterFrac(double frequency) const {

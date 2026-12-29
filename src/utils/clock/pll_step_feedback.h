@@ -22,12 +22,6 @@
 
 namespace rpitx::clock {
     /**
-     * @brief Largest clock correction librpitx is given for the crystal error of the board (applyCrystalError),
-     *        as a part of the crystal frequency.
-     */
-    inline constexpr double MAX_CLOCK_CORRECTION{200e-6};
-
-    /**
      * @brief Carries the part of a frequency sample the carrier PLL cannot express into the next sample.
      *
      * The FM and IQ engines of librpitx round every frequency sample down to the
@@ -39,7 +33,8 @@ namespace rpitx::clock {
      * deviations must not be negative: the engine is never asked for less than
      * the unmodulated carrier.
      *
-     * @tparam Clock clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY, PllFixDivider and GetMasterFrac().
+     * @tparam Clock clkgpio, or any type with its pi_is_2711, XOSC_FREQUENCY, PllFixDivider, Getppm() and
+     *               GetMasterFrac().
      *
      * @code
      * PllStepFeedback<clkgpio> stepFeedback{dma, 2'300.0F};
@@ -53,10 +48,8 @@ namespace rpitx::clock {
         /**
          * @brief Construct the feedback for the carrier clock of an FM or IQ engine.
          *
-         * A request exceeds maxDeviation by less than one step and by the clock correction, which
-         * carrierStepHz() leaves out; a second step is the reserve. A negative minDeviation is exceeded
-         * below in the same way, and as a sample carries the clock correction of the sample before it,
-         * both bounds take the correction of the wider side. Without a negative minDeviation no request
+         * A request exceeds maxDeviation by about one step; a second step is the reserve. A negative
+         * minDeviation is exceeded below in the same way. Without a negative minDeviation no request
          * falls below the carrier. The carrier is refused when the range of the requests crosses an
          * integer step of the PLL multiplier (crossesIntegerStep()).
          *
@@ -69,11 +62,9 @@ namespace rpitx::clock {
          */
         PllStepFeedback(Clock& clock, float maxDeviation, float minDeviation = 0.0F)
             : clock_{clock}, stepHz_{carrierStepHz(clock)}, idleFraction_{clock.GetMasterFrac(0.0)} {
-            // A sample carries the clock correction of the sample before it: the wider side sets it for both bounds.
-            const double correction{static_cast<double>(std::max(maxDeviation, -minDeviation)) * MAX_CLOCK_CORRECTION};
-            const double maxRequest{static_cast<double>(maxDeviation) + correction + (2.0 * stepHz_)};
+            const double maxRequest{static_cast<double>(maxDeviation) + (2.0 * stepHz_)};
             if (minDeviation < 0.0F) {
-                minRequest_ = static_cast<double>(minDeviation) - correction - (2.0 * stepHz_);
+                minRequest_ = static_cast<double>(minDeviation) - (2.0 * stepHz_);
             }
             if (crossesIntegerStep(clock, minRequest_, maxRequest)) {
                 const std::string range{minDeviation < 0.0F ? std::to_string(std::llround(minDeviation)) + " to " +
