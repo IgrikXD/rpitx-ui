@@ -127,7 +127,8 @@ namespace rpitx::audio {
          *
          * The flag is sticky: once true, the source's read state is no longer
          * trusted. Callers should stop transmitting and report an error rather
-         * than attempting to rewind and continue.
+         * than attempting to rewind and continue. A source may count a stream
+         * that ends without audio as such an error.
          *
          * @return true if a fatal read or seek error has occurred.
          */

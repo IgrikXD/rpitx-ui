@@ -350,6 +350,24 @@ TEST(MakeFileAudioSourceTest, RewindRestartsReadFromTheBeginning) {
 }
 
 /**
+ * @brief The end of a stream that has delivered no frame fails the source.
+ *
+ * The WAV file holds its header and no frame, so the first read reaches the end of the stream: the source must
+ * deliver nothing and report the error, where the end behind delivered frames is a clean one.
+ */
+TEST(MakeFileAudioSourceTest, FailsOnAFileWithoutAudio) {
+    TempFileGuard guard{writeTempWav(1, kBroadcastRateHz, 0)};
+    const auto audioSource{rpitx::audio::makeFileAudioSource(guard.path)};
+    ASSERT_NE(audioSource, nullptr);
+    std::vector<float> destinationSamples(static_cast<std::size_t>(kDefaultFixtureFrames), 0.0F);
+
+    const auto samplesRead{audioSource->read(destinationSamples)};
+
+    EXPECT_EQ(samplesRead, 0U);
+    EXPECT_TRUE(audioSource->error());
+}
+
+/**
  * @brief Float samples beyond full scale are handed on as stored, a sample that is not finite as silence.
  *
  * Three stereo frames of raw floats: beyond full scale to either side, not a number, inside the range, and
