@@ -50,11 +50,11 @@ inline constexpr int RDS_BITS_PER_GROUP{RDS_BLOCKS_PER_GROUP * (RDS_BLOCK_BITS +
  *
  * Produces one EN 50067 RDS group at a time, cycling through 0A (PS) and
  * 2A (RT) groups with the 4A (CT) group inserted to end at every UTC
- * minute edge. The cycle pattern is fixed at 4x 0A followed by 1x 2A, as in
- * PiFmRds; EN 50067:1998 3.1.1 fixes no rhythm of repetition. At 1187.5 bit/s
- * the 5-group cycle lasts ~438 ms, so a full PS rotates in well under a
- * second (4 of 5 groups are 0A) and a full RT rotates in ~7 s (16 segments
- * at one segment per cycle).
+ * minute edge. The cycle pattern is fixed at 2x 0A followed by 1x 2A, which
+ * meets the repetition rates of EN 50067:1998 3.1.3 (table 4): at 1187.5
+ * bit/s the 3-group cycle lasts ~263 ms, so a full PS rotates in ~0.53 s
+ * (4 segments at two per cycle) and an RT of 64 characters in ~4.2 s (16
+ * segments at one per cycle); an RT with fewer segments rotates faster.
  *
  * The encoder does no modulation - it emits raw bit sequences that the
  * RdsModulator differentially encodes, biphase-shapes, and modulates
@@ -85,22 +85,23 @@ public:
      * @brief Maximum RT (RadioText) length, in characters.
      *
      * EN 50067:1998 3.1.5.3: RT is up to 64 characters in type 2A groups,
-     * transmitted as 16 segments of 4 characters each. A shorter non-empty
-     * text ends with 0x0D, and the rest of the field is spaces.
+     * transmitted as up to 16 segments of 4 characters each. The length of
+     * the text sets the number of its segments: a shorter text ends with
+     * 0x0D, and the rest of its last segment is spaces.
      */
     static constexpr int RT_LENGTH{64};
 
     /**
      * @brief Construct an encoder with placeholder values.
      *
-     * Defaults: PI = 0x0000, PS = 8 spaces, RT = 64 spaces, mono.
+     * Defaults: PI = 0x0000, PS = 8 spaces, RT empty, mono.
      * These produce a valid (if uninformative) RDS stream; callers are
      * expected to override them with setPi() / setPs() / setRt() before
      * the first nextGroupBits() call.
      */
     RdsEncoder() {
         ps_.fill(' ');
-        rt_.fill(' ');
+        setRt({});
         // Load the time zone here, not with the first clock-time group in the transmit loop.
         tzset();
     }
@@ -137,10 +138,10 @@ public:
     /**
      * @brief Set the RadioText (RT) string.
      *
-     * Strings shorter than RT_LENGTH are space-padded; longer strings are
-     * truncated. The RT field is transmitted four characters at a time
-     * across 16 consecutive 2A groups. A dollar sign is sent with its code
-     * of figure E.1 (EN 50067:1998 annex E).
+     * Strings longer than RT_LENGTH are truncated; shorter ones end with 0x0D
+     * (EN 50067:1998 3.1.5.3). The text is transmitted four characters at a
+     * time, from segment address 0, across as many 2A groups as it needs. A
+     * dollar sign is sent with its code of figure E.1 (EN 50067:1998 annex E).
      *
      * @param rt RadioText string; up to RT_LENGTH characters used.
      */
@@ -174,7 +175,7 @@ public:
      *      group's transmission differs from the one of the group before,
      *      and the group ends at most 0.1 s behind the edge of that minute),
      *      produce 4A.
-     *   2. Otherwise advance the 5-step state machine: four 0A (PS)
+     *   2. Otherwise advance the 3-step state machine: two 0A (PS)
      *      groups followed by one 2A (RT) group.
      *
      * Configuration setters (setPi / setPs / setRt / setStereo /
@@ -290,10 +291,10 @@ private:
     uint16_t pi_{0x0000};               ///< PI code (block 1).
     bool stereo_{false};                ///< Stereo flag for DI bit d0.
     std::array<char, PS_LENGTH> ps_{};  ///< 8-char PS, space-padded.
-    std::array<char, RT_LENGTH> rt_{};  ///< 64-char RT, space-padded.
+    std::array<char, RT_LENGTH> rt_{};  ///< 64-char RT with its 0x0D if shorter, space-padded.
 
     /**
-     * @brief 5-step group cycle counter: 0..3 emit 0A, 4 emits 2A.
+     * @brief 3-step group cycle counter: 0..1 emit 0A, 2 emits 2A.
      */
     int groupState_{0};
 
@@ -303,7 +304,12 @@ private:
     int psSegment_{0};
 
     /**
-     * @brief Current RT segment, in [0, RT_LENGTH/4). Advances after each 2A.
+     * @brief Number of RT segments that the text needs with its 0x0D, in [1, RT_LENGTH/4].
+     */
+    int rtSegments_{1};
+
+    /**
+     * @brief Current RT segment, in [0, rtSegments_). Advances after each 2A.
      */
     int rtSegment_{0};
 

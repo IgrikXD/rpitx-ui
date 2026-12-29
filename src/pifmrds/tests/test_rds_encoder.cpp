@@ -18,7 +18,6 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <iterator>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -57,14 +56,18 @@ namespace {
     }
 
     /**
-     * @brief The groups of groups with the given group type code, in their order.
+     * @brief The next count groups of rdsEncoder with the given group type code.
      */
-    std::vector<rds_receiver::Group> groupsOfType(const std::vector<rds_receiver::Group>& groups, int typeCode) {
-        std::vector<rds_receiver::Group> selected;
-        std::ranges::copy_if(groups, std::back_inserter(selected), [typeCode](const rds_receiver::Group& group) {
-            return group.typeCode() == typeCode;
-        });
-        return selected;
+    std::vector<rds_receiver::Group> groupsOfType(RdsEncoder& rdsEncoder, int typeCode, std::size_t count) {
+        std::vector<rds_receiver::Group> groups;
+        std::array<int, RDS_BITS_PER_GROUP> bits{};
+        while (groups.size() < count) {
+            rdsEncoder.nextGroupBits(bits);
+            if (const rds_receiver::Group group{rds_receiver::groupOf(bits)}; group.typeCode() == typeCode) {
+                groups.push_back(group);
+            }
+        }
+        return groups;
     }
 
     /**
@@ -146,7 +149,7 @@ INSTANTIATE_TEST_SUITE_P(SingleBits, RdsEncoderCheckwordTest, ::testing::ValuesI
  * @brief Every block of every group carries the checkword of its information word and of its place in the
  *        group: the offset words A, B, C and D (2.3, 2.4).
  *
- * 25 groups are five turns of the group cycle.
+ * 24 groups are eight turns of the group cycle.
  */
 TEST(RdsEncoderGroupTest, GivesEveryBlockTheCheckwordOfItsPlaceInTheGroup) {
     RdsEncoder rdsEncoder;
@@ -154,7 +157,7 @@ TEST(RdsEncoderGroupTest, GivesEveryBlockTheCheckwordOfItsPlaceInTheGroup) {
     rdsEncoder.setPs("Q0CAL");
     rdsEncoder.setRt("Unit tests on the air");
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 25)};
+    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 24)};
 
     EXPECT_TRUE(std::ranges::all_of(groups, &rds_receiver::Group::valid));
 }
@@ -173,18 +176,31 @@ TEST(RdsEncoderGroupTest, SendsThePiCodeInBlock1OfEveryGroup) {
 }
 
 /**
- * @brief Four type 0A groups and one type 2A group are sent in turn, the name first.
+ * @brief Two type 0A groups and one type 2A group are sent in turn, the name first.
  *
  * The five most significant bits of block 2 are the group type code and the version bit B0 (figure 9): 00000
  * for 0A and 00100 for 2A.
  */
-TEST(RdsEncoderGroupTest, SendsFourType0AGroupsAndOneType2AGroupInTurn) {
-    const std::vector<int> expectedTypes{0, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 0, 4};
+TEST(RdsEncoderGroupTest, SendsTwoType0AGroupsAndOneType2AGroupInTurn) {
+    const std::vector<int> expectedTypes{0, 0, 4, 0, 0, 4, 0, 0, 4};
     RdsEncoder rdsEncoder;
 
     const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, expectedTypes.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 11, 0x1F), expectedTypes);
+}
+
+/**
+ * @brief The programme groups of 5 seconds hold at least the sixteen type 2A groups that a RadioText of 64
+ *        characters takes (3.1.3, table 4 note 2).
+ */
+TEST(RdsEncoderGroupTest, SendsSixteenType2AGroupsWithinFiveSeconds) {
+    constexpr auto groupsInFiveSeconds{static_cast<std::size_t>(std::chrono::seconds{5} / GROUP_DURATION)};
+    RdsEncoder rdsEncoder;
+
+    const std::vector<int> typeCodes{block2FieldsOf(programmeGroupsOf(rdsEncoder, groupsInFiveSeconds), 12, 0xF)};
+
+    EXPECT_GE(std::ranges::count(typeCodes, 2), 16);
 }
 
 /**
@@ -198,7 +214,7 @@ TEST(RdsEncoderType0ATest, SendsNoTrafficFlagsNoProgrammeTypeAndTheMusicBit) {
     const std::vector<int> expectedFields{0b00000001, 0b00000001, 0b00000001, 0b00000001};
     RdsEncoder rdsEncoder;
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, expectedFields.size())};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, expectedFields.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 3, 0xFF), expectedFields);
 }
@@ -211,7 +227,7 @@ TEST(RdsEncoderType0ATest, AddressesTheFourSegmentsOfTheNameInTurn) {
     const std::vector<int> expectedAddresses{0, 1, 2, 3, 0, 1, 2, 3};
     RdsEncoder rdsEncoder;
 
-    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 10), 0)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, expectedAddresses.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0x3), expectedAddresses);
 }
@@ -224,7 +240,7 @@ TEST(RdsEncoderType0ATest, StatesThatNoAlternativeFrequencyExists) {
     constexpr uint16_t noAlternativeFrequency{(224U << 8U) | 205U};
     RdsEncoder rdsEncoder;
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, 4)};
 
     EXPECT_TRUE(std::ranges::all_of(
         groups, [](const rds_receiver::Group& group) { return group.words[2] == noAlternativeFrequency; }));
@@ -272,7 +288,7 @@ TEST_P(RdsEncoderPsNameTest, SendsTheNameTwoCharactersAGroup) {
     RdsEncoder rdsEncoder;
     rdsEncoder.setPs(testCase.ps);
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, 4)};
 
     std::array<uint16_t, 4> segments{};
     std::ranges::transform(groups, segments.begin(), [](const rds_receiver::Group& group) { return group.words[3]; });
@@ -321,7 +337,7 @@ TEST_P(RdsEncoderDecoderIdentificationTest, MarksStereoInTheLastBitOfTheDecoderI
     RdsEncoder rdsEncoder;
     rdsEncoder.setStereo(testCase.stereo);
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, 4)};
 
     EXPECT_EQ(block2FieldsOf(groups, 2, 0x1), testCase.expectedBits);
 }
@@ -334,14 +350,17 @@ INSTANTIATE_TEST_SUITE_P(Transmissions, RdsEncoderDecoderIdentificationTest,
 
 namespace {
     /**
-     * @brief The 64 characters of the RadioText that the sixteen type 2A groups of a text rotation carry: four
-     *        a group, the first two in block 3 and the other two in block 4, placed by the segment address.
+     * @brief The characters of the RadioText that the next type 2A groups carry, two rotations of the longest
+     *        text: four a group, the first two in block 3 and the other two in block 4, placed by the segment
+     *        address. The text ends with the highest address sent, and a question mark stands for a character
+     *        of an address below it that was not sent.
      */
     std::string radioTextOf(RdsEncoder& rdsEncoder) {
-        const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 80), 2)};
-        std::string text(64, '?');
+        const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 2, 32)};
+        std::string text;
         for (const rds_receiver::Group& group: groups) {
             const std::size_t first{(static_cast<std::size_t>(group.words[1]) & 0xFU) * 4};
+            text.resize(std::max(text.size(), first + 4), '?');
             text[first]     = static_cast<char>(group.words[2] >> 8U);
             text[first + 1] = static_cast<char>(group.words[2] & 0xFFU);
             text[first + 2] = static_cast<char>(group.words[3] >> 8U);
@@ -353,7 +372,7 @@ namespace {
     struct RadioTextTestCase {
         std::string_view name;
         std::string_view rt;
-        std::string_view expectedStart;  ///< What is sent ahead of the spaces that fill the field of 64 characters.
+        std::string_view expectedText;  ///< The characters of every segment that is sent.
     };
 
     /**
@@ -365,22 +384,28 @@ namespace {
     }
 
     /**
-     * @brief RadioTexts with what is sent for them: a text that leaves a segment address unused ends with the
-     *        code 0D hex (3.1.5.3) and the rest of the field is spaces; a text of 64 characters is sent as it
-     *        is, and of a longer one the first 64 characters.
+     * @brief RadioTexts with what is sent for them: the length of the text sets the number of its segments
+     *        (3.1.5.3). A text shorter than 64 characters ends with the code 0D hex, and spaces fill its last
+     *        segment; one of 64 characters is sent as it is, and of a longer one the first 64 characters.
      */
     std::vector<RadioTextTestCase> makeRadioTextTestCases() {
         return {
-            RadioTextTestCase{.name = "FiveCharacters", .rt = "HELLO", .expectedStart = "HELLO\r"},
-            RadioTextTestCase{.name          = "FifteenSegments",
-                              .rt            = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx",
-                              .expectedStart = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx\r"},
-            RadioTextTestCase{.name          = "SixtyFourCharacters",
-                              .rt            = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-",
-                              .expectedStart = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"},
-            RadioTextTestCase{.name          = "SixtySixCharacters",
-                              .rt            = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-*/",
-                              .expectedStart = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"},
+            RadioTextTestCase{.name = "NoCharacter", .rt = "", .expectedText = "\r   "},
+            RadioTextTestCase{.name = "ThreeCharacters", .rt = "ABC", .expectedText = "ABC\r"},
+            RadioTextTestCase{.name = "FourCharacters", .rt = "ABCD", .expectedText = "ABCD\r   "},
+            RadioTextTestCase{.name = "FiveCharacters", .rt = "HELLO", .expectedText = "HELLO\r  "},
+            RadioTextTestCase{.name         = "SixtyCharacters",
+                              .rt           = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx",
+                              .expectedText = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx\r   "},
+            RadioTextTestCase{.name         = "SixtyThreeCharacters",
+                              .rt           = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+",
+                              .expectedText = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+\r"},
+            RadioTextTestCase{.name         = "SixtyFourCharacters",
+                              .rt           = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-",
+                              .expectedText = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"},
+            RadioTextTestCase{.name         = "SixtySixCharacters",
+                              .rt           = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-*/",
+                              .expectedText = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-"},
         };
     }
 }  // namespace
@@ -389,16 +414,34 @@ class RdsEncoderRadioTextTest : public ::testing::TestWithParam<RadioTextTestCas
 
 /**
  * @brief The RadioText is sent four characters a type 2A group, from left to right with the segment address
- *        (figure 16).
+ *        (figure 16), in the segments its length needs and no further one (3.1.5.3).
  */
 TEST_P(RdsEncoderRadioTextTest, SendsTheTextFourCharactersAGroup) {
     const auto& testCase{GetParam()};
-    std::string expectedText{testCase.expectedStart};
-    expectedText.resize(64, ' ');
     RdsEncoder rdsEncoder;
     rdsEncoder.setRt(testCase.rt);
 
-    EXPECT_EQ(radioTextOf(rdsEncoder), expectedText);
+    EXPECT_EQ(radioTextOf(rdsEncoder), testCase.expectedText);
+}
+
+/**
+ * @brief Block 2 of the type 2A groups is the type code 0010, version A, and the segment address C3 .. C0,
+ *        which counts the segments of the text over and over; TP, PTY and the text A/B flag stay 0
+ *        (figure 16).
+ */
+TEST_P(RdsEncoderRadioTextTest, AddressesTheSegmentsOfTheTextInTurn) {
+    const auto& testCase{GetParam()};
+    const std::size_t segments{testCase.expectedText.size() / 4};
+    std::vector<int> expectedBlocks;
+    for (std::size_t sent{0}; sent <= segments; ++sent) {
+        expectedBlocks.push_back(static_cast<int>(0x2000U | (sent % segments)));
+    }
+    RdsEncoder rdsEncoder;
+    rdsEncoder.setRt(testCase.rt);
+
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 2, expectedBlocks.size())};
+
+    EXPECT_EQ(block2FieldsOf(groups, 0, 0xFFFF), expectedBlocks);
 }
 
 INSTANTIATE_TEST_SUITE_P(Lengths, RdsEncoderRadioTextTest, ::testing::ValuesIn(makeRadioTextTestCases()),
@@ -415,7 +458,7 @@ TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheNameWithItsCodeOfFigureE1) 
     RdsEncoder rdsEncoder;
     rdsEncoder.setPs("US$5");
 
-    const std::vector<rds_receiver::Group> groups{programmeGroupsOf(rdsEncoder, 4)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, 4)};
 
     std::array<uint16_t, 4> segments{};
     std::ranges::transform(groups, segments.begin(), [](const rds_receiver::Group& group) { return group.words[3]; });
@@ -426,8 +469,7 @@ TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheNameWithItsCodeOfFigureE1) 
  * @brief A dollar sign of the RadioText is sent with its code of figure E.1 as well.
  */
 TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheTextWithItsCodeOfFigureE1) {
-    std::string expectedText{'\xAB', '5', '\r'};
-    expectedText.resize(64, ' ');
+    const std::string expectedText{'\xAB', '5', '\r', ' '};
     RdsEncoder rdsEncoder;
     rdsEncoder.setRt("$5");
 
@@ -435,45 +477,33 @@ TEST(RdsEncoderCharacterTest, SendsTheDollarSignOfTheTextWithItsCodeOfFigureE1) 
 }
 
 /**
- * @brief Block 2 of the type 2A groups is the type code 0010, version A, and the segment address C3 .. C0,
- *        which counts the sixteen segments of the text over and over; TP, PTY and the text A/B flag stay 0
- *        (figure 16).
+ * @brief A new text starts with the segment address 0000 and takes the segments of its own length (3.1.5.3),
+ *        also when a longer text before it was left unfinished.
  */
-TEST(RdsEncoderType2ATest, AddressesTheSixteenSegmentsOfTheTextInTurn) {
-    const std::vector<int> expectedBlocks{0x2000,
-                                          0x2001,
-                                          0x2002,
-                                          0x2003,
-                                          0x2004,
-                                          0x2005,
-                                          0x2006,
-                                          0x2007,
-                                          0x2008,
-                                          0x2009,
-                                          0x200A,
-                                          0x200B,
-                                          0x200C,
-                                          0x200D,
-                                          0x200E,
-                                          0x200F,
-                                          0x2000};
+TEST(RdsEncoderType2ATest, StartsANewTextWithTheFirstSegmentAddress) {
+    const std::vector<int> expectedBlocks{0x2000, 0x2001, 0x2000};
     RdsEncoder rdsEncoder;
+    rdsEncoder.setRt("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz+-");
+    // The first three of the sixteen segments of the text.
+    groupsOfType(rdsEncoder, 2, 3);
 
-    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 85), 2)};
+    rdsEncoder.setRt("HELLO");
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 2, expectedBlocks.size())};
 
     EXPECT_EQ(block2FieldsOf(groups, 0, 0xFFFF), expectedBlocks);
 }
 
 /**
- * @brief An encoder that has been given nothing sends the PI code 0000 and names and texts of spaces.
+ * @brief An encoder that has been given nothing sends the PI code 0000, a name of spaces and a text without a
+ *        character.
  */
-TEST(RdsEncoderGroupTest, SendsSpacesUntilANameAndATextAreSet) {
+TEST(RdsEncoderGroupTest, SendsANameOfSpacesAndAnEmptyTextUntilTheyAreSet) {
     RdsEncoder rdsEncoder;
 
     const std::string text{radioTextOf(rdsEncoder)};
-    const std::vector<rds_receiver::Group> groups{groupsOfType(programmeGroupsOf(rdsEncoder, 5), 0)};
+    const std::vector<rds_receiver::Group> groups{groupsOfType(rdsEncoder, 0, 4)};
 
-    EXPECT_EQ(text, std::string(64, ' '));
+    EXPECT_EQ(text, "\r   ");
     EXPECT_TRUE(std::ranges::all_of(
         groups, [](const rds_receiver::Group& group) { return group.words[0] == 0x0000 && group.words[3] == 0x2020; }));
 }
