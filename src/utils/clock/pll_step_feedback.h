@@ -46,12 +46,23 @@ namespace rpitx::clock {
     class PllStepFeedback {
     public:
         /**
+         * @brief Distance beyond the deviations of the samples that is kept clear for the requests, in Hz.
+         *
+         * A request exceeds a deviation by up to about one step; a second step is the reserve.
+         *
+         * @param clock Carrier clock, set up for its carrier.
+         */
+        [[nodiscard]] static double requestMarginHz(const Clock& clock) noexcept {
+            return 2.0 * carrierStepHz(clock);
+        }
+
+        /**
          * @brief Construct the feedback for the carrier clock of an FM or IQ engine.
          *
-         * A request exceeds maxDeviation by about one step; a second step is the reserve. A negative
-         * minDeviation is exceeded below in the same way. Without a negative minDeviation no request
-         * falls below the carrier. The carrier is refused when the range of the requests crosses an
-         * integer step of the PLL multiplier (crossesIntegerStep()).
+         * The range kept clear for the requests reaches requestMarginHz() above maxDeviation and as far
+         * below a negative minDeviation. Without a negative minDeviation no request falls below the
+         * carrier. The carrier is refused when that range crosses an integer step of the PLL multiplier
+         * (crossesIntegerStep()).
          *
          * @param clock        Carrier clock, set up for its carrier.
          * @param maxDeviation Highest frequency deviation of the samples in Hz.
@@ -62,9 +73,10 @@ namespace rpitx::clock {
          */
         PllStepFeedback(Clock& clock, float maxDeviation, float minDeviation = 0.0F)
             : clock_{clock}, stepHz_{carrierStepHz(clock)}, idleFraction_{clock.GetMasterFrac(0.0)} {
-            const double maxRequest{static_cast<double>(maxDeviation) + (2.0 * stepHz_)};
+            const double requestMargin{requestMarginHz(clock)};
+            const double maxRequest{static_cast<double>(maxDeviation) + requestMargin};
             if (minDeviation < 0.0F) {
-                minRequest_ = static_cast<double>(minDeviation) - (2.0 * stepHz_);
+                minRequest_ = static_cast<double>(minDeviation) - requestMargin;
             }
             if (crossesIntegerStep(clock, minRequest_, maxRequest)) {
                 const std::string range{minDeviation < 0.0F ? std::to_string(std::llround(minDeviation)) + " to " +

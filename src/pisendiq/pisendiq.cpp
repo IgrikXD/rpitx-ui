@@ -266,7 +266,11 @@ namespace pisendiq {
                 params.transmissionFrequency, static_cast<uint32_t>(dmaRate), DMA_CHANNEL, fifoSize, MODE_FREQ_A};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, halfRate);
-            // Refuses the carriers at which the samples cross an integer step of the PLL multiplier.
+            // A fit of its own for the margin of the feedback: a single fit for both would refuse more carriers.
+            rpitx::clock::fitCarrierPll(dma,
+                                        params.transmissionFrequency,
+                                        halfRate + rpitx::clock::PllStepFeedback<clkgpio>::requestMarginHz(dma));
+            // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(dmaRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
