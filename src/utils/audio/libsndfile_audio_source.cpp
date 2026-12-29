@@ -277,13 +277,13 @@ namespace rpitx::audio {
              *
              * dst.size() must be a multiple of format().channels. Non-finite
              * samples returned by the backend are replaced with silence. A read
-             * that fails with a system error makes error() sticky, and so does a
-             * read that fails or reaches the end of the stream before the stream
-             * has delivered a frame since its start or its last rewind. Any other
-             * failed read is a short read that leaves error() false and prints a
-             * warning on stderr: the stream ends in front of it, also after a
-             * rewind, so the decoder meets the data it cannot read once.
-             * libsndfile can report an I/O error of an MP3 file as such a read.
+             * that fails with a system error makes error() sticky, and
+             * so does any failed read before the stream has delivered a frame
+             * since its start or its last rewind. Any other failed read is a short
+             * read that leaves error() false and prints a warning on stderr: the
+             * stream ends in front of it, also after a rewind, so the decoder
+             * meets the data it cannot read once. libsndfile can report an I/O
+             * error of an MP3 file as such a read.
              *
              * @param dst Destination sample buffer.
              * @return Number of float samples written; 0 on EOF, prior error, or
@@ -316,12 +316,12 @@ namespace rpitx::audio {
                 }
                 framesInPass_ += framesRead;
 
-                // A system error fails the source, as does a pass that fails or ends before any audio; any other
-                // failed read ends the audio there as the end of the stream does.
+                // A system error fails the source, as does a decoder that fails before any audio of the pass; any
+                // other failed read ends the audio there as the end of the stream does.
                 if (framesRead < framesRequested) {
                     const bool pipeFailed{flacPipe_ != nullptr && flacPipe_->readFailed()};
                     const int readError{pipeFailed ? SF_ERR_SYSTEM : sf_error(handle_.get())};
-                    if (readError == SF_ERR_SYSTEM || framesInPass_ == 0) {
+                    if (readError == SF_ERR_SYSTEM || (readError != SF_ERR_NO_ERROR && framesInPass_ == 0)) {
                         error_ = true;
                     } else if (readError != SF_ERR_NO_ERROR) {
                         decodableFrames_ = framesInPass_;
@@ -362,7 +362,7 @@ namespace rpitx::audio {
             }
 
             /**
-             * @brief Report whether a fatal read or seek error has occurred or a stream has ended without a frame.
+             * @brief Report whether a fatal read or seek error has occurred.
              */
             [[nodiscard]] bool error() const override {
                 return error_;
