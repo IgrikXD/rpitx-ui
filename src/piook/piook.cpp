@@ -58,6 +58,7 @@
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace piook {
@@ -342,6 +343,8 @@ namespace piook {
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             RunLengthOokBurst burst{params.transmissionFrequency, runs};
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{burst, loopGains};
 
             // The DMA engine times the whole chain by itself; wait for its end or for a stop request. A request
             // that came during the set-up leaves the chain unsent.
@@ -353,9 +356,8 @@ namespace piook {
             while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
-            // A stop request ends the chain where it is: the carrier GPIO may be keyed there.
+            // A stop request ends the chain where it is.
             rpitx::dma::stopEngine(burst);
-            burst.disableclk(rpitx::dma::CARRIER_GPIO);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] piook: " << e.what() << std::endl;
             return 1;

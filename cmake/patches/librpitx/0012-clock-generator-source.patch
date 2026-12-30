@@ -1,0 +1,15 @@
+diff --git a/src/gpio.h b/src/gpio.h
+index afa700f..d80b40c 100644
+--- a/src/gpio.h
++++ b/src/gpio.h
+@@ -273,8 +273,8 @@ enum
+ class clkgpio : public gpio
+ {
+   protected:
+-	int pllnumber;
+-	int Mash;
++	int pllnumber = clk_pllc; //Source and MASH of the clock generator, also written by the destructor: those of the engines until SetPllNumber() sets them
++	int Mash = 0;
+ 	uint64_t Pllfrequency;
+ 	bool ModulateFromMasterPLL = false;
+ 	uint64_t CentralFrequency = 0;

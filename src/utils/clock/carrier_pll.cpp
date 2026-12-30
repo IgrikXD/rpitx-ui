@@ -49,9 +49,8 @@ namespace rpitx::clock {
     }  // namespace
 
     void checkCarrierPll(uint64_t frequency) {
-        // A separate clock: ComputeBestLO writes no register, SetPllNumber sets the source its destructor writes back.
+        // A separate clock: ComputeBestLO writes no register.
         clkgpio clock;
-        clock.SetPllNumber(clk_pllc, 0);
         choosePllDivider(clock, frequency, 0);
     }
 

@@ -43,6 +43,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pichirp {
@@ -162,6 +163,8 @@ namespace pichirp {
             ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pichirp");
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.

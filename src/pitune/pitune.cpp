@@ -38,6 +38,7 @@
 #include "pll_loop_gains.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pitune {
@@ -115,6 +116,8 @@ namespace pitune {
             carrier.SetAdvancedPllMode(true);
             // Programs the PLL and starts the clock generator; the carrier GPIO is still an input.
             rpitx::clock::programCarrierPll(carrier, params.transmissionFrequency, CARRIER_HALF_BANDWIDTH_HZ);
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{carrier, loopGains};
 
             // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pitune");

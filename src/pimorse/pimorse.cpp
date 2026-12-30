@@ -48,6 +48,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pimorse {
@@ -165,6 +166,8 @@ namespace pimorse {
         // One DMA chain per character: SetSymbols returns once it is sent, so a stop request ends the message there.
         std::vector<unsigned char> samples;
         samples.reserve(maxSamples);
+        // Guard process: releases the hardware when the transmitter is killed or crashes.
+        const rpitx::runtime::TransmitterGuard guard{ook, loopGains};
         // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
         rpitx::runtime::reportTransmissionStart("pimorse");
         for (std::size_t index{0}; index < characters.size(); ++index) {

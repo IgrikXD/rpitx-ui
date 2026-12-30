@@ -107,14 +107,17 @@ namespace rpitx::clock {
     };
 
     /**
-     * @brief CARRIER_PLL_LOOP_GAINS for one transmission: set at the construction, the found gains set again at the
-     *        destruction.
+     * @brief Carrier PLL of one transmission: taken over and run with CARRIER_PLL_LOOP_GAINS from the construction,
+     *        given back with the found gains at the destruction, the carrier GPIO an input at both ends.
      *
      * Constructed while the transmitter lock is held, before the engine of the transmission or the clock of a carrier
      * programmed without one, and destroyed after it, so that the gains change while the carrier is off at both ends.
      * The constructor first takes the carrier PLL over as the constructors of the engines do: taking the DMA channel
      * over stops the engine a killed transmitter has left running, so that no PLL fraction is written while the gains
-     * change; the advanced PLL mode moves the core and SD card clocks away from the PLL.
+     * change; the carrier GPIO becomes an input, so that the clock generator it has left running stays off the air
+     * until the carrier of this transmission is switched on; the advanced PLL mode moves the core and SD card clocks
+     * away from the PLL. The destructor makes the carrier GPIO an input as well: an engine that is stopped or
+     * destroyed while its carrier is keyed leaves it as the output of the clock generator.
      */
     class ScopedCarrierPllLoopGains {
     public:
@@ -127,7 +130,8 @@ namespace rpitx::clock {
         ScopedCarrierPllLoopGains& operator=(const ScopedCarrierPllLoopGains&) = delete;
         ScopedCarrierPllLoopGains(ScopedCarrierPllLoopGains&&)                 = delete;
         ScopedCarrierPllLoopGains& operator=(ScopedCarrierPllLoopGains&&)      = delete;
-        ~ScopedCarrierPllLoopGains()                                           = default;
+
+        ~ScopedCarrierPllLoopGains();
 
     private:
         clkgpio clock_;                      ///< Clock of its own: the gains outlive the engine of the transmission.
