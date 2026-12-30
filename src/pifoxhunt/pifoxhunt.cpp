@@ -34,7 +34,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -62,18 +61,6 @@
 
 namespace pifoxhunt {
     namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
         static_assert(
             (DMA_FIFO_SIZE / 4) + DMA_BLOCK_SAMPLES <= 7 * samplesPerSymbol(MAX_WPM),
             "the samples queued ahead of a code may delay it by no more than the 7 silent symbols that end it");
@@ -116,10 +103,6 @@ namespace pifoxhunt {
                    });
         }
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
                                                 std::size_t symbolSamples) {
@@ -295,12 +278,12 @@ namespace pifoxhunt {
             const bool scheduled{transmitter.minute != 0 || idSamples.empty() == false};
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // The first code is awaited before the DMA is set up: until then the PLL, core and SD clocks and DMA
             // channel stay untouched.
-            while (scheduled && running.load(std::memory_order_relaxed) != 0) {
+            while (scheduled && rpitx::runtime::stopRequested() == false) {
                 const auto now{std::chrono::system_clock::now()};
                 const CodeSlot slot{codeSlot(transmitter, now, codeDuration, idDuration)};
                 if (slot.fits) {
@@ -310,7 +293,7 @@ namespace pifoxhunt {
                     std::min<std::chrono::system_clock::duration>(slot.nextPeriod - now, STOP_CHECK_INTERVAL));
             }
             // A stop request ahead of the first code ends the transmitter as one during a transmission does.
-            if (running.load(std::memory_order_relaxed) == 0) {
+            if (rpitx::runtime::stopRequested()) {
                 std::cout << "pifoxhunt: transmission stopped." << std::endl;
                 return 0;
             }
@@ -326,7 +309,7 @@ namespace pifoxhunt {
 
             // Queue samples in the DMA engine block by block, until a stop is requested.
             const auto send{[&dma](std::vector<std::complex<float>>& samples) {
-                for (std::size_t first{0}; first < samples.size() && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t first{0}; first < samples.size() && rpitx::runtime::stopRequested() == false;
                      first += DMA_BLOCK_SAMPLES) {
                     // SetIQSamples blocks until the block is in the DMA FIFO (see
                     // iqdmasync.cpp upstream), so no manual pacing is needed here.
@@ -337,7 +320,7 @@ namespace pifoxhunt {
             std::vector<std::complex<float>> idleBlock(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
 
             // Send the code over and over: continuously, or while it and the identification fit into the period.
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 bool lastCode{false};
                 if (scheduled) {
                     const auto now{std::chrono::system_clock::now()};

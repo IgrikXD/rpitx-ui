@@ -90,11 +90,6 @@ namespace pirfgen {
     [[nodiscard]] const char* modeName(RfGenMode mode);
 
     /**
-     * @brief Stop signal handler, installed by installStopSignalHandlers.
-     */
-    void handleSignal(int sig);
-
-    /**
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params);

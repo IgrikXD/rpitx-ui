@@ -25,7 +25,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <atomic>
 #include <cmath>
 #include <exception>
 #include <iostream>
@@ -47,24 +46,6 @@
 #include "transmitter_lock.h"
 
 namespace pichirp {
-    namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-    }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], ChirpParameters& params) {
         CLI::App app{"Sinusoidal FM chirp transmitter"};
 
@@ -155,7 +136,7 @@ namespace pichirp {
                       << " Hz, sweep_time=" << rpitx::cli::decimalText(params.sweepTime) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -177,7 +158,7 @@ namespace pichirp {
             // pacing is needed here.
             std::vector<float> sampleBuf(DMA_BLOCK_SAMPLES);
 
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 chirp.fill(sampleBuf);
                 dma.SetFrequencySamples(sampleBuf.data(), sampleBuf.size());
             }

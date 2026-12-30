@@ -40,7 +40,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <exception>
@@ -69,18 +68,6 @@
 
 namespace pidvb {
     namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
         /**
          * @brief Names of the code rates in codeRates, separated by " | ".
          */
@@ -136,10 +123,6 @@ namespace pidvb {
             }
         }
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], DvbParameters& params) {
         CLI::App app{"Digital television transmitter (MPEG transport stream -> librpitx ngfmdmasync)"};
@@ -258,7 +241,7 @@ namespace pidvb {
                       << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -283,7 +266,7 @@ namespace pidvb {
                 deviations.clear();
                 modulator.modulate(symbols, deviations);
                 const std::size_t blockSize{fifoSize / DMA_FIFO_BLOCKS};
-                for (std::size_t offset{0}; offset < deviations.size() && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t offset{0}; offset < deviations.size() && rpitx::runtime::stopRequested() == false;
                      offset += blockSize) {
                     // SetFrequencySamples blocks until the block is in the DMA FIFO (see
                     // ngfmdmasync.cpp upstream), so no manual pacing is needed here.
@@ -296,14 +279,13 @@ namespace pidvb {
             const auto transmitNullPackets{[&](double symbolCount) {
                 const double packetSymbols{8.0 * TS_PACKET_SIZE / encoder->bitsPerSymbol()};
                 const auto packets{static_cast<std::size_t>(std::ceil(symbolCount / packetSymbols))};
-                for (std::size_t packet{0}; packet < packets && running.load(std::memory_order_relaxed) != 0;
-                     ++packet) {
+                for (std::size_t packet{0}; packet < packets && rpitx::runtime::stopRequested() == false; ++packet) {
                     transmit(NULL_PACKET);
                 }
             }};
 
             transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 if (status == TsReadStatus::End && params.loop && source->rewind()) {
                     status = source->read(packet);
                 }
@@ -322,7 +304,7 @@ namespace pidvb {
             transmitNullPackets(TAIL_SYMBOLS);
 
             // The queued symbols are transmitted when the input ended by itself, discarded on a stop request.
-            const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool inputEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, IDLE_DEVIATION_HZ, inputEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pidvb: " << e.what() << std::endl;

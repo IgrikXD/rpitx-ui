@@ -1,6 +1,6 @@
 /**
  * @file stop_signals.h
- * @brief Stop signal handling of a transmitter: the handler installation and the end of its stdin input.
+ * @brief Stop signal handling of a transmitter: the handler installation and the stop request.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 26.11.2026
@@ -16,16 +16,13 @@ namespace rpitx::runtime {
      * @brief Install the handler for SIGTERM, SIGINT, SIGQUIT, SIGPIPE and SIGHUP, which ask a transmitter to stop.
      *
      * Their default action ends the process without the destructors that stop the DMA engine and the clock generator.
-     * A SIGHUP ignored from the start, as nohup leaves it, stays ignored.
+     * A SIGHUP ignored from the start, as nohup leaves it, stays ignored. The handler also ends the stdin input: a
+     * read of stdin that waits for its producer and every later one end with end of file.
      */
-    void installStopSignalHandlers(void (*handler)(int)) noexcept;
+    void installStopSignalHandlers() noexcept;
 
     /**
-     * @brief End the stdin input of a transmitter, from its stop signal handler.
-     *
-     * The handlers are installed with SA_RESTART, and libsndfile repeats an interrupted read as well, so a read of a
-     * stdin whose producer stalled would go on waiting behind the handler. /dev/null takes the place of stdin: that
-     * read and every later one end with end of file. Async-signal-safe (open, dup2 and close), errno is kept.
+     * @brief Whether a stop signal has asked the transmitter to stop.
      */
-    void endStdinInput() noexcept;
+    [[nodiscard]] bool stopRequested() noexcept;
 }  // namespace rpitx::runtime

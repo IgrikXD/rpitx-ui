@@ -37,7 +37,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <exception>
 #include <iomanip>
@@ -64,18 +63,6 @@
 
 namespace pift8 {
     namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
         /**
          * @brief Length of a transmission in seconds.
          */
@@ -106,7 +93,7 @@ namespace pift8 {
         [[nodiscard]] Wait queueIdleUntil(iqdmasync& dma, std::chrono::system_clock::time_point start,
                                           std::chrono::system_clock::duration longestWait) {
             std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES, CARRIER_OFF_SAMPLE);
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 const auto ahead{start - std::chrono::system_clock::now()};
                 if (ahead > longestWait) {
                     return Wait::SteppedBack;
@@ -135,7 +122,7 @@ namespace pift8 {
                                          const std::vector<float>& waveform, uint32_t offset) {
             std::vector<float> deviations(DMA_BLOCK_SAMPLES);
             std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES);
-            for (std::size_t first{0}; first < waveform.size() && running.load(std::memory_order_relaxed) != 0;
+            for (std::size_t first{0}; first < waveform.size() && rpitx::runtime::stopRequested() == false;
                  first += DMA_BLOCK_SAMPLES) {
                 const std::size_t count{std::min(DMA_BLOCK_SAMPLES, waveform.size() - first)};
                 for (std::size_t i{0}; i < count; ++i) {
@@ -147,7 +134,7 @@ namespace pift8 {
                 }
                 dma.SetIQSamples(block.data(), count, DEFAULT_HARMONIC);
             }
-            return running.load(std::memory_order_relaxed) != 0;
+            return rpitx::runtime::stopRequested() == false;
         }
 
         /**
@@ -178,10 +165,6 @@ namespace pift8 {
         }
 
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
                                                     std::chrono::system_clock::time_point earliest) {
@@ -318,7 +301,7 @@ namespace pift8 {
 
             const std::vector<float> waveform{frequencyWaveform(encodeTones(params.packed.payload))};
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -366,11 +349,11 @@ namespace pift8 {
                     break;
                 }
                 sent = true;
-            } while ((params.loop || !sent) && running.load(std::memory_order_relaxed) != 0);
+            } while ((params.loop || !sent) && rpitx::runtime::stopRequested() == false);
 
             // The queued samples are transmitted when the message ended, discarded on a stop request.
             rpitx::dma::stopTransmission(
-                dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, running.load(std::memory_order_relaxed) != 0);
+                dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, rpitx::runtime::stopRequested() == false);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pift8: " << e.what() << std::endl;
             return 1;
