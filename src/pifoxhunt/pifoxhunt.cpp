@@ -42,7 +42,6 @@
 #include <cstddef>
 #include <exception>
 #include <iostream>
-#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -299,10 +298,31 @@ namespace pifoxhunt {
             rpitx::runtime::installStopSignalHandlers(handleSignal);
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
-            // Built with the first code: until then the PLL, core and SD clocks and DMA channel stay untouched.
-            std::optional<rpitx::clock::ScopedCarrierPllLoopGains> loopGains;
-            std::optional<iqdmasync> dma;
-            std::optional<rpitx::runtime::TransmitterGuard> guard;
+            // The first code is awaited before the DMA is set up: until then the PLL, core and SD clocks and DMA
+            // channel stay untouched.
+            while (scheduled && running.load(std::memory_order_relaxed) != 0) {
+                const auto now{std::chrono::system_clock::now()};
+                const CodeSlot slot{codeSlot(transmitter, now, codeDuration, idDuration)};
+                if (slot.fits) {
+                    break;
+                }
+                std::this_thread::sleep_for(
+                    std::min<std::chrono::system_clock::duration>(slot.nextPeriod - now, STOP_CHECK_INTERVAL));
+            }
+            // A stop request ahead of the first code ends the transmitter as one during a transmission does.
+            if (running.load(std::memory_order_relaxed) == 0) {
+                std::cout << "pifoxhunt: transmission stopped." << std::endl;
+                return 0;
+            }
+            // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
+            const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
+            iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
+            // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
+            rpitx::runtime::reportTransmissionStart("pifoxhunt");
+            // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol reaches the air.
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // Queue samples in the DMA engine block by block, until a stop is requested.
             const auto send{[&dma](std::vector<std::complex<float>>& samples) {
@@ -310,7 +330,7 @@ namespace pifoxhunt {
                      first += DMA_BLOCK_SAMPLES) {
                     // SetIQSamples blocks until the block is in the DMA FIFO (see
                     // iqdmasync.cpp upstream), so no manual pacing is needed here.
-                    dma->SetIQSamples(
+                    dma.SetIQSamples(
                         samples.data() + first, std::min(DMA_BLOCK_SAMPLES, samples.size() - first), DEFAULT_HARMONIC);
                 }
             }};
@@ -323,30 +343,12 @@ namespace pifoxhunt {
                     const auto now{std::chrono::system_clock::now()};
                     const CodeSlot slot{codeSlot(transmitter, now, codeDuration, idDuration)};
                     if (slot.fits == false) {
-                        if (dma.has_value()) {
-                            // The engine keeps the carrier off between the operating periods.
-                            send(idleBlock);
-                        } else {
-                            std::this_thread::sleep_for(std::min<std::chrono::system_clock::duration>(
-                                slot.nextPeriod - now, STOP_CHECK_INTERVAL));
-                        }
+                        // The engine keeps the carrier off between the operating periods.
+                        send(idleBlock);
                         continue;
                     }
                     // The identification follows the last code of the period.
                     lastCode = slot.last;
-                }
-                if (dma.has_value() == false) {
-                    loopGains.emplace(DMA_CHANNEL);
-                    dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
-                    // Guard process: releases the hardware when the transmitter is killed or crashes.
-                    guard.emplace(*dma, *loopGains);
-                    // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
-                    rpitx::runtime::reportTransmissionStart("pifoxhunt");
-                    // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol
-                    // reaches the air.
-                    rpitx::dma::startTransmission(*dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
-                    // Check the schedule again: the period may have passed while the output blocked.
-                    continue;
                 }
                 send(codeSamples);
                 if (lastCode) {
@@ -355,9 +357,7 @@ namespace pifoxhunt {
             }
 
             // The transmission ends only on a stop request, so the queued samples are discarded.
-            if (dma.has_value()) {
-                rpitx::dma::stopTransmission(*dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, false);
-            }
+            rpitx::dma::stopTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, false);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pifoxhunt: " << e.what() << std::endl;
             return 1;
