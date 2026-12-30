@@ -10,7 +10,7 @@
 
 source "${RPITX_UI_LIBRARY_LOCATION:-/usr/lib/rpitx-ui}/ui.sh"
 
-DEFAULT_CW_MESSAGE="CQ CQ DE RPITX"
+DEFAULT_CW_MESSAGE="CQ CQ DE RPITX-UI"
 DEFAULT_CW_WPM=5
 
 # Ask for the message and the speed, and transmit: do_transmit
