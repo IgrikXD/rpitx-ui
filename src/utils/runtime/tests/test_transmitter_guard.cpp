@@ -97,9 +97,11 @@ namespace {
         return reports;
     }
 
+    using ProcessEnd = void (*)();
+
     struct EndTestCase {
         std::string_view name;
-        void (*end)();  ///< Ends the calling process without its destructors.
+        ProcessEnd end{};  ///< Ends the calling process without its destructors.
     };
 
     /**
