@@ -58,7 +58,7 @@ namespace rpitx::runtime {
         // Without stdin it opens as descriptor 0, so that no later file takes the descriptor the handler replaces.
         nullInput = open("/dev/null", O_RDONLY);
 
-        for (const int stopSignal: {SIGTERM, SIGINT, SIGQUIT, SIGPIPE}) {
+        for (const int stopSignal: {SIGTERM, SIGINT, SIGQUIT, SIGTSTP, SIGPIPE}) {
             std::signal(stopSignal, handleSignal);
         }
 

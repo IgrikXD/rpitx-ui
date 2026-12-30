@@ -33,7 +33,7 @@ namespace {
     /**
      * @brief Signals installStopSignalHandlers handles.
      */
-    constexpr std::array<int, 5> STOP_SIGNALS{SIGTERM, SIGINT, SIGQUIT, SIGPIPE, SIGHUP};
+    constexpr std::array<int, 6> STOP_SIGNALS{SIGTERM, SIGINT, SIGQUIT, SIGTSTP, SIGPIPE, SIGHUP};
 
     /**
      * @brief Current handler of sig, read without changing it.
@@ -76,11 +76,13 @@ namespace {
             StopSignalTestCase{.name = "Terminate", .signal = SIGTERM, .ignoredAtStart = false, .caught = true},
             StopSignalTestCase{.name = "Interrupt", .signal = SIGINT, .ignoredAtStart = false, .caught = true},
             StopSignalTestCase{.name = "Quit", .signal = SIGQUIT, .ignoredAtStart = false, .caught = true},
+            StopSignalTestCase{.name = "Suspend", .signal = SIGTSTP, .ignoredAtStart = false, .caught = true},
             StopSignalTestCase{.name = "BrokenPipe", .signal = SIGPIPE, .ignoredAtStart = false, .caught = true},
             StopSignalTestCase{.name = "Hangup", .signal = SIGHUP, .ignoredAtStart = false, .caught = true},
             StopSignalTestCase{.name = "IgnoredTerminate", .signal = SIGTERM, .ignoredAtStart = true, .caught = true},
             StopSignalTestCase{.name = "IgnoredInterrupt", .signal = SIGINT, .ignoredAtStart = true, .caught = true},
             StopSignalTestCase{.name = "IgnoredQuit", .signal = SIGQUIT, .ignoredAtStart = true, .caught = true},
+            StopSignalTestCase{.name = "IgnoredSuspend", .signal = SIGTSTP, .ignoredAtStart = true, .caught = true},
             StopSignalTestCase{.name = "IgnoredBrokenPipe", .signal = SIGPIPE, .ignoredAtStart = true, .caught = true},
             StopSignalTestCase{.name = "IgnoredHangup", .signal = SIGHUP, .ignoredAtStart = true, .caught = false},
         };

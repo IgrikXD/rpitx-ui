@@ -15,11 +15,11 @@
 # the thread that feeds the DMA buffer ahead of every normally scheduled
 # process, keep that thread in step with real time. The stop signal handler
 # lets the transmitter stop the DMA engine and the clock generator before it
-# exits on SIGTERM, SIGINT, SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin
-# input, so that a stop is not held up by a producer that delivers nothing.
-# The report of the start is the line that a transmitter prints right before
-# its signal starts. The guard process releases the hardware of a transmitter
-# that ends without its destructors: one that is killed or crashes.
+# exits on SIGTERM, SIGINT, SIGQUIT, SIGTSTP, SIGPIPE or SIGHUP, and ends its
+# stdin input, so that a stop is not held up by a producer that delivers
+# nothing. The report of the start is the line that a transmitter prints right
+# before its signal starts. The guard process releases the hardware of a
+# transmitter that ends without its destructors: one that is killed or crashes.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_runtime_utils)
 
