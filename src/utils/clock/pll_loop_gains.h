@@ -116,8 +116,8 @@ namespace rpitx::clock {
      * over stops the engine a killed transmitter has left running, so that no PLL fraction is written while the gains
      * change; the carrier GPIO becomes an input, so that the clock generator it has left running stays off the air
      * until the carrier of this transmission is switched on; the advanced PLL mode moves the core and SD card clocks
-     * away from the PLL. The destructor makes the carrier GPIO an input as well: an engine that is destroyed while it
-     * transmits can leave it as the output of the clock generator.
+     * away from the PLL. The destructor makes the carrier GPIO an input as well: an engine that is stopped or
+     * destroyed while its carrier is keyed leaves it as the output of the clock generator.
      */
     class ScopedCarrierPllLoopGains {
     public:

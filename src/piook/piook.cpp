@@ -356,9 +356,8 @@ namespace piook {
             while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
-            // A stop request ends the chain where it is: the carrier GPIO may be keyed there.
+            // A stop request ends the chain where it is.
             rpitx::dma::stopEngine(burst);
-            burst.disableclk(rpitx::dma::CARRIER_GPIO);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] piook: " << e.what() << std::endl;
             return 1;
