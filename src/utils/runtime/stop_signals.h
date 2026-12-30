@@ -13,11 +13,11 @@
 
 namespace rpitx::runtime {
     /**
-     * @brief Install the handler for SIGTERM, SIGINT, SIGQUIT, SIGPIPE and SIGHUP, which ask a transmitter to stop.
+     * @brief Install the handler for the stop signals SIGTERM, SIGINT, SIGQUIT, SIGTSTP, SIGPIPE and SIGHUP.
      *
-     * Their default action ends the process without the destructors that stop the DMA engine and the clock generator.
-     * A SIGHUP ignored from the start, as nohup leaves it, stays ignored. The handler also ends the stdin input: a
-     * read of stdin that waits for its producer and every later one end with end of file.
+     * Their default action ends the process, or suspends it on SIGTSTP, without the destructors that stop the DMA
+     * engine and the clock generator. A SIGHUP ignored from the start, as nohup leaves it, stays ignored. The handler
+     * also ends the stdin input: a read of stdin that waits for its producer and every later one end with end of file.
      */
     void installStopSignalHandlers() noexcept;
 

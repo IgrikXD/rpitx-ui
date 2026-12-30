@@ -251,7 +251,7 @@ TEST(TransmitterGuardTest, OutlivesASignalForTheProcessGroupOfTheTransmitter) {
 namespace {
     /**
      * @brief Stand-in for a hardware object that reports the process in which it is destroyed: its name, a space and
-     *        B when that process blocks the five signals that stop a transmitter, U when not.
+     *        B when that process blocks the signals that stop a transmitter, U when not.
      */
     class ProcessProbe {
     public:
@@ -264,7 +264,7 @@ namespace {
             sigset_t blocked;
             sigprocmask(SIG_BLOCK, nullptr, &blocked);
             const bool stopSignalsBlocked{
-                std::ranges::all_of(std::array{SIGTERM, SIGINT, SIGQUIT, SIGPIPE, SIGHUP},
+                std::ranges::all_of(std::array{SIGTERM, SIGINT, SIGQUIT, SIGTSTP, SIGPIPE, SIGHUP},
                                     [&blocked](int stopSignal) { return sigismember(&blocked, stopSignal) == 1; })};
             const std::string process{std::string{name.data()} + (stopSignalsBlocked ? " B" : " U")};
             static_cast<void>(write(report_, process.data(), process.size()));
