@@ -12,6 +12,7 @@ add_executable(${LIBRARY_NAME}_tests
     test_realtime_scheduling.cpp
     test_stop_signals.cpp
     test_transmission_report.cpp
+    test_transmitter_guard.cpp
     test_transmitter_lock.cpp
 )
 

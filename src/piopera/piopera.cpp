@@ -48,6 +48,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace piopera {
@@ -166,6 +167,8 @@ namespace piopera {
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             iqdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A};
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("piopera");
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol reaches the air.

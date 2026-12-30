@@ -50,6 +50,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace piam {
@@ -191,6 +192,8 @@ namespace piam {
                           DMA_CHANNEL,
                           DMA_FIFO_SIZE,
                           MODE_FREQ_A};
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Idle sample: the unmodulated carrier.
             constexpr std::complex<float> CARRIER_SAMPLE{0.0F, AmProcessor::CARRIER_ENVELOPE * AMPLITUDE_LEVELS};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.

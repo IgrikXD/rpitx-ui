@@ -59,6 +59,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pisendiq {
@@ -284,6 +285,8 @@ namespace pisendiq {
                                         halfRate + rpitx::clock::PllStepFeedback<clkgpio>::requestMarginHz(dma));
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
             rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, halfRate, -halfRate};
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(dma, static_cast<uint32_t>(dmaRate), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 

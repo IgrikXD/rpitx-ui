@@ -58,6 +58,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pifoxhunt {
@@ -301,6 +302,7 @@ namespace pifoxhunt {
             // Built with the first code: until then the PLL, core and SD clocks and DMA channel stay untouched.
             std::optional<rpitx::clock::ScopedCarrierPllLoopGains> loopGains;
             std::optional<iqdmasync> dma;
+            std::optional<rpitx::runtime::TransmitterGuard> guard;
 
             // Queue samples in the DMA engine block by block, until a stop is requested.
             const auto send{[&dma](std::vector<std::complex<float>>& samples) {
@@ -336,6 +338,8 @@ namespace pifoxhunt {
                 if (dma.has_value() == false) {
                     loopGains.emplace(DMA_CHANNEL);
                     dma.emplace(params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE, MODE_FREQ_A);
+                    // Guard process: releases the hardware when the transmitter is killed or crashes.
+                    guard.emplace(*dma, *loopGains);
                     // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
                     rpitx::runtime::reportTransmissionStart("pifoxhunt");
                     // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first symbol

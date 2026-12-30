@@ -18,7 +18,8 @@
 # exits on SIGTERM, SIGINT, SIGQUIT, SIGPIPE or SIGHUP, and ends its stdin
 # input, so that a stop is not held up by a producer that delivers nothing.
 # The report of the start is the line that a transmitter prints right before
-# its signal starts.
+# its signal starts. The guard process releases the hardware of a transmitter
+# that ends without its destructors: one that is killed or crashes.
 # ----------------------------------------------------------
 set(LIBRARY_NAME rpitx_runtime_utils)
 
@@ -26,6 +27,7 @@ add_library(${LIBRARY_NAME} STATIC
     realtime_scheduling.cpp
     stop_signals.cpp
     transmission_report.cpp
+    transmitter_guard.cpp
     transmitter_lock.cpp
 )
 target_include_directories(${LIBRARY_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

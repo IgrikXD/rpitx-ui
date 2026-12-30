@@ -57,6 +57,7 @@
 #include "spectrum_painter.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pispectrumpaint {
@@ -270,6 +271,8 @@ namespace pispectrumpaint {
                           MODE_FREQ_A};
             // The constructor chose the PLL divider for the sample rate; the painted band is far wider.
             rpitx::clock::programCarrierPll(dma, params.transmissionFrequency, params.bandwidth / 2.0);
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
 
             // Slot 0 and the start-up burst of the engine get carrier-off samples, so the first pixel reaches the air.
             rpitx::dma::startTransmission(

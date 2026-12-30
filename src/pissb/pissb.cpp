@@ -52,6 +52,7 @@
 #include "realtime_scheduling.h"
 #include "stop_signals.h"
 #include "transmission_report.h"
+#include "transmitter_guard.h"
 #include "transmitter_lock.h"
 
 namespace pissb {
@@ -215,6 +216,8 @@ namespace pissb {
                           MODE_IQ};
             // Where an integer step lies in the modulated band, choose the PLL divider for the band.
             rpitx::clock::fitCarrierPll(dma, params.transmissionFrequency, IQ_HALF_BANDWIDTH_HZ);
+            // Guard process: releases the hardware when the transmitter is killed or crashes.
+            const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Slot 0 and the start-up burst of the engine get idle samples, so the first sample reaches the air.
             rpitx::dma::startTransmission(
                 dma, static_cast<uint32_t>(TARGET_SAMPLE_RATE), CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);

@@ -25,9 +25,9 @@ namespace rpitx::runtime {
      *        clock generators and the carrier GPIO.
      *
      * A transmitter constructs the lock ahead of its first librpitx object and destroys it behind the last one. The
-     * lock is an exclusive flock() on the lock file, which the kernel releases however the process ends, so a killed
-     * transmitter locks nobody out. The lock file is never removed: a transmitter that still has the removed file open
-     * and one that creates it anew would hold the lock at the same time.
+     * lock is an exclusive flock() on the lock file, which the kernel releases once every process that holds it has
+     * ended, however it ends, so a killed transmitter locks nobody out. The lock file is never removed: a transmitter
+     * that still has the removed file open and one that creates it anew would hold the lock at the same time.
      */
     class TransmitterLock {
     public:
