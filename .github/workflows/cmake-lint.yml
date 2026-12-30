@@ -6,7 +6,7 @@ on:
     paths:
       - '**/CMakeLists.txt'
       - '**/*.cmake'
-      - '.cmakelintrc'
+      - '.cmake-format.json'
       - '.github/workflows/cmake-lint.yml'
   workflow_dispatch:
 
@@ -40,4 +40,4 @@ jobs:
             echo "No CMake files to lint"
             exit 0
           fi
-          cmake-lint "${cmake_files[@]}" -c .cmakelintrc
+          cmake-lint "${cmake_files[@]}"
