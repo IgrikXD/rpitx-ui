@@ -29,7 +29,7 @@ namespace rpitx::runtime {
                                     "cannot open the lock file " + lockFile + " (a transmitter has to be run as root)"};
         }
         if (flock(openedFile, LOCK_EX | LOCK_NB) == 0) {
-            // Above the standard streams: without stdin the file opens as descriptor 0, which endStdinInput() replaces.
+            // Above the standard streams: without stdin the file opens as descriptor 0, which a stop signal replaces.
             descriptor_ = fcntl(openedFile, F_DUPFD_CLOEXEC, STDERR_FILENO + 1);
         }
         const int lockError{errno};

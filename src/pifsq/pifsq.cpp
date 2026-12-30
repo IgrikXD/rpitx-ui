@@ -37,7 +37,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <exception>
@@ -62,28 +61,12 @@
 namespace pifsq {
     namespace {
         /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
-        /**
          * @brief Length of a symbol of mode in milliseconds.
          */
         [[nodiscard]] constexpr double symbolMs(const FsqMode& mode) noexcept {
             return 1'000.0 * static_cast<double>(mode.symbolSamples) / SAMPLE_RATE;
         }
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FsqParameters& params) {
         CLI::App app{"Fast Simple QSO (FSQ) transmitter (text message -> librpitx ngfmdmasync)"};
@@ -217,7 +200,7 @@ namespace pifsq {
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -235,11 +218,11 @@ namespace pifsq {
             // Queue the tones in the DMA engine block by block, until a stop is requested.
             std::vector<float> block(DMA_BLOCK_SAMPLES);
             for (const uint8_t tone: tones) {
-                if (running.load(std::memory_order_relaxed) == 0) {
+                if (rpitx::runtime::stopRequested()) {
                     break;
                 }
                 const float toneFrequency{BASE_TONE_HZ + (static_cast<float>(tone) * TONE_SPACING_HZ)};
-                for (std::size_t queued{0}; queued < mode.symbolSamples && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t queued{0}; queued < mode.symbolSamples && rpitx::runtime::stopRequested() == false;
                      queued += block.size()) {
                     std::ranges::fill(block, toneFrequency);
                     stepFeedback.apply(block);
@@ -250,7 +233,7 @@ namespace pifsq {
             }
 
             // The queued tones are transmitted when the message ended, discarded on a stop request.
-            const bool messageEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool messageEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, IDLE_DEVIATION_HZ, messageEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pifsq: " << e.what() << std::endl;

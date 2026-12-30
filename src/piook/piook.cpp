@@ -34,7 +34,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cstddef>
@@ -63,18 +62,6 @@
 
 namespace piook {
     namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
         /**
          * @brief Carrier-off samples ahead of the transmission: the pacing of the DMA engine settles in them, so
          *        the first pulse has its whole length.
@@ -124,10 +111,6 @@ namespace piook {
             }
         };
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat, double pause) {
         const auto refuse{[] {
@@ -337,7 +320,7 @@ namespace piook {
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -348,12 +331,12 @@ namespace piook {
 
             // The DMA engine times the whole chain by itself; wait for its end or for a stop request. A request
             // that came during the set-up leaves the chain unsent.
-            if (running.load(std::memory_order_relaxed) != 0) {
+            if (rpitx::runtime::stopRequested() == false) {
                 // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
                 rpitx::runtime::reportTransmissionStart("piook");
                 burst.start();
             }
-            while (burst.isrunning() && running.load(std::memory_order_relaxed) != 0) {
+            while (burst.isrunning() && rpitx::runtime::stopRequested() == false) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
             // A stop request ends the chain where it is.

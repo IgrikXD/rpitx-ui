@@ -35,7 +35,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cmath>
 #include <complex>
 #include <cstddef>
@@ -65,29 +64,12 @@
 namespace pisendiq {
     namespace {
         /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
-        /**
          * @brief Level of a magnitude in dB relative to full scale, rounded to a tenth.
          */
         [[nodiscard]] double decibels(float magnitude) {
             return std::round(200.0 * std::log10(magnitude)) / 10.0;
         }
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-        rpitx::runtime::endStdinInput();
-    }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SendIqParameters& params) {
         CLI::App app{"IQ transmitter (IQ samples -> librpitx iqdmasync)"};
@@ -270,7 +252,7 @@ namespace pisendiq {
             }
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -292,7 +274,7 @@ namespace pisendiq {
 
             // The first block is in the buffer: a block is queued in the engine, then the next one is read.
             auto status{rpitx::audio::AudioPipelineStatus::Ok};
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 if (status == rpitx::audio::AudioPipelineStatus::End) {
                     break;
                 }
@@ -322,7 +304,7 @@ namespace pisendiq {
             }
 
             // The queued blocks are transmitted when the input ended by itself, discarded on a stop request.
-            const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool inputEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, inputEnded);
 
             if (inputEnded && converter.peak() == 0.0F) {

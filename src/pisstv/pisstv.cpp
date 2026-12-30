@@ -35,7 +35,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -64,18 +63,6 @@
 namespace pisstv {
     namespace {
         /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
-        /**
          * @brief Read the picture rows of one pass of the timing sequence, rowSize bytes each.
          * @return Ok, or the status of the first row that could not be read.
          */
@@ -100,10 +87,10 @@ namespace pisstv {
         [[nodiscard]] bool sendPictureRows(rpitx::image::PnmReader& reader, const SstvMode& mode,
                                            std::span<std::uint8_t> rows, std::size_t rowSize, std::vector<Tone>& tones,
                                            const Transmit& transmit) {
-            while (reader.rowsRemaining() > 0 && running.load(std::memory_order_relaxed) != 0) {
+            while (reader.rowsRemaining() > 0 && rpitx::runtime::stopRequested() == false) {
                 if (readSequenceRows(reader, rows, rowSize) != rpitx::image::PnmReadStatus::Ok) {
                     // A stop request may have ended a read that waited for its producer.
-                    return running.load(std::memory_order_relaxed) == 0;
+                    return rpitx::runtime::stopRequested();
                 }
                 appendSequence(mode, rows, tones);
                 transmit();
@@ -111,11 +98,6 @@ namespace pisstv {
             return true;
         }
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-        rpitx::runtime::endStdinInput();
-    }
 
     rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode) {
         const auto status{reader.readHeader()};
@@ -260,7 +242,7 @@ namespace pisstv {
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -286,7 +268,7 @@ namespace pisstv {
                 samples.clear();
                 sampler.append(tones, samples);
                 tones.clear();
-                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t offset{0}; offset < samples.size() && rpitx::runtime::stopRequested() == false;
                      offset += DMA_BLOCK_SAMPLES) {
                     const auto block{
                         std::span{samples}.subspan(offset, std::min(DMA_BLOCK_SAMPLES, samples.size() - offset))};
@@ -297,7 +279,7 @@ namespace pisstv {
                 }
             }};
 
-            while (status == rpitx::image::PnmReadStatus::Ok && running.load(std::memory_order_relaxed) != 0) {
+            while (status == rpitx::image::PnmReadStatus::Ok && rpitx::runtime::stopRequested() == false) {
                 appendCalibrationHeader(mode, tones);
                 transmit();
 
@@ -311,8 +293,8 @@ namespace pisstv {
                 tones.push_back({.frequency = IDLE_DEVIATION_HZ, .durationMs = PICTURE_GAP_MS});
                 transmit();
 
-                // Stop before the next header: reading it could block on stdin.
-                if (running.load(std::memory_order_relaxed) == 0) {
+                // Stop before the next header: a stop signal ends stdin, so reading on could report an error.
+                if (rpitx::runtime::stopRequested()) {
                     break;
                 }
                 status = readNextPictureHeader(*reader, mode, params.loop);
@@ -323,7 +305,7 @@ namespace pisstv {
             }
 
             // The queued tones are transmitted when the input ended by itself, discarded on a stop request.
-            const bool inputEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool inputEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, IDLE_DEVIATION_HZ, inputEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pisstv: " << e.what() << std::endl;

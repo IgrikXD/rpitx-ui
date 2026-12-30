@@ -29,7 +29,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -55,24 +54,6 @@
 #include "transmitter_lock.h"
 
 namespace pirtty {
-    namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-    }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
-
     void appendCharacter(std::uint8_t code, std::size_t bitSamples, std::vector<float>& samples) {
         samples.insert(samples.end(), bitSamples, SPACE_TONE_HZ);
         for (int bit{0}; bit < BAUDOT_CODE_BITS; ++bit) {
@@ -179,7 +160,7 @@ namespace pirtty {
                       << " Hz, transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -197,12 +178,12 @@ namespace pirtty {
             // Queue the characters in the DMA engine block by block, until a stop is requested.
             std::vector<float> samples;
             for (const std::uint8_t code: codes) {
-                if (running.load(std::memory_order_relaxed) == 0) {
+                if (rpitx::runtime::stopRequested()) {
                     break;
                 }
                 samples.clear();
                 appendCharacter(code, bitSamples, samples);
-                for (std::size_t offset{0}; offset < samples.size() && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t offset{0}; offset < samples.size() && rpitx::runtime::stopRequested() == false;
                      offset += DMA_BLOCK_SAMPLES) {
                     const auto block{
                         std::span{samples}.subspan(offset, std::min(DMA_BLOCK_SAMPLES, samples.size() - offset))};
@@ -214,7 +195,7 @@ namespace pirtty {
             }
 
             // The queued characters are transmitted when the message ended, discarded on a stop request.
-            const bool messageEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool messageEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, MARK_TONE_HZ, messageEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pirtty: " << e.what() << std::endl;

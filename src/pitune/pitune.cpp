@@ -24,7 +24,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <atomic>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -42,24 +41,6 @@
 #include "transmitter_lock.h"
 
 namespace pitune {
-    namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-    }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], TuneParameters& params) {
         CLI::App app{"Unmodulated carrier transmitter (librpitx clkgpio)"};
 
@@ -108,7 +89,7 @@ namespace pitune {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Stops a killed transmitter's engine and sets the loop gains of the carrier PLL until the carrier ends.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
             clkgpio carrier;
@@ -122,7 +103,7 @@ namespace pitune {
             // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pitune");
             carrier.enableclk(CARRIER_GPIO);
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 std::this_thread::sleep_for(STOP_CHECK_INTERVAL);
             }
             carrier.disableclk(CARRIER_GPIO);

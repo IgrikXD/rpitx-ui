@@ -131,12 +131,6 @@ namespace pift8 {
     };
 
     /**
-     * @brief Stop signal handler, installed by installStopSignalHandlers.
-     * @param sig Signal number.
-     */
-    void handleSignal(int sig);
-
-    /**
      * @brief Start of the first transmission of slot at earliest or later: START_DELAY into one of its periods.
      */
     [[nodiscard]] std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,

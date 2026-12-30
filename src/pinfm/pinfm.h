@@ -85,12 +85,6 @@ namespace pinfm {
     [[nodiscard]] const char* modeName(NfmMode mode);
 
     /**
-     * @brief Stop signal handler, installed by installStopSignalHandlers.
-     * @param sig Signal number.
-     */
-    void handleSignal(int sig);
-
-    /**
      * @brief Parse and validate command-line arguments via CLI11.
      */
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params);

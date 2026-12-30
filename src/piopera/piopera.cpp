@@ -28,7 +28,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <complex>
 #include <cstddef>
@@ -52,24 +51,6 @@
 #include "transmitter_lock.h"
 
 namespace piopera {
-    namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-    }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OperaParameters& params) {
         CLI::App app{"Opera beacon transmitter (callsign -> librpitx iqdmasync)"};
 
@@ -161,7 +142,7 @@ namespace piopera {
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -178,11 +159,11 @@ namespace piopera {
             const std::size_t symbolSamples{samplesPerSymbol(mode)};
             std::vector<std::complex<float>> block(DMA_BLOCK_SAMPLES);
             for (const bool carrierOn: symbols) {
-                if (running.load(std::memory_order_relaxed) == 0) {
+                if (rpitx::runtime::stopRequested()) {
                     break;
                 }
                 std::ranges::fill(block, carrierOn ? CARRIER_ON_SAMPLE : CARRIER_OFF_SAMPLE);
-                for (std::size_t queued{0}; queued < symbolSamples && running.load(std::memory_order_relaxed) != 0;
+                for (std::size_t queued{0}; queued < symbolSamples && rpitx::runtime::stopRequested() == false;
                      queued += block.size()) {
                     // SetIQSamples blocks until the block is in the DMA FIFO (see
                     // iqdmasync.cpp upstream), so no manual pacing is needed here.
@@ -191,7 +172,7 @@ namespace piopera {
             }
 
             // The queued symbols are transmitted when the transmission ended by itself, discarded on a stop request.
-            const bool transmissionEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool transmissionEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC, transmissionEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] piopera: " << e.what() << std::endl;

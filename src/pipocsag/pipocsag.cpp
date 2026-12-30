@@ -35,7 +35,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <charconv>
 #include <cstddef>
 #include <exception>
@@ -62,18 +61,6 @@
 
 namespace pipocsag {
     namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-
         /**
          * @brief Parse a pager address written in decimal notation.
          *
@@ -118,10 +105,6 @@ namespace pipocsag {
                                           }),
                       "a word must be shorter than the DMA ring without the lead");
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     void modulateWord(uint32_t word, float oneDeviation, std::span<float> samples) {
         const auto bitSamples{static_cast<std::ptrdiff_t>(samples.size() / WORD_BITS)};
@@ -279,7 +262,7 @@ namespace pipocsag {
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -300,7 +283,7 @@ namespace pipocsag {
             // Queue the transmission in the DMA engine word by word, until a stop is requested.
             std::vector<float> samples(wordSamples(params.bitRate));
             for (const uint32_t word: words) {
-                if (running.load(std::memory_order_relaxed) == 0) {
+                if (rpitx::runtime::stopRequested()) {
                     break;
                 }
                 modulateWord(word, oneDeviation, samples);
@@ -310,7 +293,7 @@ namespace pipocsag {
             }
 
             // The queued words are transmitted when the transmission ended by itself, discarded on a stop request.
-            const bool transmissionEnded{running.load(std::memory_order_relaxed) != 0};
+            const bool transmissionEnded{rpitx::runtime::stopRequested() == false};
             rpitx::dma::stopTransmission(dma, oneDeviation, transmissionEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pipocsag: " << e.what() << std::endl;

@@ -29,7 +29,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <atomic>
 #include <exception>
 #include <iostream>
 #include <map>
@@ -50,20 +49,6 @@
 #include "transmitter_lock.h"
 
 namespace pirfgen {
-    namespace {
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
-    }  // namespace
-
     const char* modeName(RfGenMode mode) {
         switch (mode) {
             case RfGenMode::Noise:
@@ -74,10 +59,6 @@ namespace pirfgen {
                 return "multitone";
         }
         return "unknown";
-    }
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params) {
@@ -212,7 +193,7 @@ namespace pirfgen {
             }};
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
             rpitx::clock::checkCarrierPll(params.transmissionFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
@@ -233,7 +214,7 @@ namespace pirfgen {
             // pacing is needed here.
             std::vector<float> sampleBuf(DMA_BLOCK_SAMPLES);
 
-            while (running.load(std::memory_order_relaxed) != 0) {
+            while (rpitx::runtime::stopRequested() == false) {
                 for (auto& sample: sampleBuf) {
                     sample = rfgen.nextSample();
                 }

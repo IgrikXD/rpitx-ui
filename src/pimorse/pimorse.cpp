@@ -26,7 +26,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <cstddef>
 #include <exception>
@@ -62,23 +61,7 @@ namespace pimorse {
         constexpr std::size_t CHAIN_START_SAMPLES{rpitx::dma::PCM_FIFO_DEPTH + 1};
         static_assert(CHAIN_START_SAMPLES <= OOK_UPSAMPLE,
                       "the trimmed samples must lie in the silent last symbol of a character");
-
-        /**
-         * @brief Atomic shutdown flag accessed from a signal handler.
-         *
-         * Uses int (not bool) because std::atomic<bool> is not always lock-free
-         * on 32-bit ARMv6 (default Raspberry Pi OS 32-bit target). The
-         * static_assert below fails fast on any platform where the chosen type
-         * is not lock-free.
-         */
-        std::atomic<int> running{1};
-        static_assert(std::atomic<int>::is_always_lock_free,
-                      "std::atomic<int> must be lock-free for signal-handler access");
     }  // namespace
-
-    void handleSignal([[maybe_unused]] int sig) {
-        running.store(0, std::memory_order_relaxed);
-    }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PimorseParameters& params) {
         CLI::App app{"Morse code CW OOK transmitter"};
@@ -171,7 +154,7 @@ namespace pimorse {
         // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
         rpitx::runtime::reportTransmissionStart("pimorse");
         for (std::size_t index{0}; index < characters.size(); ++index) {
-            if (running.load(std::memory_order_relaxed) == 0) {
+            if (rpitx::runtime::stopRequested()) {
                 break;
             }
             renderCharacter(characters[index], index + 1 < characters.size(), samples);
@@ -221,7 +204,7 @@ namespace pimorse {
                       << ", transmission_time=" << rpitx::cli::secondsText(transmissionSeconds) << " s" << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
-            rpitx::runtime::installStopSignalHandlers(handleSignal);
+            rpitx::runtime::installStopSignalHandlers();
             sendCwOok(params.transmissionFrequency, symbolRate, characters);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pimorse: " << e.what() << std::endl;

@@ -149,7 +149,8 @@ TEST_F(TransmitterLockTest, OutlastsTheEndOfTheInputOfATransmitterStartedWithout
         {
             close(STDIN_FILENO);
             const rpitx::runtime::TransmitterLock activeTransmitter{lockFile()};
-            rpitx::runtime::endStdinInput();
+            rpitx::runtime::installStopSignalHandlers();
+            std::raise(SIGTERM);
             _exit(refusalOf(lockFile()).find("another transmitter is active") != std::string::npos ? 0 : 1);
         },
         ::testing::ExitedWithCode(0),

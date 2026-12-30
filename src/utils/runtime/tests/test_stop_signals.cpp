@@ -1,6 +1,6 @@
 /**
  * @file test_stop_signals.cpp
- * @brief Unit tests for the installation of the stop signal handlers.
+ * @brief Unit tests for the installation of the stop signal handlers and the stop request.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 26.11.2026
@@ -36,24 +36,20 @@ namespace {
     constexpr std::array<int, 5> STOP_SIGNALS{SIGTERM, SIGINT, SIGQUIT, SIGPIPE, SIGHUP};
 
     /**
-     * @brief Last signal the test handler received, 0 for none.
-     */
-    volatile std::sig_atomic_t receivedSignal{0};
-
-    /**
-     * @brief Test handler: records the signal it received.
-     */
-    void recordSignal(int sig) {
-        receivedSignal = sig;
-    }
-
-    /**
      * @brief Current handler of sig, read without changing it.
      */
     SignalHandler currentHandler(int sig) {
         struct sigaction current{};
         sigaction(sig, nullptr, &current);
         return current.sa_handler;
+    }
+
+    /**
+     * @brief Whether a read of stdin would return at once, asked without waiting.
+     */
+    bool stdinReadable() {
+        pollfd stdinPoll{.fd = STDIN_FILENO, .events = POLLIN, .revents = 0};
+        return poll(&stdinPoll, 1, 0) == 1 && (stdinPoll.revents & POLLIN) != 0;
     }
 
     struct StopSignalTestCase {
@@ -103,7 +99,6 @@ protected:
         }
         ASSERT_EQ(sigaction(SIGWINCH, nullptr, &savedResizeDisposition_), 0);
         std::signal(SIGWINCH, SIG_DFL);
-        receivedSignal = 0;
     }
 
     void TearDown() override {
@@ -120,27 +115,36 @@ private:
 
 /**
  * @brief installStopSignalHandlers catches every stop signal, also one ignored from the start, except a SIGHUP
- *        ignored from the start, which stays ignored as nohup left it.
+ *        ignored from the start, which stays ignored as nohup left it; a caught signal requests the stop.
  *
- * Every disposition, SIGWINCH at its default action included, is checked before the raise, so a missed signal fails the
- * test instead of ending the test process; a caught signal must reach the test handler and keep it installed.
+ * Every disposition is checked, SIGWINCH at its default action included. The stop request lasts as long as the process,
+ * so the signal is raised in the child process of an exit assertion, which ends with status 0 only when a caught signal
+ * requests the stop, an ignored one does not, and the disposition stays as it was.
  */
 TEST_P(InstallStopSignalHandlersTest, CatchesTheSignalUnlessNohupIgnoresTheHangup) {
     const auto& testCase{GetParam()};
     std::signal(testCase.signal, testCase.ignoredAtStart ? SIG_IGN : SIG_DFL);
 
-    rpitx::runtime::installStopSignalHandlers(recordSignal);
+    rpitx::runtime::installStopSignalHandlers();
 
+    const SignalHandler handler{currentHandler(SIGTERM)};
+    ASSERT_NE(handler, SIG_DFL);
+    ASSERT_NE(handler, SIG_IGN);
     for (const int stopSignal: STOP_SIGNALS) {
         const bool keptIgnored{stopSignal == testCase.signal && testCase.caught == false};
-        ASSERT_EQ(currentHandler(stopSignal), keptIgnored ? SIG_IGN : recordSignal) << "signal " << stopSignal;
+        ASSERT_EQ(currentHandler(stopSignal), keptIgnored ? SIG_IGN : handler) << "signal " << stopSignal;
     }
     EXPECT_EQ(currentHandler(SIGWINCH), SIG_DFL) << "signal " << SIGWINCH;
-    ASSERT_EQ(std::raise(testCase.signal), 0);
-    const int received{receivedSignal};
-
-    EXPECT_EQ(received, testCase.caught ? testCase.signal : 0);
-    EXPECT_EQ(currentHandler(testCase.signal), testCase.caught ? recordSignal : SIG_IGN);
+    EXPECT_FALSE(rpitx::runtime::stopRequested());
+    EXPECT_EXIT(
+        {
+            std::raise(testCase.signal);
+            const bool handled{rpitx::runtime::stopRequested() == testCase.caught &&
+                               currentHandler(testCase.signal) == (testCase.caught ? handler : SIG_IGN)};
+            _exit(handled ? 0 : 1);
+        },
+        ::testing::ExitedWithCode(0),
+        "");
 }
 
 INSTANTIATE_TEST_SUITE_P(DispositionsAtStart, InstallStopSignalHandlersTest,
@@ -150,82 +154,50 @@ INSTANTIATE_TEST_SUITE_P(DispositionsAtStart, InstallStopSignalHandlersTest,
                          });
 
 /**
- * @brief Starts every test with stdin as the test process got it and restores it afterwards.
- */
-class EndStdinInputTest : public ::testing::Test {
-protected:
-    void SetUp() override {
-        savedStdin_ = dup(STDIN_FILENO);
-    }
-
-    void TearDown() override {
-        if (silentProducer_ >= 0) {
-            close(silentProducer_);
-        }
-        if (savedStdin_ < 0) {
-            close(STDIN_FILENO);
-            return;
-        }
-        EXPECT_GE(dup2(savedStdin_, STDIN_FILENO), 0);
-        close(savedStdin_);
-    }
-
-    /**
-     * @brief Put a pipe in the place of stdin whose producer stays silent, so that a read of stdin would wait.
-     */
-    void replaceStdinBySilentPipe() {
-        std::array<int, 2> pipeEnds{};
-        ASSERT_EQ(pipe(pipeEnds.data()), 0);
-        silentProducer_ = pipeEnds[1];
-        // Without stdin the read end is descriptor 0 already.
-        if (pipeEnds[0] != STDIN_FILENO) {
-            ASSERT_GE(dup2(pipeEnds[0], STDIN_FILENO), 0);
-            close(pipeEnds[0]);
-        }
-    }
-
-    /**
-     * @brief Whether a read of stdin would return at once, asked without waiting.
-     */
-    [[nodiscard]] static bool stdinReadable() {
-        pollfd stdinPoll{.fd = STDIN_FILENO, .events = POLLIN, .revents = 0};
-        return poll(&stdinPoll, 1, 0) == 1 && (stdinPoll.revents & POLLIN) != 0;
-    }
-
-private:
-    int savedStdin_{-1};
-    int silentProducer_{-1};
-};
-
-/**
- * @brief A read of stdin whose producer stays silent ends at once with end of file.
+ * @brief Behind a stop signal a read of a stdin whose producer stays silent ends at once with end of file.
  *
- * Stdin is a pipe whose write end stays open with nothing written, so it is not readable before the call; after it
+ * Stdin is a pipe whose write end stays open with nothing written, so it is not readable before the signal; after it
  * stdin must be readable at once and the read must return 0. Asking poll() without waiting keeps a broken
- * implementation from blocking the test.
+ * implementation from blocking the test. Stdin is replaced and the signal is raised in the child process of an exit
+ * assertion, which ends with status 0 only when all of this holds.
  */
-TEST_F(EndStdinInputTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
-    ASSERT_NO_FATAL_FAILURE(replaceStdinBySilentPipe());
-    ASSERT_FALSE(stdinReadable());
+TEST(StopSignalHandlerTest, EndsAReadOfAStdinWhoseProducerStaysSilent) {
+    std::array<int, 2> pipeEnds{};
+    ASSERT_EQ(pipe(pipeEnds.data()), 0);
 
-    rpitx::runtime::endStdinInput();
+    EXPECT_EXIT(
+        {
+            dup2(pipeEnds[0], STDIN_FILENO);
+            rpitx::runtime::installStopSignalHandlers();
+            const bool waited{stdinReadable() == false};
+            std::raise(SIGTERM);
+            char byte{};
+            _exit(waited && stdinReadable() && read(STDIN_FILENO, &byte, 1) == 0 ? 0 : 1);
+        },
+        ::testing::ExitedWithCode(0),
+        "");
 
-    ASSERT_TRUE(stdinReadable());
-    char byte{};
-    EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);
+    close(pipeEnds[0]);
+    close(pipeEnds[1]);
 }
 
 /**
- * @brief A process started without stdin gets /dev/null as stdin, and it stays open.
+ * @brief A process started without stdin has /dev/null as stdin from the installation on, also behind a stop signal.
  *
- * With descriptor 0 closed, /dev/null opens as descriptor 0 itself: closing the opened descriptor, as after copying
- * it, would close stdin again, and the read would fail instead of returning end of file.
+ * With descriptor 0 left closed, the next file that the process opens would become descriptor 0, which the handler
+ * replaces. The child process of the exit assertion ends with status 0 only when a read of descriptor 0 returns end of
+ * file before the signal and behind it.
  */
-TEST_F(EndStdinInputTest, LeavesDevNullAsTheStdinOfAProcessStartedWithoutOne) {
-    close(STDIN_FILENO);
-
-    rpitx::runtime::endStdinInput();
-
-    char byte{};
-    EXPECT_EQ(read(STDIN_FILENO, &byte, 1), 0);
+TEST(StopSignalHandlerTest, LeavesDevNullAsTheStdinOfAProcessStartedWithoutOne) {
+    EXPECT_EXIT(
+        {
+            close(STDIN_FILENO);
+            rpitx::runtime::installStopSignalHandlers();
+            char byte{};
+            const bool ended{read(STDIN_FILENO, &byte, 1) == 0};
+            std::raise(SIGTERM);
+            _exit(ended && read(STDIN_FILENO, &byte, 1) == 0 ? 0 : 1);
+        },
+        ::testing::ExitedWithCode(0),
+        "");
 }
