@@ -108,11 +108,8 @@ namespace {
     /**
      * @brief RadioText end-of-message marker (EN 50067:1998 3.1.5.3).
      *
-     * When the RT string is shorter than the 64-character buffer, a 0x0D
-     * carriage-return byte is inserted right after the last character so
-     * receivers can detect end-of-text instead of treating trailing spaces
-     * as part of the message (which can leave stale glyphs from a previous
-     * RT update on the receiver display).
+     * A text shorter than RT_LENGTH ends with the carriage-return code 0x0D,
+     * so that receivers detect the end of the text.
      */
     constexpr char RT_END_MARKER{0x0D};
 
@@ -133,16 +130,13 @@ namespace {
     /**
      * @brief Number of group-cycle steps before a 2A (RT) group is emitted.
      *
-     * The classical 0A/2A mix: four 0A groups in a row, then one 2A. At
-     * 1187.5 bit/s and 104 bits per group, one group lasts ~87.6 ms, so
-     * the 5-group cycle is ~438 ms - that gives a full PS update every
-     * ~440 ms (4 PS segments per cycle) and a full RT update every ~7 s
-     * (16 RT segments at one segment per cycle).
+     * Two 0A groups in a row, then one 2A: 7.6 type 0A and 3.8 type 2A groups
+     * per second, above the 4 and the 3.2 of EN 50067:1998 3.1.3.
      */
-    constexpr int GROUPS_BEFORE_RT{4};
+    constexpr int GROUPS_BEFORE_RT{2};
 
     /**
-     * @brief Total period of the 0A/2A cycle (4x 0A + 1x 2A).
+     * @brief Total period of the 0A/2A cycle (2x 0A + 1x 2A).
      */
     constexpr int GROUP_CYCLE_LENGTH{GROUPS_BEFORE_RT + 1};
 
@@ -152,7 +146,7 @@ namespace {
     constexpr int PS_SEGMENTS{RdsEncoder::PS_LENGTH / 2};
 
     /**
-     * @brief Number of RT segments transmitted per full RT rotation.
+     * @brief Largest number of RT segments of a text.
      */
     constexpr int RT_SEGMENTS{RdsEncoder::RT_LENGTH / 4};
 
@@ -292,13 +286,12 @@ void RdsEncoder::setRt(std::string_view rt) {
     rt_.fill(' ');
     const auto charsToCopy{std::min(rt.size(), static_cast<std::size_t>(RT_LENGTH))};
     std::ranges::transform(rt.substr(0, charsToCopy), rt_.begin(), rdsCharacterCode);
-    // Skip the end-of-message marker for empty input: writing 0x0D at index 0
-    // would make every receiver display the RT field as immediately terminated
-    // and flicker through up to RT_LENGTH stale spaces from a previous update.
-    // A fully space-padded buffer is the canonical "no RT" presentation.
-    if (charsToCopy > 0 && charsToCopy < static_cast<std::size_t>(RT_LENGTH)) {
+    if (charsToCopy < static_cast<std::size_t>(RT_LENGTH)) {
         rt_[charsToCopy] = RT_END_MARKER;
     }
+    // The text with its end marker sets the number of segments, and a new text starts with segment address 0.
+    rtSegments_ = std::min(static_cast<int>(charsToCopy / 4) + 1, RT_SEGMENTS);
+    rtSegment_  = 0;
 }
 
 uint16_t RdsEncoder::crc(uint16_t block) {
@@ -405,7 +398,7 @@ void RdsEncoder::fillRtGroup(std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks)
     blocks[BLOCK_C] = packUint16BigEndian(c0, c1);
     blocks[BLOCK_D] = packUint16BigEndian(c2, c3);
 
-    rtSegment_ = (rtSegment_ + 1) % RT_SEGMENTS;
+    rtSegment_ = (rtSegment_ + 1) % rtSegments_;
 }
 
 void RdsEncoder::serializeBlocks(const std::array<uint16_t, RDS_BLOCKS_PER_GROUP>& blocks,
