@@ -56,7 +56,7 @@ Before making any change to the system, the installer checks that it is running 
 ./install.sh --skip-hardware-check
 ```
 
-To add new files for transmission after installation, place them directly into `/usr/share/rpitx-ui` - a later reinstallation or update of **rpitx-ui** keeps them. You can override the default resource directory path by setting the `RPITX_RESOURCES_LOCATION` environment variable.
+To add new audio, picture or video files for transmission after installation, place them directly into `/usr/share/rpitx-ui` - a later reinstallation or update of **rpitx-ui** keeps them. You can override the default resource directory path by setting the `RPITX_RESOURCES_LOCATION` environment variable.
 
 ## Uninstallation process
 To remove **rpitx-ui** from the system, run the uninstallation script from the project directory:
@@ -96,16 +96,16 @@ You no longer need to run the `./easytest.sh` command of the original [rpitx] fr
 
 The main menu now shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_" and "_**Test signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_). The main menu starts this script and passes it the output frequency you have set; started on its own, the script has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
 
-The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
+The user interface lets you select the specific file used for transmission. The menu filters files by the extension or name required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
-- "_**SSTV**_" - `.jpg` (_pictures are scaled to the picture size of the selected SSTV mode_)
+- "_**SSTV**_" - `.jpg` (_pictures are scaled to fit the picture size of the selected SSTV mode and centered on a black background_)
 - "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selection
 - "_**IQ**_" - the recordings of the mode in the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_)
 
 After selecting a file for transmission, you can choose the playback mode: "_**loop**_" (_replay continuously_) or "_**once**_" (_play once and stop at end of file_).
 
-Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
+Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_" and "_**OOK**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_" and "_**FSQ**_" modes.
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
 
