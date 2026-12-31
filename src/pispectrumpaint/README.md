@@ -19,21 +19,21 @@ The `pispectrumpaint-ui` command starts the UI of the mode: its menu holds "_**T
 |:---|:---|:---|
 | `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
 | `--image` | Path | Picture as a binary PGM file (_P5_) of any size up to 65 535 pixels a side. Either `--image` or `--stdin` is required. |
 | `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
 | `--loop` | N/A | Repaint the picture when it ends. Refused with `--stdin`. |
-| `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
 | `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |
 
 ## Usage
 The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and painted 100 kHz wide until the transmitter is stopped:
 ```sh
 convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -flip -colorspace Gray -contrast-stretch 0.2% -depth 8 pgm:picture.pgm
-sudo pispectrumpaint --freq 434000000 --image picture.pgm --loop --bandwidth 100000
+sudo pispectrumpaint --freq 434000000 --bandwidth 100000 --image picture.pgm --loop
 ```
 The same picture painted once from a pipe:
 ```sh
-convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -flip -colorspace Gray -contrast-stretch 0.2% -depth 8 pgm:- | sudo pispectrumpaint --freq 434000000 --stdin --bandwidth 100000
+convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -flip -colorspace Gray -contrast-stretch 0.2% -depth 8 pgm:- | sudo pispectrumpaint --freq 434000000 --bandwidth 100000 --stdin
 ```
 
 ## Differences from the original [rpitx]
@@ -52,7 +52,7 @@ sudo ./spectrumpaint picture.Y 434e6 100000
 The commands of **rpitx-ui**:
 ```sh
 convert picture.jpg -flip -colorspace Gray -contrast-stretch 0.2% -depth 8 pgm:picture.pgm
-sudo pispectrumpaint --freq 434000000 --image picture.pgm --bandwidth 100000
+sudo pispectrumpaint --freq 434000000 --bandwidth 100000 --image picture.pgm
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx
