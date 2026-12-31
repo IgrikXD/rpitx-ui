@@ -6,7 +6,7 @@
 
 cmake_minimum_required(VERSION 3.26)
 project(rpitx-ui
-    VERSION 1.104
+    VERSION 1.103
     DESCRIPTION "Modular SDR transmitter toolkit for Raspberry Pi, built on a modern C++20 core."
     LANGUAGES CXX
 )
