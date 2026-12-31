@@ -55,11 +55,12 @@
 
 namespace pirtty {
     void appendCharacter(std::uint8_t code, std::size_t bitSamples, std::vector<float>& samples) {
-        samples.insert(samples.end(), bitSamples, SPACE_TONE_HZ);
+        samples.insert(samples.end(), bitSamples, SPACE_DEVIATION_HZ);
         for (int bit{0}; bit < BAUDOT_CODE_BITS; ++bit) {
-            samples.insert(samples.end(), bitSamples, ((code >> bit) & 1U) != 0 ? MARK_TONE_HZ : SPACE_TONE_HZ);
+            samples.insert(
+                samples.end(), bitSamples, ((code >> bit) & 1U) != 0 ? MARK_DEVIATION_HZ : SPACE_DEVIATION_HZ);
         }
-        samples.insert(samples.end(), stopSamples(bitSamples), MARK_TONE_HZ);
+        samples.insert(samples.end(), stopSamples(bitSamples), MARK_DEVIATION_HZ);
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params) {
@@ -161,19 +162,22 @@ namespace pirtty {
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
             rpitx::runtime::installStopSignalHandlers();
+            // The engine runs at the mark tone: startTransmission() and stopTransmission() send the idle mark without
+            // the step feedback, and only a deviation of 0 needs none.
+            const std::uint64_t markFrequency{params.transmissionFrequency + MARK_TONE_HZ};
             // Refuse the carriers the board cannot run before the engine programs the PLL unguarded.
-            rpitx::clock::checkCarrierPll(params.transmissionFrequency);
+            rpitx::clock::checkCarrierPll(markFrequency);
             // Loop gains of the carrier PLL for this transmission; the found ones are set again after the engine.
             const rpitx::clock::ScopedCarrierPllLoopGains loopGains{DMA_CHANNEL};
-            ngfmdmasync dma{params.transmissionFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
+            ngfmdmasync dma{markFrequency, SAMPLE_RATE, DMA_CHANNEL, DMA_FIFO_SIZE};
             // The engine rounds every sample to the frequency step of the PLL; the rounding is carried into the next.
-            rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, MARK_TONE_HZ};
+            rpitx::clock::PllStepFeedback<clkgpio> stepFeedback{dma, MARK_DEVIATION_HZ, SPACE_DEVIATION_HZ};
             // Guard process: releases the hardware when the transmitter is killed or crashes.
             const rpitx::runtime::TransmitterGuard guard{dma, loopGains};
             // Report of the start: ahead of the signal, so that nothing is on the air while the output blocks.
             rpitx::runtime::reportTransmissionStart("pirtty");
             // Slot 0 and the start-up burst of the engine get the idle mark, so the first sample reaches the air.
-            rpitx::dma::startTransmission(dma, SAMPLE_RATE, MARK_TONE_HZ);
+            rpitx::dma::startTransmission(dma, SAMPLE_RATE, MARK_DEVIATION_HZ);
 
             // Queue the characters in the DMA engine block by block, until a stop is requested.
             std::vector<float> samples;
@@ -196,7 +200,7 @@ namespace pirtty {
 
             // The queued characters are transmitted when the message ended, discarded on a stop request.
             const bool messageEnded{rpitx::runtime::stopRequested() == false};
-            rpitx::dma::stopTransmission(dma, MARK_TONE_HZ, messageEnded);
+            rpitx::dma::stopTransmission(dma, MARK_DEVIATION_HZ, messageEnded);
         } catch (const std::exception& e) {
             std::cerr << "[ERROR] pirtty: " << e.what() << std::endl;
             return 1;

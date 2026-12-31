@@ -49,17 +49,27 @@ namespace pirtty {
     /**
      * @brief Frequency of the space tone above the carrier in Hz: the start bit and the 0 bits.
      */
-    inline constexpr float SPACE_TONE_HZ{1'000.0F};
+    inline constexpr int SPACE_TONE_HZ{1'000};
 
     /**
      * @brief Frequency shift of the RTTY modes in Hz: the mark tone lies this far above the space tone.
      */
-    inline constexpr float FREQUENCY_SHIFT_HZ{170.0F};
+    inline constexpr int FREQUENCY_SHIFT_HZ{170};
 
     /**
      * @brief Frequency of the mark tone above the carrier in Hz: the 1 bits, the stop bits and the idle line.
      */
-    inline constexpr float MARK_TONE_HZ{SPACE_TONE_HZ + FREQUENCY_SHIFT_HZ};
+    inline constexpr int MARK_TONE_HZ{SPACE_TONE_HZ + FREQUENCY_SHIFT_HZ};
+
+    /**
+     * @brief Frequency deviation of the mark in Hz: the unmodulated carrier of the engine, which runs at the mark tone.
+     */
+    inline constexpr float MARK_DEVIATION_HZ{0.0F};
+
+    /**
+     * @brief Frequency deviation of the space in Hz.
+     */
+    inline constexpr float SPACE_DEVIATION_HZ{-FREQUENCY_SHIFT_HZ};
 
     /**
      * @brief Length of the stop bit in bits.
