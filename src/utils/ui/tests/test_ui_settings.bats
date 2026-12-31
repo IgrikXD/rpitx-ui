@@ -158,6 +158,23 @@ done
   assert_output "/etc/rpitx-ui-crystal-ppm"
 }
 
+@test "ui_modify_setting asks for the setting of every menu row that ui_set_settings_rows fills in" {
+  modify_every_setting() {
+    local index
+
+    ui_set_settings_rows
+    for ((index = 0; index < ${#UI_SETTINGS_ROWS[@]}; index += 2)); do
+      ui_modify_setting "${UI_SETTINGS_ROWS[index]}" || return
+    done
+    echo "$((${#UI_SETTINGS_ROWS[@]} / 2))"
+  }
+
+  run in_ui_script modify_every_setting
+
+  assert_success
+  assert_window_count "$output"
+}
+
 @test "ui_modify_setting fails for an entry of no shared setting, without a window" {
   run in_ui_script ui_modify_setting "Transmit"
 

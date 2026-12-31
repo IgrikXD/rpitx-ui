@@ -162,11 +162,9 @@ jobs:
             # 5. Verify all installed binaries
             # ==============================================================
             echo "::group::Verify installed binaries"
-            REQUIRED_BINARIES=(
-              piam pichirp pidvb pifmrds pifoxhunt pifsq pift8
-              pimorse pinfm piook piopera pipocsag pirfgen
-              pirtty pisendiq pispectrumpaint pissb pisstv pitune
-            )
+            # Every binary is named after the source directory of its module
+            mapfile -t REQUIRED_BINARIES < <(find src -maxdepth 1 -type d -name 'pi*' -printf '%P\n' | sort)
+            test "${#REQUIRED_BINARIES[@]}" -gt 0 || { echo "FAIL: module names could not be determined from src/pi*"; exit 1; }
 
             for bin in "${REQUIRED_BINARIES[@]}"; do
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
@@ -245,13 +243,7 @@ jobs:
             # 10. Verify all binaries removed
             # ==============================================================
             echo "::group::Verify binaries removed"
-            ALL_BINARIES=(
-              piam pichirp pidvb pifmrds pifoxhunt pifsq pift8
-              pimorse pinfm piook piopera pipocsag pirfgen
-              pirtty pisendiq pispectrumpaint pissb pisstv pitune
-            )
-
-            for bin in "${ALL_BINARIES[@]}"; do
+            for bin in "${REQUIRED_BINARIES[@]}"; do
               if test -f "/usr/bin/${bin}"; then
                 echo "FAIL: /usr/bin/${bin} still exists after uninstall"
                 exit 1
@@ -264,9 +256,7 @@ jobs:
             # 11. Verify all scripts removed
             # ==============================================================
             echo "::group::Verify scripts removed"
-            ALL_SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
-
-            for s in "${ALL_SCRIPTS[@]}"; do
+            for s in "${INSTALLED_SCRIPTS[@]}"; do
               if test -f "/usr/bin/${s}"; then
                 echo "FAIL: /usr/bin/${s} still exists after uninstall"
                 exit 1
