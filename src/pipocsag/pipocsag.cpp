@@ -10,15 +10,16 @@
  * 1 below it, or the other way round with --invert. Transmission ends with the
  * last batch, or on a stop signal.
  *
- * @note Usage: pipocsag --freq <Hz> [--ppm <ppm>] --address <address> [--message "<text>"] [--mode 512|1200|2400]
- *               [--type alphanumeric|numeric|tone-only] [--function a|b|c|d] [--invert] [-h | --help]
+ * @note Usage: pipocsag --freq <Hz> [--ppm <ppm>] --address <address> [--message "<text>"]
+ *               [--type alphanumeric|numeric|tone-only] [--function a|b|c|d] [--mode 512|1200|2400]
+ *               [--invert] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the centre of the two tones
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --address   Pager address (RIC) in decimal notation
  *   - --message   Message to transmit (quote multi-word strings); none for a tone-only call
- *   - --mode      POCSAG mode, the bit rate in bit/s: 512 (default) | 1200 | 2400
  *   - --type      Message type: alphanumeric (default) | numeric | tone-only
  *   - --function  Function A - D of the pager: a | b | c | d (d by default with --type alphanumeric, a with the others)
+ *   - --mode      POCSAG mode, the bit rate in bit/s: 512 (default) | 1200 | 2400
  *   - --invert    Swap the two tones for a pager that decodes the inverted polarity
  *   - -h, --help  Print this help message and exit
  *
@@ -143,18 +144,9 @@ namespace pipocsag {
             "--type alphanumeric, digits, space, U, - and the brackets [ ] or ( ) with --type numeric, none with "
             "--type tone-only")};
 
-        // The --mode, --type and --function values and their help lists are the names of their tables:
+        // The --type, --function and --mode values and their help lists are the names of their tables:
         // IsMember replaces a value with the spelling of the table, and its description is overridden
         // because the option descriptions already list the values.
-        std::vector<std::string> modeNames;
-        modeNames.reserve(BIT_RATES.size());
-        for (const uint32_t bitRate: BIT_RATES) {
-            modeNames.push_back(std::to_string(bitRate));
-        }
-        std::string mode{std::to_string(params.bitRate)};
-        app.add_option(
-               "--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + valueList(modeNames))
-            ->transform(CLI::IsMember(modeNames).description(""));
         const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
         std::string type{typeName(params.type)};
         app.add_option("--type", type, "Message type, " + type + " by default: " + valueList(typeNames))
@@ -170,6 +162,15 @@ namespace pipocsag {
                                std::string{functionName(defaultFunction(MessageType::Numeric))} +
                                " with the other types: " + valueList(functionNames))
                 ->transform(CLI::IsMember(functionNames, CLI::ignore_case).description(""))};
+        std::vector<std::string> modeNames;
+        modeNames.reserve(BIT_RATES.size());
+        for (const uint32_t bitRate: BIT_RATES) {
+            modeNames.push_back(std::to_string(bitRate));
+        }
+        std::string mode{std::to_string(params.bitRate)};
+        app.add_option(
+               "--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + valueList(modeNames))
+            ->transform(CLI::IsMember(modeNames).description(""));
         app.add_flag("--invert",
                      params.invert,
                      "Swap the two tones (a 1 above the carrier, a 0 below it) for a pager that decodes the "

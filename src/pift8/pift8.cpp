@@ -13,14 +13,14 @@
  * Transmission ends with the message (or runs in every period when --loop is set), or on a
  * stop signal.
  *
- * @note Usage: pift8 --freq <Hz> [--ppm <ppm>] --message "<text>" [--offset <Hz>] [--slot even|odd|any] [--loop]
+ * @note Usage: pift8 --freq <Hz> [--ppm <ppm>] --message "<text>" [--loop] [--offset <Hz>] [--slot even|odd|any]
  *               [-h | --help]
  *   - --freq      Frequency in Hz a receiver is tuned to in USB mode (the dial frequency)
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --message   Message to transmit (quote multi-word strings)
+ *   - --loop      Transmit the message in every period of --slot
  *   - --offset    Audio frequency of the lowest tone in Hz, 200 - 3000 (1500 by default)
  *   - --slot      Periods to transmit in: even (default) | odd | any
- *   - --loop      Transmit the message in every period of --slot
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -208,6 +208,7 @@ namespace pift8 {
                    " letters, digits, spaces and + - . / ?. A message receivers would not print as written is "
                    "refused")
             ->required();
+        app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");
         app.add_option("--offset",
                        params.offset,
                        "Audio frequency in Hz of the lowest tone, at which a receiver in USB mode hears the signal, " +
@@ -231,7 +232,6 @@ namespace pift8 {
                            " s of every minute of the system clock to transmit in, " + slotName +
                            " by default: " + slotList)
             ->transform(CLI::IsMember(slotNames, CLI::ignore_case).description(""));
-        app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

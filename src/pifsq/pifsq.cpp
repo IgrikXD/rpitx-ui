@@ -13,15 +13,15 @@
  * decoders look for them by default. Transmission ends with the message, or on a
  * stop signal.
  *
- * @note Usage: pifsq --freq <Hz> [--ppm <ppm>] --callsign <callsign> --message "<text>" [--mode 2|3|4.5|6]
- *               [--type directed|undirected] [--to <callsign>] [-h | --help]
+ * @note Usage: pifsq --freq <Hz> [--ppm <ppm>] --callsign <callsign> --message "<text>"
+ *               [--type directed|undirected] [--to <callsign>] [--mode 2|3|4.5|6] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --callsign  Callsign of the sender: 1 - 19 letters, digits or /
  *   - --message   Message to transmit in printable ASCII characters (quote multi-word strings)
- *   - --mode      FSQ mode, the nominal baud rate: 2 (default) | 3 | 4.5 | 6
  *   - --type      Message type: directed (default) | undirected
  *   - --to        Callsign of the destination of a directed message: allcall (default) for all stations
+ *   - --mode      FSQ mode, the nominal baud rate: 2 (default) | 3 | 4.5 | 6
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -95,20 +95,8 @@ namespace pifsq {
                        "ASCII characters: a lower-case letter, a space or a full stop takes one symbol, any other "
                        "character two")
             ->required();
-
-        // The --mode values and the symbol length of every mode come from the mode table.
-        std::vector<std::string> modeNames;
-        std::string modeList;
-        for (const FsqMode& mode: FSQ_MODES) {
-            modeNames.emplace_back(mode.name);
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back() + " (" +
-                        std::to_string(std::lround(symbolMs(mode))) + " ms symbols)";
-        }
-        std::string modeName{params.mode->name};
-        // The description of IsMember is overridden because the option description already lists the values.
-        app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
-            ->transform(CLI::IsMember(modeNames).description(""));
-        // IsMember replaces the value with the spelling of the table.
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
         const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
         std::string type{typeName(params.type)};
         app.add_option("--type",
@@ -121,6 +109,18 @@ namespace pifsq {
                            params.destination,
                            "Callsign of the destination of a directed message, as that station writes it (" +
                                callsignRule + "): " + params.destination + " (default) for all stations")};
+
+        // The --mode values and the symbol length of every mode come from the mode table.
+        std::vector<std::string> modeNames;
+        std::string modeList;
+        for (const FsqMode& mode: FSQ_MODES) {
+            modeNames.emplace_back(mode.name);
+            modeList += (modeList.empty() ? "" : " | ") + modeNames.back() + " (" +
+                        std::to_string(std::lround(symbolMs(mode))) + " ms symbols)";
+        }
+        std::string modeName{params.mode->name};
+        app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
+            ->transform(CLI::IsMember(modeNames).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

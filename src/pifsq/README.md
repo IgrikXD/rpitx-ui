@@ -21,9 +21,9 @@ The `pifsq-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | Callsign of the sender, sent as it is written (_FSQ stations write theirs in lower case_): 1 - 19 letters, digits or `/`. Required. |
 | `--message` | Text | Message in printable ASCII characters; a lower-case letter, a space or a period takes one symbol, any other character two. Required. |
-| `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
 | `--type` | `directed`, `undirected` | Message type: a sentence of the FSQCall protocol for the station of `--to`, or a plain FSQ sentence, which the stations with FSQCall switched off print. `directed` by default. |
 | `--to` | Callsign | Destination of a directed message, as that station writes its callsign (_1 - 19 letters, digits or `/`_), or `allcall` for all stations. `allcall` by default. Refused with `--type undirected`. |
+| `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
 
 ## Usage
 The transmission ends with the message or on a stop (_Ctrl+C_). A message for all stations in the FSQ 2 mode:
@@ -32,7 +32,7 @@ sudo pifsq --freq 434000000 --callsign q0cal --message "hello world from rpitx-u
 ```
 A message for the station of one callsign in the FSQ 6 mode:
 ```sh
-sudo pifsq --freq 434000000 --callsign q0cal --to q1rpi --message "your signal is good here" --mode 6
+sudo pifsq --freq 434000000 --callsign q0cal --message "your signal is good here" --to q1rpi --mode 6
 ```
 
 ## Differences from the original [rpitx]

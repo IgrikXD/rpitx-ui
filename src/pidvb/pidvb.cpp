@@ -15,16 +15,16 @@
  * Transmission ends with the input (or runs forever when --loop is set), or on a
  * stop signal.
  *
- * @note Usage: pidvb --freq <Hz> [--ppm <ppm>] (--ts <path> | --stdin) [--mode dvb-s|dvb-s2] [--fec <code rate>]
- *               [--symbol-rate <symbols/s>] [--loop] [-h | --help]
+ * @note Usage: pidvb --freq <Hz> [--ppm <ppm>] (--ts <path> | --stdin) [--loop] [--mode dvb-s|dvb-s2]
+ *               [--fec <code rate>] [--symbol-rate <symbols/s>] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the centre of the signal
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --ts           Path to the MPEG transport stream (188-byte packets)
  *   - --stdin        Read the transport stream from stdin (pipe-friendly; --loop unsupported)
+ *   - --loop         Loop the file (replay from the start on EOF)
  *   - --mode         Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)
  *   - --fec          Code rate of the error correction: 1/2 by default
  *   - --symbol-rate  Symbol rate in symbols per second: 125000 by default
- *   - --loop         Loop the file (replay from the start on EOF)
  *   - -h, --help     Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>

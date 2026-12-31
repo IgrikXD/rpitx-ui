@@ -10,16 +10,16 @@
  * sample and handed to librpitx::iqdmasync. Transmission runs until the input
  * ends (or forever when --loop is set), or until a stop signal.
  *
- * @note Usage: pisendiq --freq <Hz> [--ppm <ppm>] (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64]
- *               [--sample-rate <Hz>] [--gain <dB>] [--loop] [-h | --help]
+ * @note Usage: pisendiq --freq <Hz> [--ppm <ppm>] (--iq <path> | --stdin) [--loop] [--format wav|u8|s16|f32|f64]
+ *               [--sample-rate <Hz>] [--gain <dB>] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the 0 Hz of the IQ samples
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
+ *   - --loop         Loop the IQ file (replay from the start on EOF)
  *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
  *   - --gain         Gain applied to the IQ samples in dB (0 by default)
- *   - --loop         Loop the IQ file (replay from the start on EOF)
  *   - -h, --help     Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>

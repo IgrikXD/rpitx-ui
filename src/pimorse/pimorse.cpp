@@ -6,11 +6,11 @@
  * at the specified RF frequency and words-per-minute rate. Transmission ends with
  * the message, or after the character in progress on a stop signal.
  *
- * @note Usage: pimorse --freq <Hz> [--ppm <ppm>] --wpm <value> --message "<text>" [-h | --help]
+ * @note Usage: pimorse --freq <Hz> [--ppm <ppm>] --message "<text>" --wpm <value> [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
- *   - --wpm       Speed in words per minute (1 - 200)
  *   - --message   Message to encode and transmit in the characters of the Morse code table (quote multi-word strings)
+ *   - --wpm       Speed in words per minute (1 - 200)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -75,10 +75,6 @@ namespace pimorse {
                params.crystalError,
                "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
             ->check(rpitx::cli::validators::crystalErrorPpm());
-        app.add_option("--wpm", params.wpm, "Speed in words per minute")
-            ->required()
-            ->check(rpitx::cli::validators::positiveFiniteFloat())
-            ->check(CLI::Range(MIN_WPM, MAX_WPM));
         app.add_option(
                "--message",
                params.message,
@@ -86,6 +82,10 @@ namespace pimorse {
                "the characters of the Morse code table: Latin letters, digits, space and "
                "! \" ' ( ) + , - . / : ; = ? @")
             ->required();
+        app.add_option("--wpm", params.wpm, "Speed in words per minute")
+            ->required()
+            ->check(rpitx::cli::validators::positiveFiniteFloat())
+            ->check(CLI::Range(MIN_WPM, MAX_WPM));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

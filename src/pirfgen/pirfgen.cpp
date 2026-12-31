@@ -7,14 +7,14 @@
  * pseudo-random noise, a fast sawtooth sweep, or random multi-tone hopping.
  * Transmission runs until a stop signal.
  *
- * @note Usage: pirfgen --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> [--sample-rate <Hz>]
- *               [--mode noise|sweep|multitone] [--tone-count <count>] [-h | --help]
+ * @note Usage: pirfgen --freq <Hz> [--ppm <ppm>] [--mode noise|sweep|multitone] [--tone-count <count>]
+ *               --bandwidth <Hz> [--sample-rate <Hz>] [-h | --help]
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
- *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
- *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
  *   - --mode         RF generator mode: noise (default) | sweep | multitone
  *   - --tone-count   Number of equidistant tones (only valid with --mode multitone)
+ *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
+ *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
  *   - -h, --help     Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -73,15 +73,6 @@ namespace pirfgen {
                params.crystalError,
                "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
             ->check(rpitx::cli::validators::crystalErrorPpm());
-        app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (must be below --sample-rate)")
-            ->required()
-            ->check(rpitx::cli::validators::positiveFiniteFloat())
-            ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
-        app.add_option("--sample-rate",
-                       params.sampleRate,
-                       "DMA sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
-            ->transform(rpitx::cli::validators::decimalDigits())
-            ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         const std::map<std::string, RfGenMode> modeMap{
             {"noise", RfGenMode::Noise},
@@ -102,6 +93,15 @@ namespace pirfgen {
         app.add_option("--tone-count", toneCountOpt, "Number of equidistant tones for --mode multitone")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_TONE_COUNT, MAX_TONE_COUNT));
+        app.add_option("--bandwidth", params.bandwidth, "RF bandwidth in Hz (must be below --sample-rate)")
+            ->required()
+            ->check(rpitx::cli::validators::positiveFiniteFloat())
+            ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
+        app.add_option("--sample-rate",
+                       params.sampleRate,
+                       "DMA sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
+            ->transform(rpitx::cli::validators::decimalDigits())
+            ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

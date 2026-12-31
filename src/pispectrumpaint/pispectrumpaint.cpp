@@ -10,15 +10,15 @@
  * Transmission ends with the picture (or runs forever when --loop is set), or
  * on a stop signal.
  *
- * @note Usage: pispectrumpaint --freq <Hz> [--ppm <ppm>] --bandwidth <Hz> [--sample-rate <Hz>]
- *               (--image <path> | --stdin) [--loop] [-h | --help]
+ * @note Usage: pispectrumpaint --freq <Hz> [--ppm <ppm>] (--image <path> | --stdin) [--loop]
+ *               --bandwidth <Hz> [--sample-rate <Hz>] [-h | --help]
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
- *   - --bandwidth    Painted RF bandwidth in Hz
- *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
  *   - --image        Path to the picture (binary PGM, P5)
  *   - --stdin        Read the picture from stdin (pipe-friendly; --loop unsupported)
  *   - --loop         Repaint the picture on EOF
+ *   - --bandwidth    Painted RF bandwidth in Hz
+ *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
  *   - -h, --help     Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -125,16 +125,6 @@ namespace pispectrumpaint {
                params.crystalError,
                "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
             ->check(rpitx::cli::validators::crystalErrorPpm());
-        app.add_option(
-               "--bandwidth", params.bandwidth, "Painted RF bandwidth in Hz (the picture width is spread over it)")
-            ->required()
-            ->check(rpitx::cli::validators::positiveFiniteFloat());
-        app.add_option("--sample-rate",
-                       params.sampleRate,
-                       "DMA sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
-                           " by default")
-            ->transform(rpitx::cli::validators::decimalDigits())
-            ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
         // --image and --stdin are mutually exclusive and exactly one is
         // required: an option group with require_option(1) lets CLI11 enforce
         // both invariants in one place and surfaces a clean diagnostic in
@@ -147,6 +137,16 @@ namespace pispectrumpaint {
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
         app.add_flag("--loop", params.loop, "Repaint the picture on EOF (requires --image)");
+        app.add_option(
+               "--bandwidth", params.bandwidth, "Painted RF bandwidth in Hz (the picture width is spread over it)")
+            ->required()
+            ->check(rpitx::cli::validators::positiveFiniteFloat());
+        app.add_option("--sample-rate",
+                       params.sampleRate,
+                       "DMA sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
+                           " by default")
+            ->transform(rpitx::cli::validators::decimalDigits())
+            ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
