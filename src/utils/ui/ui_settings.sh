@@ -13,8 +13,6 @@
 UI_DEFAULT_FREQUENCY=434.0
 # File of the crystal error stored for the board, which every transmitter reads
 UI_CRYSTAL_ERROR_FILE="/etc/rpitx-ui-crystal-ppm"
-# Functions that modify the shared settings, by the menu entries of the settings
-declare -gA UI_SETTINGS_FUNCTIONS=()
 
 # Take the shared settings that the starting UI script handed over in the environment, the defaults without them;
 # UI_SETTINGS_HANDED_OVER tells which: _ui_load_settings
@@ -72,27 +70,21 @@ _ui_set_crystal_error() {
   fi
 }
 
-# Add the menu row of a shared setting to UI_SETTINGS_ROWS and its function to UI_SETTINGS_FUNCTIONS:
-# _ui_add_setting <entry> <description> <function>
-_ui_add_setting() {
-  UI_SETTINGS_ROWS+=("$1" "$2")
-  UI_SETTINGS_FUNCTIONS["$1"]=$3
-}
-
 # Fill UI_SETTINGS_ROWS with the menu rows of the shared settings, an entry and its description each:
 # ui_set_settings_rows
 ui_set_settings_rows() {
-  UI_SETTINGS_ROWS=()
-  _ui_add_setting "Set output frequency" "Modify output frequency (actual $RPITX_UI_FREQUENCY MHz)" _ui_set_frequency
-  _ui_add_setting "Set crystal error" "Modify crystal error (actual $(_ui_print_crystal_error) ppm)" \
-    _ui_set_crystal_error
+  UI_SETTINGS_ROWS=(
+    "Set output frequency" "Modify output frequency (actual $RPITX_UI_FREQUENCY MHz)"
+    "Set crystal error" "Modify crystal error (actual $(_ui_print_crystal_error) ppm)"
+  )
 }
 
-# Modify the shared setting of an entry of UI_SETTINGS_ROWS; status 1 for any other entry: ui_modify_setting <entry>
+# Modify the shared setting of a menu entry; status 1 for an entry of no shared setting: ui_modify_setting <entry>
 ui_modify_setting() {
-  if [ -z "${UI_SETTINGS_FUNCTIONS[$1]+set}" ]; then
-    return 1
-  fi
-  "${UI_SETTINGS_FUNCTIONS[$1]}"
+  case "$1" in
+    "Set output frequency") _ui_set_frequency ;;
+    "Set crystal error") _ui_set_crystal_error ;;
+    *) return 1 ;;
+  esac
   return 0
 }
