@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -115,9 +116,16 @@ namespace pifmrds {
     [[nodiscard]] float preEmphasisTauFor(PreEmphasisMode mode);
 
     /**
+     * @brief --pre-emphasis values, in the order of PreEmphasisMode.
+     */
+    inline constexpr std::array<std::string_view, 2> PRE_EMPHASIS_NAMES{"50", "75"};
+
+    /**
      * @brief Display name for a PreEmphasisMode (matches the --pre-emphasis CLI value).
      */
-    [[nodiscard]] const char* preEmphasisName(PreEmphasisMode mode);
+    [[nodiscard]] constexpr std::string_view preEmphasisName(PreEmphasisMode mode) noexcept {
+        return PRE_EMPHASIS_NAMES[static_cast<std::size_t>(mode)];
+    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

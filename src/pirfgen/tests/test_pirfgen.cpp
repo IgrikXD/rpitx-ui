@@ -168,7 +168,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
                 .arguments          = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "chirp"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: chirp not in {noise,sweep,multitone}"},
             RefusedCommandLineTestCase{
                 .name               = "ToneCombWithoutItsNumberOfTones",
                 .arguments          = {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "multitone"},
@@ -268,7 +268,7 @@ TEST_P(PirfgenModeTest, SelectsTheModeOfTheValue) {
 TEST_P(PirfgenModeTest, NamesTheModeByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{pirfgen::modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(pirfgen::modeName(testCase.expectedMode), testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PirfgenModeTest, ::testing::ValuesIn(makeRfGenModeTestCases()),

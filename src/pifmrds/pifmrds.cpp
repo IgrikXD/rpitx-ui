@@ -36,11 +36,11 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -143,16 +143,6 @@ namespace pifmrds {
         return 0.0F;
     }
 
-    const char* preEmphasisName(PreEmphasisMode mode) {
-        switch (mode) {
-            case PreEmphasisMode::Eu50:
-                return "50";
-            case PreEmphasisMode::Us75:
-                return "75";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
         CLI::App app{"FM broadcast transmitter with RDS (audio file -> librpitx ngfmdmasync at 228 kHz)"};
 
@@ -190,14 +180,11 @@ namespace pifmrds {
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
 
-        const std::map<std::string, PreEmphasisMode> preEmphMap{
-            {"50", PreEmphasisMode::Eu50},
-            {"75", PreEmphasisMode::Us75},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {50->,75->} OR {,}" in --help.
-        app.add_option("--pre-emphasis", params.preEmph, "FM pre-emphasis in microseconds: 50 (default) | 75")
-            ->transform(CLI::CheckedTransformer(preEmphMap).description("50|75"));
+        // The description of IsMember is overridden because the option description already lists the values.
+        const std::vector<std::string> preEmphasisNames{PRE_EMPHASIS_NAMES.begin(), PRE_EMPHASIS_NAMES.end()};
+        std::string preEmphasis{preEmphasisName(params.preEmph)};
+        app.add_option("--pre-emphasis", preEmphasis, "FM pre-emphasis in microseconds: 50 (default) | 75")
+            ->transform(CLI::IsMember(preEmphasisNames).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -212,6 +199,8 @@ namespace pifmrds {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.preEmph =
+            static_cast<PreEmphasisMode>(std::ranges::find(preEmphasisNames, preEmphasis) - preEmphasisNames.begin());
         if (const auto result{rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency)};
             result != rpitx::cli::ParseResult::Ok) {
             return result;

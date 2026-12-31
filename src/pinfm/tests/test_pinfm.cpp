@@ -164,7 +164,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
                 .arguments          = {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", "medium"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: medium not in {narrow,wide}"},
         };
     }
 }  // namespace
@@ -263,7 +263,7 @@ TEST_P(PinfmModeTest, GivesTheModeItsPeakDeviation) {
 TEST_P(PinfmModeTest, NamesTheModeByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{pinfm::modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(pinfm::modeName(testCase.expectedMode), testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PinfmModeTest, ::testing::ValuesIn(makeNfmModeTestCases()),

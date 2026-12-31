@@ -11,10 +11,12 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "cli_parse_result.h"
 
@@ -80,9 +82,16 @@ namespace pinfm {
     [[nodiscard]] float peakDeviationFor(NfmMode mode);
 
     /**
+     * @brief --mode values, in the order of NfmMode.
+     */
+    inline constexpr std::array<std::string_view, 2> MODE_NAMES{"narrow", "wide"};
+
+    /**
      * @brief Display name for an NfmMode (matches the --mode CLI value).
      */
-    [[nodiscard]] const char* modeName(NfmMode mode);
+    [[nodiscard]] constexpr std::string_view modeName(NfmMode mode) noexcept {
+        return MODE_NAMES[static_cast<std::size_t>(mode)];
+    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

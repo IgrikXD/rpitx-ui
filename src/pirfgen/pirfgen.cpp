@@ -29,9 +29,9 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -49,18 +49,6 @@
 #include "transmitter_lock.h"
 
 namespace pirfgen {
-    const char* modeName(RfGenMode mode) {
-        switch (mode) {
-            case RfGenMode::Noise:
-                return "noise";
-            case RfGenMode::Sweep:
-                return "sweep";
-            case RfGenMode::Multitone:
-                return "multitone";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params) {
         CLI::App app{"Wideband RF generator (noise / sweep / multitone)"};
 
@@ -78,15 +66,12 @@ namespace pirfgen {
             ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
 
-        const std::map<std::string, RfGenMode> modeMap{
-            {"noise", RfGenMode::Noise},
-            {"sweep", RfGenMode::Sweep},
-            {"multitone", RfGenMode::Multitone},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {noise->,sweep->,multitone->} OR {,,}" in --help.
-        app.add_option("--mode", params.mode, "RF generator mode: noise (default) | sweep | multitone")
-            ->transform(CLI::CheckedTransformer(modeMap, CLI::ignore_case).description("noise|sweep|multitone"));
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
+        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
+        std::string mode{modeName(params.mode)};
+        app.add_option("--mode", mode, "RF generator mode: noise (default) | sweep | multitone")
+            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         // --tone-count is captured into a local optional so that "user did not
         // supply this option" stays distinguishable from "user supplied 0".
@@ -123,6 +108,7 @@ namespace pirfgen {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.mode = static_cast<RfGenMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
         // --tone-count is meaningful only with --mode multitone. Reject (not warn)
         // when paired with another mode so the user does not silently transmit a
         // different waveform than they asked for.

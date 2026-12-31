@@ -165,7 +165,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownSideband",
                 .arguments          = {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", "dsb"},
-                .expectedDiagnostic = "--sideband"},
+                .expectedDiagnostic = "--sideband: dsb not in {usb,lsb}"},
         };
     }
 }  // namespace
@@ -246,7 +246,7 @@ TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
 TEST_P(PissbSidebandTest, NamesTheSidebandByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{pissb::modeName(testCase.expectedMode)}, testCase.expectedModeName);
+    EXPECT_EQ(pissb::modeName(testCase.expectedMode), testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PissbSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),

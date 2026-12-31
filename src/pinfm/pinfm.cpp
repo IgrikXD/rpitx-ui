@@ -32,9 +32,9 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -68,16 +68,6 @@ namespace pinfm {
         return 0.0F;
     }
 
-    const char* modeName(NfmMode mode) {
-        switch (mode) {
-            case NfmMode::Narrow:
-                return "narrow";
-            case NfmMode::Wide:
-                return "wide";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
         CLI::App app{"Narrow-band FM transmitter (audio file -> librpitx ngfmdmasync)"};
 
@@ -102,14 +92,12 @@ namespace pinfm {
         inputGroup->require_option(1);
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
-        const std::map<std::string, NfmMode> modeMap{
-            {"narrow", NfmMode::Narrow},
-            {"wide", NfmMode::Wide},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {narrow->,wide->} OR {,}" in --help.
-        app.add_option("--mode", params.mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
-            ->transform(CLI::CheckedTransformer(modeMap, CLI::ignore_case).description("narrow|wide"));
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
+        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
+        std::string mode{modeName(params.mode)};
+        app.add_option("--mode", mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -124,6 +112,7 @@ namespace pinfm {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.mode = static_cast<NfmMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 

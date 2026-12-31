@@ -207,7 +207,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownPreEmphasis",
                 .arguments          = {"pifmrds", "--freq", "100.1e6", "--audio", "music.wav", "--pre-emphasis", "25"},
-                .expectedDiagnostic = "--pre-emphasis"},
+                .expectedDiagnostic = "--pre-emphasis: 25 not in {50,75}"},
         };
     }
 }  // namespace
@@ -421,7 +421,7 @@ TEST_P(PifmrdsPreEmphasisTest, GivesThePresetItsTimeConstant) {
 TEST_P(PifmrdsPreEmphasisTest, NamesThePresetByItsValue) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(std::string_view{pifmrds::preEmphasisName(testCase.expectedMode)}, testCase.preEmphasisValue);
+    EXPECT_EQ(pifmrds::preEmphasisName(testCase.expectedMode), testCase.preEmphasisValue);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),
