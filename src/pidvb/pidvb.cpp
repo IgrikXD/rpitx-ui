@@ -153,11 +153,13 @@ namespace pidvb {
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
         app.add_option("--fec",
                        params.fec,
                        "Code rate of the error correction, " + params.fec + " by default; dvb-s: " +
-                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES));
+                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES))
+            ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,
                        "Symbol rate in symbols per second, " + std::to_string(DEFAULT_SYMBOL_RATE) + " by default")

@@ -24,6 +24,7 @@ The `pifsq-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--type` | `directed`, `undirected` | Message type: a sentence of the FSQCall protocol for the station of `--to`, or a plain FSQ sentence, which the stations with FSQCall switched off print. `directed` by default. |
 | `--to` | Callsign | Destination of a directed message, as that station writes its callsign (_1 - 19 letters, digits or `/`_), or `allcall` for all stations. `allcall` by default. Refused with `--type undirected`. |
 | `--mode` | `2`, `3`, `4.5`, `6` | FSQ mode, the nominal baud rate. `2` by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the message or on a stop (_Ctrl+C_). A message for all stations in the FSQ 2 mode:

@@ -23,6 +23,7 @@ The `pinfm-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--stdin` | N/A | Read the audio from stdin instead of a file: a stream with a header, in the same formats with [a few exceptions](../utils/audio/README.md). |
 | `--mode` | `narrow`, `wide` | Peak deviation: +-2.5 kHz or +-5 kHz. `wide` by default. |
 | `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission runs until the audio ends or the transmitter is stopped (_Ctrl+C_). A sample file of **rpitx-ui** on a 12.5 kHz channel, repeated:

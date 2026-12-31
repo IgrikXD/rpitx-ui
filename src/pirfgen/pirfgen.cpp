@@ -76,6 +76,7 @@ namespace pirfgen {
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "RF generator mode: noise (default) | sweep | multitone")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         // --tone-count is captured into a local optional so that "user did not

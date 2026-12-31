@@ -184,6 +184,7 @@ namespace pifoxhunt {
                        "1 - 5 in their minute of every " +
                            std::to_string(CYCLE.count()) + " minutes of the system clock, " + code +
                            " by default: " + codeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(codes, CLI::ignore_case).description(""));
 
         const auto* callsignOption{app.add_option(
@@ -206,6 +207,7 @@ namespace pifoxhunt {
         }
         std::string modeName{params.mode->name};
         app.add_option("--mode", modeName, "Emission mode, " + modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         app.add_option("--wpm",

@@ -96,6 +96,7 @@ namespace pinfm {
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 

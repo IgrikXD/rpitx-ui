@@ -21,6 +21,7 @@ The `pichirp-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Hz | Width of the band the carrier sweeps, below 200000; the carrier reaches half of it to either side of the center frequency. Required. |
 | `--sweep-time` | 0.0005 - 5000 s | Time of one cycle of the sweep. Required. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmitter runs until it is stopped (_Ctrl+C_). A sweep of 100 kHz with a cycle of 5 seconds:

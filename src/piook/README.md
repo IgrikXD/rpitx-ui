@@ -24,6 +24,7 @@ The `piook-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--symbol-time` | Microseconds | Duration of a symbol, at least 10. Required with `--type symbols`, refused with `--type timings`. |
 | `--repeat` | Count | Number of times the sequence is sent. `1` by default. |
 | `--pause` | Microseconds | Pause between the repetitions: 0 or at least 10. `0` by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the last repetition or on a stop (_Ctrl+C_). A sequence of symbols of 500 us, sent three times with a pause of 10 ms:
@@ -32,7 +33,7 @@ sudo piook --freq 433920000 --message "1010101001010101" --symbol-time 500 --rep
 ```
 The same sequence as the durations of its pulses and gaps:
 ```sh
-sudo piook --freq 433920000 --type timings --message "500 -500 500 -500 500 -500 500 -1000 500 -500 500 -500 500 -500 500" --repeat 3 --pause 10000
+sudo piook --freq 433920000 --message "500 -500 500 -500 500 -500 500 -1000 500 -500 500 -500 500 -500 500" --type timings --repeat 3 --pause 10000
 ```
 
 ## Differences from the original [rpitx]

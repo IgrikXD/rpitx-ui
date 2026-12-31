@@ -25,6 +25,7 @@ The `pisendiq-ui` command starts the UI of the mode: its menu holds "_**Record**
 | `--sample-rate` | 8000 - 3200000 Hz | Sample rate of raw IQ samples: required with them, refused with `wav`. A sound file states its own, which has to lie within the same range. |
 | `--gain` | `[-100, 100]` dB | Gain applied to the samples, to raise the level of a weak recording. `0` by default. |
 | `--loop` | N/A | Replay the file from its start when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission runs until the input ends or the transmitter is stopped (_Ctrl+C_). The signal of a recording usually lies far below full scale, and `pisendiq` warns at the end of an input whose samples have all stayed below the level that switches the carrier on; an input without samples is refused before the transmission starts. An IQ recording of an SDR program, a stereo sound file, raised by 24 dB:

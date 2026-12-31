@@ -66,9 +66,10 @@ jobs:
           status=0
           for readme in src/*/README.md; do
             module=$(dirname "${readme}")
-            # The names of the options are read from their declarations, which may continue on the next line
+            # The names of the options are read from their declarations, which may continue on the next line; -h, --help
+            # has none: CLI11 adds it to every module
             if ! diff <(cat "${module}"/*.cpp | tr -d '\r\n' | grep -oE 'add_(option|flag)[^("]*\( *"-[^"]*"' \
-              | cut -d '"' -f 2 | sort) <(grep -oE '^\| `-[^`]+`' "${readme}" | cut -d '`' -f 2 | sort); then
+              | cut -d '"' -f 2 | sort - <(echo "-h")) <(grep -oE '^\| `-[^`]+`' "${readme}" | cut -d '`' -f 2 | sort); then
               echo "FAIL: the options of ${module} and the rows of the parameter table of its README differ"
               status=1
             fi

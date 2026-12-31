@@ -23,6 +23,7 @@ The `pifoxhunt-ui` command starts the UI of the mode: its menu holds "_**Transmi
 | `--callsign` | Callsign | Callsign sent as `DE <callsign>`: 1 - 15 letters, digits or `/`; letters are sent in upper case. No identification by default. |
 | `--mode` | `A1A`, `A2A` | Emission mode: keyed carrier, or keyed carrier modulated by a 1000 Hz tone. `A1A` by default. |
 | `--wpm` | 8 - 15 | Keying speed in words per minute. `8` by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmitter runs until it is stopped (_Ctrl+C_). The finish beacon of a 3.5 MHz competition:

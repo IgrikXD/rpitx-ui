@@ -21,6 +21,7 @@ The `pimorse-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in the characters of the code table: Latin letters (_sent whatever their case_), digits, space and `! " ' ( ) + , - . / : ; = ? @`. A message with another character is refused. Required. |
 | `--wpm` | 1 - 200 | Speed in words per minute. Required. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the message; a stop (_Ctrl+C_) ends it after the character in progress. A CQ call at 20 words per minute:

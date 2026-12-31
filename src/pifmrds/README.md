@@ -28,6 +28,7 @@ The `pifmrds-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--rds-rt` | 1 - 64 characters | RadioText in the characters of `--rds-ps`. `rpitx-ui Broadcast WFM with RDS` by default. |
 | `--pre-emphasis` | `50`, `75` | Pre-emphasis in microseconds. `50` by default. |
 | `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission runs until the audio ends or the transmitter is stopped (_Ctrl+C_). A stereo sample file of **rpitx-ui** with a station name and a RadioText, repeated:

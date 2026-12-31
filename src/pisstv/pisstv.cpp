@@ -168,6 +168,7 @@ namespace pisstv {
         // IsMember replaces the value with the spelling of the table; its description is
         // overridden because the option description already lists the values.
         app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
         app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 

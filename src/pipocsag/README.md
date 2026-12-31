@@ -25,6 +25,7 @@ The `pipocsag-ui` command starts the UI of the mode: its menu holds "_**Transmit
 | `--function` | `a`, `b`, `c`, `d` | Function A - D of the call, sent with the pager address. `d` by default with `--type alphanumeric`, `a` with the other types. |
 | `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
 | `--invert` | N/A | Swap the two tones for a pager that decodes the inverted polarity. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the last batch or on a stop (_Ctrl+C_). An alphanumeric message at 1200 bit/s:

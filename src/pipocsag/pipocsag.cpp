@@ -150,6 +150,7 @@ namespace pipocsag {
         const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
         std::string type{typeName(params.type)};
         app.add_option("--type", type, "Message type, " + type + " by default: " + valueList(typeNames))
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
         const std::vector<std::string> functionNames{FUNCTION_NAMES.begin(), FUNCTION_NAMES.end()};
         std::string function;
@@ -161,6 +162,7 @@ namespace pipocsag {
                                " by default with --type alphanumeric and " +
                                std::string{functionName(defaultFunction(MessageType::Numeric))} +
                                " with the other types: " + valueList(functionNames))
+                ->type_name("ENUM")
                 ->transform(CLI::IsMember(functionNames, CLI::ignore_case).description(""))};
         std::vector<std::string> modeNames;
         modeNames.reserve(BIT_RATES.size());
@@ -170,6 +172,7 @@ namespace pipocsag {
         std::string mode{std::to_string(params.bitRate)};
         app.add_option(
                "--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + valueList(modeNames))
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames).description(""));
         app.add_flag("--invert",
                      params.invert,

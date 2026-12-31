@@ -103,6 +103,7 @@ namespace pifsq {
                        type,
                        "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
                        "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
         const auto* destinationOption{
             app.add_option("--to",
@@ -120,6 +121,7 @@ namespace pifsq {
         }
         std::string modeName{params.mode->name};
         app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

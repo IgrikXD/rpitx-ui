@@ -183,6 +183,7 @@ namespace pifmrds {
         const std::vector<std::string> preEmphasisNames{PRE_EMPHASIS_NAMES.begin(), PRE_EMPHASIS_NAMES.end()};
         std::string preEmphasis{preEmphasisName(params.preEmph)};
         app.add_option("--pre-emphasis", preEmphasis, "FM pre-emphasis in microseconds: 50 (default) | 75")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(preEmphasisNames).description(""));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 

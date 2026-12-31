@@ -35,6 +35,7 @@ The `pisstv-ui` command starts the UI of the mode: its menu holds "_**Transmit**
 | `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
 | `--mode` | `martin-m1`, `martin-m2`, `scottie-s1`, `scottie-s2`, `robot-36`, `robot-72`, `pd-90`, `pd-120`, `pd-180` | SSTV mode. `martin-m1` by default. |
 | `--loop` | N/A | Send the picture again when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and sent once in the Martin M1 mode:

@@ -82,6 +82,7 @@ namespace pissb {
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--sideband", mode, "Sideband selection: usb (default) | lsb")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
