@@ -67,7 +67,7 @@ if [ "$#" -gt 0 ]; then
 fi
 
 # The source tree around the script names the modules to remove - without it the script ends before a change is made
-if [ ! -f "$(dirname "$0")/rpitx-ui.sh" ]; then
+if [ ! -d "$(dirname "$0")/src/utils/ui" ]; then
   echo "${ERROR} Run uninstall.sh from the rpitx-ui project directory" >&2
   exit 1
 fi
