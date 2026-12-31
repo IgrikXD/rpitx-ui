@@ -1,7 +1,7 @@
 /**
  * @file test_pirtty.cpp
- * @brief Unit tests for the command line, the modes and the keying of a character of the radioteletype (RTTY)
- *        transmitter.
+ * @brief Unit tests for the command line, the modes, the tones and the keying of a character of the radioteletype
+ *        (RTTY) transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -218,17 +218,26 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PirttyModeTest, ::testing::ValuesIn(makeR
                              return std::string{info.param.name};
                          });
 
+/**
+ * @brief The tones that a receiver in USB mode hears are 1000 Hz for the space and 1170 Hz for the mark.
+ */
+TEST(PirttyToneTest, DefinesTheSpaceAndTheMarkTone) {
+    EXPECT_EQ(pirtty::SPACE_TONE_HZ, 1'000);
+    EXPECT_EQ(pirtty::MARK_TONE_HZ, 1'170);
+}
+
 namespace {
     /**
-     * @brief Tone of the start polarity (condition A of Recommendation ITU-T S.1) above the carrier in Hz.
+     * @brief Frequency deviation of the start polarity (condition A of Recommendation ITU-T S.1) in Hz: 170 Hz below
+     *        the mark, the shift of amateur RTTY with the mark as the higher tone.
      */
-    constexpr float SPACE_HZ{1'000.0F};
+    constexpr float SPACE_HZ{-170.0F};
 
     /**
-     * @brief Tone of the stop polarity (condition Z) above the carrier in Hz: 170 Hz above the space, the shift
-     *        of amateur RTTY with the mark as the higher tone.
+     * @brief Frequency deviation of the stop polarity (condition Z) in Hz: the unmodulated carrier, the one deviation
+     *        that the idle samples around the message transmit without an error.
      */
-    constexpr float MARK_HZ{1'170.0F};
+    constexpr float MARK_HZ{0.0F};
 }  // namespace
 
 /**
@@ -299,7 +308,7 @@ TEST(PirttyStopSamplesTest, CutsTheFractionOfASample) {
 TEST(PirttyAppendCharacterTest, AppendsBehindTheSamplesTheDestinationHolds) {
     constexpr uint8_t allUnits{0b11111};
     constexpr std::size_t bitSamples{2};
-    constexpr float heldSample{0.0F};
+    constexpr float heldSample{1.0F};
     std::vector<float> expectedSamples{heldSample, SPACE_HZ, SPACE_HZ};
     expectedSamples.insert(expectedSamples.end(), 13, MARK_HZ);
     std::vector<float> samples{heldSample};
