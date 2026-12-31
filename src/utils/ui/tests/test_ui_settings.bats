@@ -10,9 +10,15 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
+# Modify the shared setting of a menu entry after filling in the menu rows, as a UI script does: modify_setting <entry>
+modify_setting() {
+  ui_set_settings_rows
+  ui_modify_setting "$1"
+}
+
 # Modify the output frequency and print it: modify_frequency
 modify_frequency() {
-  ui_modify_setting "Set output frequency" || return
+  modify_setting "Set output frequency" || return
   echo "$RPITX_UI_FREQUENCY"
 }
 
@@ -64,7 +70,7 @@ bats_test_function --description "ui_modify_setting keeps the output frequency w
 @test "ui_modify_setting asks for the crystal error and stores it with root rights, readable for every user" {
   answer "5.5"
 
-  run in_ui_script ui_modify_setting "Set crystal error"
+  run in_ui_script modify_setting "Set crystal error"
 
   assert_success
   assert_output ""
@@ -81,7 +87,7 @@ bats_test_function --description "ui_modify_setting keeps the output frequency w
   echo "-10.4" > crystal-ppm
   answer cancel
 
-  run in_ui_script ui_modify_setting "Set crystal error"
+  run in_ui_script modify_setting "Set crystal error"
 
   assert_success
   assert_window 1 --title "rpitx-ui crystal error" --inputbox -- \
@@ -94,7 +100,7 @@ bats_test_function --description "ui_modify_setting keeps the output frequency w
 check_stored_crystal_error() {
   answer "$1"
 
-  run in_ui_script ui_modify_setting "Set crystal error"
+  run in_ui_script modify_setting "Set crystal error"
 
   assert_success
   assert_output ""
@@ -111,7 +117,7 @@ done
 check_refused_crystal_error() {
   answer "$1" ok
 
-  run in_ui_script ui_modify_setting "Set crystal error"
+  run in_ui_script modify_setting "Set crystal error"
 
   assert_success
   assert_output ""
@@ -138,7 +144,7 @@ check_unstored_crystal_error() {
   }
   answer "5.5" ok
 
-  run in_ui_script ui_modify_setting "Set crystal error"
+  run in_ui_script modify_setting "Set crystal error"
 
   assert_success
   assert_output ""
@@ -158,8 +164,26 @@ done
   assert_output "/etc/rpitx-ui-crystal-ppm"
 }
 
+@test "ui_modify_setting asks for the setting of every menu row that ui_set_settings_rows fills in" {
+  modify_every_setting() {
+    local index
+
+    ui_set_settings_rows
+    for ((index = 0; index < ${#UI_SETTINGS_ROWS[@]}; index += 2)); do
+      ui_modify_setting "${UI_SETTINGS_ROWS[index]}" || return
+    done
+    echo "$((${#UI_SETTINGS_ROWS[@]} / 2))"
+  }
+
+  run in_ui_script modify_every_setting
+
+  assert_success
+  assert_window_count "$output"
+}
+
 @test "ui_modify_setting fails for an entry of no shared setting, without a window" {
-  run in_ui_script ui_modify_setting "Transmit"
+  # No row is filled in when the shared settings were handed over
+  run in_ui_script ui_modify_setting "Set receiver gain"
 
   assert_failure 1
   assert_output ""

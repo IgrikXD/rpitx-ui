@@ -70,10 +70,9 @@ print_banner "$COLOR_GREEN" "Uninstalling rpitx-ui-${PACKAGE_VERSION}!"
 
 # Remove rpitx-ui binaries from /usr/bin
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui binaries...'
-REQUIRED_BINARIES=(
-  piam pichirp pidvb pifmrds pifoxhunt pifsq pift8 pimorse pinfm piook
-  piopera pipocsag pirfgen pirtty pisendiq pispectrumpaint pissb pisstv pitune
-)
+# Every binary is named after the source directory of its module
+cd "$(dirname "$0")/src"
+REQUIRED_BINARIES=(pi*)
 
 for BIN in "${REQUIRED_BINARIES[@]}"; do
   if [ -f "/usr/bin/${BIN}" ]; then

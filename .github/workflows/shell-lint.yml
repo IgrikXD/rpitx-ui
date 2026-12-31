@@ -49,3 +49,13 @@ jobs:
         run: |
           mapfile -d '' shell_scripts < <(git ls-files -z -- '*.sh' '*.bats')
           shfmt --diff "${shell_scripts[@]}"
+
+      - name: Check that the main menu starts the UI script of every module
+        if: ${{ !cancelled() }}
+        run: |
+          # A record of the menu: the group, the mode, its description and the UI script
+          if ! diff <(basename -s .sh src/*/*-ui.sh | sort) \
+            <(grep -E '^  ("[^"]*" ){3}"pi[^"]+-ui"$' rpitx-ui.sh | cut -d '"' -f 8 | sort); then
+            echo "FAIL: the UI scripts of the modules and the modes of the main menu differ"
+            exit 1
+          fi
