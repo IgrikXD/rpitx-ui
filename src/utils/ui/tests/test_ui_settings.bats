@@ -10,7 +10,7 @@
 
 source "$BATS_TEST_DIRNAME/test_helper.sh"
 
-# Choose a shared setting in the menu of a UI script, which fills in the rows first: choose_setting <entry>
+# Fill in the menu rows and modify the shared setting of an entry, as a UI script does: choose_setting <entry>
 choose_setting() {
   ui_set_settings_rows
   ui_modify_setting "$1"
