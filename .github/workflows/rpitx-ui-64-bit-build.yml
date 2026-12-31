@@ -164,7 +164,7 @@ jobs:
             echo "::group::Verify installed binaries"
             # Every binary is named after the source directory of its module
             mapfile -t REQUIRED_BINARIES < <(find src -maxdepth 1 -type d -name 'pi*' -printf '%P\n' | sort)
-            test "${#REQUIRED_BINARIES[@]}" -gt 0 || { echo "FAIL: src does not contain modules"; exit 1; }
+            test "${#REQUIRED_BINARIES[@]}" -gt 0 || { echo "FAIL: module names could not be determined from src/pi*"; exit 1; }
 
             for bin in "${REQUIRED_BINARIES[@]}"; do
               test -x "/usr/bin/${bin}" || { echo "FAIL: required binary /usr/bin/${bin} missing"; exit 1; }
