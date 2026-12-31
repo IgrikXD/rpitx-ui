@@ -105,7 +105,7 @@ The user interface lets you select the specific file used for transmission. The 
 
 After selecting a file for transmission, you can choose the playback mode: "_**loop**_" (_replay continuously_) or "_**once**_" (_play once and stop at end of file_).
 
-Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_" and "_**OOK**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_" and "_**FSQ**_" modes.
+Added the ability to send a custom message in the "_**Pocsag**_", "_**RTTY**_", "_**CW**_", "_**FSQ**_", "_**OOK**_" and "_**FT8**_" modes and to specify your callsign in the "_**Opera**_", "_**Foxhunt**_", "_**FSQ**_" and "_**FT8**_" modes.
 
 Added the "_**CW**_", "_**RFgen**_", "_**Foxhunt**_", "_**FSQ**_", "_**OOK**_", "_**DVB**_" and "_**FT8**_" modes to the main menu, and the selection of mode-specific settings to the "_**WFM**_" (_"**FmRds**" in `./easytest.sh`_), "_**NFM**_", "_**SSB**_", "_**SSTV**_", "_**Pocsag**_", "_**Opera**_" and "_**RTTY**_" modes - see [transmitter modules](#transmitter-modules).
 
