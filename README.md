@@ -96,7 +96,7 @@ You no longer need to run the `./easytest.sh` command of the original [rpitx] fr
 
 The main menu now shows the modes in groups, each with a menu of its own: "_**Analog modes**_", "_**Digital modes**_" and "_**Test signals**_". Every mode has its own UI script, installed as a command named after its [transmitter module](#transmitter-modules) (_e.g. `pinfm-ui`_). The main menu starts this script and passes it the output frequency you have set; started on its own, the script has a menu with the same settings. The UI scripts share the [`ui`](./src/utils/ui/README.md) library.
 
-The user interface lets you select the specific file used for transmission. The menu filters files by the extension or name required for the chosen mode:
+The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
 - "_**SSTV**_" - `.jpg` (_pictures are scaled to fit the picture size of the selected SSTV mode and centered on a black background_)
