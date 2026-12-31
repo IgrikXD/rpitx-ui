@@ -66,12 +66,19 @@ if [ "$#" -gt 0 ]; then
   exit 1
 fi
 
+# The source tree around the script names the modules to remove - without it the script ends before a change is made
+cd "$(dirname "$0")"
+if [ ! -f rpitx-ui.sh ]; then
+  echo "${ERROR} Run uninstall.sh from the rpitx-ui project directory" >&2
+  exit 1
+fi
+
 print_banner "$COLOR_GREEN" "Uninstalling rpitx-ui-${PACKAGE_VERSION}!"
 
 # Remove rpitx-ui binaries from /usr/bin
 print_banner "$COLOR_CYAN" 'Removing rpitx-ui binaries...'
 # Every binary is named after the source directory of its module
-cd "$(dirname "$0")/src"
+cd src
 REQUIRED_BINARIES=(pi*)
 
 for BIN in "${REQUIRED_BINARIES[@]}"; do
