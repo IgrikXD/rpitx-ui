@@ -31,9 +31,9 @@ The `pift8-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--freq` | Hz | Carrier frequency, the frequency a receiver is tuned to in USB mode (_the dial frequency_), e.g. `14074000` or `14.074e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--message` | Text | Message in one of the [formats](#transmitted-signal) above; letters are sent in upper case. Required. |
-| `--loop` | N/A | Transmit the message in every period of `--slot` until the transmitter is stopped. |
 | `--offset` | 200 - 3000 Hz | Audio frequency of the lowest tone, at which a receiver in USB mode hears the signal. `1500` by default. |
 | `--slot` | `even`, `odd`, `any` | Periods of 15 s to transmit in: from 0 and 30 s of every minute, from 15 and 45 s, or all of them. `even` by default. |
+| `--loop` | N/A | Transmit the message in every period of `--slot` until the transmitter is stopped. |
 
 ## Usage
 The transmission ends with the message; with `--loop` it runs until the transmitter is stopped (_Ctrl+C_). A CQ call, sent once in the next even period on the 20 m band:
@@ -42,7 +42,7 @@ sudo pift8 --freq 14074000 --message "CQ Q0CAL JN06"
 ```
 A free text message in every odd period, 1000 Hz above the dial frequency, until the transmitter is stopped:
 ```sh
-sudo pift8 --freq 14074000 --message "TNX 73 GL" --loop --offset 1000 --slot odd
+sudo pift8 --freq 14074000 --message "TNX 73 GL" --offset 1000 --slot odd --loop
 ```
 
 ## Differences from the original [rpitx]

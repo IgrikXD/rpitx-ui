@@ -12,14 +12,14 @@
  * Transmission ends with the picture (or runs forever when --loop is set), or
  * on a stop signal.
  *
- * @note Usage: pisstv --freq <Hz> [--ppm <ppm>] (--image <path> | --stdin) [--loop] [--mode <name>] [-h | --help]
+ * @note Usage: pisstv --freq <Hz> [--ppm <ppm>] (--image <path> | --stdin) [--mode <name>] [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --image     Path to the picture (binary PPM, P6)
  *   - --stdin     Read the picture from stdin (pipe-friendly; --loop unsupported)
- *   - --loop      Retransmit the picture on EOF
  *   - --mode      SSTV mode: martin-m1 (default) | martin-m2 | scottie-s1 | scottie-s2 |
  *                 robot-36 | robot-72 | pd-90 | pd-120 | pd-180
+ *   - --loop      Retransmit the picture on EOF
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -155,7 +155,6 @@ namespace pisstv {
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 
         // The --mode values and the picture size of every mode come from the mode table.
         std::vector<std::string> modeNames;
@@ -170,6 +169,7 @@ namespace pisstv {
         // overridden because the option description already lists the values.
         app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+        app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

@@ -10,16 +10,16 @@
  * sample and handed to librpitx::iqdmasync. Transmission runs until the input
  * ends (or forever when --loop is set), or until a stop signal.
  *
- * @note Usage: pisendiq --freq <Hz> [--ppm <ppm>] (--iq <path> | --stdin) [--loop] [--format wav|u8|s16|f32|f64]
- *               [--sample-rate <Hz>] [--gain <dB>] [-h | --help]
+ * @note Usage: pisendiq --freq <Hz> [--ppm <ppm>] (--iq <path> | --stdin) [--format wav|u8|s16|f32|f64]
+ *               [--sample-rate <Hz>] [--gain <dB>] [--loop] [-h | --help]
  *   - --freq         Carrier frequency in Hz, the 0 Hz of the IQ samples
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
- *   - --loop         Loop the IQ file (replay from the start on EOF)
  *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
  *   - --gain         Gain applied to the IQ samples in dB (0 by default)
+ *   - --loop         Loop the IQ file (replay from the start on EOF)
  *   - -h, --help     Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -94,7 +94,6 @@ namespace pisendiq {
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         // The --format values come from the format table.
         std::vector<std::string> formatNames;
@@ -123,6 +122,7 @@ namespace pisendiq {
             gainText,
             "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives the output "
             "at full strength, one below 1/16 of full scale switches the carrier off)")};
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

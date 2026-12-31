@@ -20,10 +20,10 @@ The `pispectrumpaint-ui` command starts the UI of the mode: its menu holds "_**T
 | `--freq` | Hz | Center frequency of the painted band, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Up to 2000000 Hz | Width of the painted band, over which the width of the picture is spread; it has to be below twice `--freq`. Required. |
+| `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |
 | `--image` | Path | Picture as a binary PGM file (_P5_) of any size up to 65 535 pixels a side. Either `--image` or `--stdin` is required. |
 | `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
 | `--loop` | N/A | Repaint the picture when it ends. Refused with `--stdin`. |
-| `--sample-rate` | 1000 - 250000 Hz | Number of pixels sent per second. `10000` by default. |
 
 ## Usage
 The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and painted 100 kHz wide until the transmitter is stopped:

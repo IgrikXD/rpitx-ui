@@ -26,9 +26,9 @@ The `pirfgen-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--freq` | Hz | Center frequency of the band, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--bandwidth` | Hz | Width of the band: at least 1 Hz and below `--sample-rate`. Required. |
+| `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |
 | `--mode` | `noise`, `sweep`, `multitone` | Generator mode. `noise` by default. |
 | `--tone-count` | 2 - 1024 | Number of equidistant tones. Required with `--mode multitone`, refused with the other modes. |
-| `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |
 
 ## Usage
 The transmitter runs until it is stopped (_Ctrl+C_). Noise 200 kHz wide:

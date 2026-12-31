@@ -11,13 +11,13 @@
  * Transmission runs until the audio ends (or forever when --loop is set),
  * or until a stop signal.
  *
- * @note Usage: pinfm --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [--mode narrow|wide] [-h | --help]
+ * @note Usage: pinfm --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--mode narrow|wide] [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)
+ *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -90,7 +90,6 @@ namespace pinfm {
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         // IsMember replaces the value with the spelling of the table; its description is
         // overridden because the option description already lists the values.
@@ -98,6 +97,7 @@ namespace pinfm {
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

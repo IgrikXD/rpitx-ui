@@ -23,7 +23,7 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 ![\<module\>-ui](./<module>-ui.gif)
 
 ## CLI parameters
-<!-- One row for every option of the module except --help, in the order in which the module declares them: --freq, --ppm, --bandwidth, what is transmitted (the input or the content, --loop, the message type or the input format), --mode, the settings of the signal. An option that belongs to another one stands right behind it. A row starts with the name of the option in backticks, as the module declares it; the value of a flag is N/A. -->
+<!-- One row for every option of the module except --help, in the order in which the module declares them: --freq, --ppm, --bandwidth, what is transmitted (the input or the content, the message type or the input format), --mode, the settings of the signal, the repetition (--loop, --repeat). An option that belongs to another one stands right behind it, such as --sample-rate behind --bandwidth or --format. A row starts with the name of the option in backticks, as the module declares it; the value of a flag is N/A. -->
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
