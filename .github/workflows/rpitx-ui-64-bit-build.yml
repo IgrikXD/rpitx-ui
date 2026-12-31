@@ -256,9 +256,7 @@ jobs:
             # 11. Verify all scripts removed
             # ==============================================================
             echo "::group::Verify scripts removed"
-            ALL_SCRIPTS=(rpitx-ui "${REQUIRED_BINARIES[@]/%/-ui}")
-
-            for s in "${ALL_SCRIPTS[@]}"; do
+            for s in "${INSTALLED_SCRIPTS[@]}"; do
               if test -f "/usr/bin/${s}"; then
                 echo "FAIL: /usr/bin/${s} still exists after uninstall"
                 exit 1
