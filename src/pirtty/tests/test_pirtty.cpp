@@ -12,7 +12,6 @@
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -25,6 +24,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "pirtty.h"
 
@@ -72,7 +72,7 @@ TEST_F(PirttyParseArgsTest, DefaultsToTheRtty45Mode) {
         parseCommandLine(pirtty::parseArgs, {"pirtty", "--freq", "14.08e6", "--message", "RYRY"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->name, "45");
+    EXPECT_EQ(params.mode, pirtty::RttyMode::Rtty45);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
@@ -125,7 +125,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
                 .arguments          = {"pirtty", "--freq", "14.08e6", "--message", "RYRY", "--mode", "45.45"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: 45.45 not in {45,50,75}"},
         };
     }
 }  // namespace
@@ -156,6 +156,7 @@ namespace {
     struct RttyModeTestCase {
         std::string_view name;
         std::string_view modeValue;
+        pirtty::RttyMode expectedMode{};
         double expectedBaudRate{};
         std::size_t expectedBitSamples{};
     };
@@ -175,10 +176,21 @@ namespace {
      */
     std::vector<RttyModeTestCase> makeRttyModeTestCases() {
         return {
-            RttyModeTestCase{
-                .name = "Rtty45", .modeValue = "45", .expectedBaudRate = 45.45, .expectedBitSamples = 1'056},
-            RttyModeTestCase{.name = "Rtty50", .modeValue = "50", .expectedBaudRate = 50.0, .expectedBitSamples = 960},
-            RttyModeTestCase{.name = "Rtty75", .modeValue = "75", .expectedBaudRate = 75.0, .expectedBitSamples = 640},
+            RttyModeTestCase{.name               = "Rtty45",
+                             .modeValue          = "45",
+                             .expectedMode       = pirtty::RttyMode::Rtty45,
+                             .expectedBaudRate   = 45.45,
+                             .expectedBitSamples = 1'056},
+            RttyModeTestCase{.name               = "Rtty50",
+                             .modeValue          = "50",
+                             .expectedMode       = pirtty::RttyMode::Rtty50,
+                             .expectedBaudRate   = 50.0,
+                             .expectedBitSamples = 960},
+            RttyModeTestCase{.name               = "Rtty75",
+                             .modeValue          = "75",
+                             .expectedMode       = pirtty::RttyMode::Rtty75,
+                             .expectedBaudRate   = 75.0,
+                             .expectedBitSamples = 640},
         };
     }
 }  // namespace
@@ -198,7 +210,8 @@ TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_DOUBLE_EQ(params.mode->baudRate, testCase.expectedBaudRate);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+    EXPECT_DOUBLE_EQ(rpitx::cli::rowOf(pirtty::RTTY_MODES, params.mode).baudRate, testCase.expectedBaudRate);
 }
 
 /**
@@ -207,10 +220,8 @@ TEST_P(PirttyModeTest, SelectsTheBaudRateOfTheMode) {
 TEST_P(PirttyModeTest, GivesABitItsNumberOfSamples) {
     const auto& testCase{GetParam()};
 
-    const auto* const mode{std::ranges::find(pirtty::RTTY_MODES, testCase.modeValue, &pirtty::RttyMode::name)};
-    ASSERT_NE(mode, pirtty::RTTY_MODES.end());
-
-    EXPECT_EQ(pirtty::samplesPerBit(*mode), testCase.expectedBitSamples);
+    EXPECT_EQ(pirtty::samplesPerBit(rpitx::cli::rowOf(pirtty::RTTY_MODES, testCase.expectedMode)),
+              testCase.expectedBitSamples);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PirttyModeTest, ::testing::ValuesIn(makeRttyModeTestCases()),

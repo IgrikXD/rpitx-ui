@@ -25,6 +25,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "pipocsag.h"
 
@@ -57,7 +58,7 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.address, 1'234'567U);
     EXPECT_EQ(params.message, "12-34");
-    EXPECT_EQ(params.bitRate, 2'400U);
+    EXPECT_EQ(params.mode, pipocsag::PocsagMode::Pocsag2400);
     EXPECT_EQ(params.type, pipocsag::MessageType::Numeric);
     EXPECT_EQ(params.function, pipocsag::Function::C);
     EXPECT_TRUE(params.invert);
@@ -93,7 +94,7 @@ TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
         pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.bitRate, 512U);
+    EXPECT_EQ(params.mode, pipocsag::PocsagMode::Pocsag512);
     EXPECT_EQ(params.type, pipocsag::MessageType::Alphanumeric);
     EXPECT_EQ(params.function, pipocsag::Function::D);
     EXPECT_FALSE(params.invert);
@@ -174,17 +175,17 @@ namespace {
                 .name = "UnknownMode",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--mode", "600"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: 600 not in {512,1200,2400}"},
             RefusedCommandLineTestCase{
                 .name = "UnknownType",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--type", "voice"},
-                .expectedDiagnostic = "--type"},
+                .expectedDiagnostic = "--type: voice not in {alphanumeric,numeric,tone-only}"},
             RefusedCommandLineTestCase{
                 .name = "UnknownFunction",
                 .arguments =
                     {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello", "--function", "e"},
-                .expectedDiagnostic = "--function"},
+                .expectedDiagnostic = "--function: e not in {a,b,c,d}"},
             RefusedCommandLineTestCase{.name               = "MessageWithAToneOnlyCall",
                                        .arguments          = {"pipocsag",
                                                               "--freq",
@@ -240,38 +241,48 @@ INSTANTIATE_TEST_SUITE_P(InvalidInputs, PipocsagRefusedCommandLineTest,
                          });
 
 namespace {
-    struct BitRateTestCase {
+    struct PocsagModeTestCase {
         std::string_view name;
         std::string_view modeValue;
+        pipocsag::PocsagMode expectedMode{};
         uint32_t expectedBitRate{};
     };
 
     /**
-     * @brief Render a BitRateTestCase as its name and the expected bit rate for gtest listings and failure
+     * @brief Render a PocsagModeTestCase as its name and the expected bit rate for gtest listings and failure
      *        messages.
      */
-    void PrintTo(const BitRateTestCase& testCase, std::ostream* os) {
+    void PrintTo(const PocsagModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {expectedBitRate=" << testCase.expectedBitRate << "}";
     }
 
     /**
      * @brief The three POCSAG modes: 512, 1200 and 2400 bit/s.
      */
-    std::vector<BitRateTestCase> makeBitRateTestCases() {
+    std::vector<PocsagModeTestCase> makePocsagModeTestCases() {
         return {
-            BitRateTestCase{.name = "Pocsag512", .modeValue = "512", .expectedBitRate = 512},
-            BitRateTestCase{.name = "Pocsag1200", .modeValue = "1200", .expectedBitRate = 1'200},
-            BitRateTestCase{.name = "Pocsag2400", .modeValue = "2400", .expectedBitRate = 2'400},
+            PocsagModeTestCase{.name            = "Pocsag512",
+                               .modeValue       = "512",
+                               .expectedMode    = pipocsag::PocsagMode::Pocsag512,
+                               .expectedBitRate = 512},
+            PocsagModeTestCase{.name            = "Pocsag1200",
+                               .modeValue       = "1200",
+                               .expectedMode    = pipocsag::PocsagMode::Pocsag1200,
+                               .expectedBitRate = 1'200},
+            PocsagModeTestCase{.name            = "Pocsag2400",
+                               .modeValue       = "2400",
+                               .expectedMode    = pipocsag::PocsagMode::Pocsag2400,
+                               .expectedBitRate = 2'400},
         };
     }
 }  // namespace
 
-class PipocsagBitRateTest : public ::testing::TestWithParam<BitRateTestCase> {};
+class PipocsagModeTest : public ::testing::TestWithParam<PocsagModeTestCase> {};
 
 /**
  * @brief Every --mode value selects its bit rate.
  */
-TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
+TEST_P(PipocsagModeTest, SelectsTheBitRateOfTheMode) {
     const auto& testCase{GetParam()};
     pipocsag::PocsagParameters params;
 
@@ -288,11 +299,12 @@ TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
                                                           params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.bitRate, testCase.expectedBitRate);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+    EXPECT_EQ(rpitx::cli::rowOf(pipocsag::POCSAG_MODES, params.mode).bitRate, testCase.expectedBitRate);
 }
 
-INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagBitRateTest, ::testing::ValuesIn(makeBitRateTestCases()),
-                         [](const ::testing::TestParamInfo<BitRateTestCase>& info) {
+INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagModeTest, ::testing::ValuesIn(makePocsagModeTestCases()),
+                         [](const ::testing::TestParamInfo<PocsagModeTestCase>& info) {
                              return std::string{info.param.name};
                          });
 

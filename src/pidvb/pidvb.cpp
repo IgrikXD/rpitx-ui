@@ -69,18 +69,6 @@
 namespace pidvb {
     namespace {
         /**
-         * @brief Names of the code rates in codeRates, separated by " | ".
-         */
-        template <typename CodeRates>
-        [[nodiscard]] std::string codeRateList(const CodeRates& codeRates) {
-            std::string list;
-            for (const auto& codeRate: codeRates) {
-                list += (list.empty() ? "" : " | ") + std::string{codeRate.name};
-            }
-            return list;
-        }
-
-        /**
          * @brief Construct an encoder for the code rate named fec, or nullptr when codeRates does not have it.
          */
         template <typename Encoder, typename CodeRates>
@@ -148,17 +136,15 @@ namespace pidvb {
             "--stdin", params.useStdin, "Read the transport stream from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--mode", mode, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+        std::string modeName{rpitx::cli::rowOf(DVB_MODES, params.mode).name};
+        app.add_option("--mode", modeName, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
         app.add_option("--fec",
                        params.fec,
-                       "Code rate of the error correction, " + params.fec + " by default; dvb-s: " +
-                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES))
+                       "Code rate of the error correction, " + params.fec +
+                           " by default; dvb-s: " + rpitx::cli::nameList(DVBS_CODE_RATES) +
+                           "; dvb-s2: " + rpitx::cli::nameList(DVBS2_CODE_RATES))
             ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,
@@ -177,9 +163,9 @@ namespace pidvb {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<DvbMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
+        params.mode = rpitx::cli::valueNamed(DVB_MODES, modeName);
         if (makeEncoder(params.mode, params.fec) == nullptr) {
-            std::cerr << "[ERROR] --fec " << params.fec << " is not a code rate of " << mode << "!" << std::endl;
+            std::cerr << "[ERROR] --fec " << params.fec << " is not a code rate of " << modeName << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
@@ -236,7 +222,7 @@ namespace pidvb {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pidvb: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, mode=" << modeName(params.mode) << ", fec=" << params.fec
+                      << " ppm, mode=" << rpitx::cli::rowOf(DVB_MODES, params.mode).name << ", fec=" << params.fec
                       << ", symbol_rate=" << symbolRate
                       << " symbols/s, bit_rate=" << std::lround(encoder->bitsPerSymbol() * symbolRate)
                       << " bit/s, format=" << (params.useStdin ? "stdin / " : "")

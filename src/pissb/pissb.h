@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "ssb_processor.h"
 
 namespace pissb {
@@ -69,6 +69,14 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
+     * @brief --sideband values.
+     */
+    inline constexpr std::array<rpitx::cli::NamedValue<SsbMode>, 2> SSB_MODES{{
+        {.name = "usb", .value = SsbMode::USB},
+        {.name = "lsb", .value = SsbMode::LSB},
+    }};
+
+    /**
      * @brief SSB parameters extracted from argv.
      */
     struct PissbParameters {
@@ -79,18 +87,6 @@ namespace pissb {
         bool loop{false};
         SsbMode mode{SsbMode::USB};
     };
-
-    /**
-     * @brief --sideband values, in the order of SsbMode.
-     */
-    inline constexpr std::array<std::string_view, 2> MODE_NAMES{"usb", "lsb"};
-
-    /**
-     * @brief Display name for an SsbMode (matches the --sideband CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(SsbMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

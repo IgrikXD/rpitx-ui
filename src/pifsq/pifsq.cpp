@@ -63,7 +63,7 @@ namespace pifsq {
         /**
          * @brief Length of a symbol of mode in milliseconds.
          */
-        [[nodiscard]] constexpr double symbolMs(const FsqMode& mode) noexcept {
+        [[nodiscard]] constexpr double symbolMs(const FsqModeSpec& mode) noexcept {
             return 1'000.0 * static_cast<double>(mode.symbolSamples) / SAMPLE_RATE;
         }
     }  // namespace
@@ -95,16 +95,13 @@ namespace pifsq {
                        "ASCII characters: a lower-case letter, a space or a full stop takes one symbol, any other "
                        "character two")
             ->required();
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
-        std::string type{typeName(params.type)};
+        std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         app.add_option("--type",
-                       type,
+                       typeName,
                        "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
                        "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
             app.add_option("--to",
                            params.destination,
@@ -112,17 +109,15 @@ namespace pifsq {
                                callsignRule + "): " + params.destination + " (default) for all stations")};
 
         // The --mode values and the symbol length of every mode come from the mode table.
-        std::vector<std::string> modeNames;
         std::string modeList;
-        for (const FsqMode& mode: FSQ_MODES) {
-            modeNames.emplace_back(mode.name);
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back() + " (" +
+        for (const FsqModeSpec& mode: FSQ_MODES) {
+            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" +
                         std::to_string(std::lround(symbolMs(mode))) + " ms symbols)";
         }
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(FSQ_MODES, params.mode).name};
         app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames).description(""));
+            ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -141,7 +136,7 @@ namespace pifsq {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.type = static_cast<MessageType>(std::ranges::find(typeNames, type) - typeNames.begin());
+        params.type = rpitx::cli::valueNamed(MESSAGE_TYPES, typeName);
         if (params.type == MessageType::Undirected) {
             // An undirected message has no destination.
             if (destinationOption->count() > 0) {
@@ -153,7 +148,7 @@ namespace pifsq {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = &*std::ranges::find(FSQ_MODES, modeName, &FsqMode::name);
+        params.mode = rpitx::cli::valueNamed(FSQ_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -173,7 +168,7 @@ namespace pifsq {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const FsqMode& mode{*params.mode};
+        const FsqModeSpec mode{rpitx::cli::rowOf(FSQ_MODES, params.mode)};
         const bool directed{params.type == MessageType::Directed};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
@@ -195,7 +190,8 @@ namespace pifsq {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifsq: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
-                      << ", symbol=" << symbolMs(mode) << " ms, type=" << typeName(params.type)
+                      << ", symbol=" << symbolMs(mode)
+                      << " ms, type=" << rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name
                       << ", callsign=" << params.callsign << (directed ? ", to=" + params.destination : "")
                       << ", transmission_time="
                       << rpitx::cli::secondsText(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s"

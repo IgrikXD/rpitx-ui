@@ -74,7 +74,7 @@ namespace pisstv {
         /**
          * @brief Append the scan of one picture component: every pixel averaged over the rows of the scan.
          */
-        void appendScan(const SstvMode& mode, const Scan& scan, std::span<const std::uint8_t> rows,
+        void appendScan(const SstvModeSpec& mode, const Scan& scan, std::span<const std::uint8_t> rows,
                         std::vector<Tone>& tones) {
             const auto width{static_cast<std::size_t>(mode.width)};
             const auto firstRow{static_cast<std::size_t>(scan.firstRow)};
@@ -99,7 +99,7 @@ namespace pisstv {
         }
     }  // namespace
 
-    void appendCalibrationHeader(const SstvMode& mode, std::vector<Tone>& tones) {
+    void appendCalibrationHeader(const SstvModeSpec& mode, std::vector<Tone>& tones) {
         tones.push_back({.frequency = LEADER_HZ, .durationMs = LEADER_MS});
         tones.push_back({.frequency = SYNC_HZ, .durationMs = BREAK_MS});
         tones.push_back({.frequency = LEADER_HZ, .durationMs = LEADER_MS});
@@ -119,7 +119,7 @@ namespace pisstv {
         }
     }
 
-    void appendSequence(const SstvMode& mode, std::span<const std::uint8_t> rows, std::vector<Tone>& tones) {
+    void appendSequence(const SstvModeSpec& mode, std::span<const std::uint8_t> rows, std::vector<Tone>& tones) {
         const std::size_t expectedSize{static_cast<std::size_t>(rowsPerSequence(mode)) *
                                        static_cast<std::size_t>(mode.width) * BYTES_PER_PIXEL};
         if (rows.size() != expectedSize) {

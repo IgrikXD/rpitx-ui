@@ -85,26 +85,36 @@ namespace pirtty {
     }
 
     /**
+     * @brief RTTY mode, named after its baud rate.
+     */
+    enum class RttyMode : uint8_t {
+        Rtty45,
+        Rtty50,
+        Rtty75,
+    };
+
+    /**
      * @brief RTTY mode: the signalling rate of the frequency shift keying.
      */
-    struct RttyMode {
+    struct RttyModeSpec {
         std::string_view name;  ///< --mode value.
+        RttyMode value{};       ///< Mode the name stands for.
         double baudRate{};      ///< Bits per second.
     };
 
     /**
      * @brief RTTY modes of the amateur bands, as fldigi sends RTTY-45, RTTY-50 and RTTY-75N.
      */
-    inline constexpr std::array<RttyMode, 3> RTTY_MODES{{
-        {.name = "45", .baudRate = 45.45},
-        {.name = "50", .baudRate = 50.0},
-        {.name = "75", .baudRate = 75.0},
+    inline constexpr std::array<RttyModeSpec, 3> RTTY_MODES{{
+        {.name = "45", .value = RttyMode::Rtty45, .baudRate = 45.45},
+        {.name = "50", .value = RttyMode::Rtty50, .baudRate = 50.0},
+        {.name = "75", .value = RttyMode::Rtty75, .baudRate = 75.0},
     }};
 
     /**
      * @brief Number of samples of one bit of mode, rounded to a whole sample (22 ms at 45.45 baud).
      */
-    [[nodiscard]] inline std::size_t samplesPerBit(const RttyMode& mode) noexcept {
+    [[nodiscard]] inline std::size_t samplesPerBit(const RttyModeSpec& mode) noexcept {
         return static_cast<std::size_t>(std::lround(SAMPLE_RATE / mode.baudRate));
     }
 
@@ -114,7 +124,7 @@ namespace pirtty {
     struct RttyParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const RttyMode* mode{&RTTY_MODES.front()};  ///< Default to RTTY 45, the mode of the upstream binary.
+        RttyMode mode{RttyMode::Rtty45};  ///< Default to RTTY 45, the mode of the upstream binary.
         std::string message;
     };
 

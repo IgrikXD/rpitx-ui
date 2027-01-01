@@ -22,6 +22,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "pifmrds.h"
 
@@ -394,9 +395,9 @@ namespace {
 class PifmrdsPreEmphasisTest : public ::testing::TestWithParam<PreEmphasisTestCase> {};
 
 /**
- * @brief Every --pre-emphasis value selects its preset.
+ * @brief Every --pre-emphasis value selects the time constant of its preset in seconds.
  */
-TEST_P(PifmrdsPreEmphasisTest, SelectsThePresetOfTheValue) {
+TEST_P(PifmrdsPreEmphasisTest, SelectsTheTimeConstantOfThePreset) {
     const auto& testCase{GetParam()};
     pifmrds::FmRdsParameters params;
 
@@ -404,24 +405,7 @@ TEST_P(PifmrdsPreEmphasisTest, SelectsThePresetOfTheValue) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.preEmph, testCase.expectedMode);
-}
-
-/**
- * @brief A preset stands for its time constant in seconds.
- */
-TEST_P(PifmrdsPreEmphasisTest, GivesThePresetItsTimeConstant) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_FLOAT_EQ(pifmrds::preEmphasisTauFor(testCase.expectedMode), testCase.expectedTau);
-}
-
-/**
- * @brief A preset is named by its --pre-emphasis value.
- */
-TEST_P(PifmrdsPreEmphasisTest, NamesThePresetByItsValue) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_EQ(pifmrds::preEmphasisName(testCase.expectedMode), testCase.preEmphasisValue);
+    EXPECT_FLOAT_EQ(rpitx::cli::rowOf(pifmrds::PRE_EMPHASIS_MODES, params.preEmph).tau, testCase.expectedTau);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),

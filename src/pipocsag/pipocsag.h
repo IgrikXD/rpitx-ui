@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -21,6 +20,7 @@
 #include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "pocsag_encoder.h"
 
 namespace pipocsag {
@@ -40,10 +40,33 @@ namespace pipocsag {
     inline constexpr uint32_t SAMPLE_RATE{38'400};
 
     /**
-     * @brief Bit rates of the POCSAG modes in bit/s: POCSAG 512, 1200 and 2400; the first one is the default.
+     * @brief POCSAG mode, named after its bit rate.
      */
-    inline constexpr std::array<uint32_t, 3> BIT_RATES{512, 1'200, 2'400};
-    static_assert(std::ranges::all_of(BIT_RATES, [](uint32_t bitRate) { return SAMPLE_RATE % bitRate == 0; }),
+    enum class PocsagMode : uint8_t {
+        Pocsag512,
+        Pocsag1200,
+        Pocsag2400,
+    };
+
+    /**
+     * @brief POCSAG mode: the bit rate.
+     */
+    struct PocsagModeSpec {
+        std::string_view name;  ///< --mode value.
+        PocsagMode value{};     ///< Mode the name stands for.
+        uint32_t bitRate{};     ///< Bits per second.
+    };
+
+    /**
+     * @brief POCSAG modes 512, 1200 and 2400.
+     */
+    inline constexpr std::array<PocsagModeSpec, 3> POCSAG_MODES{{
+        {.name = "512", .value = PocsagMode::Pocsag512, .bitRate = 512},
+        {.name = "1200", .value = PocsagMode::Pocsag1200, .bitRate = 1'200},
+        {.name = "2400", .value = PocsagMode::Pocsag2400, .bitRate = 2'400},
+    }};
+    static_assert(std::ranges::all_of(POCSAG_MODES,
+                                      [](const PocsagModeSpec& mode) { return SAMPLE_RATE % mode.bitRate == 0; }),
                   "every bit rate must divide the sample rate");
 
     /**
@@ -60,12 +83,31 @@ namespace pipocsag {
     }
 
     /**
+     * @brief --type values.
+     */
+    inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 3> MESSAGE_TYPES{{
+        {.name = "alphanumeric", .value = MessageType::Alphanumeric},
+        {.name = "numeric", .value = MessageType::Numeric},
+        {.name = "tone-only", .value = MessageType::ToneOnly},
+    }};
+
+    /**
+     * @brief --function values.
+     */
+    inline constexpr std::array<rpitx::cli::NamedValue<Function>, 4> FUNCTIONS{{
+        {.name = "a", .value = Function::A},
+        {.name = "b", .value = Function::B},
+        {.name = "c", .value = Function::C},
+        {.name = "d", .value = Function::D},
+    }};
+
+    /**
      * @brief POCSAG parameters extracted from argv.
      */
     struct PocsagParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        uint32_t bitRate{BIT_RATES.front()};  ///< Default to POCSAG 512, the original bit rate of the code.
+        PocsagMode mode{PocsagMode::Pocsag512};  ///< Default to POCSAG 512, the original bit rate of the code.
         uint32_t address{0};
         MessageType type{MessageType::Alphanumeric};  ///< Default to an alphanumeric message, as the upstream binary.
         Function function{Function::D};
@@ -80,30 +122,6 @@ namespace pipocsag {
      */
     [[nodiscard]] constexpr Function defaultFunction(MessageType type) noexcept {
         return type == MessageType::Alphanumeric ? Function::D : Function::A;
-    }
-
-    /**
-     * @brief --type values, in the order of MessageType.
-     */
-    inline constexpr std::array<std::string_view, 3> TYPE_NAMES{"alphanumeric", "numeric", "tone-only"};
-
-    /**
-     * @brief --function values, in the order of Function.
-     */
-    inline constexpr std::array<std::string_view, 4> FUNCTION_NAMES{"a", "b", "c", "d"};
-
-    /**
-     * @brief Display name for a MessageType (matches the --type CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
-
-    /**
-     * @brief Display name for a Function (matches the --function CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view functionName(Function function) noexcept {
-        return FUNCTION_NAMES[static_cast<std::size_t>(function)];
     }
 
     /**

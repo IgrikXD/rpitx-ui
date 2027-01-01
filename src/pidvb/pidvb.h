@@ -12,13 +12,12 @@
 #pragma once
 
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "dvb_encoder.h"
 
 namespace pidvb {
@@ -87,16 +86,12 @@ namespace pidvb {
     };
 
     /**
-     * @brief --mode values, in the order of DvbMode.
+     * @brief --mode values.
      */
-    inline constexpr std::array<std::string_view, 2> MODE_NAMES{"dvb-s", "dvb-s2"};
-
-    /**
-     * @brief Display name for a DvbMode (matches the --mode CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(DvbMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
+    inline constexpr std::array<rpitx::cli::NamedValue<DvbMode>, 2> DVB_MODES{{
+        {.name = "dvb-s", .value = DvbMode::DvbS},
+        {.name = "dvb-s2", .value = DvbMode::DvbS2},
+    }};
 
     /**
      * @brief Packet without content, which fills the stream where the input has none: PID 8191 and stuffing bytes.

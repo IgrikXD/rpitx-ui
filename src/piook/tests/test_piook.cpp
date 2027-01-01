@@ -68,6 +68,8 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
                                                            "433.92e6",
                                                            "--message",
                                                            "1010 1100",
+                                                           "--type",
+                                                           "symbols",
                                                            "--symbol-time",
                                                            "350",
                                                            "--repeat",
@@ -273,7 +275,7 @@ namespace {
                 .name = "UnknownType",
                 .arguments =
                     {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350", "--type", "pulses"},
-                .expectedDiagnostic = "--type"},
+                .expectedDiagnostic = "--type: pulses not in {symbols,timings}"},
         };
     }
 }  // namespace

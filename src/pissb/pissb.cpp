@@ -77,13 +77,10 @@ namespace pissb {
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--sideband", mode, "Sideband selection: usb (default) | lsb")
+        std::string sidebandName{rpitx::cli::rowOf(SSB_MODES, params.mode).name};
+        app.add_option("--sideband", sidebandName, "Sideband selection: usb (default) | lsb")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(SSB_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -99,7 +96,7 @@ namespace pissb {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<SsbMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
+        params.mode = rpitx::cli::valueNamed(SSB_MODES, sidebandName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -157,8 +154,8 @@ namespace pissb {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, audio_rate=" << fmt.sampleRate << " Hz, iq_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
-                      << ", sideband=" << modeName(params.mode) << ", loop=" << (params.loop ? "yes" : "no")
-                      << std::endl;
+                      << ", sideband=" << rpitx::cli::rowOf(SSB_MODES, params.mode).name
+                      << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             SsbProcessor ssb{params.mode};
 

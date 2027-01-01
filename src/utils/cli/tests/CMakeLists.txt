@@ -13,6 +13,7 @@ add_executable(${LIBRARY_NAME}_tests
     test_parse_frequency.cpp
     test_parse_cli_app.cpp
     test_validators.cpp
+    test_value_table.cpp
 )
 
 target_link_libraries(${LIBRARY_NAME}_tests

@@ -22,6 +22,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "piopera.h"
 
@@ -69,7 +70,7 @@ TEST_F(PioperaParseArgsTest, DefaultsToTheOp05Mode) {
         parseCommandLine(piopera::parseArgs, {"piopera", "--freq", "434e6", "--callsign", "Q0CAL"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->name, "op05");
+    EXPECT_EQ(params.mode, piopera::OperaMode::Op05);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
 
@@ -131,7 +132,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
                 .arguments          = {"piopera", "--freq", "434e6", "--callsign", "Q0CAL", "--mode", "op3"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: op3 not in {op05,op1,op2,op4,op8,op16,op32}"},
         };
     }
 }  // namespace
@@ -162,6 +163,7 @@ namespace {
     struct OperaModeTestCase {
         std::string_view name;
         std::string_view modeValue;
+        piopera::OperaMode expectedMode{};
         uint32_t expectedSymbolMs{};
     };
 
@@ -179,14 +181,28 @@ namespace {
      */
     std::vector<OperaModeTestCase> makeOperaModeTestCases() {
         return {
-            OperaModeTestCase{.name = "Op05", .modeValue = "op05", .expectedSymbolMs = 128},
-            OperaModeTestCase{.name = "Op1", .modeValue = "op1", .expectedSymbolMs = 256},
-            OperaModeTestCase{.name = "Op2", .modeValue = "op2", .expectedSymbolMs = 512},
-            OperaModeTestCase{.name = "Op4", .modeValue = "op4", .expectedSymbolMs = 1'024},
-            OperaModeTestCase{.name = "Op8", .modeValue = "op8", .expectedSymbolMs = 2'048},
-            OperaModeTestCase{.name = "Op16", .modeValue = "op16", .expectedSymbolMs = 4'096},
-            OperaModeTestCase{.name = "Op32", .modeValue = "op32", .expectedSymbolMs = 8'192},
-            OperaModeTestCase{.name = "UpperCase", .modeValue = "OP4", .expectedSymbolMs = 1'024},
+            OperaModeTestCase{
+                .name = "Op05", .modeValue = "op05", .expectedMode = piopera::OperaMode::Op05, .expectedSymbolMs = 128},
+            OperaModeTestCase{
+                .name = "Op1", .modeValue = "op1", .expectedMode = piopera::OperaMode::Op1, .expectedSymbolMs = 256},
+            OperaModeTestCase{
+                .name = "Op2", .modeValue = "op2", .expectedMode = piopera::OperaMode::Op2, .expectedSymbolMs = 512},
+            OperaModeTestCase{
+                .name = "Op4", .modeValue = "op4", .expectedMode = piopera::OperaMode::Op4, .expectedSymbolMs = 1'024},
+            OperaModeTestCase{
+                .name = "Op8", .modeValue = "op8", .expectedMode = piopera::OperaMode::Op8, .expectedSymbolMs = 2'048},
+            OperaModeTestCase{.name             = "Op16",
+                              .modeValue        = "op16",
+                              .expectedMode     = piopera::OperaMode::Op16,
+                              .expectedSymbolMs = 4'096},
+            OperaModeTestCase{.name             = "Op32",
+                              .modeValue        = "op32",
+                              .expectedMode     = piopera::OperaMode::Op32,
+                              .expectedSymbolMs = 8'192},
+            OperaModeTestCase{.name             = "UpperCase",
+                              .modeValue        = "OP4",
+                              .expectedMode     = piopera::OperaMode::Op4,
+                              .expectedSymbolMs = 1'024},
         };
     }
 }  // namespace
@@ -206,7 +222,8 @@ TEST_P(PioperaModeTest, SelectsTheSymbolDurationOfTheMode) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->symbolMs, testCase.expectedSymbolMs);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+    EXPECT_EQ(rpitx::cli::rowOf(piopera::OPERA_MODES, params.mode).symbolMs, testCase.expectedSymbolMs);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PioperaModeTest, ::testing::ValuesIn(makeOperaModeTestCases()),
@@ -218,7 +235,7 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PioperaModeTest, ::testing::ValuesIn(make
  * @brief A symbol lasts as many samples of the 1 kHz DMA rate as it has milliseconds.
  */
 TEST(PioperaSamplesPerSymbolTest, GivesASymbolASampleForEveryMillisecond) {
-    constexpr piopera::OperaMode mode{.name = "op2", .symbolMs = 512};
+    constexpr piopera::OperaModeSpec mode{.name = "op2", .value = piopera::OperaMode::Op2, .symbolMs = 512};
 
     EXPECT_EQ(piopera::samplesPerSymbol(mode), 512U);
 }

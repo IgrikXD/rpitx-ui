@@ -62,35 +62,49 @@ namespace piopera {
     inline constexpr std::complex<float> CARRIER_OFF_SAMPLE{0.0F, 0.0F};
 
     /**
+     * @brief Opera mode, named after its transmission time in minutes.
+     */
+    enum class OperaMode : uint8_t {
+        Op05,
+        Op1,
+        Op2,
+        Op4,
+        Op8,
+        Op16,
+        Op32,
+    };
+
+    /**
      * @brief Opera mode: the duration of a symbol.
      */
-    struct OperaMode {
+    struct OperaModeSpec {
         std::string_view name;  ///< --mode value, named after the transmission time in minutes.
+        OperaMode value{};      ///< Mode the name stands for.
         uint32_t symbolMs{};    ///< Duration of a symbol in ms, 256 ms times the number of the mode.
     };
 
     /**
      * @brief Opera modes of the amateur bands, from Op05 for 2 m - 23 cm to Op16 and Op32 for 2200 m.
      */
-    inline constexpr std::array<OperaMode, 7> OPERA_MODES{{
-        {.name = "op05", .symbolMs = 128},
-        {.name = "op1", .symbolMs = 256},
-        {.name = "op2", .symbolMs = 512},
-        {.name = "op4", .symbolMs = 1'024},
-        {.name = "op8", .symbolMs = 2'048},
-        {.name = "op16", .symbolMs = 4'096},
-        {.name = "op32", .symbolMs = 8'192},
+    inline constexpr std::array<OperaModeSpec, 7> OPERA_MODES{{
+        {.name = "op05", .value = OperaMode::Op05, .symbolMs = 128},
+        {.name = "op1", .value = OperaMode::Op1, .symbolMs = 256},
+        {.name = "op2", .value = OperaMode::Op2, .symbolMs = 512},
+        {.name = "op4", .value = OperaMode::Op4, .symbolMs = 1'024},
+        {.name = "op8", .value = OperaMode::Op8, .symbolMs = 2'048},
+        {.name = "op16", .value = OperaMode::Op16, .symbolMs = 4'096},
+        {.name = "op32", .value = OperaMode::Op32, .symbolMs = 8'192},
     }};
 
     /**
      * @brief Number of samples of one symbol of mode.
      */
-    [[nodiscard]] constexpr std::size_t samplesPerSymbol(const OperaMode& mode) noexcept {
+    [[nodiscard]] constexpr std::size_t samplesPerSymbol(const OperaModeSpec& mode) noexcept {
         return static_cast<std::size_t>(mode.symbolMs) * SAMPLE_RATE / 1'000;
     }
 
     static_assert(std::ranges::all_of(OPERA_MODES,
-                                      [](const OperaMode& mode) {
+                                      [](const OperaModeSpec& mode) {
                                           return mode.symbolMs * SAMPLE_RATE % 1'000 == 0 &&
                                                  samplesPerSymbol(mode) % DMA_BLOCK_SAMPLES == 0;
                                       }),
@@ -102,7 +116,7 @@ namespace piopera {
     struct OperaParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const OperaMode* mode{&OPERA_MODES.front()};  ///< Default to Op05, the mode of the upstream UI.
+        OperaMode mode{OperaMode::Op05};  ///< Default to Op05, the mode of the upstream UI.
         std::string callsign;
     };
 

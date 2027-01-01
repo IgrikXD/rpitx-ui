@@ -96,6 +96,24 @@ namespace pifmrds {
     };
 
     /**
+     * @brief Pre-emphasis preset: the time constant.
+     */
+    struct PreEmphasisModeSpec {
+        std::string_view name;    ///< --pre-emphasis value, the time constant in microseconds.
+        PreEmphasisMode value{};  ///< Preset the name stands for.
+        float tau{};              ///< Time constant in seconds.
+    };
+
+    /**
+     * @brief Pre-emphasis presets of FM broadcasting: 50 us in most of the world, 75 us in most of the Americas and in
+     *        some countries of Africa and Asia.
+     */
+    inline constexpr std::array<PreEmphasisModeSpec, 2> PRE_EMPHASIS_MODES{{
+        {.name = "50", .value = PreEmphasisMode::Eu50, .tau = 50e-6F},
+        {.name = "75", .value = PreEmphasisMode::Us75, .tau = 75e-6F},
+    }};
+
+    /**
      * @brief FM-RDS parameters extracted from argv.
      */
     struct FmRdsParameters {
@@ -109,23 +127,6 @@ namespace pifmrds {
         std::string rt{DEFAULT_RDS_RT};
         PreEmphasisMode preEmph{PreEmphasisMode::Eu50};
     };
-
-    /**
-     * @brief Map a pre-emphasis preset to its time constant in seconds.
-     */
-    [[nodiscard]] float preEmphasisTauFor(PreEmphasisMode mode);
-
-    /**
-     * @brief --pre-emphasis values, in the order of PreEmphasisMode.
-     */
-    inline constexpr std::array<std::string_view, 2> PRE_EMPHASIS_NAMES{"50", "75"};
-
-    /**
-     * @brief Display name for a PreEmphasisMode (matches the --pre-emphasis CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view preEmphasisName(PreEmphasisMode mode) noexcept {
-        return PRE_EMPHASIS_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

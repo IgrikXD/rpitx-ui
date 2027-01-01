@@ -29,7 +29,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <algorithm>
 #include <exception>
 #include <iostream>
 #include <string>
@@ -71,13 +70,10 @@ namespace pirfgen {
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--mode", mode, "RF generator mode: noise (default) | sweep | multitone")
+        std::string modeName{rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name};
+        app.add_option("--mode", modeName, "RF generator mode: noise (default) | sweep | multitone")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(RF_GEN_MODES));
 
         // --tone-count is captured into a local optional so that "user did not
         // supply this option" stays distinguishable from "user supplied 0".
@@ -109,7 +105,7 @@ namespace pirfgen {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<RfGenMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
+        params.mode = rpitx::cli::valueNamed(RF_GEN_MODES, modeName);
         // --tone-count is meaningful only with --mode multitone. Reject (not warn)
         // when paired with another mode so the user does not silently transmit a
         // different waveform than they asked for.
@@ -164,7 +160,8 @@ namespace pirfgen {
             std::cout << "pirfgen: center=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
-                      << " Hz, mode=" << modeName(params.mode) << ", rate=" << params.sampleRate << " Hz";
+                      << " Hz, mode=" << rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name
+                      << ", rate=" << params.sampleRate << " Hz";
             if (params.mode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();
             }

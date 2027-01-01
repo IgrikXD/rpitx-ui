@@ -94,10 +94,26 @@ namespace pisstv {
     using LineSegment = std::variant<Tone, Scan>;
 
     /**
+     * @brief SSTV mode of the transmission.
+     */
+    enum class SstvMode : std::uint8_t {
+        MartinM1,
+        MartinM2,
+        ScottieS1,
+        ScottieS2,
+        Robot36,
+        Robot72,
+        Pd90,
+        Pd120,
+        Pd180,
+    };
+
+    /**
      * @brief Description of one SSTV mode.
      */
-    struct SstvMode {
-        std::string_view name;                  ///< Value of --mode.
+    struct SstvModeSpec {
+        std::string_view name;                  ///< --mode value.
+        SstvMode value{};                       ///< Mode the name stands for.
         std::uint8_t visCode{};                 ///< 7-bit VIS code sent in the calibration header.
         int width{};                            ///< Pixels per picture row.
         int height{};                           ///< Picture rows.
@@ -179,35 +195,35 @@ namespace pisstv {
     }};
 
     /**
-     * @brief Supported SSTV modes; the first one is the default.
+     * @brief Supported SSTV modes.
      */
     // clang-format off
-    inline constexpr std::array<SstvMode, 9> SSTV_MODES{{
-        {.name = "martin-m1",  .visCode = 44, .width = 320, .height = 256, .scanTimeMs = 146.432, .startSyncMs = 0.0,
-         .sequence = MARTIN_SEQUENCE},
-        {.name = "martin-m2",  .visCode = 40, .width = 320, .height = 256, .scanTimeMs = 73.216,  .startSyncMs = 0.0,
-         .sequence = MARTIN_SEQUENCE},
-        {.name = "scottie-s1", .visCode = 60, .width = 320, .height = 256, .scanTimeMs = 138.240, .startSyncMs = 9.0,
-         .sequence = SCOTTIE_SEQUENCE},
-        {.name = "scottie-s2", .visCode = 56, .width = 320, .height = 256, .scanTimeMs = 88.064,  .startSyncMs = 9.0,
-         .sequence = SCOTTIE_SEQUENCE},
-        {.name = "robot-36",   .visCode = 8,  .width = 320, .height = 240, .scanTimeMs = 88.0,    .startSyncMs = 0.0,
-         .sequence = ROBOT_36_SEQUENCE},
-        {.name = "robot-72",   .visCode = 12, .width = 320, .height = 240, .scanTimeMs = 138.0,   .startSyncMs = 0.0,
-         .sequence = ROBOT_72_SEQUENCE},
-        {.name = "pd-90",      .visCode = 99, .width = 320, .height = 256, .scanTimeMs = 170.240, .startSyncMs = 0.0,
-         .sequence = PD_SEQUENCE},
-        {.name = "pd-120",     .visCode = 95, .width = 640, .height = 496, .scanTimeMs = 121.600, .startSyncMs = 0.0,
-         .sequence = PD_SEQUENCE},
-        {.name = "pd-180",     .visCode = 96, .width = 640, .height = 496, .scanTimeMs = 183.040, .startSyncMs = 0.0,
-         .sequence = PD_SEQUENCE},
+    inline constexpr std::array<SstvModeSpec, 9> SSTV_MODES{{
+        {.name = "martin-m1",  .value = SstvMode::MartinM1,  .visCode = 44, .width = 320, .height = 256,
+         .scanTimeMs = 146.432, .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE},
+        {.name = "martin-m2",  .value = SstvMode::MartinM2,  .visCode = 40, .width = 320, .height = 256,
+         .scanTimeMs = 73.216,  .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE},
+        {.name = "scottie-s1", .value = SstvMode::ScottieS1, .visCode = 60, .width = 320, .height = 256,
+         .scanTimeMs = 138.240, .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE},
+        {.name = "scottie-s2", .value = SstvMode::ScottieS2, .visCode = 56, .width = 320, .height = 256,
+         .scanTimeMs = 88.064,  .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE},
+        {.name = "robot-36",   .value = SstvMode::Robot36,   .visCode = 8,  .width = 320, .height = 240,
+         .scanTimeMs = 88.0,    .startSyncMs = 0.0, .sequence = ROBOT_36_SEQUENCE},
+        {.name = "robot-72",   .value = SstvMode::Robot72,   .visCode = 12, .width = 320, .height = 240,
+         .scanTimeMs = 138.0,   .startSyncMs = 0.0, .sequence = ROBOT_72_SEQUENCE},
+        {.name = "pd-90",      .value = SstvMode::Pd90,      .visCode = 99, .width = 320, .height = 256,
+         .scanTimeMs = 170.240, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
+        {.name = "pd-120",     .value = SstvMode::Pd120,     .visCode = 95, .width = 640, .height = 496,
+         .scanTimeMs = 121.600, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
+        {.name = "pd-180",     .value = SstvMode::Pd180,     .visCode = 96, .width = 640, .height = 496,
+         .scanTimeMs = 183.040, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
     }};
     // clang-format on
 
     /**
      * @brief Number of picture rows carried by one pass of the timing sequence of mode.
      */
-    [[nodiscard]] constexpr int rowsPerSequence(const SstvMode& mode) {
+    [[nodiscard]] constexpr int rowsPerSequence(const SstvModeSpec& mode) {
         int rows{0};
         for (const LineSegment& segment: mode.sequence) {
             if (std::holds_alternative<Scan>(segment)) {
@@ -219,13 +235,15 @@ namespace pisstv {
     }
 
     static_assert(std::ranges::all_of(SSTV_MODES,
-                                      [](const SstvMode& mode) { return mode.height % rowsPerSequence(mode) == 0; }),
+                                      [](const SstvModeSpec& mode) {
+                                          return mode.height % rowsPerSequence(mode) == 0;
+                                      }),
                   "the timing sequence of every mode must cover its picture in whole passes");
 
     /**
      * @brief Duration of the picture of mode in milliseconds, without the calibration header.
      */
-    [[nodiscard]] constexpr double pictureTimeMs(const SstvMode& mode) {
+    [[nodiscard]] constexpr double pictureTimeMs(const SstvModeSpec& mode) {
         double sequenceTimeMs{0.0};
         for (const LineSegment& segment: mode.sequence) {
             if (std::holds_alternative<Tone>(segment)) {

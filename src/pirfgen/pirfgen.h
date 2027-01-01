@@ -15,9 +15,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "rfgen_processor.h"
 
 namespace pirfgen {
@@ -75,6 +75,15 @@ namespace pirfgen {
     inline constexpr int MAX_TONE_COUNT{1024};
 
     /**
+     * @brief --mode values.
+     */
+    inline constexpr std::array<rpitx::cli::NamedValue<RfGenMode>, 3> RF_GEN_MODES{{
+        {.name = "noise", .value = RfGenMode::Noise},
+        {.name = "sweep", .value = RfGenMode::Sweep},
+        {.name = "multitone", .value = RfGenMode::Multitone},
+    }};
+
+    /**
      * @brief RF generator parameters extracted from argv.
      */
     struct RfGenParameters {
@@ -85,18 +94,6 @@ namespace pirfgen {
         int sampleRate{DEFAULT_SAMPLE_RATE};
         std::optional<int> toneCount;  ///< Engaged iff --tone-count was given on the CLI.
     };
-
-    /**
-     * @brief --mode values, in the order of RfGenMode.
-     */
-    inline constexpr std::array<std::string_view, 3> MODE_NAMES{"noise", "sweep", "multitone"};
-
-    /**
-     * @brief Display name for an RfGenMode (matches the --mode CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(RfGenMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

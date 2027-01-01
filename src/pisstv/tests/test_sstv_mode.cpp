@@ -17,13 +17,13 @@
 #include <string_view>
 #include <vector>
 
+#include "cli_value_table.h"
 #include "sstv_mode.h"
-#include "sstv_mode_lookup.h"
 
 namespace {
     struct SstvModeTestCase {
         std::string_view name;
-        std::string_view modeName;
+        pisstv::SstvMode mode{};
         uint8_t expectedVisCode{};
         int expectedWidth{};
         int expectedHeight{};
@@ -51,7 +51,7 @@ namespace {
     std::vector<SstvModeTestCase> makeSstvModeTestCases() {
         return {
             SstvModeTestCase{.name                   = "MartinM1",
-                             .modeName               = "martin-m1",
+                             .mode                   = pisstv::SstvMode::MartinM1,
                              .expectedVisCode        = 44,
                              .expectedWidth          = 320,
                              .expectedHeight         = 256,
@@ -59,7 +59,7 @@ namespace {
                              .expectedPictureSeconds = 114.3,
                              .printedStepSeconds     = 0.1},
             SstvModeTestCase{.name                   = "MartinM2",
-                             .modeName               = "martin-m2",
+                             .mode                   = pisstv::SstvMode::MartinM2,
                              .expectedVisCode        = 40,
                              .expectedWidth          = 320,
                              .expectedHeight         = 256,
@@ -67,7 +67,7 @@ namespace {
                              .expectedPictureSeconds = 58.06,
                              .printedStepSeconds     = 0.01},
             SstvModeTestCase{.name                   = "ScottieS1",
-                             .modeName               = "scottie-s1",
+                             .mode                   = pisstv::SstvMode::ScottieS1,
                              .expectedVisCode        = 60,
                              .expectedWidth          = 320,
                              .expectedHeight         = 256,
@@ -75,7 +75,7 @@ namespace {
                              .expectedPictureSeconds = 109.6,
                              .printedStepSeconds     = 0.1},
             SstvModeTestCase{.name                   = "ScottieS2",
-                             .modeName               = "scottie-s2",
+                             .mode                   = pisstv::SstvMode::ScottieS2,
                              .expectedVisCode        = 56,
                              .expectedWidth          = 320,
                              .expectedHeight         = 256,
@@ -83,7 +83,7 @@ namespace {
                              .expectedPictureSeconds = 71.1,
                              .printedStepSeconds     = 0.1},
             SstvModeTestCase{.name                   = "Robot36",
-                             .modeName               = "robot-36",
+                             .mode                   = pisstv::SstvMode::Robot36,
                              .expectedVisCode        = 8,
                              .expectedWidth          = 320,
                              .expectedHeight         = 240,
@@ -91,7 +91,7 @@ namespace {
                              .expectedPictureSeconds = 36.0,
                              .printedStepSeconds     = 1.0},
             SstvModeTestCase{.name                   = "Robot72",
-                             .modeName               = "robot-72",
+                             .mode                   = pisstv::SstvMode::Robot72,
                              .expectedVisCode        = 12,
                              .expectedWidth          = 320,
                              .expectedHeight         = 240,
@@ -99,7 +99,7 @@ namespace {
                              .expectedPictureSeconds = 72.0,
                              .printedStepSeconds     = 1.0},
             SstvModeTestCase{.name                   = "Pd90",
-                             .modeName               = "pd-90",
+                             .mode                   = pisstv::SstvMode::Pd90,
                              .expectedVisCode        = 99,
                              .expectedWidth          = 320,
                              .expectedHeight         = 256,
@@ -107,7 +107,7 @@ namespace {
                              .expectedPictureSeconds = 90.0,
                              .printedStepSeconds     = 0.1},
             SstvModeTestCase{.name                   = "Pd120",
-                             .modeName               = "pd-120",
+                             .mode                   = pisstv::SstvMode::Pd120,
                              .expectedVisCode        = 95,
                              .expectedWidth          = 640,
                              .expectedHeight         = 496,
@@ -115,7 +115,7 @@ namespace {
                              .expectedPictureSeconds = 126.1,
                              .printedStepSeconds     = 0.1},
             SstvModeTestCase{.name                   = "Pd180",
-                             .modeName               = "pd-180",
+                             .mode                   = pisstv::SstvMode::Pd180,
                              .expectedVisCode        = 96,
                              .expectedWidth          = 640,
                              .expectedHeight         = 496,
@@ -134,7 +134,7 @@ class SstvModeTest : public ::testing::TestWithParam<SstvModeTestCase> {};
 TEST_P(SstvModeTest, HoldsTheVisCodeThePictureSizeAndTheScanTime) {
     const auto& testCase{GetParam()};
 
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed(testCase.modeName)};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode)};
 
     EXPECT_EQ(mode.visCode, testCase.expectedVisCode);
     EXPECT_EQ(mode.width, testCase.expectedWidth);
@@ -149,7 +149,7 @@ TEST_P(SstvModeTest, HoldsTheVisCodeThePictureSizeAndTheScanTime) {
 TEST_P(SstvModeTest, LastsTheTransmissionTimeOfThePaper) {
     const auto& testCase{GetParam()};
 
-    const double pictureSeconds{pisstv::pictureTimeMs(sstv_mode_lookup::modeNamed(testCase.modeName)) / 1000.0};
+    const double pictureSeconds{pisstv::pictureTimeMs(rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode)) / 1000.0};
 
     EXPECT_NEAR(pictureSeconds, testCase.expectedPictureSeconds, testCase.printedStepSeconds / 2.0);
 }

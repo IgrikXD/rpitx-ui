@@ -36,7 +36,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <exception>
@@ -51,6 +50,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
@@ -133,16 +133,6 @@ namespace pifmrds {
         }
     }  // namespace
 
-    float preEmphasisTauFor(PreEmphasisMode mode) {
-        switch (mode) {
-            case PreEmphasisMode::Eu50:
-                return 50e-6F;
-            case PreEmphasisMode::Us75:
-                return 75e-6F;
-        }
-        return 0.0F;
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
         CLI::App app{"FM broadcast transmitter with RDS (audio file -> librpitx ngfmdmasync at 228 kHz)"};
 
@@ -179,12 +169,10 @@ namespace pifmrds {
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
 
-        // The description of IsMember is overridden because the option description already lists the values.
-        const std::vector<std::string> preEmphasisNames{PRE_EMPHASIS_NAMES.begin(), PRE_EMPHASIS_NAMES.end()};
-        std::string preEmphasis{preEmphasisName(params.preEmph)};
-        app.add_option("--pre-emphasis", preEmphasis, "FM pre-emphasis in microseconds: 50 (default) | 75")
+        std::string preEmphasisName{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph).name};
+        app.add_option("--pre-emphasis", preEmphasisName, "FM pre-emphasis in microseconds: 50 (default) | 75")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(preEmphasisNames).description(""));
+            ->transform(rpitx::cli::validators::nameIn(PRE_EMPHASIS_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -200,8 +188,7 @@ namespace pifmrds {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.preEmph =
-            static_cast<PreEmphasisMode>(std::ranges::find(preEmphasisNames, preEmphasis) - preEmphasisNames.begin());
+        params.preEmph = rpitx::cli::valueNamed(PRE_EMPHASIS_MODES, preEmphasisName);
         if (const auto result{rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency)};
             result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -236,6 +223,8 @@ namespace pifmrds {
 
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
+
+        const PreEmphasisModeSpec preEmphasis{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph)};
 
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
         rpitx::runtime::enableFlushToZero();
@@ -279,13 +268,13 @@ namespace pifmrds {
                       << ", mpx_rate=" << MPX_SAMPLE_RATE << " Hz, format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
             std::cout << "pifmrds: PI=0x" << std::hex << params.pi << std::dec << ", PS=\"" << params.ps << "\", RT=\""
-                      << params.rt << "\", pre-emph=" << preEmphasisName(params.preEmph) << " us" << std::endl;
+                      << params.rt << "\", pre-emph=" << preEmphasis.name << " us" << std::endl;
 
             FmRdsProcessor proc{{
                 .channels       = audio.outputChannels(),
                 .mpxSampleRate  = MPX_SAMPLE_RATE,
                 .peakDeviation  = PEAK_DEVIATION,
-                .preEmphasisTau = preEmphasisTauFor(params.preEmph),
+                .preEmphasisTau = preEmphasis.tau,
             }};
             proc.encoder().setPi(params.pi);
             proc.encoder().setPs(params.ps);

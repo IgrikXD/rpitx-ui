@@ -17,10 +17,10 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "ook_sequence.h"
 
 namespace piook {
@@ -68,16 +68,12 @@ namespace piook {
     };
 
     /**
-     * @brief --type values, in the order of MessageType.
+     * @brief --type values.
      */
-    inline constexpr std::array<std::string_view, 2> TYPE_NAMES{"symbols", "timings"};
-
-    /**
-     * @brief Display name for a MessageType (matches the --type CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
+    inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 2> MESSAGE_TYPES{{
+        {.name = "symbols", .value = MessageType::Symbols},
+        {.name = "timings", .value = MessageType::Timings},
+    }};
 
     /**
      * @brief OOK parameters extracted from argv.

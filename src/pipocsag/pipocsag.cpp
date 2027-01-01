@@ -86,21 +86,10 @@ namespace pipocsag {
             return static_cast<std::size_t>(WORD_BITS) * (SAMPLE_RATE / bitRate);
         }
 
-        /**
-         * @brief Names of the values of a choice option, separated by " | ".
-         */
-        [[nodiscard]] std::string valueList(const std::vector<std::string>& names) {
-            std::string list;
-            for (const std::string& name: names) {
-                list += (list.empty() ? "" : " | ") + name;
-            }
-            return list;
-        }
-
         // Before the start librpitx counts the whole ring as free, so a word must not wrap onto the lead.
-        static_assert(std::ranges::all_of(BIT_RATES,
-                                          [](uint32_t bitRate) {
-                                              return wordSamples(bitRate) <
+        static_assert(std::ranges::all_of(POCSAG_MODES,
+                                          [](const PocsagModeSpec& mode) {
+                                              return wordSamples(mode.bitRate) <
                                                      DMA_FIFO_SIZE -
                                                          rpitx::dma::leadSamples(SAMPLE_RATE, DMA_FIFO_SIZE);
                                           }),
@@ -144,36 +133,30 @@ namespace pipocsag {
             "--type alphanumeric, digits, space, U, - and the brackets [ ] or ( ) with --type numeric, none with "
             "--type tone-only")};
 
-        // The --type, --function and --mode values and their help lists are the names of their tables:
-        // IsMember replaces a value with the spelling of the table, and its description is overridden
-        // because the option descriptions already list the values.
-        const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
-        std::string type{typeName(params.type)};
-        app.add_option("--type", type, "Message type, " + type + " by default: " + valueList(typeNames))
-            ->type_name("ENUM")
-            ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
-        const std::vector<std::string> functionNames{FUNCTION_NAMES.begin(), FUNCTION_NAMES.end()};
-        std::string function;
-        const auto* functionOption{
-            app.add_option("--function",
-                           function,
-                           "Function, the address A - D of the pager, " +
-                               std::string{functionName(defaultFunction(MessageType::Alphanumeric))} +
-                               " by default with --type alphanumeric and " +
-                               std::string{functionName(defaultFunction(MessageType::Numeric))} +
-                               " with the other types: " + valueList(functionNames))
-                ->type_name("ENUM")
-                ->transform(CLI::IsMember(functionNames, CLI::ignore_case).description(""))};
-        std::vector<std::string> modeNames;
-        modeNames.reserve(BIT_RATES.size());
-        for (const uint32_t bitRate: BIT_RATES) {
-            modeNames.push_back(std::to_string(bitRate));
-        }
-        std::string mode{std::to_string(params.bitRate)};
+        std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         app.add_option(
-               "--mode", mode, "POCSAG mode, the bit rate in bit/s, " + mode + " by default: " + valueList(modeNames))
+               "--type", typeName, "Message type, " + typeName + " by default: " + rpitx::cli::nameList(MESSAGE_TYPES))
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames).description(""));
+            ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
+        std::string functionName;
+        const auto* functionOption{
+            app.add_option(
+                   "--function",
+                   functionName,
+                   "Function, the address A - D of the pager, " +
+                       std::string{rpitx::cli::rowOf(FUNCTIONS, defaultFunction(MessageType::Alphanumeric)).name} +
+                       " by default with --type alphanumeric and " +
+                       std::string{rpitx::cli::rowOf(FUNCTIONS, defaultFunction(MessageType::Numeric)).name} +
+                       " with the other types: " + rpitx::cli::nameList(FUNCTIONS))
+                ->type_name("ENUM")
+                ->transform(rpitx::cli::validators::nameIn(FUNCTIONS))};
+        std::string modeName{rpitx::cli::rowOf(POCSAG_MODES, params.mode).name};
+        app.add_option(
+               "--mode",
+               modeName,
+               "POCSAG mode, the bit rate in bit/s, " + modeName + " by default: " + rpitx::cli::nameList(POCSAG_MODES))
+            ->type_name("ENUM")
+            ->transform(rpitx::cli::validators::nameIn(POCSAG_MODES));
         app.add_flag("--invert",
                      params.invert,
                      "Swap the two tones (a 1 above the carrier, a 0 below it) for a pager that decodes the "
@@ -191,12 +174,8 @@ namespace pipocsag {
         }
         params.address = address.value();
 
-        // Position of a parsed name in its table.
-        const auto position{[](const std::vector<std::string>& names, const std::string& name) {
-            return static_cast<std::size_t>(std::ranges::find(names, name) - names.begin());
-        }};
-        params.bitRate = BIT_RATES[position(modeNames, mode)];
-        params.type    = static_cast<MessageType>(position(typeNames, type));
+        params.mode = rpitx::cli::valueNamed(POCSAG_MODES, modeName);
+        params.type = rpitx::cli::valueNamed(MESSAGE_TYPES, typeName);
 
         if (params.type == MessageType::ToneOnly) {
             // A tone-only call carries no message.
@@ -205,18 +184,18 @@ namespace pipocsag {
                 return rpitx::cli::ParseResult::Error;
             }
         } else if (params.message.empty()) {
-            std::cerr << "[ERROR] --type " << typeName(params.type) << " requires a non-empty --message!" << std::endl;
+            std::cerr << "[ERROR] --type " << typeName << " requires a non-empty --message!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         } else if (isEncodable(params.type, params.message) == false) {
             std::cerr << "[ERROR] --message must contain only "
                       << (params.type == MessageType::Numeric ? "digits, spaces, U, - and brackets"
                                                               : "7-bit ASCII characters")
-                      << " with --type " << typeName(params.type) << "!" << std::endl;
+                      << " with --type " << typeName << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
 
         params.function = functionOption->count() == 0 ? defaultFunction(params.type)
-                                                       : static_cast<Function>(position(functionNames, function));
+                                                       : rpitx::cli::valueNamed(FUNCTIONS, functionName);
 
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
@@ -236,6 +215,8 @@ namespace pipocsag {
 
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
+
+        const PocsagModeSpec mode{rpitx::cli::rowOf(POCSAG_MODES, params.mode)};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();
@@ -258,11 +239,12 @@ namespace pipocsag {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pipocsag: carrier=" << params.transmissionFrequency
-                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, mode=" << params.bitRate << " bit/s, type=" << typeName(params.type)
-                      << ", address=" << params.address << ", function=" << functionName(params.function)
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
+                      << " bit/s, type=" << rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name
+                      << ", address=" << params.address
+                      << ", function=" << rpitx::cli::rowOf(FUNCTIONS, params.function).name
                       << ", polarity=" << (params.invert ? "inverted" : "normal") << ", transmission_time="
-                      << rpitx::cli::secondsText(static_cast<double>(words.size() * WORD_BITS) / params.bitRate) << " s"
+                      << rpitx::cli::secondsText(static_cast<double>(words.size() * WORD_BITS) / mode.bitRate) << " s"
                       << std::endl;
 
             // Stop signals: end the transmission cleanly, also when the terminal closes.
@@ -285,7 +267,7 @@ namespace pipocsag {
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, oneDeviation);
 
             // Queue the transmission in the DMA engine word by word, until a stop is requested.
-            std::vector<float> samples(wordSamples(params.bitRate));
+            std::vector<float> samples(wordSamples(mode.bitRate));
             for (const uint32_t word: words) {
                 if (rpitx::runtime::stopRequested()) {
                     break;

@@ -29,7 +29,7 @@ namespace pisstv {
      * @param mode  SSTV mode the header announces.
      * @param tones Destination.
      */
-    void appendCalibrationHeader(const SstvMode& mode, std::vector<Tone>& tones);
+    void appendCalibrationHeader(const SstvModeSpec& mode, std::vector<Tone>& tones);
 
     /**
      * @brief Append one pass of the timing sequence of mode to tones.
@@ -45,5 +45,5 @@ namespace pisstv {
      *
      * @throws std::invalid_argument when rows does not hold rowsPerSequence(mode) rows of mode.width pixels.
      */
-    void appendSequence(const SstvMode& mode, std::span<const std::uint8_t> rows, std::vector<Tone>& tones);
+    void appendSequence(const SstvModeSpec& mode, std::span<const std::uint8_t> rows, std::vector<Tone>& tones);
 }  // namespace pisstv
