@@ -25,7 +25,7 @@ do_transmit() {
   ui_check "$wpm" '.' "Empty WPM value!" || return
   ui_check_integer "$wpm" 1 200 "WPM must be an integer in [1, 200]!" || return
 
-  ui_run_transmitter pimorse --wpm "$wpm" --message "$message"
+  ui_run_transmitter pimorse --message "$message" --wpm "$wpm"
 }
 
 ui_module_main "CW" "Continuous Wave (Morse code)" do_transmit "$@"

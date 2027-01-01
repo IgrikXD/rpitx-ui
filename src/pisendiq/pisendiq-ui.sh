@@ -110,7 +110,7 @@ do_play() {
   recording=$(ui_select_file "IQ (.iq)" "$RECORDINGS_LOCATION" "$RECORDING_PATTERN" last) || return
   loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pisendiq --iq "$recording" ${loop_option:+"$loop_option"} --format u8 --sample-rate "$SAMPLE_RATE"
+  ui_run_transmitter pisendiq --iq "$recording" --format u8 --sample-rate "$SAMPLE_RATE" ${loop_option:+"$loop_option"}
 }
 
 # Retransmit what the receiver receives: do_transponder

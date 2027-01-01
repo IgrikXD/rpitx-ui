@@ -49,8 +49,8 @@ do_transmit() {
     "FSQ-4.5" "4.5 baud (about 40 WPM)" \
     "FSQ-6" "6 baud (about 60 WPM)") || return
 
-  ui_run_transmitter pifsq --callsign "$callsign" --message "$message" --mode "${mode#FSQ-}" --type "${type,,}" \
-    "${destination_option[@]}"
+  ui_run_transmitter pifsq --callsign "$callsign" --message "$message" --type "${type,,}" "${destination_option[@]}" \
+    --mode "${mode#FSQ-}"
 }
 
 ui_module_main "FSQ" "Fast Simple QSO" do_transmit "$@"

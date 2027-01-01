@@ -48,8 +48,8 @@ do_transmit() {
     "75" "Most of the Americas, Gambia, Philippines, South Korea, Taiwan") || return
   loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pifmrds --audio "$audio_file" ${loop_option:+"$loop_option"} \
-    --rds-pi "$pi" --rds-ps "$ps" --rds-rt "$rt" --pre-emphasis "$pre_emphasis"
+  ui_run_transmitter pifmrds --audio "$audio_file" --rds-pi "$pi" --rds-ps "$ps" --rds-rt "$rt" \
+    --pre-emphasis "$pre_emphasis" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "WFM" "Wideband Frequency Modulation with RDS" do_transmit "$@"

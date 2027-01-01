@@ -22,7 +22,7 @@ do_transmit() {
     "LSB" "Lower Side Band modulation") || return
   loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pissb --audio "$audio_file" ${loop_option:+"$loop_option"} --sideband "${sideband,,}"
+  ui_run_transmitter pissb --audio "$audio_file" --sideband "${sideband,,}" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "SSB" "Single Sideband modulation" do_transmit "$@"
