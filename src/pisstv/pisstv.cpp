@@ -157,19 +157,15 @@ namespace pisstv {
         inputGroup->require_option(1);
 
         // The --mode values and the picture size of every mode come from the mode table.
-        std::vector<std::string> modeNames;
         std::string modeList;
         for (const SstvMode& mode: SSTV_MODES) {
-            modeNames.emplace_back(mode.name);
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back() + " (" + std::to_string(mode.width) + "x" +
-                        std::to_string(mode.height) + ")";
+            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" + std::to_string(mode.width) +
+                        "x" + std::to_string(mode.height) + ")";
         }
         std::string modeName{params.mode->name};
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
         app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(SSTV_MODES));
         app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

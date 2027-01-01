@@ -57,12 +57,20 @@ namespace pinfm {
     inline constexpr int MAX_INPUT_RATE{192'000};
 
     /**
-     * @brief NBFM deviation preset mode.
+     * @brief NBFM mode: the peak deviation of the carrier.
      */
-    enum class NfmMode : uint8_t {
-        Narrow,
-        Wide,
+    struct NfmMode {
+        std::string_view name;  ///< --mode value.
+        float peakDeviation{};  ///< Peak deviation in Hz.
     };
+
+    /**
+     * @brief NBFM modes: narrow for channels of 12.5 kHz and wide for channels of 25 kHz.
+     */
+    inline constexpr std::array<NfmMode, 2> NFM_MODES{{
+        {.name = "narrow", .peakDeviation = 2'500.0F},
+        {.name = "wide", .peakDeviation = 5'000.0F},
+    }};
 
     /**
      * @brief NFM parameters extracted from argv.
@@ -73,25 +81,8 @@ namespace pinfm {
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};
-        NfmMode mode{NfmMode::Wide};  ///< Default to wide (+-5 kHz, amateur VHF/UHF).
+        const NfmMode* mode{&NFM_MODES.back()};  ///< Default to wide (+-5 kHz, amateur VHF/UHF).
     };
-
-    /**
-     * @brief Peak deviation (Hz) corresponding to an NfmMode preset.
-     */
-    [[nodiscard]] float peakDeviationFor(NfmMode mode);
-
-    /**
-     * @brief --mode values, in the order of NfmMode.
-     */
-    inline constexpr std::array<std::string_view, 2> MODE_NAMES{"narrow", "wide"};
-
-    /**
-     * @brief Display name for an NfmMode (matches the --mode CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(NfmMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

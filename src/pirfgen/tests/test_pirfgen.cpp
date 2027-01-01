@@ -69,7 +69,7 @@ TEST_F(PirfgenParseArgsTest, DefaultsToNoiseAtFiveHundredThousandSamplesASecond)
         parseCommandLine(pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, RfGenMode::Noise);
+    EXPECT_EQ(params.mode->rfGenMode, RfGenMode::Noise);
     EXPECT_EQ(params.sampleRate, 500'000);
     EXPECT_FALSE(params.toneCount.has_value());
     EXPECT_EQ(params.crystalError, std::nullopt);
@@ -111,7 +111,7 @@ TEST_F(PirfgenParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
         pirfgen::parseArgs, {"pirfgen", "--freq", "434e6", "--bandwidth", "100000", "--mode", "SWEEP"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, RfGenMode::Sweep);
+    EXPECT_EQ(params.mode->rfGenMode, RfGenMode::Sweep);
 }
 
 namespace {
@@ -213,15 +213,13 @@ namespace {
         std::string_view name;
         std::vector<std::string> modeArguments;
         RfGenMode expectedMode{};
-        std::string_view expectedModeName;
     };
 
     /**
-     * @brief Render an RfGenModeTestCase as its name and the expected mode name for gtest listings and failure
-     *        messages.
+     * @brief Render an RfGenModeTestCase as its name for gtest listings and failure messages.
      */
     void PrintTo(const RfGenModeTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {expectedModeName=" << testCase.expectedModeName << "}";
+        *os << testCase.name;
     }
 
     /**
@@ -229,18 +227,11 @@ namespace {
      */
     std::vector<RfGenModeTestCase> makeRfGenModeTestCases() {
         return {
-            RfGenModeTestCase{.name             = "Noise",
-                              .modeArguments    = {"--mode", "noise"},
-                              .expectedMode     = RfGenMode::Noise,
-                              .expectedModeName = "noise"},
-            RfGenModeTestCase{.name             = "Sweep",
-                              .modeArguments    = {"--mode", "sweep"},
-                              .expectedMode     = RfGenMode::Sweep,
-                              .expectedModeName = "sweep"},
-            RfGenModeTestCase{.name             = "Multitone",
-                              .modeArguments    = {"--mode", "multitone", "--tone-count", "8"},
-                              .expectedMode     = RfGenMode::Multitone,
-                              .expectedModeName = "multitone"},
+            RfGenModeTestCase{.name = "Noise", .modeArguments = {"--mode", "noise"}, .expectedMode = RfGenMode::Noise},
+            RfGenModeTestCase{.name = "Sweep", .modeArguments = {"--mode", "sweep"}, .expectedMode = RfGenMode::Sweep},
+            RfGenModeTestCase{.name          = "Multitone",
+                              .modeArguments = {"--mode", "multitone", "--tone-count", "8"},
+                              .expectedMode  = RfGenMode::Multitone},
         };
     }
 }  // namespace
@@ -259,16 +250,7 @@ TEST_P(PirfgenModeTest, SelectsTheModeOfTheValue) {
     const rpitx::cli::ParseResult result{parseCommandLine(pirfgen::parseArgs, arguments, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, testCase.expectedMode);
-}
-
-/**
- * @brief A mode is named by its --mode value.
- */
-TEST_P(PirfgenModeTest, NamesTheModeByItsValue) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_EQ(pirfgen::modeName(testCase.expectedMode), testCase.expectedModeName);
+    EXPECT_EQ(params.mode->rfGenMode, testCase.expectedMode);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PirfgenModeTest, ::testing::ValuesIn(makeRfGenModeTestCases()),

@@ -56,18 +56,6 @@
 #include "transmitter_lock.h"
 
 namespace pinfm {
-    float peakDeviationFor(NfmMode mode) {
-        switch (mode) {
-            case NfmMode::Narrow:
-                return 2'500.0F;
-            case NfmMode::Wide:
-                return 5'000.0F;
-        }
-        // Closed enum + -Wswitch guarantees this is unreachable; return 0 only
-        // to silence "control reaches end of non-void function" on old toolchains.
-        return 0.0F;
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
         CLI::App app{"Narrow-band FM transmitter (audio file -> librpitx ngfmdmasync)"};
 
@@ -91,13 +79,10 @@ namespace pinfm {
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--mode", mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+        std::string modeName{params.mode->name};
+        app.add_option("--mode", modeName, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -113,7 +98,7 @@ namespace pinfm {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<NfmMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
+        params.mode = &*std::ranges::find(NFM_MODES, modeName, &NfmMode::name);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -149,7 +134,7 @@ namespace pinfm {
             return 1;
         }
 
-        const float peakDeviation{peakDeviationFor(params.mode)};
+        const float peakDeviation{params.mode->peakDeviation};
 
         // Wrap resource construction and the streaming loop in a try / catch:
         // AudioPipeline (libsoxr handle creation), applyCrystalError (crystal
@@ -173,7 +158,7 @@ namespace pinfm {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, audio_rate=" << fmt.sampleRate << " Hz, dma_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
-                      << ", mode=" << modeName(params.mode) << " (+-" << peakDeviation
+                      << ", mode=" << params.mode->name << " (+-" << peakDeviation
                       << " Hz), loop=" << (params.loop ? "yes" : "no") << std::endl;
 
             NfmProcessor nfm{static_cast<float>(TARGET_SAMPLE_RATE), peakDeviation};

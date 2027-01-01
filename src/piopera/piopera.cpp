@@ -71,22 +71,13 @@ namespace piopera {
                        "Q1A, Q0CAL, QA1ABC); letters are sent in upper case")
             ->required();
 
-        // The --mode values come from the mode table.
-        std::vector<std::string> modeNames;
-        std::string modeList;
-        for (const OperaMode& mode: OPERA_MODES) {
-            modeNames.emplace_back(mode.name);
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back();
-        }
         std::string modeName{params.mode->name};
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
         app.add_option("--mode",
                        modeName,
                        "Opera mode, named after the transmission time in minutes (op05 stands for half a minute), " +
-                           modeName + " by default: " + modeList)
+                           modeName + " by default: " + rpitx::cli::nameList(OPERA_MODES))
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(OPERA_MODES));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

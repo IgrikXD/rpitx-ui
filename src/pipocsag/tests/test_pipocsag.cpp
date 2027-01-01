@@ -57,9 +57,9 @@ TEST_F(PipocsagParseArgsTest, StoresTheCallAsGiven) {
     EXPECT_EQ(params.transmissionFrequency, 434'000'000U);
     EXPECT_EQ(params.address, 1'234'567U);
     EXPECT_EQ(params.message, "12-34");
-    EXPECT_EQ(params.bitRate, 2'400U);
-    EXPECT_EQ(params.type, pipocsag::MessageType::Numeric);
-    EXPECT_EQ(params.function, pipocsag::Function::C);
+    EXPECT_EQ(params.mode->bitRate, 2'400U);
+    EXPECT_EQ(params.type->messageType, pipocsag::MessageType::Numeric);
+    EXPECT_EQ(params.function->function, pipocsag::Function::C);
     EXPECT_TRUE(params.invert);
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -93,9 +93,9 @@ TEST_F(PipocsagParseArgsTest, DefaultsToAnAlphanumericCallOfPocsag512) {
         pipocsag::parseArgs, {"pipocsag", "--freq", "434e6", "--address", "1234567", "--message", "Hello"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.bitRate, 512U);
-    EXPECT_EQ(params.type, pipocsag::MessageType::Alphanumeric);
-    EXPECT_EQ(params.function, pipocsag::Function::D);
+    EXPECT_EQ(params.mode->bitRate, 512U);
+    EXPECT_EQ(params.type->messageType, pipocsag::MessageType::Alphanumeric);
+    EXPECT_EQ(params.function->function, pipocsag::Function::D);
     EXPECT_FALSE(params.invert);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -288,7 +288,7 @@ TEST_P(PipocsagBitRateTest, SelectsTheBitRateOfTheMode) {
                                                           params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.bitRate, testCase.expectedBitRate);
+    EXPECT_EQ(params.mode->bitRate, testCase.expectedBitRate);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagBitRateTest, ::testing::ValuesIn(makeBitRateTestCases()),
@@ -354,8 +354,8 @@ TEST_P(PipocsagMessageTypeTest, SelectsTheTypeAndItsFunction) {
     const rpitx::cli::ParseResult result{parseCommandLine(pipocsag::parseArgs, arguments, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type, testCase.expectedType);
-    EXPECT_EQ(params.function, testCase.expectedFunction);
+    EXPECT_EQ(params.type->messageType, testCase.expectedType);
+    EXPECT_EQ(params.function->function, testCase.expectedFunction);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagMessageTypeTest, ::testing::ValuesIn(makeMessageTypeTestCases()),
@@ -414,7 +414,7 @@ TEST_P(PipocsagFunctionTest, SelectsTheFunctionOfTheCall) {
                                                           params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.function, testCase.expectedFunction);
+    EXPECT_EQ(params.function->function, testCase.expectedFunction);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PipocsagFunctionTest, ::testing::ValuesIn(makeFunctionTestCases()),

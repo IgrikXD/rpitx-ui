@@ -39,7 +39,7 @@ namespace {
      * @brief Transmitter of the transmitter table that sends code; throws when the table does not hold it.
      */
     const pifoxhunt::FoxTransmitter& transmitterOf(std::string_view code) {
-        const auto* const entry{std::ranges::find(pifoxhunt::FOX_TRANSMITTERS, code, &pifoxhunt::FoxTransmitter::code)};
+        const auto* const entry{std::ranges::find(pifoxhunt::FOX_TRANSMITTERS, code, &pifoxhunt::FoxTransmitter::name)};
         if (entry == pifoxhunt::FOX_TRANSMITTERS.end()) {
             throw std::invalid_argument{"FOX_TRANSMITTERS has no entry " + std::string{code}};
         }
@@ -74,7 +74,7 @@ TEST_F(PifoxhuntParseArgsTest, StoresTheTransmitterAsGiven) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 144'500'000U);
-    EXPECT_EQ(params.transmitter->code, "MOS");
+    EXPECT_EQ(params.transmitter->name, "MOS");
     EXPECT_EQ(params.mode->name, "A2A");
     EXPECT_FLOAT_EQ(params.wpm, 12.0F);
     EXPECT_EQ(params.callsign, "Q0CAL/P");
@@ -108,7 +108,7 @@ TEST_F(PifoxhuntParseArgsTest, DefaultsToTheFinishBeaconInA1aAtEightWpm) {
         parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.transmitter->code, "MO");
+    EXPECT_EQ(params.transmitter->name, "MO");
     EXPECT_EQ(params.mode->name, "A1A");
     EXPECT_FLOAT_EQ(params.wpm, 8.0F);
     EXPECT_TRUE(params.callsign.empty());

@@ -178,14 +178,11 @@ namespace piook {
                        "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "
                        "--type says (quote it, e.g. --message \"1010 1100\")")
             ->required();
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> typeNames{TYPE_NAMES.begin(), TYPE_NAMES.end()};
-        std::string type{typeName(params.type)};
+        std::string typeName{params.type->name};
         // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
         app.add_option("--type",
-                       type,
+                       typeName,
                        "Message type: symbols (default, a string of 1 and 0 - the carrier is on or off for "
                        "--symbol-time each, white space is ignored) | timings (durations of at least " +
                            shortest +
@@ -193,7 +190,7 @@ namespace piook {
                            "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
                            "negative)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(OOK_TYPES));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of
         // CLI11 take an empty or a hexadecimal value, and the leading zero of a count for an octal prefix.
         std::string symbolTimeText;
@@ -232,9 +229,10 @@ namespace piook {
             params.pause = pause.value();
         }
 
-        params.type = static_cast<MessageType>(std::ranges::find(typeNames, type) - typeNames.begin());
+        params.type = &*std::ranges::find(OOK_TYPES, typeName, &OokType::name);
+        const MessageType messageType{params.type->messageType};
         // Only a message of symbols has a symbol time, and no symbol time fits every protocol.
-        if (params.type == MessageType::Symbols) {
+        if (messageType == MessageType::Symbols) {
             if (symbolTimeOption->count() == 0) {
                 std::cerr << "[ERROR] --type symbols requires --symbol-time <microseconds>!" << std::endl;
                 return rpitx::cli::ParseResult::Error;
@@ -251,14 +249,14 @@ namespace piook {
             return rpitx::cli::ParseResult::Error;
         }
 
-        auto sequence{params.type == MessageType::Symbols ? parseSymbols(params.message, params.symbolTime)
+        auto sequence{messageType == MessageType::Symbols ? parseSymbols(params.message, params.symbolTime)
                                                           : parseTimings(params.message)};
         if (sequence == std::nullopt) {
             std::cerr << "[ERROR] --message must contain only "
-                      << (params.type == MessageType::Symbols
+                      << (messageType == MessageType::Symbols
                               ? "1, 0 and white space"
                               : "decimal durations in microseconds, separated by white space or commas,")
-                      << " with --type " << typeName(params.type) << "!" << std::endl;
+                      << " with --type " << typeName << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         if (std::ranges::none_of(sequence.value(), &KeyingInterval::carrierOn)) {
@@ -311,8 +309,8 @@ namespace piook {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "piook: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, type=" << typeName(params.type);
-            if (params.type == MessageType::Symbols) {
+                      << " ppm, type=" << params.type->name;
+            if (params.type->messageType == MessageType::Symbols) {
                 std::cout << ", symbol_time=" << rpitx::cli::decimalText(params.symbolTime) << " us";
             }
             std::cout << ", repeat=" << params.repeat << ", pause=" << rpitx::cli::decimalText(params.pause)

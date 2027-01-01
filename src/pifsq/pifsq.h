@@ -93,16 +93,20 @@ namespace pifsq {
                   "every symbol must be a whole number of DMA blocks");
 
     /**
-     * @brief --type values, in the order of MessageType.
+     * @brief Type of an FSQ message.
      */
-    inline constexpr std::array<std::string_view, 2> TYPE_NAMES{"directed", "undirected"};
+    struct FsqType {
+        std::string_view name;      ///< --type value.
+        MessageType messageType{};  ///< Sentence that carries the message.
+    };
 
     /**
-     * @brief Display name for a MessageType (matches the --type CLI value).
+     * @brief Types of an FSQ message, one per sentence.
      */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
+    inline constexpr std::array<FsqType, 2> FSQ_TYPES{{
+        {.name = "directed", .messageType = MessageType::Directed},
+        {.name = "undirected", .messageType = MessageType::Undirected},
+    }};
 
     /**
      * @brief Callsign that directs a message to all stations.
@@ -116,7 +120,7 @@ namespace pifsq {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
         const FsqMode* mode{&FSQ_MODES.front()};  ///< Default to FSQ 2, the speed of the upstream binary.
-        MessageType type{MessageType::Directed};  ///< Default to a directed message, as the upstream binary.
+        const FsqType* type{&FSQ_TYPES.front()};  ///< Default to a directed message, as the upstream binary.
         std::string callsign;
         std::string destination{ALL_STATIONS};  ///< Default to all stations.
         std::string message;

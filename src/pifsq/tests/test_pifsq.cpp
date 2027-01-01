@@ -87,7 +87,7 @@ TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode->name, "2");
-    EXPECT_EQ(params.type, pifsq::MessageType::Directed);
+    EXPECT_EQ(params.type->messageType, pifsq::MessageType::Directed);
     EXPECT_EQ(params.destination, "allcall");
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -104,7 +104,7 @@ TEST_F(PifsqParseArgsTest, SelectsTheUndirectedSentence) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type, pifsq::MessageType::Undirected);
+    EXPECT_EQ(params.type->messageType, pifsq::MessageType::Undirected);
 }
 
 namespace {
@@ -191,7 +191,7 @@ namespace {
                 .name = "UnknownType",
                 .arguments =
                     {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--type", "broadcast"},
-                .expectedDiagnostic = "--type"},
+                .expectedDiagnostic = "--type: broadcast not in {directed,undirected}"},
         };
     }
 }  // namespace

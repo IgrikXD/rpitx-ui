@@ -69,18 +69,6 @@
 namespace pidvb {
     namespace {
         /**
-         * @brief Names of the code rates in codeRates, separated by " | ".
-         */
-        template <typename CodeRates>
-        [[nodiscard]] std::string codeRateList(const CodeRates& codeRates) {
-            std::string list;
-            for (const auto& codeRate: codeRates) {
-                list += (list.empty() ? "" : " | ") + std::string{codeRate.name};
-            }
-            return list;
-        }
-
-        /**
          * @brief Construct an encoder for the code rate named fec, or nullptr when codeRates does not have it.
          */
         template <typename Encoder, typename CodeRates>
@@ -90,17 +78,17 @@ namespace pidvb {
         }
 
         /**
-         * @brief Construct the channel encoder of a mode for a code rate.
+         * @brief Construct the channel encoder of a standard for a code rate.
          * @param fec --fec value.
-         * @return Encoder, or nullptr when the mode does not have the code rate.
+         * @return Encoder, or nullptr when the standard does not have the code rate.
          */
-        [[nodiscard]] std::unique_ptr<DvbEncoder> makeEncoder(DvbMode mode, std::string_view fec) {
-            // No default branch: DvbMode is closed-set, so -Wswitch flags any future
+        [[nodiscard]] std::unique_ptr<DvbEncoder> makeEncoder(DvbStandard standard, std::string_view fec) {
+            // No default branch: DvbStandard is closed-set, so -Wswitch flags any future
             // enumerator that forgets to update this dispatch.
-            switch (mode) {
-                case DvbMode::DvbS:
+            switch (standard) {
+                case DvbStandard::DvbS:
                     return makeEncoderFor<DvbsEncoder>(DVBS_CODE_RATES, fec);
-                case DvbMode::DvbS2:
+                case DvbStandard::DvbS2:
                     return makeEncoderFor<Dvbs2Encoder>(DVBS2_CODE_RATES, fec);
             }
             return nullptr;
@@ -148,17 +136,15 @@ namespace pidvb {
             "--stdin", params.useStdin, "Read the transport stream from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--mode", mode, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+        std::string modeName{params.mode->name};
+        app.add_option("--mode", modeName, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
         app.add_option("--fec",
                        params.fec,
-                       "Code rate of the error correction, " + params.fec + " by default; dvb-s: " +
-                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES))
+                       "Code rate of the error correction, " + params.fec +
+                           " by default; dvb-s: " + rpitx::cli::nameList(DVBS_CODE_RATES) +
+                           "; dvb-s2: " + rpitx::cli::nameList(DVBS2_CODE_RATES))
             ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,
@@ -177,9 +163,9 @@ namespace pidvb {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<DvbMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
-        if (makeEncoder(params.mode, params.fec) == nullptr) {
-            std::cerr << "[ERROR] --fec " << params.fec << " is not a code rate of " << mode << "!" << std::endl;
+        params.mode = &*std::ranges::find(DVB_MODES, modeName, &DvbMode::name);
+        if (makeEncoder(params.mode->dvbStandard, params.fec) == nullptr) {
+            std::cerr << "[ERROR] --fec " << params.fec << " is not a code rate of " << modeName << "!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
@@ -229,15 +215,14 @@ namespace pidvb {
         // stray throw escaping main would terminate via std::terminate without the
         // destructor of ngfmdmasync stopping the DMA engine and the clock generator.
         try {
-            const auto encoder{makeEncoder(params.mode, params.fec)};
+            const auto encoder{makeEncoder(params.mode->dvbStandard, params.fec)};
             QpskModulator modulator{symbolRate};
 
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pidvb: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, mode=" << modeName(params.mode) << ", fec=" << params.fec
-                      << ", symbol_rate=" << symbolRate
+                      << " ppm, mode=" << params.mode->name << ", fec=" << params.fec << ", symbol_rate=" << symbolRate
                       << " symbols/s, bit_rate=" << std::lround(encoder->bitsPerSymbol() * symbolRate)
                       << " bit/s, format=" << (params.useStdin ? "stdin / " : "")
                       << "MPEG-TS, loop=" << (params.loop ? "yes" : "no") << std::endl;
@@ -286,7 +271,8 @@ namespace pidvb {
                 }
             }};
 
-            transmitNullPackets(params.mode == DvbMode::DvbS ? DVBS_LEAD_SYMBOLS : DVBS2_LEAD_SECONDS * symbolRate);
+            transmitNullPackets(params.mode->dvbStandard == DvbStandard::DvbS ? DVBS_LEAD_SYMBOLS
+                                                                              : DVBS2_LEAD_SECONDS * symbolRate);
             while (rpitx::runtime::stopRequested() == false) {
                 if (status == TsReadStatus::End && params.loop && source->rewind()) {
                     status = source->read(packet);

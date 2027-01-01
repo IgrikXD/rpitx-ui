@@ -167,17 +167,13 @@ namespace pifoxhunt {
             ->check(rpitx::cli::validators::crystalErrorPpm());
 
         // The --code values and the operating period of every transmitter come from the transmitter table.
-        std::vector<std::string> codes;
         std::string codeList;
         for (const FoxTransmitter& transmitter: FOX_TRANSMITTERS) {
-            codes.emplace_back(transmitter.code);
             codeList +=
-                (codeList.empty() ? "" : " | ") + codes.back() +
+                (codeList.empty() ? "" : " | ") + std::string{transmitter.name} +
                 (transmitter.minute == 0 ? " (continuously)" : " (minute " + std::to_string(transmitter.minute) + ")");
         }
-        std::string code{params.transmitter->code};
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
+        std::string code{params.transmitter->name};
         app.add_option("--code",
                        code,
                        "Transmitter code, sent in Morse code: the finish beacon transmits continuously, transmitters "
@@ -185,7 +181,7 @@ namespace pifoxhunt {
                            std::to_string(CYCLE.count()) + " minutes of the system clock, " + code +
                            " by default: " + codeList)
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(codes, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
         const auto* callsignOption{app.add_option(
             "--callsign",
@@ -195,20 +191,18 @@ namespace pifoxhunt {
                 std::to_string(MAX_CALLSIGN_LENGTH) +
                 " letters, digits or /, letters are sent in upper case; no identification by default")};
 
-        // The --mode values come from the mode table.
-        std::vector<std::string> modeNames;
+        // The --mode values and the keying of every mode come from the mode table.
         std::string modeList;
         for (const EmissionMode& mode: EMISSION_MODES) {
-            modeNames.emplace_back(mode.name);
             modeList +=
-                (modeList.empty() ? "" : " | ") + modeNames.back() +
+                (modeList.empty() ? "" : " | ") + std::string{mode.name} +
                 (isToneModulated(mode) ? " (keyed carrier modulated by a " + std::to_string(AF_TONE_HZ) + " Hz tone)"
                                        : " (keyed carrier)");
         }
         std::string modeName{params.mode->name};
         app.add_option("--mode", modeName, "Emission mode, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
 
         app.add_option("--wpm",
                        params.wpm,
@@ -229,7 +223,7 @@ namespace pifoxhunt {
             return static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         });
 
-        params.transmitter = &*std::ranges::find(FOX_TRANSMITTERS, code, &FoxTransmitter::code);
+        params.transmitter = &*std::ranges::find(FOX_TRANSMITTERS, code, &FoxTransmitter::name);
         params.mode        = &*std::ranges::find(EMISSION_MODES, modeName, &EmissionMode::name);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
@@ -266,12 +260,12 @@ namespace pifoxhunt {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifoxhunt: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, code=" << transmitter.code << ", mode=" << modeText(mode)
+                      << " ppm, code=" << transmitter.name << ", mode=" << modeText(mode)
                       << ", wpm=" << rpitx::cli::decimalText(params.wpm) << ", schedule=" << scheduleText(transmitter)
                       << (params.callsign.empty() ? "" : ", callsign=" + params.callsign) << std::endl;
 
             const std::size_t symbolSamples{samplesPerSymbol(params.wpm)};
-            auto codeSamples{renderCode(transmitter.code, mode, symbolSamples)};
+            auto codeSamples{renderCode(transmitter.name, mode, symbolSamples)};
             auto idSamples{params.callsign.empty() ? std::vector<std::complex<float>>{}
                                                    : renderCode("DE " + params.callsign, mode, symbolSamples)};
             const auto codeDuration{sendingTime(codeSamples)};

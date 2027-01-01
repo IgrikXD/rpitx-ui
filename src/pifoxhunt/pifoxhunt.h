@@ -117,7 +117,7 @@ namespace pifoxhunt {
      * @brief Transmitter of the classic competition: the code it sends and its minute of the cycle.
      */
     struct FoxTransmitter {
-        std::string_view code;  ///< --code value, sent in Morse code.
+        std::string_view name;  ///< --code value, sent in Morse code.
         int minute{};           ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
     };
 
@@ -125,12 +125,12 @@ namespace pifoxhunt {
      * @brief Transmitters of the classic competition of the IARU ARDF rules: the finish beacon and transmitters 1 - 5.
      */
     inline constexpr std::array<FoxTransmitter, 6> FOX_TRANSMITTERS{{
-        {.code = "MO", .minute = 0},
-        {.code = "MOE", .minute = 1},
-        {.code = "MOI", .minute = 2},
-        {.code = "MOS", .minute = 3},
-        {.code = "MOH", .minute = 4},
-        {.code = "MO5", .minute = 5},
+        {.name = "MO", .minute = 0},
+        {.name = "MOE", .minute = 1},
+        {.name = "MOI", .minute = 2},
+        {.name = "MOS", .minute = 3},
+        {.name = "MOH", .minute = 4},
+        {.name = "MO5", .minute = 5},
     }};
 
     /**

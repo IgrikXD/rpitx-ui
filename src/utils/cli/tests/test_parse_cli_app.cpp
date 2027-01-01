@@ -1,6 +1,6 @@
 /**
  * @file test_parse_cli_app.cpp
- * @brief Unit tests for rpitx::cli::parseCliApp and assignFrequencyHz.
+ * @brief Unit tests for rpitx::cli::parseCliApp, assignFrequencyHz and nameList.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 15.05.2026
@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstdint>
 #include <ostream>
 #include <string>
@@ -239,3 +240,15 @@ INSTANTIATE_TEST_SUITE_P(MalformedInputMatrix, AssignFrequencyHzRejectionTest,
                          [](const ::testing::TestParamInfo<AssignFrequencyHzRejectionTestCase>& info) {
                              return std::string{info.param.name};
                          });
+
+/**
+ * @brief The names of a table are listed in its order with a vertical bar between two of them.
+ */
+TEST(NameListTest, SeparatesTheNamesByVerticalBars) {
+    struct Row {
+        std::string_view name;
+    };
+    constexpr std::array<Row, 3> table{{{.name = "one"}, {.name = "two"}, {.name = "three"}}};
+
+    EXPECT_EQ(rpitx::cli::nameList(table), "one | two | three");
+}

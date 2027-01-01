@@ -71,13 +71,10 @@ namespace pirfgen {
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
-        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
-        std::string mode{modeName(params.mode)};
-        app.add_option("--mode", mode, "RF generator mode: noise (default) | sweep | multitone")
+        std::string modeName{params.mode->name};
+        app.add_option("--mode", modeName, "RF generator mode: noise (default) | sweep | multitone")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(GENERATOR_MODES));
 
         // --tone-count is captured into a local optional so that "user did not
         // supply this option" stays distinguishable from "user supplied 0".
@@ -109,11 +106,11 @@ namespace pirfgen {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = static_cast<RfGenMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
+        params.mode = &*std::ranges::find(GENERATOR_MODES, modeName, &GeneratorMode::name);
         // --tone-count is meaningful only with --mode multitone. Reject (not warn)
         // when paired with another mode so the user does not silently transmit a
         // different waveform than they asked for.
-        if (params.mode != RfGenMode::Multitone && toneCountOpt != std::nullopt) {
+        if (params.mode->rfGenMode != RfGenMode::Multitone && toneCountOpt != std::nullopt) {
             std::cerr << "[ERROR] --tone-count is only valid with --mode multitone!" << std::endl;
             return rpitx::cli::ParseResult::Error;
         }
@@ -121,7 +118,7 @@ namespace pirfgen {
         // Multitone requires an explicit --tone-count value; there is no sensible
         // default (any fixed number would be arbitrary), and a single tone
         // degenerates to a plain carrier.
-        if (params.mode == RfGenMode::Multitone && toneCountOpt == std::nullopt) {
+        if (params.mode->rfGenMode == RfGenMode::Multitone && toneCountOpt == std::nullopt) {
             std::cerr << "[ERROR] --mode multitone requires --tone-count <count> in [" << MIN_TONE_COUNT << ", "
                       << MAX_TONE_COUNT << "]!" << std::endl;
             return rpitx::cli::ParseResult::Error;
@@ -164,14 +161,14 @@ namespace pirfgen {
             std::cout << "pirfgen: center=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
-                      << " Hz, mode=" << modeName(params.mode) << ", rate=" << params.sampleRate << " Hz";
-            if (params.mode == RfGenMode::Multitone) {
+                      << " Hz, mode=" << params.mode->name << ", rate=" << params.sampleRate << " Hz";
+            if (params.mode->rfGenMode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();
             }
             std::cout << std::endl;
 
             RfGenProcessor rfgen{{
-                .mode       = params.mode,
+                .mode       = params.mode->rfGenMode,
                 .bandwidth  = params.bandwidth,
                 .sampleRate = params.sampleRate,
                 // RfGenConfig::toneCount is ignored outside Multitone, so the 0 fallback

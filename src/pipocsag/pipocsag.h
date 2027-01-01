@@ -13,7 +13,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -40,11 +39,59 @@ namespace pipocsag {
     inline constexpr uint32_t SAMPLE_RATE{38'400};
 
     /**
-     * @brief Bit rates of the POCSAG modes in bit/s: POCSAG 512, 1200 and 2400; the first one is the default.
+     * @brief POCSAG mode: the bit rate.
      */
-    inline constexpr std::array<uint32_t, 3> BIT_RATES{512, 1'200, 2'400};
-    static_assert(std::ranges::all_of(BIT_RATES, [](uint32_t bitRate) { return SAMPLE_RATE % bitRate == 0; }),
+    struct PocsagMode {
+        std::string_view name;  ///< --mode value.
+        uint32_t bitRate{};     ///< Bits per second.
+    };
+
+    /**
+     * @brief POCSAG modes 512, 1200 and 2400.
+     */
+    inline constexpr std::array<PocsagMode, 3> POCSAG_MODES{{
+        {.name = "512", .bitRate = 512},
+        {.name = "1200", .bitRate = 1'200},
+        {.name = "2400", .bitRate = 2'400},
+    }};
+    static_assert(std::ranges::all_of(POCSAG_MODES,
+                                      [](const PocsagMode& mode) { return SAMPLE_RATE % mode.bitRate == 0; }),
                   "every bit rate must divide the sample rate");
+
+    /**
+     * @brief Type of a POCSAG message.
+     */
+    struct PocsagType {
+        std::string_view name;      ///< --type value.
+        MessageType messageType{};  ///< Format of the message.
+    };
+
+    /**
+     * @brief Types of a POCSAG message, one per format.
+     */
+    inline constexpr std::array<PocsagType, 3> POCSAG_TYPES{{
+        {.name = "alphanumeric", .messageType = MessageType::Alphanumeric},
+        {.name = "numeric", .messageType = MessageType::Numeric},
+        {.name = "tone-only", .messageType = MessageType::ToneOnly},
+    }};
+
+    /**
+     * @brief Function of a POCSAG call.
+     */
+    struct PocsagFunction {
+        std::string_view name;  ///< --function value.
+        Function function{};    ///< Function bits of the address codeword.
+    };
+
+    /**
+     * @brief Functions A - D of a POCSAG call.
+     */
+    inline constexpr std::array<PocsagFunction, 4> POCSAG_FUNCTIONS{{
+        {.name = "a", .function = Function::A},
+        {.name = "b", .function = Function::B},
+        {.name = "c", .function = Function::C},
+        {.name = "d", .function = Function::D},
+    }};
 
     /**
      * @brief Frequency deviation of the two tones from the carrier in Hz: a 0 is sent above the carrier and a 1
@@ -65,10 +112,10 @@ namespace pipocsag {
     struct PocsagParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        uint32_t bitRate{BIT_RATES.front()};  ///< Default to POCSAG 512, the original bit rate of the code.
+        const PocsagMode* mode{&POCSAG_MODES.front()};  ///< Default to POCSAG 512, the original bit rate of the code.
         uint32_t address{0};
-        MessageType type{MessageType::Alphanumeric};  ///< Default to an alphanumeric message, as the upstream binary.
-        Function function{Function::D};
+        const PocsagType* type{&POCSAG_TYPES.front()};  ///< Default to an alphanumeric message, as the upstream binary.
+        const PocsagFunction* function{&POCSAG_FUNCTIONS.back()};  ///< Default to D, that of an alphanumeric message.
         std::string message;
         bool invert{false};  ///< Swap the two tones: a 1 above the carrier, a 0 below it.
     };
@@ -78,32 +125,9 @@ namespace pipocsag {
      *
      * The Recommendation gives numeric-only messages function A and alphanumeric ones function D.
      */
-    [[nodiscard]] constexpr Function defaultFunction(MessageType type) noexcept {
-        return type == MessageType::Alphanumeric ? Function::D : Function::A;
-    }
-
-    /**
-     * @brief --type values, in the order of MessageType.
-     */
-    inline constexpr std::array<std::string_view, 3> TYPE_NAMES{"alphanumeric", "numeric", "tone-only"};
-
-    /**
-     * @brief --function values, in the order of Function.
-     */
-    inline constexpr std::array<std::string_view, 4> FUNCTION_NAMES{"a", "b", "c", "d"};
-
-    /**
-     * @brief Display name for a MessageType (matches the --type CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
-
-    /**
-     * @brief Display name for a Function (matches the --function CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view functionName(Function function) noexcept {
-        return FUNCTION_NAMES[static_cast<std::size_t>(function)];
+    [[nodiscard]] constexpr const PocsagFunction& defaultFunction(MessageType type) noexcept {
+        const Function function{type == MessageType::Alphanumeric ? Function::D : Function::A};
+        return *std::ranges::find(POCSAG_FUNCTIONS, function, &PocsagFunction::function);
     }
 
     /**

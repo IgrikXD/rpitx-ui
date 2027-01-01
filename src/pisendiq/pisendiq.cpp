@@ -95,22 +95,14 @@ namespace pisendiq {
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // The --format values come from the format table.
-        std::vector<std::string> formatNames;
-        std::string formatList;
-        for (const IqFormat& format: IQ_FORMATS) {
-            formatNames.emplace_back(format.name);
-            formatList += (formatList.empty() ? "" : " | ") + formatNames.back();
-        }
         std::string formatName{params.format->name};
-        // The description of IsMember is overridden because the option description already lists the values.
         app.add_option("--format",
                        formatName,
-                       "Format of the input, " + formatName + " by default: " + formatList +
+                       "Format of the input, " + formatName + " by default: " + rpitx::cli::nameList(IQ_FORMATS) +
                            " (wav - a stereo sound file in a libsndfile-supported format, I in the left and Q in the "
                            "right channel; the others - raw interleaved I / Q samples, little-endian)")
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(formatNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(IQ_FORMATS));
         const auto* sampleRateOption{
             app.add_option("--sample-rate",
                            params.sampleRate,

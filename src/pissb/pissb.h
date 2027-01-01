@@ -69,6 +69,22 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
+     * @brief Sideband of the signal.
+     */
+    struct Sideband {
+        std::string_view name;  ///< --sideband value.
+        SsbMode ssbMode{};      ///< Mode of the SSB processor.
+    };
+
+    /**
+     * @brief Upper and lower sideband.
+     */
+    inline constexpr std::array<Sideband, 2> SIDEBANDS{{
+        {.name = "usb", .ssbMode = SsbMode::USB},
+        {.name = "lsb", .ssbMode = SsbMode::LSB},
+    }};
+
+    /**
      * @brief SSB parameters extracted from argv.
      */
     struct PissbParameters {
@@ -77,20 +93,8 @@ namespace pissb {
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};
-        SsbMode mode{SsbMode::USB};
+        const Sideband* sideband{&SIDEBANDS.front()};  ///< Default to the upper sideband.
     };
-
-    /**
-     * @brief --sideband values, in the order of SsbMode.
-     */
-    inline constexpr std::array<std::string_view, 2> MODE_NAMES{"usb", "lsb"};
-
-    /**
-     * @brief Display name for an SsbMode (matches the --sideband CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(SsbMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

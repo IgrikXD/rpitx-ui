@@ -68,16 +68,20 @@ namespace piook {
     };
 
     /**
-     * @brief --type values, in the order of MessageType.
+     * @brief Type of an OOK message.
      */
-    inline constexpr std::array<std::string_view, 2> TYPE_NAMES{"symbols", "timings"};
+    struct OokType {
+        std::string_view name;      ///< --type value.
+        MessageType messageType{};  ///< Notation of the message.
+    };
 
     /**
-     * @brief Display name for a MessageType (matches the --type CLI value).
+     * @brief Types of an OOK message, one per notation.
      */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
+    inline constexpr std::array<OokType, 2> OOK_TYPES{{
+        {.name = "symbols", .messageType = MessageType::Symbols},
+        {.name = "timings", .messageType = MessageType::Timings},
+    }};
 
     /**
      * @brief OOK parameters extracted from argv.
@@ -85,7 +89,7 @@ namespace piook {
     struct OokParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        MessageType type{MessageType::Symbols};  ///< Default to a message of 1 and 0, as the upstream binary.
+        const OokType* type{&OOK_TYPES.front()};  ///< Default to a message of 1 and 0, as the upstream binary.
         std::string message;
         std::vector<KeyingInterval> sequence;  ///< Keying sequence of the message.
         double symbolTime{0.0};                ///< Microseconds; only with MessageType::Symbols.

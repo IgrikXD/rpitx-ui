@@ -216,22 +216,18 @@ namespace pift8 {
             ->check(CLI::Range(MIN_OFFSET_HZ, MAX_OFFSET_HZ));
 
         // The --slot values and the starts of their periods come from the slot table.
-        std::vector<std::string> slotNames;
         std::string slotList;
         for (const TimeSlot& slot: TIME_SLOTS) {
-            slotNames.emplace_back(slot.name);
-            slotList += (slotList.empty() ? "" : " | ") + slotNames.back() + " (" + slotSeconds(slot) + ")";
+            slotList += (slotList.empty() ? "" : " | ") + std::string{slot.name} + " (" + slotSeconds(slot) + ")";
         }
         std::string slotName{params.slot->name};
-        // IsMember replaces the value with the spelling of the table; its description is
-        // overridden because the option description already lists the values.
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
                            " s of every minute of the system clock to transmit in, " + slotName +
                            " by default: " + slotList)
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(slotNames, CLI::ignore_case).description(""));
+            ->transform(rpitx::cli::validators::nameIn(TIME_SLOTS));
         app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

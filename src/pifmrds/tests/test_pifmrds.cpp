@@ -1,6 +1,6 @@
 /**
  * @file test_pifmrds.cpp
- * @brief Unit tests for the command line and the pre-emphasis presets of the wide-band FM with RDS transmitter.
+ * @brief Unit tests for the command line and the pre-emphasis modes of the wide-band FM with RDS transmitter.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 11.12.2026
@@ -88,7 +88,7 @@ TEST_F(PifmrdsParseArgsTest, DefaultsToTheProgrammeOfTheTransmitterSentOnceWithF
     EXPECT_EQ(params.pi, 0x1234);
     EXPECT_EQ(params.ps, "rpitx-ui");
     EXPECT_EQ(params.rt, "rpitx-ui Broadcast WFM with RDS");
-    EXPECT_EQ(params.preEmph, pifmrds::PreEmphasisMode::Eu50);
+    EXPECT_EQ(params.preEmph->name, "50");
     EXPECT_FALSE(params.loop);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -360,7 +360,6 @@ namespace {
     struct PreEmphasisTestCase {
         std::string_view name;
         std::string_view preEmphasisValue;
-        pifmrds::PreEmphasisMode expectedMode{};
         float expectedTau{};
     };
 
@@ -379,14 +378,8 @@ namespace {
      */
     std::vector<PreEmphasisTestCase> makePreEmphasisTestCases() {
         return {
-            PreEmphasisTestCase{.name             = "FiftyMicroseconds",
-                                .preEmphasisValue = "50",
-                                .expectedMode     = pifmrds::PreEmphasisMode::Eu50,
-                                .expectedTau      = 50e-6F},
-            PreEmphasisTestCase{.name             = "SeventyFiveMicroseconds",
-                                .preEmphasisValue = "75",
-                                .expectedMode     = pifmrds::PreEmphasisMode::Us75,
-                                .expectedTau      = 75e-6F},
+            PreEmphasisTestCase{.name = "FiftyMicroseconds", .preEmphasisValue = "50", .expectedTau = 50e-6F},
+            PreEmphasisTestCase{.name = "SeventyFiveMicroseconds", .preEmphasisValue = "75", .expectedTau = 75e-6F},
         };
     }
 }  // namespace
@@ -394,34 +387,16 @@ namespace {
 class PifmrdsPreEmphasisTest : public ::testing::TestWithParam<PreEmphasisTestCase> {};
 
 /**
- * @brief Every --pre-emphasis value selects its preset.
+ * @brief Every --pre-emphasis value selects its time constant in seconds.
  */
-TEST_P(PifmrdsPreEmphasisTest, SelectsThePresetOfTheValue) {
+TEST_P(PifmrdsPreEmphasisTest, SelectsTheTimeConstantOfTheValue) {
     const auto& testCase{GetParam()};
     pifmrds::FmRdsParameters params;
 
     const rpitx::cli::ParseResult result{parseWithOption("--pre-emphasis", testCase.preEmphasisValue, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.preEmph, testCase.expectedMode);
-}
-
-/**
- * @brief A preset stands for its time constant in seconds.
- */
-TEST_P(PifmrdsPreEmphasisTest, GivesThePresetItsTimeConstant) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_FLOAT_EQ(pifmrds::preEmphasisTauFor(testCase.expectedMode), testCase.expectedTau);
-}
-
-/**
- * @brief A preset is named by its --pre-emphasis value.
- */
-TEST_P(PifmrdsPreEmphasisTest, NamesThePresetByItsValue) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_EQ(pifmrds::preEmphasisName(testCase.expectedMode), testCase.preEmphasisValue);
+    EXPECT_FLOAT_EQ(params.preEmph->tau, testCase.expectedTau);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PifmrdsPreEmphasisTest, ::testing::ValuesIn(makePreEmphasisTestCases()),

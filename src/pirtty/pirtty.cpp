@@ -84,21 +84,13 @@ namespace pirtty {
                        "! \" # $ & ' ( ) , - . / : ; ?")
             ->required();
 
-        // The --mode values come from the mode table.
-        std::vector<std::string> modeNames;
-        std::string modeList;
-        for (const RttyMode& mode: RTTY_MODES) {
-            modeNames.emplace_back(mode.name);
-            modeList += (modeList.empty() ? "" : " | ") + modeNames.back();
-        }
         std::string modeName{params.mode->name};
-        // The description of IsMember is overridden because the option description already lists the values.
         app.add_option("--mode",
                        modeName,
                        "RTTY mode, the baud rate with a 170 Hz shift (45 stands for 45.45), " + modeName +
-                           " by default: " + modeList)
+                           " by default: " + rpitx::cli::nameList(RTTY_MODES))
             ->type_name("ENUM")
-            ->transform(CLI::IsMember(modeNames).description(""));
+            ->transform(rpitx::cli::validators::nameIn(RTTY_MODES));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

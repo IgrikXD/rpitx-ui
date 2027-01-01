@@ -75,28 +75,33 @@ namespace pirfgen {
     inline constexpr int MAX_TONE_COUNT{1024};
 
     /**
+     * @brief Mode of the RF generator.
+     */
+    struct GeneratorMode {
+        std::string_view name;  ///< --mode value.
+        RfGenMode rfGenMode{};  ///< Waveform of the generator.
+    };
+
+    /**
+     * @brief Modes of the RF generator, one per waveform.
+     */
+    inline constexpr std::array<GeneratorMode, 3> GENERATOR_MODES{{
+        {.name = "noise", .rfGenMode = RfGenMode::Noise},
+        {.name = "sweep", .rfGenMode = RfGenMode::Sweep},
+        {.name = "multitone", .rfGenMode = RfGenMode::Multitone},
+    }};
+
+    /**
      * @brief RF generator parameters extracted from argv.
      */
     struct RfGenParameters {
-        RfGenMode mode{RfGenMode::Noise};
+        const GeneratorMode* mode{&GENERATOR_MODES.front()};  ///< Default to noise.
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
         float bandwidth{0.0F};
         int sampleRate{DEFAULT_SAMPLE_RATE};
         std::optional<int> toneCount;  ///< Engaged iff --tone-count was given on the CLI.
     };
-
-    /**
-     * @brief --mode values, in the order of RfGenMode.
-     */
-    inline constexpr std::array<std::string_view, 3> MODE_NAMES{"noise", "sweep", "multitone"};
-
-    /**
-     * @brief Display name for an RfGenMode (matches the --mode CLI value).
-     */
-    [[nodiscard]] constexpr std::string_view modeName(RfGenMode mode) noexcept {
-        return MODE_NAMES[static_cast<std::size_t>(mode)];
-    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.
