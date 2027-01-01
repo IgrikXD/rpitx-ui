@@ -24,13 +24,11 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 
 ## CLI parameters
 <!--
-One row for every option of the module, in the order in which the module declares them. A row starts with the name of
-the option in backticks, as the module declares it; the value of a flag is N/A. The last row is that of -h, --help,
-which every module has without declaring it.
-All modules declare their options in one order: --freq, --ppm, --bandwidth, what is transmitted (the input or the
-content, then --type or --format), --mode, the other settings of the signal, the repetition (--loop, --repeat). Any
-other option that depends on another one stands right behind it, such as --symbol-time behind --type; --sample-rate
-stands right behind --bandwidth or --format.
+One row for every option of the module, in the order in which all modules declare them: --freq, --ppm, --bandwidth,
+what is transmitted (the input, the content, then --type or --format), --mode, the other settings of the signal, --loop
+or --repeat. An option that depends on another one stands right behind it, such as --symbol-time behind --type;
+--sample-rate stands behind --bandwidth or --format. A row starts with the name of the option in backticks; the value
+of a flag is N/A.
 -->
 | Parameter | Value | Description |
 |:---|:---|:---|
@@ -46,7 +44,10 @@ sudo <module> --freq 434000000 <parameters>
 ```
 
 ## Differences from the original [rpitx]
-<!-- A module without a counterpart in the original rpitx says so in one sentence, which is the whole section. -->
+<!--
+A new module that replaces nothing of the original rpitx has only this sentence here:
+`<module>` has no counterpart in the original [rpitx].
+-->
 \<What the module replaces.\>
 
 \<What has changed, one entry per fixed defect and per added or removed function that a user of the original transmitter can observe.\>
