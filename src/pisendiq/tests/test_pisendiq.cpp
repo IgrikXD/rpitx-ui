@@ -248,9 +248,7 @@ namespace {
      *        messages.
      */
     void PrintTo(const IqFormatTestCase& testCase, std::ostream* os) {
-        *os << std::boolalpha << testCase.name
-            << " {expectedFormat=" << rpitx::cli::rowOf(pisendiq::IQ_FORMATS, testCase.expectedFormat).name
-            << ", rawSamples=" << testCase.expectedRawSampleFormat.has_value()
+        *os << std::boolalpha << testCase.name << " {rawSamples=" << testCase.expectedRawSampleFormat.has_value()
             << ", expectedZeroOffset=" << testCase.expectedZeroOffset << "}";
     }
 
@@ -310,10 +308,10 @@ TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheValue) {
     pisendiq::SendIqParameters params;
 
     const rpitx::cli::ParseResult result{parseCommandLine(pisendiq::parseArgs, arguments, params)};
-
-    ASSERT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.format, testCase.expectedFormat);
     const pisendiq::IqFormatSpec format{rpitx::cli::rowOf(pisendiq::IQ_FORMATS, params.format)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.format, testCase.expectedFormat);
     EXPECT_EQ(format.rawSampleFormat, testCase.expectedRawSampleFormat);
     EXPECT_FLOAT_EQ(format.zeroOffset, testCase.expectedZeroOffset);
 }

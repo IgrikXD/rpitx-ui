@@ -235,7 +235,7 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PioperaModeTest, ::testing::ValuesIn(make
  * @brief A symbol lasts as many samples of the 1 kHz DMA rate as it has milliseconds.
  */
 TEST(PioperaSamplesPerSymbolTest, GivesASymbolASampleForEveryMillisecond) {
-    constexpr piopera::OperaModeSpec mode{.name = "op2", .symbolMs = 512};
+    constexpr piopera::OperaModeSpec mode{.name = "op2", .value = piopera::OperaMode::Op2, .symbolMs = 512};
 
     EXPECT_EQ(piopera::samplesPerSymbol(mode), 512U);
 }

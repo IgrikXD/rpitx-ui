@@ -50,7 +50,6 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
-#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "ft8_encoder.h"
@@ -288,7 +287,7 @@ namespace pift8 {
             std::cout << "pift8: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, offset=" << params.offset << " Hz, slot=" << slot.name << ", message=\""
-                      << params.message << "\", type=" << typeName(params.packed.type)
+                      << params.message << "\", type=" << rpitx::cli::rowOf(MESSAGE_TYPES, params.packed.type).name
                       << ", transmission_time=" << rpitx::cli::secondsText(TRANSMISSION_SECONDS)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
 

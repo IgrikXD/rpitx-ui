@@ -277,11 +277,10 @@ namespace {
     };
 
     /**
-     * @brief Render a SequenceTestCase as its name and mode for gtest listings and failure messages.
+     * @brief Render a SequenceTestCase as its name and number of runs for gtest listings and failure messages.
      */
     void PrintTo(const SequenceTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {mode=" << rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode).name
-            << ", runs=" << testCase.expectedRuns.size() << "}";
+        *os << testCase.name << " {runs=" << testCase.expectedRuns.size() << "}";
     }
 
     /**
@@ -515,12 +514,10 @@ namespace {
     };
 
     /**
-     * @brief Render a RowsSizeTestCase as its name, mode and number of bytes for gtest listings and failure
-     *        messages.
+     * @brief Render a RowsSizeTestCase as its name and number of bytes for gtest listings and failure messages.
      */
     void PrintTo(const RowsSizeTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {mode=" << rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode).name
-            << ", rowsSize=" << testCase.rowsSize << "}";
+        *os << testCase.name << " {rowsSize=" << testCase.rowsSize << "}";
     }
 
     /**

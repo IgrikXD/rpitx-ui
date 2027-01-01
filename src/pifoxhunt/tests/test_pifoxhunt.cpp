@@ -106,28 +106,6 @@ TEST_F(PifoxhuntParseArgsTest, StoresACallsignOfTheLargestLength) {
     EXPECT_EQ(params.callsign, "Q0CAL/P/Q1A/Q1B");
 }
 
-/**
- * @brief The A1A mode keys an unmodulated carrier and the A2A mode a carrier modulated by the AF tone, each named
- *        in either case of its letters.
- *
- * T2.6 and T2.8 of the rules: "A1A (keyed unmodulated carrier)" for the 3.5 MHz transmitters, "A2A (keyed
- * carrier modulated by AF tone ...)" for the 144 MHz ones.
- */
-TEST_F(PifoxhuntParseArgsTest, SelectsTheEmissionMode) {
-    pifoxhunt::FoxhuntParameters unmodulated;
-    pifoxhunt::FoxhuntParameters modulated;
-
-    const rpitx::cli::ParseResult unmodulatedResult{
-        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--mode", "a1a"}, unmodulated)};
-    const rpitx::cli::ParseResult modulatedResult{
-        parseCommandLine(pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "144.5e6", "--mode", "a2a"}, modulated)};
-
-    EXPECT_EQ(unmodulatedResult, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(modulatedResult, rpitx::cli::ParseResult::Ok);
-    EXPECT_FALSE(pifoxhunt::isToneModulated(rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, unmodulated.mode)));
-    EXPECT_TRUE(pifoxhunt::isToneModulated(rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, modulated.mode)));
-}
-
 namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
@@ -281,6 +259,71 @@ INSTANTIATE_TEST_SUITE_P(TableEntries, PifoxhuntTransmitterTest, ::testing::Valu
                          });
 
 namespace {
+    struct EmissionModeTestCase {
+        std::string_view name;
+        std::string_view modeValue;
+        pifoxhunt::EmissionMode expectedMode{};
+        bool expectedToneModulated{};
+    };
+
+    /**
+     * @brief Render an EmissionModeTestCase as its name, the --mode value and the expected modulation for gtest
+     *        listings and failure messages.
+     */
+    void PrintTo(const EmissionModeTestCase& testCase, std::ostream* os) {
+        *os << std::boolalpha << testCase.name << " {modeValue=" << testCase.modeValue
+            << ", expectedToneModulated=" << testCase.expectedToneModulated << "}";
+    }
+
+    /**
+     * @brief The two emission modes, and one of them in lower case.
+     *
+     * T2.6 and T2.8 of the rules: "A1A (keyed unmodulated carrier)" for the 3.5 MHz transmitters, "A2A (keyed
+     * carrier modulated by AF tone ...)" for the 144 MHz ones.
+     */
+    std::vector<EmissionModeTestCase> makeEmissionModeTestCases() {
+        return {
+            EmissionModeTestCase{.name                  = "A1A",
+                                 .modeValue             = "A1A",
+                                 .expectedMode          = pifoxhunt::EmissionMode::A1A,
+                                 .expectedToneModulated = false},
+            EmissionModeTestCase{.name                  = "A2A",
+                                 .modeValue             = "A2A",
+                                 .expectedMode          = pifoxhunt::EmissionMode::A2A,
+                                 .expectedToneModulated = true},
+            EmissionModeTestCase{.name                  = "LowerCase",
+                                 .modeValue             = "a2a",
+                                 .expectedMode          = pifoxhunt::EmissionMode::A2A,
+                                 .expectedToneModulated = true},
+        };
+    }
+}  // namespace
+
+class PifoxhuntEmissionModeTest : public ::testing::TestWithParam<EmissionModeTestCase> {};
+
+/**
+ * @brief Every --mode value, in either case of its letters, selects a carrier with or without the AF tone, as the
+ *        rules define its mode.
+ */
+TEST_P(PifoxhuntEmissionModeTest, SelectsTheModulationOfTheMode) {
+    const auto& testCase{GetParam()};
+    pifoxhunt::FoxhuntParameters params;
+
+    const rpitx::cli::ParseResult result{parseCommandLine(
+        pifoxhunt::parseArgs, {"pifoxhunt", "--freq", "3.55e6", "--mode", std::string{testCase.modeValue}}, params)};
+
+    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+    EXPECT_EQ(pifoxhunt::isToneModulated(rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, params.mode)),
+              testCase.expectedToneModulated);
+}
+
+INSTANTIATE_TEST_SUITE_P(TableEntries, PifoxhuntEmissionModeTest, ::testing::ValuesIn(makeEmissionModeTestCases()),
+                         [](const ::testing::TestParamInfo<EmissionModeTestCase>& info) {
+                             return std::string{info.param.name};
+                         });
+
+namespace {
     struct SpeedTestCase {
         std::string_view name;
         std::string_view wpm;
@@ -380,6 +423,12 @@ INSTANTIATE_TEST_SUITE_P(KeyingSpeeds, PifoxhuntSymbolLengthTest, ::testing::Val
 
 namespace {
     /**
+     * @brief Keyed carrier without the AF tone.
+     */
+    constexpr pifoxhunt::EmissionModeSpec A1A_MODE{
+        rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, pifoxhunt::EmissionMode::A1A)};
+
+    /**
      * @brief Keying of rendered samples as a string: 1 for a sample with the carrier on, 0 for one with it off.
      */
     std::string keyingOf(const std::vector<std::complex<float>>& samples) {
@@ -402,8 +451,7 @@ namespace {
 TEST(PifoxhuntRenderCodeTest, KeysTheMorseCodeOfTheText) {
     constexpr std::size_t oneSamplePerSymbol{1};
 
-    const auto samples{pifoxhunt::renderCode(
-        "MO", rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, pifoxhunt::EmissionMode::A1A), oneSamplePerSymbol)};
+    const auto samples{pifoxhunt::renderCode("MO", A1A_MODE, oneSamplePerSymbol)};
 
     EXPECT_EQ(keyingOf(samples),
               "1110111000"
@@ -420,8 +468,7 @@ TEST(PifoxhuntRenderCodeTest, KeysTheMorseCodeOfTheText) {
 TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
     constexpr std::size_t symbolSamples{5};
 
-    const auto samples{pifoxhunt::renderCode(
-        "E", rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, pifoxhunt::EmissionMode::A1A), symbolSamples)};
+    const auto samples{pifoxhunt::renderCode("E", A1A_MODE, symbolSamples)};
 
     EXPECT_EQ(keyingOf(samples), std::string(5, '1') + std::string(35, '0'));
 }
@@ -435,7 +482,8 @@ TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
  * part, and its real part stays 0.
  */
 TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
-    constexpr pifoxhunt::EmissionModeSpec toneModulatedMode{.name = "tone", .firstHalfLevel = 5, .secondHalfLevel = 2};
+    constexpr pifoxhunt::EmissionModeSpec toneModulatedMode{
+        .name = "A2A", .value = pifoxhunt::EmissionMode::A2A, .firstHalfLevel = 5, .secondHalfLevel = 2};
     constexpr std::size_t symbolSamples{3};
     const std::vector<std::complex<float>> expectedStart{{0.0F, 5.0F},
                                                          {0.0F, 2.0F},
@@ -466,10 +514,8 @@ TEST(PifoxhuntRenderCodeTest, FitsTheLongestCodeAndIdentificationIntoAMinute) {
     const std::size_t symbolSamples{pifoxhunt::samplesPerSymbol(pifoxhunt::MIN_WPM)};
     const std::string identification{"DE " + std::string(pifoxhunt::MAX_CALLSIGN_LENGTH, '0')};
 
-    const auto codeSamples{pifoxhunt::renderCode(
-        "MO5", rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, pifoxhunt::EmissionMode::A1A), symbolSamples)};
-    const auto identificationSamples{pifoxhunt::renderCode(
-        identification, rpitx::cli::rowOf(pifoxhunt::EMISSION_MODES, pifoxhunt::EmissionMode::A1A), symbolSamples)};
+    const auto codeSamples{pifoxhunt::renderCode("MO5", A1A_MODE, symbolSamples)};
+    const auto identificationSamples{pifoxhunt::renderCode(identification, A1A_MODE, symbolSamples)};
 
     EXPECT_EQ(codeSamples.size(), 40 * symbolSamples);
     EXPECT_EQ(identificationSamples.size(), 352 * symbolSamples);
@@ -497,9 +543,7 @@ namespace {
      *        gtest listings and failure messages.
      */
     void PrintTo(const OperatingPeriodTestCase& testCase, std::ostream* os) {
-        *os << testCase.name
-            << " {transmitter=" << rpitx::cli::rowOf(pifoxhunt::FOX_TRANSMITTERS, testCase.transmitter).name
-            << ", nowInCycle=" << testCase.nowInCycle.count()
+        *os << testCase.name << " {nowInCycle=" << testCase.nowInCycle.count()
             << " ms, expectedStartInCycle=" << testCase.expectedStartInCycle.count() << " s}";
     }
 

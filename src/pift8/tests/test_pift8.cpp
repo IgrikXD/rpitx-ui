@@ -258,12 +258,10 @@ namespace {
     };
 
     /**
-     * @brief Render a TimeSlotTestCase as its name, the --slot value and the expected slot for gtest listings
-     *        and failure messages.
+     * @brief Render a TimeSlotTestCase as its name and the --slot value for gtest listings and failure messages.
      */
     void PrintTo(const TimeSlotTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {slotValue=" << testCase.slotValue
-            << ", expectedSlot=" << rpitx::cli::rowOf(pift8::TIME_SLOTS, testCase.expectedSlot).name << "}";
+        *os << testCase.name << " {slotValue=" << testCase.slotValue << "}";
     }
 
     /**
@@ -317,13 +315,11 @@ namespace {
     };
 
     /**
-     * @brief Render a NextStartTestCase as its name, the slot and both times for gtest listings and failure
-     *        messages.
+     * @brief Render a NextStartTestCase as its name and both times for gtest listings and failure messages.
      */
     void PrintTo(const NextStartTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {slot=" << rpitx::cli::rowOf(pift8::TIME_SLOTS, testCase.slot).name
-            << ", earliestMs=" << testCase.earliest.count() << ", expectedStartMs=" << testCase.expectedStart.count()
-            << "}";
+        *os << testCase.name << " {earliestMs=" << testCase.earliest.count()
+            << ", expectedStartMs=" << testCase.expectedStart.count() << "}";
     }
 
     /**
@@ -439,7 +435,7 @@ class Pift8TypeNameTest : public ::testing::TestWithParam<TypeNameTestCase> {};
 TEST_P(Pift8TypeNameTest, NamesTheKindOfTheMessage) {
     const auto& testCase{GetParam()};
 
-    EXPECT_EQ(pift8::typeName(testCase.type), testCase.expectedTypeName);
+    EXPECT_EQ(rpitx::cli::rowOf(pift8::MESSAGE_TYPES, testCase.type).name, testCase.expectedTypeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(AllFour, Pift8TypeNameTest, ::testing::ValuesIn(makeTypeNameTestCases()),

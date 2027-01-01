@@ -1,6 +1,6 @@
 /**
  * @file cli_value_table.h
- * @brief Tables of option values: the name on the command line, the value it stands for and its data in one row.
+ * @brief Tables of named values: the name, the value it stands for and its data in one row.
  *
  * A table is an array of rows with the members name and value; nameList() needs the name only. NamedValue is the row
  * of a value without further data; a value with data has a row type of its own.
@@ -24,7 +24,7 @@ namespace rpitx::cli {
      */
     template <typename Value>
     struct NamedValue {
-        std::string_view name;  ///< Name on the command line.
+        std::string_view name;  ///< Name of the value.
         Value value{};          ///< Value the name stands for.
     };
 
@@ -39,8 +39,8 @@ namespace rpitx::cli {
     /**
      * @brief Row of value in table, which must hold the value.
      */
-    template <typename Table, typename Value>
-    [[nodiscard]] constexpr Table::value_type rowOf(const Table& table, Value value) {
+    template <typename Table>
+    [[nodiscard]] constexpr Table::value_type rowOf(const Table& table, decltype(Table::value_type::value) value) {
         return *std::ranges::find(table, value, &Table::value_type::value);
     }
 

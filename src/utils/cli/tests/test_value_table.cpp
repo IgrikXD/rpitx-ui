@@ -1,6 +1,6 @@
 /**
  * @file test_value_table.cpp
- * @brief Unit tests for the lookups in a table of option values and for the list of its names.
+ * @brief Unit tests for the lookups in a table of named values and for the list of its names.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 01.01.2027
@@ -17,6 +17,9 @@
 #include "cli_value_table.h"
 
 namespace {
+    /**
+     * @brief Values the names of LEVELS stand for.
+     */
     enum class Level : uint8_t {
         Low,
         Medium,

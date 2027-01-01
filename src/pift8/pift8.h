@@ -21,6 +21,7 @@
 #include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "ft8_message.h"
 
 namespace pift8 {
@@ -116,16 +117,14 @@ namespace pift8 {
     }};
 
     /**
-     * @brief Display names of the message types, in the order of MessageType.
+     * @brief Names of the message types, as the start-up line shows them.
      */
-    inline constexpr std::array<std::string_view, 4> TYPE_NAMES{"standard", "nonstandard", "telemetry", "free text"};
-
-    /**
-     * @brief Display name for a MessageType.
-     */
-    [[nodiscard]] constexpr std::string_view typeName(MessageType type) noexcept {
-        return TYPE_NAMES[static_cast<std::size_t>(type)];
-    }
+    inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 4> MESSAGE_TYPES{{
+        {.name = "standard", .value = MessageType::Standard},
+        {.name = "nonstandard", .value = MessageType::Nonstandard},
+        {.name = "telemetry", .value = MessageType::Telemetry},
+        {.name = "free text", .value = MessageType::FreeText},
+    }};
 
     /**
      * @brief FT8 parameters extracted from argv.

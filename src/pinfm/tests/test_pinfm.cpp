@@ -102,19 +102,6 @@ TEST_F(PinfmParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
     EXPECT_TRUE(params.loop);
 }
 
-/**
- * @brief The --mode value is read in either case of its letters.
- */
-TEST_F(PinfmParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
-    pinfm::NfmParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(
-        pinfm::parseArgs, {"pinfm", "--freq", "145.5e6", "--audio", "voice.wav", "--mode", "NARROW"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, pinfm::NfmMode::Narrow);
-}
-
 namespace {
     struct RefusedCommandLineTestCase {
         std::string_view name;
@@ -198,35 +185,35 @@ namespace {
         std::string_view modeValue;
         pinfm::NfmMode expectedMode{};
         float expectedPeakDeviation{};
-        std::string_view expectedModeName;
     };
 
     /**
-     * @brief Render an NfmModeTestCase as its name, the --mode value, the expected peak deviation and the expected
-     *        mode name for gtest listings and failure messages.
+     * @brief Render an NfmModeTestCase as its name, the --mode value and the expected peak deviation for gtest
+     *        listings and failure messages.
      */
     void PrintTo(const NfmModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modeValue=" << testCase.modeValue
-            << ", expectedPeakDeviation=" << testCase.expectedPeakDeviation
-            << ", expectedModeName=" << testCase.expectedModeName << "}";
+            << ", expectedPeakDeviation=" << testCase.expectedPeakDeviation << "}";
     }
 
     /**
      * @brief The two --mode values with the peak deviation of their channel spacing, 2.5 kHz in 12.5 kHz channels
-     *        and 5 kHz in 25 kHz channels.
+     *        and 5 kHz in 25 kHz channels, and one of them in upper case.
      */
     std::vector<NfmModeTestCase> makeNfmModeTestCases() {
         return {
             NfmModeTestCase{.name                  = "Narrow",
                             .modeValue             = "narrow",
                             .expectedMode          = pinfm::NfmMode::Narrow,
-                            .expectedPeakDeviation = 2'500.0F,
-                            .expectedModeName      = "narrow"},
+                            .expectedPeakDeviation = 2'500.0F},
             NfmModeTestCase{.name                  = "Wide",
                             .modeValue             = "wide",
                             .expectedMode          = pinfm::NfmMode::Wide,
-                            .expectedPeakDeviation = 5'000.0F,
-                            .expectedModeName      = "wide"},
+                            .expectedPeakDeviation = 5'000.0F},
+            NfmModeTestCase{.name                  = "UpperCase",
+                            .modeValue             = "NARROW",
+                            .expectedMode          = pinfm::NfmMode::Narrow,
+                            .expectedPeakDeviation = 2'500.0F},
         };
     }
 }  // namespace
@@ -234,9 +221,9 @@ namespace {
 class PinfmModeTest : public ::testing::TestWithParam<NfmModeTestCase> {};
 
 /**
- * @brief Every --mode value selects its mode.
+ * @brief Every --mode value, in either case of its letters, selects the peak deviation of its mode.
  */
-TEST_P(PinfmModeTest, SelectsTheModeOfTheValue) {
+TEST_P(PinfmModeTest, SelectsThePeakDeviationOfTheMode) {
     const auto& testCase{GetParam()};
     pinfm::NfmParameters params;
 
@@ -247,25 +234,7 @@ TEST_P(PinfmModeTest, SelectsTheModeOfTheValue) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
-}
-
-/**
- * @brief A mode deviates the carrier by the peak deviation of its channel spacing.
- */
-TEST_P(PinfmModeTest, GivesTheModeItsPeakDeviation) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_FLOAT_EQ(rpitx::cli::rowOf(pinfm::NFM_MODES, testCase.expectedMode).peakDeviation,
-                    testCase.expectedPeakDeviation);
-}
-
-/**
- * @brief A mode is named by its --mode value.
- */
-TEST_P(PinfmModeTest, NamesTheModeByItsValue) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_EQ(rpitx::cli::rowOf(pinfm::NFM_MODES, testCase.expectedMode).name, testCase.expectedModeName);
+    EXPECT_FLOAT_EQ(rpitx::cli::rowOf(pinfm::NFM_MODES, params.mode).peakDeviation, testCase.expectedPeakDeviation);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PinfmModeTest, ::testing::ValuesIn(makeNfmModeTestCases()),

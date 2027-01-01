@@ -239,7 +239,7 @@ namespace pipocsag {
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pipocsag: carrier=" << params.transmissionFrequency
-                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.bitRate
+                      << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
                       << " bit/s, type=" << rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name
                       << ", address=" << params.address
                       << ", function=" << rpitx::cli::rowOf(FUNCTIONS, params.function).name

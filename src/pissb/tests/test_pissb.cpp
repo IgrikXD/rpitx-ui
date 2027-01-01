@@ -21,7 +21,6 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
-#include "cli_value_table.h"
 #include "command_line.h"
 #include "pissb.h"
 #include "ssb_processor.h"
@@ -101,19 +100,6 @@ TEST_F(PissbParseArgsTest, StoresTheLoopRequestForAnAudioFile) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_TRUE(params.loop);
-}
-
-/**
- * @brief The --sideband value is read in either case of its letters.
- */
-TEST_F(PissbParseArgsTest, ReadsTheSidebandInEitherCaseOfItsLetters) {
-    pissb::PissbParameters params;
-
-    const rpitx::cli::ParseResult result{parseCommandLine(
-        pissb::parseArgs, {"pissb", "--freq", "14.2e6", "--audio", "voice.wav", "--sideband", "LSB"}, params)};
-
-    EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, SsbMode::LSB);
 }
 
 namespace {
@@ -198,27 +184,23 @@ namespace {
         std::string_view name;
         std::string_view sidebandValue;
         SsbMode expectedMode{};
-        std::string_view expectedModeName;
     };
 
     /**
-     * @brief Render a SidebandTestCase as its name, the --sideband value and the expected name for gtest
-     *        listings and failure messages.
+     * @brief Render a SidebandTestCase as its name and the --sideband value for gtest listings and failure messages.
      */
     void PrintTo(const SidebandTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {sidebandValue=" << testCase.sidebandValue
-            << ", expectedModeName=" << testCase.expectedModeName << "}";
+        *os << testCase.name << " {sidebandValue=" << testCase.sidebandValue << "}";
     }
 
     /**
-     * @brief The two --sideband values.
+     * @brief The two --sideband values, and one of them in upper case.
      */
     std::vector<SidebandTestCase> makeSidebandTestCases() {
         return {
-            SidebandTestCase{
-                .name = "Upper", .sidebandValue = "usb", .expectedMode = SsbMode::USB, .expectedModeName = "usb"},
-            SidebandTestCase{
-                .name = "Lower", .sidebandValue = "lsb", .expectedMode = SsbMode::LSB, .expectedModeName = "lsb"},
+            SidebandTestCase{.name = "Upper", .sidebandValue = "usb", .expectedMode = SsbMode::USB},
+            SidebandTestCase{.name = "Lower", .sidebandValue = "lsb", .expectedMode = SsbMode::LSB},
+            SidebandTestCase{.name = "UpperCase", .sidebandValue = "LSB", .expectedMode = SsbMode::LSB},
         };
     }
 }  // namespace
@@ -226,7 +208,7 @@ namespace {
 class PissbSidebandTest : public ::testing::TestWithParam<SidebandTestCase> {};
 
 /**
- * @brief Every --sideband value selects its sideband.
+ * @brief Every --sideband value, in either case of its letters, selects its sideband.
  */
 TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
     const auto& testCase{GetParam()};
@@ -239,15 +221,6 @@ TEST_P(PissbSidebandTest, SelectsTheSidebandOfTheValue) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.mode, testCase.expectedMode);
-}
-
-/**
- * @brief A sideband is named by its --sideband value.
- */
-TEST_P(PissbSidebandTest, NamesTheSidebandByItsValue) {
-    const auto& testCase{GetParam()};
-
-    EXPECT_EQ(rpitx::cli::rowOf(pissb::SSB_MODES, testCase.expectedMode).name, testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PissbSidebandTest, ::testing::ValuesIn(makeSidebandTestCases()),
