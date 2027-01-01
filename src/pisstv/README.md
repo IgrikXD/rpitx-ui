@@ -23,7 +23,7 @@ The picture is sent after the calibration header and the VIS code, which tells a
 A receiver in USB mode tuned to the carrier frequency. An SSTV program takes the mode from the VIS code and draws the picture (_e.g. the `sstv` package from PyPI_).
 
 ## User interface
-The `pisstv-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the picture (_`.jpg`, scaled to the picture size of the mode_), the SSTV mode and the playback mode ("_**loop**_" or "_**once**_").  
+The `pisstv-ui` command starts the UI of the mode: its menu holds "_**Transmit**_" and the [shared settings](../utils/ui/README.md). "_**Transmit**_" asks for the picture (_`.jpg`, scaled to fit the picture size of the mode and centered on a black background_), the SSTV mode and the playback mode ("_**loop**_" or "_**once**_").  
 ![pisstv-ui](./pisstv-ui.gif)
 
 ## CLI parameters
@@ -42,7 +42,7 @@ The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture
 convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -depth 8 ppm:picture.ppm
 sudo pisstv --freq 434000000 --image picture.ppm
 ```
-The same picture scaled to 320x240 and sent in the Robot 36 mode from a pipe:
+The same picture scaled to fit 320x240 and sent in the Robot 36 mode from a pipe:
 ```sh
 convert /usr/share/rpitx-ui/Sample-JPG-RGB-Image-320x256.jpg -resize 320x240 -background black -gravity center -extent 320x240 -depth 8 ppm:- | sudo pisstv --freq 434000000 --stdin --mode robot-36
 ```

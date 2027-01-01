@@ -56,7 +56,7 @@ Before making any change to the system, the installer checks that it is running 
 ./install.sh --skip-hardware-check
 ```
 
-To add new files for transmission after installation, place them directly into `/usr/share/rpitx-ui` - a later reinstallation or update of **rpitx-ui** keeps them. You can override the default resource directory path by setting the `RPITX_RESOURCES_LOCATION` environment variable.
+To add new audio, picture or video files for transmission after installation, place them directly into `/usr/share/rpitx-ui` - a later reinstallation or update of **rpitx-ui** keeps them. You can override the default resource directory path by setting the `RPITX_RESOURCES_LOCATION` environment variable.
 
 ## Uninstallation process
 To remove **rpitx-ui** from the system, run the uninstallation script from the project directory:
@@ -99,7 +99,7 @@ The main menu now shows the modes in groups, each with a menu of its own: "_**An
 The user interface lets you select the specific file used for transmission. The menu filters files by the extension required for the chosen mode:
 - "_**WFM**_" / "_**NFM**_" / "_**SSB**_" / "_**AM**_" - any libsndfile-supported audio file (`.aif`, `.aiff`, `.caf`, `.flac`, `.mp3`, `.wav`)
 - "_**Spectrum**_" - `.jpg` (_pictures larger than 320x256 are scaled down_)
-- "_**SSTV**_" - `.jpg` (_pictures are scaled to the picture size of the selected SSTV mode_)
+- "_**SSTV**_" - `.jpg` (_pictures are scaled to fit the picture size of the selected SSTV mode and centered on a black background_)
 - "_**DVB**_" - any video file `ffmpeg` decodes (`.avi`, `.mkv`, `.mov`, `.mp4`, `.mpeg`, `.mpg`, `.ts`, `.webm`), converted to the bit rate of the selection
 - "_**IQ**_" - the recordings of the mode in the home directory (_`rpitx-ui-iq-record-<date>-<time>.iq`_)
 
