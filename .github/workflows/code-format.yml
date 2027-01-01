@@ -35,7 +35,7 @@ jobs:
           style: 'file' # Use .clang-format config file in the repo
           tidy-checks: '-*' # Disable clang-tidy checks
           version: '21'
-          # Check all lines of all source files, not only those that a pull request changes
+          # Both are true by default, and either of them limits the check to the changes of a pull request
           files-changed-only: false
           lines-changed-only: false
           # Always delete an outdated thread comment and post a new comment
