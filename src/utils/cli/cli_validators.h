@@ -94,6 +94,7 @@ namespace rpitx::cli::validators {
     template <typename Table>
     [[nodiscard]] CLI::Validator nameIn(const Table& table) {
         std::vector<std::string> names;
+        names.reserve(table.size());
         for (const auto& row: table) {
             names.emplace_back(row.name);
         }
