@@ -43,6 +43,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
@@ -84,7 +85,7 @@ namespace pirtty {
                        "! \" # $ & ' ( ) , - . / : ; ?")
             ->required();
 
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(RTTY_MODES, params.mode).name};
         app.add_option("--mode",
                        modeName,
                        "RTTY mode, the baud rate with a 170 Hz shift (45 stands for 45.45), " + modeName +
@@ -105,7 +106,7 @@ namespace pirtty {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = &*std::ranges::find(RTTY_MODES, modeName, &RttyMode::name);
+        params.mode = rpitx::cli::valueNamed(RTTY_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -125,7 +126,7 @@ namespace pirtty {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const RttyMode& mode{*params.mode};
+        const RttyModeSpec mode{rpitx::cli::rowOf(RTTY_MODES, params.mode)};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();

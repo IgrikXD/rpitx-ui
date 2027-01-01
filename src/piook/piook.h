@@ -17,10 +17,10 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "ook_sequence.h"
 
 namespace piook {
@@ -68,19 +68,11 @@ namespace piook {
     };
 
     /**
-     * @brief Type of an OOK message.
+     * @brief --type values.
      */
-    struct OokType {
-        std::string_view name;      ///< --type value.
-        MessageType messageType{};  ///< Notation of the message.
-    };
-
-    /**
-     * @brief Types of an OOK message, one per notation.
-     */
-    inline constexpr std::array<OokType, 2> OOK_TYPES{{
-        {.name = "symbols", .messageType = MessageType::Symbols},
-        {.name = "timings", .messageType = MessageType::Timings},
+    inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 2> MESSAGE_TYPES{{
+        {.name = "symbols", .value = MessageType::Symbols},
+        {.name = "timings", .value = MessageType::Timings},
     }};
 
     /**
@@ -89,7 +81,7 @@ namespace piook {
     struct OokParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const OokType* type{&OOK_TYPES.front()};  ///< Default to a message of 1 and 0, as the upstream binary.
+        MessageType type{MessageType::Symbols};  ///< Default to a message of 1 and 0, as the upstream binary.
         std::string message;
         std::vector<KeyingInterval> sequence;  ///< Keying sequence of the message.
         double symbolTime{0.0};                ///< Microseconds; only with MessageType::Symbols.

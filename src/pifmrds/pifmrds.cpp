@@ -36,7 +36,6 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
-#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <exception>
@@ -51,6 +50,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
@@ -169,7 +169,7 @@ namespace pifmrds {
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
 
-        std::string preEmphasisName{params.preEmph->name};
+        std::string preEmphasisName{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph).name};
         app.add_option("--pre-emphasis", preEmphasisName, "FM pre-emphasis in microseconds: 50 (default) | 75")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(PRE_EMPHASIS_MODES));
@@ -188,7 +188,7 @@ namespace pifmrds {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.preEmph = &*std::ranges::find(PRE_EMPHASIS_MODES, preEmphasisName, &PreEmphasisMode::name);
+        params.preEmph = rpitx::cli::valueNamed(PRE_EMPHASIS_MODES, preEmphasisName);
         if (const auto result{rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency)};
             result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -223,6 +223,8 @@ namespace pifmrds {
 
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
+
+        const PreEmphasisModeSpec preEmphasis{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph)};
 
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
         rpitx::runtime::enableFlushToZero();
@@ -266,13 +268,13 @@ namespace pifmrds {
                       << ", mpx_rate=" << MPX_SAMPLE_RATE << " Hz, format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
             std::cout << "pifmrds: PI=0x" << std::hex << params.pi << std::dec << ", PS=\"" << params.ps << "\", RT=\""
-                      << params.rt << "\", pre-emph=" << params.preEmph->name << " us" << std::endl;
+                      << params.rt << "\", pre-emph=" << preEmphasis.name << " us" << std::endl;
 
             FmRdsProcessor proc{{
                 .channels       = audio.outputChannels(),
                 .mpxSampleRate  = MPX_SAMPLE_RATE,
                 .peakDeviation  = PEAK_DEVIATION,
-                .preEmphasisTau = params.preEmph->tau,
+                .preEmphasisTau = preEmphasis.tau,
             }};
             proc.encoder().setPi(params.pi);
             proc.encoder().setPs(params.ps);

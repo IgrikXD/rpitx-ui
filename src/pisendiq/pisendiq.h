@@ -75,8 +75,20 @@ namespace pisendiq {
     /**
      * @brief Format of the IQ input.
      */
-    struct IqFormat {
+    enum class IqFormat : uint8_t {
+        Wav,
+        Unsigned8,
+        Signed16,
+        Float32,
+        Float64,
+    };
+
+    /**
+     * @brief Format of the IQ input: the encoding of raw samples and the offset of their zero.
+     */
+    struct IqFormatSpec {
         std::string_view name;                                         ///< --format value.
+        IqFormat value{};                                              ///< Format the name stands for.
         std::optional<rpitx::audio::RawSampleFormat> rawSampleFormat;  ///< Raw sample encoding; none for a sound file.
         float zeroOffset{};                                            ///< Added to every decoded I and Q value.
     };
@@ -90,12 +102,24 @@ namespace pisendiq {
     /**
      * @brief IQ formats: a sound file whose header states its format, or raw interleaved I / Q samples.
      */
-    inline constexpr std::array<IqFormat, 5> IQ_FORMATS{{
-        {.name = "wav", .rawSampleFormat = std::nullopt, .zeroOffset = 0.0F},
-        {.name = "u8", .rawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8, .zeroOffset = UNSIGNED_ZERO_OFFSET},
-        {.name = "s16", .rawSampleFormat = rpitx::audio::RawSampleFormat::Signed16, .zeroOffset = 0.0F},
-        {.name = "f32", .rawSampleFormat = rpitx::audio::RawSampleFormat::Float32, .zeroOffset = 0.0F},
-        {.name = "f64", .rawSampleFormat = rpitx::audio::RawSampleFormat::Float64, .zeroOffset = 0.0F},
+    inline constexpr std::array<IqFormatSpec, 5> IQ_FORMATS{{
+        {.name = "wav", .value = IqFormat::Wav, .rawSampleFormat = std::nullopt, .zeroOffset = 0.0F},
+        {.name            = "u8",
+         .value           = IqFormat::Unsigned8,
+         .rawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8,
+         .zeroOffset      = UNSIGNED_ZERO_OFFSET},
+        {.name            = "s16",
+         .value           = IqFormat::Signed16,
+         .rawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
+         .zeroOffset      = 0.0F},
+        {.name            = "f32",
+         .value           = IqFormat::Float32,
+         .rawSampleFormat = rpitx::audio::RawSampleFormat::Float32,
+         .zeroOffset      = 0.0F},
+        {.name            = "f64",
+         .value           = IqFormat::Float64,
+         .rawSampleFormat = rpitx::audio::RawSampleFormat::Float64,
+         .zeroOffset      = 0.0F},
     }};
 
     /**
@@ -107,9 +131,9 @@ namespace pisendiq {
         std::string iqPath;
         bool useStdin{false};
         bool loop{false};
-        const IqFormat* format{&IQ_FORMATS.front()};  ///< Default to a sound file.
-        int sampleRate{0};                            ///< Hz; only with a format of raw samples.
-        double gain{0.0};                             ///< dB.
+        IqFormat format{IqFormat::Wav};  ///< Default to a sound file.
+        int sampleRate{0};               ///< Hz; only with a format of raw samples.
+        double gain{0.0};                ///< dB.
     };
 
     /**

@@ -3,11 +3,9 @@
  * @brief Reusable CLI11 validators shared by migrated rpitx-ui binaries.
  *
  * Only validators that are genuinely shared across more than one migrated
- * binary live here. Module-specific rules (RDS PS/RT/PI lengths, the
- * pirfgen mode/tone-count relationship, the pichirp sweep period limits,
- * the pimorse message policy) and the tables of the option values
- * intentionally remain near their module so that opening the module file
- * makes its full CLI surface visible.
+ * binary live here. Module-specific rules and the tables of the option
+ * values intentionally remain near their module so that opening the module
+ * file makes its full CLI surface visible.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 28.04.2026
@@ -84,9 +82,8 @@ namespace rpitx::cli::validators {
     /**
      * @brief Build the transform that admits only the names of the rows of table, in either case of their letters.
      *
-     * It gives the value the spelling of the table, so the row is found by its name behind the parse. Its own
-     * description is empty, because that of the option lists the names. Backs the options that take one value of a
-     * fixed list.
+     * It gives the value the spelling of the table, so valueNamed() finds it after the parse. Its own description
+     * is empty, because that of the option lists the names. Backs the options that take one value of a fixed list.
      *
      * @param table Values of the option: rows with the member name.
      * @return The transform, for transform() of an option.

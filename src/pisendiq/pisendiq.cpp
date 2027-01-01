@@ -49,6 +49,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "flush_to_zero.h"
@@ -95,7 +96,7 @@ namespace pisendiq {
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        std::string formatName{params.format->name};
+        std::string formatName{rpitx::cli::rowOf(IQ_FORMATS, params.format).name};
         app.add_option("--format",
                        formatName,
                        "Format of the input, " + formatName + " by default: " + rpitx::cli::nameList(IQ_FORMATS) +
@@ -137,9 +138,9 @@ namespace pisendiq {
             params.gain = gain.value();
         }
 
-        params.format = &*std::ranges::find(IQ_FORMATS, formatName, &IqFormat::name);
+        params.format = rpitx::cli::valueNamed(IQ_FORMATS, formatName);
         // Only raw samples need their rate stated: the header of a sound file carries it.
-        const bool rawSamples{params.format->rawSampleFormat != std::nullopt};
+        const bool rawSamples{rpitx::cli::rowOf(IQ_FORMATS, params.format).rawSampleFormat != std::nullopt};
         if (rawSamples && sampleRateOption->count() == 0) {
             std::cerr << "[ERROR] --format " << formatName << " requires --sample-rate <Hz>!" << std::endl;
             return rpitx::cli::ParseResult::Error;
@@ -168,15 +169,17 @@ namespace pisendiq {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
+        const IqFormatSpec format{rpitx::cli::rowOf(IQ_FORMATS, params.format)};
+
         // Flush-to-zero: keep silent passages out of slow subnormal arithmetic.
         rpitx::runtime::enableFlushToZero();
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();
 
         std::optional<rpitx::audio::RawAudioFormat> rawFormat;
-        if (params.format->rawSampleFormat != std::nullopt) {
+        if (format.rawSampleFormat != std::nullopt) {
             rawFormat = rpitx::audio::RawAudioFormat{
-                .sampleFormat = params.format->rawSampleFormat.value(),
+                .sampleFormat = format.rawSampleFormat.value(),
                 .format       = {.channels = IQ_CHANNELS, .sampleRate = params.sampleRate},
             };
         }
@@ -220,7 +223,7 @@ namespace pisendiq {
                                                .targetOutputFrames = fifoSize / DMA_FIFO_BLOCKS,
                                                .channelMode        = rpitx::audio::AudioChannelMode::Preserve,
                                                .clampToFullScale   = false,
-                                               .sourceOffset       = params.format->zeroOffset,
+                                               .sourceOffset       = format.zeroOffset,
                                            }};
 
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.

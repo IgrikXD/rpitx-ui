@@ -20,6 +20,7 @@
 #include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "fsq_encoder.h"
 
 namespace pifsq {
@@ -70,10 +71,21 @@ namespace pifsq {
     inline constexpr float HIGHEST_TONE_HZ{BASE_TONE_HZ + (static_cast<float>(TONE_COUNT - 1) * TONE_SPACING_HZ)};
 
     /**
+     * @brief FSQ mode, named after its nominal baud rate.
+     */
+    enum class FsqMode : uint8_t {
+        Fsq2,
+        Fsq3,
+        Fsq4_5,
+        Fsq6,
+    };
+
+    /**
      * @brief FSQ mode: the length of a symbol.
      */
-    struct FsqMode {
+    struct FsqModeSpec {
         std::string_view name;        ///< --mode value, the nominal baud rate.
+        FsqMode value{};              ///< Mode the name stands for.
         std::size_t symbolSamples{};  ///< Length of a symbol in samples.
     };
 
@@ -81,31 +93,25 @@ namespace pifsq {
      * @brief FSQ modes 2, 3, 4.5 and 6 with the symbol lengths the FSQCall program and fldigi send: 512, 341,
      *        256 and 171 ms.
      */
-    inline constexpr std::array<FsqMode, 4> FSQ_MODES{{
-        {.name = "2", .symbolSamples = 6'144},
-        {.name = "3", .symbolSamples = 4'096},
-        {.name = "4.5", .symbolSamples = 3'072},
-        {.name = "6", .symbolSamples = 2'048},
+    inline constexpr std::array<FsqModeSpec, 4> FSQ_MODES{{
+        {.name = "2", .value = FsqMode::Fsq2, .symbolSamples = 6'144},
+        {.name = "3", .value = FsqMode::Fsq3, .symbolSamples = 4'096},
+        {.name = "4.5", .value = FsqMode::Fsq4_5, .symbolSamples = 3'072},
+        {.name = "6", .value = FsqMode::Fsq6, .symbolSamples = 2'048},
     }};
 
     static_assert(std::ranges::all_of(FSQ_MODES,
-                                      [](const FsqMode& mode) { return mode.symbolSamples % DMA_BLOCK_SAMPLES == 0; }),
+                                      [](const FsqModeSpec& mode) {
+                                          return mode.symbolSamples % DMA_BLOCK_SAMPLES == 0;
+                                      }),
                   "every symbol must be a whole number of DMA blocks");
 
     /**
-     * @brief Type of an FSQ message.
+     * @brief --type values.
      */
-    struct FsqType {
-        std::string_view name;      ///< --type value.
-        MessageType messageType{};  ///< Sentence that carries the message.
-    };
-
-    /**
-     * @brief Types of an FSQ message, one per sentence.
-     */
-    inline constexpr std::array<FsqType, 2> FSQ_TYPES{{
-        {.name = "directed", .messageType = MessageType::Directed},
-        {.name = "undirected", .messageType = MessageType::Undirected},
+    inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 2> MESSAGE_TYPES{{
+        {.name = "directed", .value = MessageType::Directed},
+        {.name = "undirected", .value = MessageType::Undirected},
     }};
 
     /**
@@ -119,8 +125,8 @@ namespace pifsq {
     struct FsqParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const FsqMode* mode{&FSQ_MODES.front()};  ///< Default to FSQ 2, the speed of the upstream binary.
-        const FsqType* type{&FSQ_TYPES.front()};  ///< Default to a directed message, as the upstream binary.
+        FsqMode mode{FsqMode::Fsq2};              ///< Default to FSQ 2, the speed of the upstream binary.
+        MessageType type{MessageType::Directed};  ///< Default to a directed message, as the upstream binary.
         std::string callsign;
         std::string destination{ALL_STATIONS};  ///< Default to all stations.
         std::string message;

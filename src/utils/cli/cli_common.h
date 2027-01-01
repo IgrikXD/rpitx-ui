@@ -10,8 +10,6 @@
  *     notation that resolves to integer Hz is accepted while fractional Hz
  *     and out-of-range values are rejected.
  *
- * It also lists the names of a table of option values for the description of an option.
- *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 28.04.2026
  * @copyright GPL-3.0
@@ -24,7 +22,6 @@
 #include <CLI/CLI.hpp>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 
 #include "cli_parse_result.h"
@@ -76,16 +73,4 @@ namespace rpitx::cli {
      *         (diagnostic already printed to stderr).
      */
     [[nodiscard]] ParseResult assignFrequencyHz(std::string_view text, std::uint64_t& out);
-
-    /**
-     * @brief Names of the rows of table, separated by " | ", for the description of an option.
-     */
-    template <typename Table>
-    [[nodiscard]] std::string nameList(const Table& table) {
-        std::string list;
-        for (const auto& row: table) {
-            list += (list.empty() ? "" : " | ") + std::string{row.name};
-        }
-        return list;
-    }
 }  // namespace rpitx::cli

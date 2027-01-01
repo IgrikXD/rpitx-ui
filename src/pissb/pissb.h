@@ -17,9 +17,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "ssb_processor.h"
 
 namespace pissb {
@@ -69,19 +69,11 @@ namespace pissb {
     inline constexpr int DEFAULT_HARMONIC{1};
 
     /**
-     * @brief Sideband of the signal.
+     * @brief --sideband values.
      */
-    struct Sideband {
-        std::string_view name;  ///< --sideband value.
-        SsbMode ssbMode{};      ///< Mode of the SSB processor.
-    };
-
-    /**
-     * @brief Upper and lower sideband.
-     */
-    inline constexpr std::array<Sideband, 2> SIDEBANDS{{
-        {.name = "usb", .ssbMode = SsbMode::USB},
-        {.name = "lsb", .ssbMode = SsbMode::LSB},
+    inline constexpr std::array<rpitx::cli::NamedValue<SsbMode>, 2> SSB_MODES{{
+        {.name = "usb", .value = SsbMode::USB},
+        {.name = "lsb", .value = SsbMode::LSB},
     }};
 
     /**
@@ -93,7 +85,7 @@ namespace pissb {
         std::string audioPath;
         bool useStdin{false};
         bool loop{false};
-        const Sideband* sideband{&SIDEBANDS.front()};  ///< Default to the upper sideband.
+        SsbMode mode{SsbMode::USB};
     };
 
     /**

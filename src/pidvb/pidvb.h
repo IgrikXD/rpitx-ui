@@ -15,9 +15,9 @@
 #include <cstdint>
 #include <optional>
 #include <string>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "dvb_encoder.h"
 
 namespace pidvb {
@@ -80,25 +80,17 @@ namespace pidvb {
     /**
      * @brief DVB standard of the transmission.
      */
-    enum class DvbStandard : uint8_t {
+    enum class DvbMode : uint8_t {
         DvbS,   ///< DVB-S, EN 300 421.
         DvbS2,  ///< DVB-S2, EN 302 307-1, QPSK with short frames.
     };
 
     /**
-     * @brief Mode of the transmitter.
+     * @brief --mode values.
      */
-    struct DvbMode {
-        std::string_view name;      ///< --mode value.
-        DvbStandard dvbStandard{};  ///< Standard of the transmission.
-    };
-
-    /**
-     * @brief Modes of the transmitter, one per standard.
-     */
-    inline constexpr std::array<DvbMode, 2> DVB_MODES{{
-        {.name = "dvb-s", .dvbStandard = DvbStandard::DvbS},
-        {.name = "dvb-s2", .dvbStandard = DvbStandard::DvbS2},
+    inline constexpr std::array<rpitx::cli::NamedValue<DvbMode>, 2> DVB_MODES{{
+        {.name = "dvb-s", .value = DvbMode::DvbS},
+        {.name = "dvb-s2", .value = DvbMode::DvbS2},
     }};
 
     /**
@@ -124,7 +116,7 @@ namespace pidvb {
         std::string tsPath;
         bool useStdin{false};
         bool loop{false};
-        const DvbMode* mode{&DVB_MODES.front()};  ///< Default to DVB-S, the mode of the upstream binary.
+        DvbMode mode{DvbMode::DvbS};  ///< Default to DVB-S, the mode of the upstream binary.
         std::string fec{"1/2"};
         int symbolRate{DEFAULT_SYMBOL_RATE};
     };

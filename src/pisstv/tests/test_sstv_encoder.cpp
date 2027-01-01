@@ -22,9 +22,9 @@
 #include <string_view>
 #include <vector>
 
+#include "cli_value_table.h"
 #include "sstv_encoder.h"
 #include "sstv_mode.h"
-#include "sstv_mode_lookup.h"
 
 namespace {
     /**
@@ -47,7 +47,7 @@ namespace {
 
     struct CalibrationHeaderTestCase {
         std::string_view name;
-        std::string_view modeName;
+        pisstv::SstvMode mode{};
         std::string_view
             expectedVisBits;  ///< The seven bits of the VIS code, least significant first, and the parity bit.
         bool expectedStartSync{};
@@ -73,28 +73,42 @@ namespace {
      */
     std::vector<CalibrationHeaderTestCase> makeCalibrationHeaderTestCases() {
         return {
-            CalibrationHeaderTestCase{
-                .name = "MartinM1", .modeName = "martin-m1", .expectedVisBits = "00110101", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "MartinM2", .modeName = "martin-m2", .expectedVisBits = "00010100", .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "MartinM1",
+                                      .mode              = pisstv::SstvMode::MartinM1,
+                                      .expectedVisBits   = "00110101",
+                                      .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "MartinM2",
+                                      .mode              = pisstv::SstvMode::MartinM2,
+                                      .expectedVisBits   = "00010100",
+                                      .expectedStartSync = false},
             CalibrationHeaderTestCase{.name              = "ScottieS1",
-                                      .modeName          = "scottie-s1",
+                                      .mode              = pisstv::SstvMode::ScottieS1,
                                       .expectedVisBits   = "00111100",
                                       .expectedStartSync = true},
             CalibrationHeaderTestCase{.name              = "ScottieS2",
-                                      .modeName          = "scottie-s2",
+                                      .mode              = pisstv::SstvMode::ScottieS2,
                                       .expectedVisBits   = "00011101",
                                       .expectedStartSync = true},
-            CalibrationHeaderTestCase{
-                .name = "Robot36", .modeName = "robot-36", .expectedVisBits = "00010001", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Robot72", .modeName = "robot-72", .expectedVisBits = "00110000", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Pd90", .modeName = "pd-90", .expectedVisBits = "11000110", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Pd120", .modeName = "pd-120", .expectedVisBits = "11111010", .expectedStartSync = false},
-            CalibrationHeaderTestCase{
-                .name = "Pd180", .modeName = "pd-180", .expectedVisBits = "00000110", .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "Robot36",
+                                      .mode              = pisstv::SstvMode::Robot36,
+                                      .expectedVisBits   = "00010001",
+                                      .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "Robot72",
+                                      .mode              = pisstv::SstvMode::Robot72,
+                                      .expectedVisBits   = "00110000",
+                                      .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "Pd90",
+                                      .mode              = pisstv::SstvMode::Pd90,
+                                      .expectedVisBits   = "11000110",
+                                      .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "Pd120",
+                                      .mode              = pisstv::SstvMode::Pd120,
+                                      .expectedVisBits   = "11111010",
+                                      .expectedStartSync = false},
+            CalibrationHeaderTestCase{.name              = "Pd180",
+                                      .mode              = pisstv::SstvMode::Pd180,
+                                      .expectedVisBits   = "00000110",
+                                      .expectedStartSync = false},
         };
     }
 
@@ -139,7 +153,7 @@ TEST_P(SstvEncoderCalibrationHeaderTest, SendsTheVisCodeOfTheModeBehindTheLeader
     const auto& testCase{GetParam()};
     std::vector<pisstv::Tone> tones;
 
-    pisstv::appendCalibrationHeader(sstv_mode_lookup::modeNamed(testCase.modeName), tones);
+    pisstv::appendCalibrationHeader(rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode), tones);
 
     EXPECT_EQ(frequenciesOf(tones), headerFrequencies(testCase));
 }
@@ -151,7 +165,7 @@ TEST_P(SstvEncoderCalibrationHeaderTest, GivesEveryToneOfTheHeaderItsDuration) {
     const auto& testCase{GetParam()};
     std::vector<pisstv::Tone> tones;
 
-    pisstv::appendCalibrationHeader(sstv_mode_lookup::modeNamed(testCase.modeName), tones);
+    pisstv::appendCalibrationHeader(rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode), tones);
 
     EXPECT_EQ(durationsOf(tones), headerDurations(testCase));
 }
@@ -221,7 +235,7 @@ namespace {
     /**
      * @brief Picture rows of mode, each filled with one color: the bytes of rowColors.size() rows.
      */
-    std::vector<uint8_t> uniformRows(const pisstv::SstvMode& mode, const std::vector<Pixel>& rowColors) {
+    std::vector<uint8_t> uniformRows(const pisstv::SstvModeSpec& mode, const std::vector<Pixel>& rowColors) {
         std::vector<uint8_t> rows;
         for (const Pixel& color: rowColors) {
             for (int column{0}; column < mode.width; ++column) {
@@ -257,7 +271,7 @@ namespace {
 
     struct SequenceTestCase {
         std::string_view name;
-        std::string_view modeName;
+        pisstv::SstvMode mode{};
         std::vector<Pixel> rowColors;  ///< Color of every pixel of each row of the pass.
         std::vector<ToneRun> expectedRuns;
     };
@@ -266,7 +280,8 @@ namespace {
      * @brief Render a SequenceTestCase as its name and mode for gtest listings and failure messages.
      */
     void PrintTo(const SequenceTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {mode=" << testCase.modeName << ", runs=" << testCase.expectedRuns.size() << "}";
+        *os << testCase.name << " {mode=" << rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode).name
+            << ", runs=" << testCase.expectedRuns.size() << "}";
     }
 
     /**
@@ -284,7 +299,7 @@ namespace {
         constexpr Pixel rgbPixel{.red = 51, .green = 102, .blue = 204};
         return {
             SequenceTestCase{.name         = "MartinM1",
-                             .modeName     = "martin-m1",
+                             .mode         = pisstv::SstvMode::MartinM1,
                              .rowColors    = {rgbPixel},
                              .expectedRuns = {{.frequency = 1200.0F, .durationMs = 4.862, .toneCount = 1},
                                               {.frequency = 1500.0F, .durationMs = 0.572, .toneCount = 1},
@@ -295,7 +310,7 @@ namespace {
                                               {.frequency = 1660.0F, .durationMs = 146.432, .toneCount = 320},
                                               {.frequency = 1500.0F, .durationMs = 0.572, .toneCount = 1}}},
             SequenceTestCase{.name         = "ScottieS2",
-                             .modeName     = "scottie-s2",
+                             .mode         = pisstv::SstvMode::ScottieS2,
                              .rowColors    = {rgbPixel},
                              .expectedRuns = {{.frequency = 1500.0F, .durationMs = 1.5, .toneCount = 1},
                                               {.frequency = 1820.0F, .durationMs = 88.064, .toneCount = 320},
@@ -306,7 +321,7 @@ namespace {
                                               {.frequency = 1660.0F, .durationMs = 88.064, .toneCount = 320}}},
             SequenceTestCase{
                 .name         = "Robot36",
-                .modeName     = "robot-36",
+                .mode         = pisstv::SstvMode::Robot36,
                 .rowColors    = {RED, BLUE},
                 .expectedRuns = {{.frequency = 1200.0F, .durationMs = 9.0, .toneCount = 1},
                                  {.frequency = 1500.0F, .durationMs = 3.0, .toneCount = 1},
@@ -322,7 +337,7 @@ namespace {
                                  {.frequency = toneOfLevel(165.099), .durationMs = 44.0, .toneCount = 320}}},
             SequenceTestCase{
                 .name         = "Robot72",
-                .modeName     = "robot-72",
+                .mode         = pisstv::SstvMode::Robot72,
                 .rowColors    = {RED},
                 .expectedRuns = {{.frequency = 1200.0F, .durationMs = 9.0, .toneCount = 1},
                                  {.frequency = 1500.0F, .durationMs = 3.0, .toneCount = 1},
@@ -335,7 +350,7 @@ namespace {
                                  {.frequency = toneOfLevel(90.206), .durationMs = 69.0, .toneCount = 320}}},
             SequenceTestCase{
                 .name         = "Pd120",
-                .modeName     = "pd-120",
+                .mode         = pisstv::SstvMode::Pd120,
                 .rowColors    = {RED, BLUE},
                 .expectedRuns = {{.frequency = 1200.0F, .durationMs = 20.0, .toneCount = 1},
                                  {.frequency = 1500.0F, .durationMs = 2.08, .toneCount = 1},
@@ -358,7 +373,7 @@ class SstvEncoderSequenceTest : public ::testing::TestWithParam<SequenceTestCase
  */
 TEST_P(SstvEncoderSequenceTest, FollowsTheTimingSequenceOfThePaper) {
     const auto& testCase{GetParam()};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed(testCase.modeName)};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode)};
     std::vector<pisstv::Tone> tones;
 
     pisstv::appendSequence(mode, uniformRows(mode, testCase.rowColors), tones);
@@ -386,7 +401,7 @@ INSTANTIATE_TEST_SUITE_P(ModeFamilies, SstvEncoderSequenceTest, ::testing::Value
  * 320 pixels carry all 256 levels. The green scan follows the sync pulse and the sync porch: tones 2 .. 321.
  */
 TEST(SstvEncoderScanTest, SendsEveryLevelOfAColorByteAtItsFrequency) {
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1)};
     constexpr std::size_t greenScanStart{2};
     std::vector<uint8_t> row;
     for (int column{0}; column < mode.width; ++column) {
@@ -475,7 +490,7 @@ class SstvEncoderColorTest : public ::testing::TestWithParam<ColorTestCase> {};
  */
 TEST_P(SstvEncoderColorTest, ScalesLumaAndColorDifferencesAsThePaper) {
     const auto& testCase{GetParam()};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("robot-72")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::Robot72)};
     std::vector<pisstv::Tone> tones;
 
     pisstv::appendSequence(mode, uniformRows(mode, {testCase.color}), tones);
@@ -495,7 +510,7 @@ INSTANTIATE_TEST_SUITE_P(BlackWhiteAndPrimaries, SstvEncoderColorTest, ::testing
 namespace {
     struct RowsSizeTestCase {
         std::string_view name;
-        std::string_view modeName;
+        pisstv::SstvMode mode{};
         std::size_t rowsSize{};
     };
 
@@ -504,7 +519,8 @@ namespace {
      *        messages.
      */
     void PrintTo(const RowsSizeTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {mode=" << testCase.modeName << ", rowsSize=" << testCase.rowsSize << "}";
+        *os << testCase.name << " {mode=" << rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode).name
+            << ", rowsSize=" << testCase.rowsSize << "}";
     }
 
     /**
@@ -513,12 +529,12 @@ namespace {
      */
     std::vector<RowsSizeTestCase> makeRowsSizeTestCases() {
         return {
-            RowsSizeTestCase{.name = "NoRow", .modeName = "martin-m1", .rowsSize = 0},
-            RowsSizeTestCase{.name = "RowOneByteShort", .modeName = "martin-m1", .rowsSize = 959},
-            RowsSizeTestCase{.name = "RowOneByteLong", .modeName = "martin-m1", .rowsSize = 961},
-            RowsSizeTestCase{.name = "TwoRowsForAModeOfOne", .modeName = "martin-m1", .rowsSize = 1'920},
-            RowsSizeTestCase{.name = "OneRowForAModeOfTwo", .modeName = "robot-36", .rowsSize = 960},
-            RowsSizeTestCase{.name = "RowsOfHalfTheWidth", .modeName = "pd-120", .rowsSize = 1'920},
+            RowsSizeTestCase{.name = "NoRow", .mode = pisstv::SstvMode::MartinM1, .rowsSize = 0},
+            RowsSizeTestCase{.name = "RowOneByteShort", .mode = pisstv::SstvMode::MartinM1, .rowsSize = 959},
+            RowsSizeTestCase{.name = "RowOneByteLong", .mode = pisstv::SstvMode::MartinM1, .rowsSize = 961},
+            RowsSizeTestCase{.name = "TwoRowsForAModeOfOne", .mode = pisstv::SstvMode::MartinM1, .rowsSize = 1'920},
+            RowsSizeTestCase{.name = "OneRowForAModeOfTwo", .mode = pisstv::SstvMode::Robot36, .rowsSize = 960},
+            RowsSizeTestCase{.name = "RowsOfHalfTheWidth", .mode = pisstv::SstvMode::Pd120, .rowsSize = 1'920},
         };
     }
 }  // namespace
@@ -533,7 +549,7 @@ TEST_P(SstvEncoderRowsSizeTest, ThrowsOnRowsOfAnotherSize) {
     const std::vector<uint8_t> rows(testCase.rowsSize);
     std::vector<pisstv::Tone> tones;
 
-    EXPECT_THROW(pisstv::appendSequence(sstv_mode_lookup::modeNamed(testCase.modeName), rows, tones),
+    EXPECT_THROW(pisstv::appendSequence(rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.mode), rows, tones),
                  std::invalid_argument);
 }
 

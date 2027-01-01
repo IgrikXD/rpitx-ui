@@ -25,11 +25,11 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "pisstv.h"
 #include "pnm_reader.h"
 #include "sstv_mode.h"
-#include "sstv_mode_lookup.h"
 
 class PisstvParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
@@ -77,7 +77,7 @@ TEST_F(PisstvParseArgsTest, DefaultsToASinglePictureInTheMartinM1Mode) {
         parseCommandLine(pisstv::parseArgs, {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->name, "martin-m1");
+    EXPECT_EQ(params.mode, pisstv::SstvMode::MartinM1);
     EXPECT_FALSE(params.loop);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -160,7 +160,8 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownMode",
                 .arguments          = {"pisstv", "--freq", "14.23e6", "--image", "picture.ppm", "--mode", "martin-m3"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: martin-m3 not in {martin-m1,martin-m2,scottie-s1,scottie-s2,robot-36,"
+                                      "robot-72,pd-90,pd-120,pd-180}"},
         };
     }
 }  // namespace
@@ -191,7 +192,7 @@ namespace {
     struct SstvModeTestCase {
         std::string_view name;
         std::string_view modeValue;
-        std::string_view expectedModeName;
+        pisstv::SstvMode expectedMode{};
     };
 
     /**
@@ -200,18 +201,25 @@ namespace {
      */
     void PrintTo(const SstvModeTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {modeValue=" << testCase.modeValue
-            << ", expectedModeName=" << testCase.expectedModeName << "}";
+            << ", expectedMode=" << rpitx::cli::rowOf(pisstv::SSTV_MODES, testCase.expectedMode).name << "}";
     }
 
     /**
-     * @brief Two of the nine --mode values, the last one of the table among them, and one in another letter
-     *        case.
+     * @brief The nine --mode values, scottie-s2 in another letter case.
      */
     std::vector<SstvModeTestCase> makeSstvModeTestCases() {
         return {
-            SstvModeTestCase{.name = "MartinM2", .modeValue = "martin-m2", .expectedModeName = "martin-m2"},
-            SstvModeTestCase{.name = "Pd180", .modeValue = "pd-180", .expectedModeName = "pd-180"},
-            SstvModeTestCase{.name = "MixedCase", .modeValue = "Scottie-S2", .expectedModeName = "scottie-s2"},
+            SstvModeTestCase{.name = "MartinM1", .modeValue = "martin-m1", .expectedMode = pisstv::SstvMode::MartinM1},
+            SstvModeTestCase{.name = "MartinM2", .modeValue = "martin-m2", .expectedMode = pisstv::SstvMode::MartinM2},
+            SstvModeTestCase{
+                .name = "ScottieS1", .modeValue = "scottie-s1", .expectedMode = pisstv::SstvMode::ScottieS1},
+            SstvModeTestCase{.name = "Robot36", .modeValue = "robot-36", .expectedMode = pisstv::SstvMode::Robot36},
+            SstvModeTestCase{.name = "Robot72", .modeValue = "robot-72", .expectedMode = pisstv::SstvMode::Robot72},
+            SstvModeTestCase{.name = "Pd90", .modeValue = "pd-90", .expectedMode = pisstv::SstvMode::Pd90},
+            SstvModeTestCase{.name = "Pd120", .modeValue = "pd-120", .expectedMode = pisstv::SstvMode::Pd120},
+            SstvModeTestCase{.name = "Pd180", .modeValue = "pd-180", .expectedMode = pisstv::SstvMode::Pd180},
+            SstvModeTestCase{
+                .name = "MixedCase", .modeValue = "Scottie-S2", .expectedMode = pisstv::SstvMode::ScottieS2},
         };
     }
 }  // namespace
@@ -219,7 +227,7 @@ namespace {
 class PisstvModeTest : public ::testing::TestWithParam<SstvModeTestCase> {};
 
 /**
- * @brief A --mode value selects its mode of the mode table, whatever the case of its letters.
+ * @brief Every --mode value selects its mode of the mode table, whatever the case of its letters.
  */
 TEST_P(PisstvModeTest, SelectsTheModeOfTheValue) {
     const auto& testCase{GetParam()};
@@ -231,7 +239,7 @@ TEST_P(PisstvModeTest, SelectsTheModeOfTheValue) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode, &sstv_mode_lookup::modeNamed(testCase.expectedModeName));
+    EXPECT_EQ(params.mode, testCase.expectedMode);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PisstvModeTest, ::testing::ValuesIn(makeSstvModeTestCases()),
@@ -274,7 +282,7 @@ TEST_F(PisstvPictureHeaderTest, AcceptsAPictureOfThePictureSizeOfTheMode) {
     rpitx::image::PnmReader reader{readerOf(pictureHeader(320, 256), seekable)};
 
     const rpitx::image::PnmReadStatus status{
-        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
+        pisstv::readPictureHeader(reader, rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1))};
 
     EXPECT_EQ(status, rpitx::image::PnmReadStatus::Ok);
     EXPECT_TRUE(capturedStderr().empty());
@@ -288,7 +296,7 @@ TEST_F(PisstvPictureHeaderTest, ReportsTheEndOfTheInput) {
     rpitx::image::PnmReader reader{readerOf("", seekable)};
 
     const rpitx::image::PnmReadStatus status{
-        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
+        pisstv::readPictureHeader(reader, rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1))};
 
     EXPECT_EQ(status, rpitx::image::PnmReadStatus::End);
     EXPECT_TRUE(capturedStderr().empty());
@@ -303,7 +311,7 @@ TEST_F(PisstvPictureHeaderTest, ReportsAHeaderTheReaderRefuses) {
     rpitx::image::PnmReader reader{readerOf("P5\n320 256\n255\n", seekable)};
 
     const rpitx::image::PnmReadStatus status{
-        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
+        pisstv::readPictureHeader(reader, rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1))};
 
     EXPECT_EQ(status, rpitx::image::PnmReadStatus::Error);
     EXPECT_EQ(capturedStderr(), "[ERROR] pisstv: " + std::string{reader.lastError()} + "\n");
@@ -350,7 +358,7 @@ TEST_P(PisstvPictureSizeTest, RefusesAPictureOfAnotherSize) {
     rpitx::image::PnmReader reader{readerOf(pictureHeader(testCase.width, testCase.height), seekable)};
 
     const rpitx::image::PnmReadStatus status{
-        pisstv::readPictureHeader(reader, sstv_mode_lookup::modeNamed("martin-m1"))};
+        pisstv::readPictureHeader(reader, rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1))};
 
     EXPECT_EQ(status, rpitx::image::PnmReadStatus::Error);
     EXPECT_NE(capturedStderr().find(testCase.expectedSize), std::string::npos);
@@ -370,7 +378,7 @@ class PisstvNextPictureHeaderTest : public CapturedStreamsMixin<::testing::Test>
 TEST_F(PisstvNextPictureHeaderTest, ReadsTheHeaderOfThePictureThatFollows) {
     constexpr bool seekable{false};
     constexpr bool loop{false};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1)};
     rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256) + blackPicture(320, 256), seekable)};
     ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
@@ -386,7 +394,7 @@ TEST_F(PisstvNextPictureHeaderTest, ReadsTheHeaderOfThePictureThatFollows) {
 TEST_F(PisstvNextPictureHeaderTest, EndsBehindTheLastPictureOfAnInputThatIsNotLooped) {
     constexpr bool seekable{true};
     constexpr bool loop{false};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1)};
     rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
     ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
@@ -402,7 +410,7 @@ TEST_F(PisstvNextPictureHeaderTest, EndsBehindTheLastPictureOfAnInputThatIsNotLo
 TEST_F(PisstvNextPictureHeaderTest, StartsALoopedInputAgainBehindItsLastPicture) {
     constexpr bool seekable{true};
     constexpr bool loop{true};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1)};
     rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
     ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 
@@ -420,7 +428,7 @@ TEST_F(PisstvNextPictureHeaderTest, StartsALoopedInputAgainBehindItsLastPicture)
 TEST_F(PisstvNextPictureHeaderTest, RefusesALoopedInputThatCannotBeRewound) {
     constexpr bool seekable{false};
     constexpr bool loop{true};
-    const pisstv::SstvMode& mode{sstv_mode_lookup::modeNamed("martin-m1")};
+    const pisstv::SstvModeSpec mode{rpitx::cli::rowOf(pisstv::SSTV_MODES, pisstv::SstvMode::MartinM1)};
     rpitx::image::PnmReader reader{readerOf(blackPicture(320, 256), seekable)};
     ASSERT_EQ(pisstv::readPictureHeader(reader, mode), rpitx::image::PnmReadStatus::Ok);
 

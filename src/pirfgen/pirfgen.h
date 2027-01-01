@@ -15,9 +15,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string_view>
 
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "rfgen_processor.h"
 
 namespace pirfgen {
@@ -75,27 +75,19 @@ namespace pirfgen {
     inline constexpr int MAX_TONE_COUNT{1024};
 
     /**
-     * @brief Mode of the RF generator.
+     * @brief --mode values.
      */
-    struct GeneratorMode {
-        std::string_view name;  ///< --mode value.
-        RfGenMode rfGenMode{};  ///< Waveform of the generator.
-    };
-
-    /**
-     * @brief Modes of the RF generator, one per waveform.
-     */
-    inline constexpr std::array<GeneratorMode, 3> GENERATOR_MODES{{
-        {.name = "noise", .rfGenMode = RfGenMode::Noise},
-        {.name = "sweep", .rfGenMode = RfGenMode::Sweep},
-        {.name = "multitone", .rfGenMode = RfGenMode::Multitone},
+    inline constexpr std::array<rpitx::cli::NamedValue<RfGenMode>, 3> RF_GEN_MODES{{
+        {.name = "noise", .value = RfGenMode::Noise},
+        {.name = "sweep", .value = RfGenMode::Sweep},
+        {.name = "multitone", .value = RfGenMode::Multitone},
     }};
 
     /**
      * @brief RF generator parameters extracted from argv.
      */
     struct RfGenParameters {
-        const GeneratorMode* mode{&GENERATOR_MODES.front()};  ///< Default to noise.
+        RfGenMode mode{RfGenMode::Noise};
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
         float bandwidth{0.0F};

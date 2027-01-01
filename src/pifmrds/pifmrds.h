@@ -88,20 +88,29 @@ namespace pifmrds {
     inline constexpr std::string_view DEFAULT_RDS_RT{"rpitx-ui Broadcast WFM with RDS"};
 
     /**
-     * @brief Pre-emphasis mode: the time constant.
+     * @brief Pre-emphasis time-constant preset.
      */
-    struct PreEmphasisMode {
-        std::string_view name;  ///< --pre-emphasis value, the time constant in microseconds.
-        float tau{};            ///< Time constant in seconds.
+    enum class PreEmphasisMode : uint8_t {
+        Eu50,
+        Us75,
     };
 
     /**
-     * @brief Pre-emphasis modes of FM broadcasting: 50 us in most of the world, 75 us in most of the Americas and in
+     * @brief Pre-emphasis preset: the time constant.
+     */
+    struct PreEmphasisModeSpec {
+        std::string_view name;    ///< --pre-emphasis value, the time constant in microseconds.
+        PreEmphasisMode value{};  ///< Preset the name stands for.
+        float tau{};              ///< Time constant in seconds.
+    };
+
+    /**
+     * @brief Pre-emphasis presets of FM broadcasting: 50 us in most of the world, 75 us in most of the Americas and in
      *        some countries of Africa and Asia.
      */
-    inline constexpr std::array<PreEmphasisMode, 2> PRE_EMPHASIS_MODES{{
-        {.name = "50", .tau = 50e-6F},
-        {.name = "75", .tau = 75e-6F},
+    inline constexpr std::array<PreEmphasisModeSpec, 2> PRE_EMPHASIS_MODES{{
+        {.name = "50", .value = PreEmphasisMode::Eu50, .tau = 50e-6F},
+        {.name = "75", .value = PreEmphasisMode::Us75, .tau = 75e-6F},
     }};
 
     /**
@@ -116,7 +125,7 @@ namespace pifmrds {
         uint16_t pi{DEFAULT_RDS_PI};
         std::string ps{DEFAULT_RDS_PS};
         std::string rt{DEFAULT_RDS_RT};
-        const PreEmphasisMode* preEmph{&PRE_EMPHASIS_MODES.front()};  ///< Default to 50 us.
+        PreEmphasisMode preEmph{PreEmphasisMode::Eu50};
     };
 
     /**

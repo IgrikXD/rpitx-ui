@@ -87,10 +87,20 @@ namespace pift8 {
     inline constexpr uint32_t MAX_OFFSET_HZ{3'000};
 
     /**
+     * @brief Time slot of a transmission.
+     */
+    enum class TimeSlot : uint8_t {
+        Even,
+        Odd,
+        Any,
+    };
+
+    /**
      * @brief Periods a transmission goes in: every interval-th period of a minute, from the phase-th one on.
      */
-    struct TimeSlot {
+    struct TimeSlotSpec {
         std::string_view name;  ///< --slot value.
+        TimeSlot value{};       ///< Slot the name stands for.
         int interval{};         ///< Number of periods from one transmission to the next.
         int phase{};            ///< First period of a minute with a transmission.
     };
@@ -99,10 +109,10 @@ namespace pift8 {
      * @brief Time slots: the even periods (from 0 and 30 s of every minute), the odd ones (from 15 and 45 s) and
      *        every period.
      */
-    inline constexpr std::array<TimeSlot, 3> TIME_SLOTS{{
-        {.name = "even", .interval = 2, .phase = 0},
-        {.name = "odd", .interval = 2, .phase = 1},
-        {.name = "any", .interval = 1, .phase = 0},
+    inline constexpr std::array<TimeSlotSpec, 3> TIME_SLOTS{{
+        {.name = "even", .value = TimeSlot::Even, .interval = 2, .phase = 0},
+        {.name = "odd", .value = TimeSlot::Odd, .interval = 2, .phase = 1},
+        {.name = "any", .value = TimeSlot::Any, .interval = 1, .phase = 0},
     }};
 
     /**
@@ -123,17 +133,17 @@ namespace pift8 {
     struct Ft8Parameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        std::string message;                        ///< Message as normalizeMessage() returns it.
-        PackedMessage packed;                       ///< Payload of the message.
-        uint32_t offset{DEFAULT_OFFSET_HZ};         ///< Default to the transmit frequency of WSJT-X.
-        const TimeSlot* slot{&TIME_SLOTS.front()};  ///< Default to the even periods, as the upstream binary.
-        bool loop{false};                           ///< Default to a single transmission.
+        std::string message;                 ///< Message as normalizeMessage() returns it.
+        PackedMessage packed;                ///< Payload of the message.
+        uint32_t offset{DEFAULT_OFFSET_HZ};  ///< Default to the transmit frequency of WSJT-X.
+        TimeSlot slot{TimeSlot::Even};       ///< Default to the even periods, as the upstream binary.
+        bool loop{false};                    ///< Default to a single transmission.
     };
 
     /**
      * @brief Start of the first transmission of slot at earliest or later: START_DELAY into one of its periods.
      */
-    [[nodiscard]] std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
+    [[nodiscard]] std::chrono::system_clock::time_point nextStart(const TimeSlotSpec& slot,
                                                                   std::chrono::system_clock::time_point earliest);
 
     /**

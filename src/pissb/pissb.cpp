@@ -77,10 +77,10 @@ namespace pissb {
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        std::string sidebandName{params.sideband->name};
+        std::string sidebandName{rpitx::cli::rowOf(SSB_MODES, params.mode).name};
         app.add_option("--sideband", sidebandName, "Sideband selection: usb (default) | lsb")
             ->type_name("ENUM")
-            ->transform(rpitx::cli::validators::nameIn(SIDEBANDS));
+            ->transform(rpitx::cli::validators::nameIn(SSB_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -96,7 +96,7 @@ namespace pissb {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.sideband = &*std::ranges::find(SIDEBANDS, sidebandName, &Sideband::name);
+        params.mode = rpitx::cli::valueNamed(SSB_MODES, sidebandName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -154,10 +154,10 @@ namespace pissb {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, audio_rate=" << fmt.sampleRate << " Hz, iq_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
-                      << ", sideband=" << params.sideband->name << ", loop=" << (params.loop ? "yes" : "no")
-                      << std::endl;
+                      << ", sideband=" << rpitx::cli::rowOf(SSB_MODES, params.mode).name
+                      << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
 
-            SsbProcessor ssb{params.sideband->ssbMode};
+            SsbProcessor ssb{params.mode};
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. Each mono sample

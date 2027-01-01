@@ -50,6 +50,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "ft8_encoder.h"
@@ -153,7 +154,7 @@ namespace pift8 {
         /**
          * @brief Starts of the periods of slot within a minute, in seconds (e.g. "0 and 30 s").
          */
-        [[nodiscard]] std::string slotSeconds(const TimeSlot& slot) {
+        [[nodiscard]] std::string slotSeconds(const TimeSlotSpec& slot) {
             std::string seconds;
             for (int period{slot.phase}; period < PERIODS_PER_MINUTE; period += slot.interval) {
                 if (seconds.empty() == false) {
@@ -166,7 +167,7 @@ namespace pift8 {
 
     }  // namespace
 
-    std::chrono::system_clock::time_point nextStart(const TimeSlot& slot,
+    std::chrono::system_clock::time_point nextStart(const TimeSlotSpec& slot,
                                                     std::chrono::system_clock::time_point earliest) {
         // Periods of the system clock, which counts UTC from 00:00:00 of 1 January 1970.
         const auto sinceStart{earliest.time_since_epoch() - START_DELAY};
@@ -217,10 +218,10 @@ namespace pift8 {
 
         // The --slot values and the starts of their periods come from the slot table.
         std::string slotList;
-        for (const TimeSlot& slot: TIME_SLOTS) {
+        for (const TimeSlotSpec& slot: TIME_SLOTS) {
             slotList += (slotList.empty() ? "" : " | ") + std::string{slot.name} + " (" + slotSeconds(slot) + ")";
         }
-        std::string slotName{params.slot->name};
+        std::string slotName{rpitx::cli::rowOf(TIME_SLOTS, params.slot).name};
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
@@ -249,7 +250,7 @@ namespace pift8 {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.slot = &*std::ranges::find(TIME_SLOTS, slotName, &TimeSlot::name);
+        params.slot = rpitx::cli::valueNamed(TIME_SLOTS, slotName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -269,6 +270,8 @@ namespace pift8 {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
+        const TimeSlotSpec slot{rpitx::cli::rowOf(TIME_SLOTS, params.slot)};
+
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();
 
@@ -284,7 +287,7 @@ namespace pift8 {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pift8: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, offset=" << params.offset << " Hz, slot=" << params.slot->name << ", message=\""
+                      << " ppm, offset=" << params.offset << " Hz, slot=" << slot.name << ", message=\""
                       << params.message << "\", type=" << typeName(params.packed.type)
                       << ", transmission_time=" << rpitx::cli::secondsText(TRANSMISSION_SECONDS)
                       << " s, loop=" << (params.loop ? "yes" : "no") << std::endl;
@@ -316,10 +319,10 @@ namespace pift8 {
             rpitx::dma::startTransmission(dma, SAMPLE_RATE, CARRIER_OFF_SAMPLE, DEFAULT_HARMONIC);
 
             // The farthest a start of the slot lies ahead when it is chosen.
-            const auto longestWait{params.slot->interval * PERIOD + SETUP_TIME};
+            const auto longestWait{slot.interval * PERIOD + SETUP_TIME};
             bool sent{false};
             do {
-                const auto start{nextStart(*params.slot, std::chrono::system_clock::now() + SETUP_TIME)};
+                const auto start{nextStart(slot, std::chrono::system_clock::now() + SETUP_TIME)};
                 std::cout << "pift8: next transmission at " << utcTimeOfDay(start) << " UTC" << std::endl;
                 const Wait wait{queueIdleUntil(dma, start, longestWait)};
                 if (wait == Wait::Stopped) {

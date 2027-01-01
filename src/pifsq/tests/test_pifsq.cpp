@@ -22,6 +22,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "pifsq.h"
 
@@ -42,6 +43,8 @@ TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
                                                            "q0cal",
                                                            "--message",
                                                            "Hello 73",
+                                                           "--type",
+                                                           "directed",
                                                            "--mode",
                                                            "4.5",
                                                            "--to",
@@ -52,7 +55,8 @@ TEST_F(PifsqParseArgsTest, StoresTheOptionsOfADirectedMessage) {
     EXPECT_EQ(params.transmissionFrequency, 7'105'000U);
     EXPECT_EQ(params.callsign, "q0cal");
     EXPECT_EQ(params.message, "Hello 73");
-    EXPECT_EQ(params.mode->name, "4.5");
+    EXPECT_EQ(params.type, pifsq::MessageType::Directed);
+    EXPECT_EQ(params.mode, pifsq::FsqMode::Fsq4_5);
     EXPECT_EQ(params.destination, "Q1RPI");
     EXPECT_TRUE(capturedStderr().empty());
 }
@@ -86,8 +90,8 @@ TEST_F(PifsqParseArgsTest, DefaultsToADirectedMessageForAllStationsInFsq2) {
         pifsq::parseArgs, {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->name, "2");
-    EXPECT_EQ(params.type->messageType, pifsq::MessageType::Directed);
+    EXPECT_EQ(params.mode, pifsq::FsqMode::Fsq2);
+    EXPECT_EQ(params.type, pifsq::MessageType::Directed);
     EXPECT_EQ(params.destination, "allcall");
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -104,7 +108,7 @@ TEST_F(PifsqParseArgsTest, SelectsTheUndirectedSentence) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type->messageType, pifsq::MessageType::Undirected);
+    EXPECT_EQ(params.type, pifsq::MessageType::Undirected);
 }
 
 namespace {
@@ -186,7 +190,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name      = "UnknownMode",
                 .arguments = {"pifsq", "--freq", "7.105e6", "--callsign", "q0cal", "--message", "hello", "--mode", "5"},
-                .expectedDiagnostic = "--mode"},
+                .expectedDiagnostic = "--mode: 5 not in {2,3,4.5,6}"},
             RefusedCommandLineTestCase{
                 .name = "UnknownType",
                 .arguments =
@@ -222,6 +226,7 @@ namespace {
     struct FsqModeTestCase {
         std::string_view name;
         std::string_view modeValue;
+        pifsq::FsqMode expectedMode{};
         std::size_t expectedSymbolSamples{};
     };
 
@@ -239,10 +244,16 @@ namespace {
      */
     std::vector<FsqModeTestCase> makeFsqModeTestCases() {
         return {
-            FsqModeTestCase{.name = "Fsq2", .modeValue = "2", .expectedSymbolSamples = 6'144},
-            FsqModeTestCase{.name = "Fsq3", .modeValue = "3", .expectedSymbolSamples = 4'096},
-            FsqModeTestCase{.name = "Fsq4_5", .modeValue = "4.5", .expectedSymbolSamples = 3'072},
-            FsqModeTestCase{.name = "Fsq6", .modeValue = "6", .expectedSymbolSamples = 2'048},
+            FsqModeTestCase{
+                .name = "Fsq2", .modeValue = "2", .expectedMode = pifsq::FsqMode::Fsq2, .expectedSymbolSamples = 6'144},
+            FsqModeTestCase{
+                .name = "Fsq3", .modeValue = "3", .expectedMode = pifsq::FsqMode::Fsq3, .expectedSymbolSamples = 4'096},
+            FsqModeTestCase{.name                  = "Fsq4_5",
+                            .modeValue             = "4.5",
+                            .expectedMode          = pifsq::FsqMode::Fsq4_5,
+                            .expectedSymbolSamples = 3'072},
+            FsqModeTestCase{
+                .name = "Fsq6", .modeValue = "6", .expectedMode = pifsq::FsqMode::Fsq6, .expectedSymbolSamples = 2'048},
         };
     }
 }  // namespace
@@ -269,7 +280,8 @@ TEST_P(PifsqModeTest, SelectsTheSymbolLengthOfTheMode) {
                                                           params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->symbolSamples, testCase.expectedSymbolSamples);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+    EXPECT_EQ(rpitx::cli::rowOf(pifsq::FSQ_MODES, params.mode).symbolSamples, testCase.expectedSymbolSamples);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PifsqModeTest, ::testing::ValuesIn(makeFsqModeTestCases()),

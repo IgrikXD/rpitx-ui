@@ -11,7 +11,6 @@
 
 #include <gtest/gtest.h>
 
-#include <algorithm>
 #include <chrono>
 #include <optional>
 #include <ostream>
@@ -23,22 +22,10 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "ft8_message.h"
 #include "pift8.h"
-
-namespace {
-    /**
-     * @brief Time slot of the slot table with the given --slot value; throws when the table does not hold it.
-     */
-    const pift8::TimeSlot& slotNamed(std::string_view name) {
-        const auto* const entry{std::ranges::find(pift8::TIME_SLOTS, name, &pift8::TimeSlot::name)};
-        if (entry == pift8::TIME_SLOTS.end()) {
-            throw std::invalid_argument{"TIME_SLOTS has no entry " + std::string{name}};
-        }
-        return *entry;
-    }
-}  // namespace
 
 class Pift8ParseArgsTest : public CapturedStreamsMixin<::testing::Test> {};
 
@@ -87,7 +74,7 @@ TEST_F(Pift8ParseArgsTest, DefaultsToASingleTransmissionAt1500HzInAnEvenPeriod) 
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.offset, 1'500U);
-    EXPECT_EQ(params.slot->name, "even");
+    EXPECT_EQ(params.slot, pift8::TimeSlot::Even);
     EXPECT_FALSE(params.loop);
     EXPECT_EQ(params.crystalError, std::nullopt);
 }
@@ -179,7 +166,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownSlot",
                 .arguments          = {"pift8", "--freq", "14.074e6", "--message", "CQ Q0CAL JO01", "--slot", "third"},
-                .expectedDiagnostic = "--slot"},
+                .expectedDiagnostic = "--slot: third not in {even,odd,any}"},
         };
     }
 }  // namespace
@@ -267,7 +254,7 @@ namespace {
     struct TimeSlotTestCase {
         std::string_view name;
         std::string_view slotValue;
-        std::string_view expectedSlotName;
+        pift8::TimeSlot expectedSlot{};
     };
 
     /**
@@ -276,7 +263,7 @@ namespace {
      */
     void PrintTo(const TimeSlotTestCase& testCase, std::ostream* os) {
         *os << testCase.name << " {slotValue=" << testCase.slotValue
-            << ", expectedSlotName=" << testCase.expectedSlotName << "}";
+            << ", expectedSlot=" << rpitx::cli::rowOf(pift8::TIME_SLOTS, testCase.expectedSlot).name << "}";
     }
 
     /**
@@ -284,10 +271,10 @@ namespace {
      */
     std::vector<TimeSlotTestCase> makeTimeSlotTestCases() {
         return {
-            TimeSlotTestCase{.name = "Even", .slotValue = "even", .expectedSlotName = "even"},
-            TimeSlotTestCase{.name = "Odd", .slotValue = "odd", .expectedSlotName = "odd"},
-            TimeSlotTestCase{.name = "Any", .slotValue = "any", .expectedSlotName = "any"},
-            TimeSlotTestCase{.name = "UpperCase", .slotValue = "ODD", .expectedSlotName = "odd"},
+            TimeSlotTestCase{.name = "Even", .slotValue = "even", .expectedSlot = pift8::TimeSlot::Even},
+            TimeSlotTestCase{.name = "Odd", .slotValue = "odd", .expectedSlot = pift8::TimeSlot::Odd},
+            TimeSlotTestCase{.name = "Any", .slotValue = "any", .expectedSlot = pift8::TimeSlot::Any},
+            TimeSlotTestCase{.name = "UpperCase", .slotValue = "ODD", .expectedSlot = pift8::TimeSlot::Odd},
         };
     }
 }  // namespace
@@ -307,7 +294,7 @@ TEST_P(Pift8SlotTest, SelectsTheSlotOfTheValue) {
         params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.slot, &slotNamed(testCase.expectedSlotName));
+    EXPECT_EQ(params.slot, testCase.expectedSlot);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, Pift8SlotTest, ::testing::ValuesIn(makeTimeSlotTestCases()),
@@ -324,7 +311,7 @@ namespace {
 
     struct NextStartTestCase {
         std::string_view name;
-        std::string_view slotName;
+        pift8::TimeSlot slot{};
         std::chrono::milliseconds earliest{};       ///< From the start of the minute.
         std::chrono::milliseconds expectedStart{};  ///< From the start of the minute.
     };
@@ -334,8 +321,9 @@ namespace {
      *        messages.
      */
     void PrintTo(const NextStartTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {slot=" << testCase.slotName << ", earliestMs=" << testCase.earliest.count()
-            << ", expectedStartMs=" << testCase.expectedStart.count() << "}";
+        *os << testCase.name << " {slot=" << rpitx::cli::rowOf(pift8::TIME_SLOTS, testCase.slot).name
+            << ", earliestMs=" << testCase.earliest.count() << ", expectedStartMs=" << testCase.expectedStart.count()
+            << "}";
     }
 
     /**
@@ -349,43 +337,43 @@ namespace {
     std::vector<NextStartTestCase> makeNextStartTestCases() {
         return {
             NextStartTestCase{.name          = "EvenAtTheStartOfTheMinute",
-                              .slotName      = "even",
+                              .slot          = pift8::TimeSlot::Even,
                               .earliest      = std::chrono::milliseconds{0},
                               .expectedStart = std::chrono::milliseconds{500}},
             NextStartTestCase{.name          = "EvenAtTheStartOfATransmission",
-                              .slotName      = "even",
+                              .slot          = pift8::TimeSlot::Even,
                               .earliest      = std::chrono::milliseconds{500},
                               .expectedStart = std::chrono::milliseconds{500}},
             NextStartTestCase{.name          = "EvenBehindTheStartOfATransmission",
-                              .slotName      = "even",
+                              .slot          = pift8::TimeSlot::Even,
                               .earliest      = std::chrono::milliseconds{501},
                               .expectedStart = std::chrono::milliseconds{30'500}},
             NextStartTestCase{.name          = "EvenInAnOddPeriod",
-                              .slotName      = "even",
+                              .slot          = pift8::TimeSlot::Even,
                               .earliest      = std::chrono::milliseconds{20'000},
                               .expectedStart = std::chrono::milliseconds{30'500}},
             NextStartTestCase{.name          = "EvenBehindTheLastEvenStartOfTheMinute",
-                              .slotName      = "even",
+                              .slot          = pift8::TimeSlot::Even,
                               .earliest      = std::chrono::milliseconds{31'000},
                               .expectedStart = std::chrono::milliseconds{60'500}},
             NextStartTestCase{.name          = "OddAtTheStartOfTheMinute",
-                              .slotName      = "odd",
+                              .slot          = pift8::TimeSlot::Odd,
                               .earliest      = std::chrono::milliseconds{0},
                               .expectedStart = std::chrono::milliseconds{15'500}},
             NextStartTestCase{.name          = "OddBehindTheStartOfATransmission",
-                              .slotName      = "odd",
+                              .slot          = pift8::TimeSlot::Odd,
                               .earliest      = std::chrono::milliseconds{16'000},
                               .expectedStart = std::chrono::milliseconds{45'500}},
             NextStartTestCase{.name          = "OddBehindTheLastOddStartOfTheMinute",
-                              .slotName      = "odd",
+                              .slot          = pift8::TimeSlot::Odd,
                               .earliest      = std::chrono::milliseconds{46'000},
                               .expectedStart = std::chrono::milliseconds{75'500}},
             NextStartTestCase{.name          = "AnyBehindTheStartOfATransmission",
-                              .slotName      = "any",
+                              .slot          = pift8::TimeSlot::Any,
                               .earliest      = std::chrono::milliseconds{600},
                               .expectedStart = std::chrono::milliseconds{15'500}},
             NextStartTestCase{.name          = "AnyInTheLastPeriodOfTheMinute",
-                              .slotName      = "any",
+                              .slot          = pift8::TimeSlot::Any,
                               .earliest      = std::chrono::milliseconds{59'900},
                               .expectedStart = std::chrono::milliseconds{60'500}},
         };
@@ -401,7 +389,8 @@ class Pift8NextStartTest : public ::testing::TestWithParam<NextStartTestCase> {}
 TEST_P(Pift8NextStartTest, StartsHalfASecondIntoTheNextPeriodOfTheSlot) {
     const auto& testCase{GetParam()};
 
-    const auto start{pift8::nextStart(slotNamed(testCase.slotName), MINUTE_START + testCase.earliest)};
+    const auto start{
+        pift8::nextStart(rpitx::cli::rowOf(pift8::TIME_SLOTS, testCase.slot), MINUTE_START + testCase.earliest)};
 
     EXPECT_EQ(std::chrono::duration_cast<std::chrono::milliseconds>(start - MINUTE_START).count(),
               testCase.expectedStart.count());

@@ -21,6 +21,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "libsndfile_audio_source.h"
 #include "pisendiq.h"
@@ -71,7 +72,7 @@ TEST_F(PisendiqParseArgsTest, DefaultsToASoundFileSentOnceWithoutGain) {
         parseCommandLine(pisendiq::parseArgs, {"pisendiq", "--freq", "434e6", "--iq", "capture.wav"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.format->name, "wav");
+    EXPECT_EQ(params.format, pisendiq::IqFormat::Wav);
     EXPECT_DOUBLE_EQ(params.gain, 0.0);
     EXPECT_FALSE(params.loop);
     EXPECT_EQ(params.crystalError, std::nullopt);
@@ -198,7 +199,7 @@ namespace {
             RefusedCommandLineTestCase{
                 .name               = "UnknownFormat",
                 .arguments          = {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "s8"},
-                .expectedDiagnostic = "--format"},
+                .expectedDiagnostic = "--format: s8 not in {wav,u8,s16,f32,f64}"},
             RefusedCommandLineTestCase{
                 .name               = "RawSamplesWithoutTheirSampleRate",
                 .arguments          = {"pisendiq", "--freq", "434e6", "--iq", "capture.iq", "--format", "u8"},
@@ -237,7 +238,7 @@ namespace {
     struct IqFormatTestCase {
         std::string_view name;
         std::vector<std::string> formatArguments;
-        std::string_view expectedFormatName;
+        pisendiq::IqFormat expectedFormat{};
         std::optional<rpitx::audio::RawSampleFormat> expectedRawSampleFormat;
         float expectedZeroOffset{};
     };
@@ -247,7 +248,8 @@ namespace {
      *        messages.
      */
     void PrintTo(const IqFormatTestCase& testCase, std::ostream* os) {
-        *os << std::boolalpha << testCase.name << " {expectedFormatName=" << testCase.expectedFormatName
+        *os << std::boolalpha << testCase.name
+            << " {expectedFormat=" << rpitx::cli::rowOf(pisendiq::IQ_FORMATS, testCase.expectedFormat).name
             << ", rawSamples=" << testCase.expectedRawSampleFormat.has_value()
             << ", expectedZeroOffset=" << testCase.expectedZeroOffset << "}";
     }
@@ -263,32 +265,32 @@ namespace {
         return {
             IqFormatTestCase{.name                    = "SoundFile",
                              .formatArguments         = {"--format", "wav"},
-                             .expectedFormatName      = "wav",
+                             .expectedFormat          = pisendiq::IqFormat::Wav,
                              .expectedRawSampleFormat = std::nullopt,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "Unsigned8",
                              .formatArguments         = {"--format", "u8", "--sample-rate", "48000"},
-                             .expectedFormatName      = "u8",
+                             .expectedFormat          = pisendiq::IqFormat::Unsigned8,
                              .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8,
                              .expectedZeroOffset      = 0.00390625F},
             IqFormatTestCase{.name                    = "Signed16",
                              .formatArguments         = {"--format", "s16", "--sample-rate", "48000"},
-                             .expectedFormatName      = "s16",
+                             .expectedFormat          = pisendiq::IqFormat::Signed16,
                              .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "Float32",
                              .formatArguments         = {"--format", "f32", "--sample-rate", "48000"},
-                             .expectedFormatName      = "f32",
+                             .expectedFormat          = pisendiq::IqFormat::Float32,
                              .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Float32,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "Float64",
                              .formatArguments         = {"--format", "f64", "--sample-rate", "48000"},
-                             .expectedFormatName      = "f64",
+                             .expectedFormat          = pisendiq::IqFormat::Float64,
                              .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Float64,
                              .expectedZeroOffset      = 0.0F},
             IqFormatTestCase{.name                    = "UpperCase",
                              .formatArguments         = {"--format", "S16", "--sample-rate", "48000"},
-                             .expectedFormatName      = "s16",
+                             .expectedFormat          = pisendiq::IqFormat::Signed16,
                              .expectedRawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
                              .expectedZeroOffset      = 0.0F},
         };
@@ -310,9 +312,10 @@ TEST_P(PisendiqFormatTest, SelectsTheFormatOfTheValue) {
     const rpitx::cli::ParseResult result{parseCommandLine(pisendiq::parseArgs, arguments, params)};
 
     ASSERT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.format->name, testCase.expectedFormatName);
-    EXPECT_EQ(params.format->rawSampleFormat, testCase.expectedRawSampleFormat);
-    EXPECT_FLOAT_EQ(params.format->zeroOffset, testCase.expectedZeroOffset);
+    EXPECT_EQ(params.format, testCase.expectedFormat);
+    const pisendiq::IqFormatSpec format{rpitx::cli::rowOf(pisendiq::IQ_FORMATS, params.format)};
+    EXPECT_EQ(format.rawSampleFormat, testCase.expectedRawSampleFormat);
+    EXPECT_FLOAT_EQ(format.zeroOffset, testCase.expectedZeroOffset);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PisendiqFormatTest, ::testing::ValuesIn(makeIqFormatTestCases()),

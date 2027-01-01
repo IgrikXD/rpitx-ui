@@ -40,6 +40,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "opera_encoder.h"
@@ -71,7 +72,7 @@ namespace piopera {
                        "Q1A, Q0CAL, QA1ABC); letters are sent in upper case")
             ->required();
 
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(OPERA_MODES, params.mode).name};
         app.add_option("--mode",
                        modeName,
                        "Opera mode, named after the transmission time in minutes (op05 stands for half a minute), " +
@@ -92,7 +93,7 @@ namespace piopera {
             return static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         });
 
-        params.mode = &*std::ranges::find(OPERA_MODES, modeName, &OperaMode::name);
+        params.mode = rpitx::cli::valueNamed(OPERA_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -112,7 +113,7 @@ namespace piopera {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const OperaMode& mode{*params.mode};
+        const OperaModeSpec mode{rpitx::cli::rowOf(OPERA_MODES, params.mode)};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();

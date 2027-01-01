@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "cli_validators.h"
+#include "cli_value_table.h"
 
 namespace {
     /**
@@ -632,27 +633,23 @@ TEST(DecimalDigitsOptionTest, RangeCheckReadsTheDecimalValue) {
 
 namespace {
     /**
-     * @brief Row of a table of option values, reduced to its name.
-     */
-    struct NamedRow {
-        std::string_view name;
-    };
-
-    /**
      * @brief Table of option values with a name in lower case and one in mixed case.
      */
-    constexpr std::array<NamedRow, 2> NAMED_ROWS{{{.name = "one"}, {.name = "Two"}}};
+    constexpr std::array<rpitx::cli::NamedValue<int>, 2> NUMBERS{{
+        {.name = "one", .value = 1},
+        {.name = "Two", .value = 2},
+    }};
 }  // namespace
 
 /**
  * @brief An option with the transform stores a name in the spelling of the table, whatever the case of its letters.
  *
- * The row of the name is looked up by an exact comparison, which has to find it.
+ * valueNamed() looks the name up by an exact comparison, which has to find it.
  */
 TEST(NameInOptionTest, StoresTheNameInTheSpellingOfTheTable) {
     CLI::App app;
     std::string name;
-    app.add_option("--value", name)->transform(rpitx::cli::validators::nameIn(NAMED_ROWS));
+    app.add_option("--value", name)->transform(rpitx::cli::validators::nameIn(NUMBERS));
 
     app.parse("--value TWO", false);
 
@@ -663,12 +660,12 @@ TEST(NameInOptionTest, StoresTheNameInTheSpellingOfTheTable) {
  * @brief Text that names no row resolves to a diagnostic with the names of the table.
  */
 TEST(NameInValidatorTest, ListsTheNamesInTheDiagnosticOfAnUnknownOne) {
-    EXPECT_EQ(runValidator(rpitx::cli::validators::nameIn(NAMED_ROWS), "three"), "three not in {one,Two}");
+    EXPECT_EQ(runValidator(rpitx::cli::validators::nameIn(NUMBERS), "three"), "three not in {one,Two}");
 }
 
 /**
  * @brief The transform adds nothing to the type column of --help: the description of the option lists the names.
  */
 TEST(NameInValidatorTest, HasNoDescription) {
-    EXPECT_EQ(rpitx::cli::validators::nameIn(NAMED_ROWS).get_description(), "");
+    EXPECT_EQ(rpitx::cli::validators::nameIn(NUMBERS).get_description(), "");
 }

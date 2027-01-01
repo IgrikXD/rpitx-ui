@@ -49,6 +49,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "morse_encoder.h"
@@ -76,7 +77,7 @@ namespace pifoxhunt {
         /**
          * @brief Emission mode as the start-up line shows it: the name, with the AF tone of a tone-modulated mode.
          */
-        [[nodiscard]] std::string modeText(const EmissionMode& mode) {
+        [[nodiscard]] std::string modeText(const EmissionModeSpec& mode) {
             if (isToneModulated(mode)) {
                 return std::string{mode.name} + " (" + std::to_string(AF_TONE_HZ) + " Hz tone)";
             }
@@ -86,7 +87,7 @@ namespace pifoxhunt {
         /**
          * @brief Schedule of a transmitter as the start-up line shows it.
          */
-        [[nodiscard]] std::string scheduleText(const FoxTransmitter& transmitter) {
+        [[nodiscard]] std::string scheduleText(const FoxTransmitterSpec& transmitter) {
             if (transmitter.minute == 0) {
                 return "continuous";
             }
@@ -104,7 +105,7 @@ namespace pifoxhunt {
         }
     }  // namespace
 
-    std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
+    std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionModeSpec& mode,
                                                 std::size_t symbolSamples) {
         std::vector<std::complex<float>> samples;
         std::size_t elementSamples{0};
@@ -126,7 +127,7 @@ namespace pifoxhunt {
         return samples;
     }
 
-    std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitter& transmitter,
+    std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitterSpec& transmitter,
                                                                std::chrono::system_clock::time_point now) {
         if (transmitter.minute == 0) {
             return now - now.time_since_epoch() % OPERATING_PERIOD;
@@ -136,7 +137,7 @@ namespace pifoxhunt {
         return now < periodStart + OPERATING_PERIOD ? periodStart : periodStart + CYCLE;
     }
 
-    CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
+    CodeSlot codeSlot(const FoxTransmitterSpec& transmitter, std::chrono::system_clock::time_point now,
                       std::chrono::system_clock::duration codeDuration,
                       std::chrono::system_clock::duration idDuration) {
         const auto periodStart{operatingPeriodStart(transmitter, now)};
@@ -168,12 +169,12 @@ namespace pifoxhunt {
 
         // The --code values and the operating period of every transmitter come from the transmitter table.
         std::string codeList;
-        for (const FoxTransmitter& transmitter: FOX_TRANSMITTERS) {
+        for (const FoxTransmitterSpec& transmitter: FOX_TRANSMITTERS) {
             codeList +=
                 (codeList.empty() ? "" : " | ") + std::string{transmitter.name} +
                 (transmitter.minute == 0 ? " (continuously)" : " (minute " + std::to_string(transmitter.minute) + ")");
         }
-        std::string code{params.transmitter->name};
+        std::string code{rpitx::cli::rowOf(FOX_TRANSMITTERS, params.transmitter).name};
         app.add_option("--code",
                        code,
                        "Transmitter code, sent in Morse code: the finish beacon transmits continuously, transmitters "
@@ -193,13 +194,13 @@ namespace pifoxhunt {
 
         // The --mode values and the keying of every mode come from the mode table.
         std::string modeList;
-        for (const EmissionMode& mode: EMISSION_MODES) {
+        for (const EmissionModeSpec& mode: EMISSION_MODES) {
             modeList +=
                 (modeList.empty() ? "" : " | ") + std::string{mode.name} +
                 (isToneModulated(mode) ? " (keyed carrier modulated by a " + std::to_string(AF_TONE_HZ) + " Hz tone)"
                                        : " (keyed carrier)");
         }
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(EMISSION_MODES, params.mode).name};
         app.add_option("--mode", modeName, "Emission mode, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
@@ -223,8 +224,8 @@ namespace pifoxhunt {
             return static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
         });
 
-        params.transmitter = &*std::ranges::find(FOX_TRANSMITTERS, code, &FoxTransmitter::name);
-        params.mode        = &*std::ranges::find(EMISSION_MODES, modeName, &EmissionMode::name);
+        params.transmitter = rpitx::cli::valueNamed(FOX_TRANSMITTERS, code);
+        params.mode        = rpitx::cli::valueNamed(EMISSION_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -244,8 +245,8 @@ namespace pifoxhunt {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const FoxTransmitter& transmitter{*params.transmitter};
-        const EmissionMode& mode{*params.mode};
+        const FoxTransmitterSpec transmitter{rpitx::cli::rowOf(FOX_TRANSMITTERS, params.transmitter)};
+        const EmissionModeSpec mode{rpitx::cli::rowOf(EMISSION_MODES, params.mode)};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();

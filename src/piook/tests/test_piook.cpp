@@ -68,6 +68,8 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
                                                            "433.92e6",
                                                            "--message",
                                                            "1010 1100",
+                                                           "--type",
+                                                           "symbols",
                                                            "--symbol-time",
                                                            "350",
                                                            "--repeat",
@@ -78,7 +80,7 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfSymbols) {
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
     EXPECT_EQ(params.transmissionFrequency, 433'920'000U);
-    EXPECT_EQ(params.type->messageType, piook::MessageType::Symbols);
+    EXPECT_EQ(params.type, piook::MessageType::Symbols);
     EXPECT_EQ(params.message, "1010 1100");
     EXPECT_DOUBLE_EQ(params.symbolTime, 350.0);
     EXPECT_EQ(params.repeat, 3U);
@@ -98,7 +100,7 @@ TEST_F(PiookParseArgsTest, StoresAMessageOfTimings) {
         piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "350,-1050,350", "--type", "TIMINGS"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type->messageType, piook::MessageType::Timings);
+    EXPECT_EQ(params.type, piook::MessageType::Timings);
     EXPECT_EQ(params.sequence.size(), 3U);
 }
 
@@ -131,7 +133,7 @@ TEST_F(PiookParseArgsTest, DefaultsToOneTransmissionOfSymbols) {
         piook::parseArgs, {"piook", "--freq", "433.92e6", "--message", "101", "--symbol-time", "350"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.type->messageType, piook::MessageType::Symbols);
+    EXPECT_EQ(params.type, piook::MessageType::Symbols);
     EXPECT_EQ(params.repeat, 1U);
     EXPECT_DOUBLE_EQ(params.pause, 0.0);
     EXPECT_EQ(params.crystalError, std::nullopt);

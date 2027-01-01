@@ -63,7 +63,7 @@ namespace pifsq {
         /**
          * @brief Length of a symbol of mode in milliseconds.
          */
-        [[nodiscard]] constexpr double symbolMs(const FsqMode& mode) noexcept {
+        [[nodiscard]] constexpr double symbolMs(const FsqModeSpec& mode) noexcept {
             return 1'000.0 * static_cast<double>(mode.symbolSamples) / SAMPLE_RATE;
         }
     }  // namespace
@@ -95,13 +95,13 @@ namespace pifsq {
                        "ASCII characters: a lower-case letter, a space or a full stop takes one symbol, any other "
                        "character two")
             ->required();
-        std::string typeName{params.type->name};
+        std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         app.add_option("--type",
                        typeName,
                        "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
                        "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
             ->type_name("ENUM")
-            ->transform(rpitx::cli::validators::nameIn(FSQ_TYPES));
+            ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
             app.add_option("--to",
                            params.destination,
@@ -110,11 +110,11 @@ namespace pifsq {
 
         // The --mode values and the symbol length of every mode come from the mode table.
         std::string modeList;
-        for (const FsqMode& mode: FSQ_MODES) {
+        for (const FsqModeSpec& mode: FSQ_MODES) {
             modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" +
                         std::to_string(std::lround(symbolMs(mode))) + " ms symbols)";
         }
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(FSQ_MODES, params.mode).name};
         app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
@@ -136,8 +136,8 @@ namespace pifsq {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.type = &*std::ranges::find(FSQ_TYPES, typeName, &FsqType::name);
-        if (params.type->messageType == MessageType::Undirected) {
+        params.type = rpitx::cli::valueNamed(MESSAGE_TYPES, typeName);
+        if (params.type == MessageType::Undirected) {
             // An undirected message has no destination.
             if (destinationOption->count() > 0) {
                 std::cerr << "[ERROR] --to is not valid with --type undirected!" << std::endl;
@@ -148,7 +148,7 @@ namespace pifsq {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = &*std::ranges::find(FSQ_MODES, modeName, &FsqMode::name);
+        params.mode = rpitx::cli::valueNamed(FSQ_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -168,8 +168,8 @@ namespace pifsq {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const FsqMode& mode{*params.mode};
-        const bool directed{params.type->messageType == MessageType::Directed};
+        const FsqModeSpec mode{rpitx::cli::rowOf(FSQ_MODES, params.mode)};
+        const bool directed{params.type == MessageType::Directed};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();
@@ -184,14 +184,14 @@ namespace pifsq {
         // std::terminate without the destructor of ngfmdmasync stopping the
         // DMA engine and the clock generator.
         try {
-            const auto tones{
-                encodeTransmission(params.type->messageType, params.callsign, params.destination, params.message)};
+            const auto tones{encodeTransmission(params.type, params.callsign, params.destination, params.message)};
 
             // Correct the clocks for the crystal error of --ppm, else for the one stored for the board.
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifsq: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError) << " ppm, mode=" << mode.name
-                      << ", symbol=" << symbolMs(mode) << " ms, type=" << params.type->name
+                      << ", symbol=" << symbolMs(mode)
+                      << " ms, type=" << rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name
                       << ", callsign=" << params.callsign << (directed ? ", to=" + params.destination : "")
                       << ", transmission_time="
                       << rpitx::cli::secondsText(static_cast<double>(tones.size()) * symbolMs(mode) / 1'000.0) << " s"

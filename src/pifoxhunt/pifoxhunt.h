@@ -114,31 +114,53 @@ namespace pifoxhunt {
     inline constexpr std::chrono::milliseconds STOP_CHECK_INTERVAL{100};
 
     /**
+     * @brief Transmitter of the classic competition, named after its code.
+     */
+    enum class FoxTransmitter : uint8_t {
+        MO,
+        MOE,
+        MOI,
+        MOS,
+        MOH,
+        MO5,
+    };
+
+    /**
      * @brief Transmitter of the classic competition: the code it sends and its minute of the cycle.
      */
-    struct FoxTransmitter {
-        std::string_view name;  ///< --code value, sent in Morse code.
-        int minute{};           ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
+    struct FoxTransmitterSpec {
+        std::string_view name;   ///< --code value, sent in Morse code.
+        FoxTransmitter value{};  ///< Transmitter the name stands for.
+        int minute{};            ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
     };
 
     /**
      * @brief Transmitters of the classic competition of the IARU ARDF rules: the finish beacon and transmitters 1 - 5.
      */
-    inline constexpr std::array<FoxTransmitter, 6> FOX_TRANSMITTERS{{
-        {.name = "MO", .minute = 0},
-        {.name = "MOE", .minute = 1},
-        {.name = "MOI", .minute = 2},
-        {.name = "MOS", .minute = 3},
-        {.name = "MOH", .minute = 4},
-        {.name = "MO5", .minute = 5},
+    inline constexpr std::array<FoxTransmitterSpec, 6> FOX_TRANSMITTERS{{
+        {.name = "MO", .value = FoxTransmitter::MO, .minute = 0},
+        {.name = "MOE", .value = FoxTransmitter::MOE, .minute = 1},
+        {.name = "MOI", .value = FoxTransmitter::MOI, .minute = 2},
+        {.name = "MOS", .value = FoxTransmitter::MOS, .minute = 3},
+        {.name = "MOH", .value = FoxTransmitter::MOH, .minute = 4},
+        {.name = "MO5", .value = FoxTransmitter::MO5, .minute = 5},
     }};
+
+    /**
+     * @brief Emission mode of the IARU ARDF rules.
+     */
+    enum class EmissionMode : uint8_t {
+        A1A,
+        A2A,
+    };
 
     /**
      * @brief Emission mode of the IARU ARDF rules: the pad drive of a key-down symbol in the two half periods of the
      *        AF tone, as an iqdmasync MODE_FREQ_A amplitude (0 keys the carrier off, 1 - 8 set drive strength 0 - 7).
      */
-    struct EmissionMode {
+    struct EmissionModeSpec {
         std::string_view name;  ///< --mode value.
+        EmissionMode value{};   ///< Mode the name stands for.
         int firstHalfLevel{};   ///< Pad drive level in the first half period of the AF tone.
         int secondHalfLevel{};  ///< Pad drive level in the second half period, the first one's for no tone.
     };
@@ -147,15 +169,15 @@ namespace pifoxhunt {
      * @brief Keyed carrier (A1A) of the 3.5 MHz band at drive strength 7, and keyed carrier modulated by the AF tone
      *        (A2A) of the 144 MHz band at drive strengths 6 and 0: a modulation depth of about 77 % at 144 MHz.
      */
-    inline constexpr std::array<EmissionMode, 2> EMISSION_MODES{{
-        {.name = "A1A", .firstHalfLevel = 8, .secondHalfLevel = 8},
-        {.name = "A2A", .firstHalfLevel = 7, .secondHalfLevel = 1},
+    inline constexpr std::array<EmissionModeSpec, 2> EMISSION_MODES{{
+        {.name = "A1A", .value = EmissionMode::A1A, .firstHalfLevel = 8, .secondHalfLevel = 8},
+        {.name = "A2A", .value = EmissionMode::A2A, .firstHalfLevel = 7, .secondHalfLevel = 1},
     }};
 
     /**
      * @brief Whether the AF tone modulates the carrier of mode.
      */
-    [[nodiscard]] constexpr bool isToneModulated(const EmissionMode& mode) noexcept {
+    [[nodiscard]] constexpr bool isToneModulated(const EmissionModeSpec& mode) noexcept {
         return mode.firstHalfLevel != mode.secondHalfLevel;
     }
 
@@ -170,10 +192,10 @@ namespace pifoxhunt {
     struct FoxhuntParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const FoxTransmitter* transmitter{&FOX_TRANSMITTERS.front()};  ///< Default to the finish beacon.
-        const EmissionMode* mode{&EMISSION_MODES.front()};             ///< Default to A1A.
-        float wpm{MIN_WPM};                                            ///< Default to the lowest speed of the rules.
-        std::string callsign;                                          ///< Empty for no identification.
+        FoxTransmitter transmitter{FoxTransmitter::MO};  ///< Default to the finish beacon.
+        EmissionMode mode{EmissionMode::A1A};            ///< Default to A1A.
+        float wpm{MIN_WPM};                              ///< Default to the lowest speed of the rules.
+        std::string callsign;                            ///< Empty for no identification.
     };
 
     /**
@@ -187,14 +209,14 @@ namespace pifoxhunt {
      * A key-down symbol drives the carrier at the level of the half period of the AF tone, which restarts
      * with the first half period at every element; a key-up symbol keys the carrier off.
      */
-    [[nodiscard]] std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionMode& mode,
+    [[nodiscard]] std::vector<std::complex<float>> renderCode(std::string_view text, const EmissionModeSpec& mode,
                                                               std::size_t symbolSamples);
 
     /**
      * @brief Start of the operating period of transmitter that contains now, or of the next one: the minute of
      *        the cycle of transmitters 1 - 5, every minute for the finish beacon.
      */
-    [[nodiscard]] std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitter& transmitter,
+    [[nodiscard]] std::chrono::system_clock::time_point operatingPeriodStart(const FoxTransmitterSpec& transmitter,
                                                                              std::chrono::system_clock::time_point now);
 
     /**
@@ -213,7 +235,7 @@ namespace pifoxhunt {
      * @brief Whether a code that starts now and the identification behind it fit into the operating period of
      *        transmitter, and whether the code is the last one of the period.
      */
-    [[nodiscard]] CodeSlot codeSlot(const FoxTransmitter& transmitter, std::chrono::system_clock::time_point now,
+    [[nodiscard]] CodeSlot codeSlot(const FoxTransmitterSpec& transmitter, std::chrono::system_clock::time_point now,
                                     std::chrono::system_clock::duration codeDuration,
                                     std::chrono::system_clock::duration idDuration);
 

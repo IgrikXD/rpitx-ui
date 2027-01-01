@@ -47,6 +47,7 @@
 #include "cli_common.h"
 #include "cli_decimal_text.h"
 #include "cli_validators.h"
+#include "cli_value_table.h"
 #include "crystal_correction.h"
 #include "dma_transmission.h"
 #include "pll_loop_gains.h"
@@ -84,7 +85,7 @@ namespace pisstv {
          * @return false when a row cannot be read.
          */
         template <typename Transmit>
-        [[nodiscard]] bool sendPictureRows(rpitx::image::PnmReader& reader, const SstvMode& mode,
+        [[nodiscard]] bool sendPictureRows(rpitx::image::PnmReader& reader, const SstvModeSpec& mode,
                                            std::span<std::uint8_t> rows, std::size_t rowSize, std::vector<Tone>& tones,
                                            const Transmit& transmit) {
             while (reader.rowsRemaining() > 0 && rpitx::runtime::stopRequested() == false) {
@@ -99,7 +100,7 @@ namespace pisstv {
         }
     }  // namespace
 
-    rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode) {
+    rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvModeSpec& mode) {
         const auto status{reader.readHeader()};
         if (status == rpitx::image::PnmReadStatus::Error) {
             std::cerr << "[ERROR] pisstv: " << reader.lastError() << std::endl;
@@ -115,7 +116,7 @@ namespace pisstv {
         return status;
     }
 
-    rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode,
+    rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader, const SstvModeSpec& mode,
                                                       bool loop) {
         const auto status{readPictureHeader(reader, mode)};
         if (status != rpitx::image::PnmReadStatus::End || loop == false) {
@@ -158,11 +159,11 @@ namespace pisstv {
 
         // The --mode values and the picture size of every mode come from the mode table.
         std::string modeList;
-        for (const SstvMode& mode: SSTV_MODES) {
+        for (const SstvModeSpec& mode: SSTV_MODES) {
             modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" + std::to_string(mode.width) +
                         "x" + std::to_string(mode.height) + ")";
         }
-        std::string modeName{params.mode->name};
+        std::string modeName{rpitx::cli::rowOf(SSTV_MODES, params.mode).name};
         app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(SSTV_MODES));
@@ -178,7 +179,7 @@ namespace pisstv {
             return rpitx::cli::ParseResult::Error;
         }
 
-        params.mode = &*std::ranges::find(SSTV_MODES, modeName, &SstvMode::name);
+        params.mode = rpitx::cli::valueNamed(SSTV_MODES, modeName);
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 
@@ -198,7 +199,7 @@ namespace pisstv {
         // Refuse to start while another transmitter is active; the lock is held until the hardware is released.
         const rpitx::runtime::TransmitterLock transmitterLock;
 
-        const SstvMode& mode{*params.mode};
+        const SstvModeSpec mode{rpitx::cli::rowOf(SSTV_MODES, params.mode)};
 
         // Real-time scheduling: keep the DMA buffer fed while other processes load the CPU.
         rpitx::runtime::enableRealtimeScheduling();

@@ -25,6 +25,7 @@
 #include "active_transmitter.h"
 #include "captured_streams_mixin.h"
 #include "cli_parse_result.h"
+#include "cli_value_table.h"
 #include "command_line.h"
 #include "dvb_encoder.h"
 #include "pidvb.h"
@@ -75,7 +76,7 @@ TEST_F(PidvbParseArgsTest, DefaultsToDvbSWithTheCodeRateOneHalfAt125000Symbols) 
         parseCommandLine(pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->dvbStandard, pidvb::DvbStandard::DvbS);
+    EXPECT_EQ(params.mode, pidvb::DvbMode::DvbS);
     EXPECT_EQ(params.fec, "1/2");
     EXPECT_EQ(params.symbolRate, 125'000);
     EXPECT_FALSE(params.loop);
@@ -133,7 +134,7 @@ TEST_F(PidvbParseArgsTest, ReadsTheModeInEitherCaseOfItsLetters) {
         pidvb::parseArgs, {"pidvb", "--freq", "437e6", "--ts", "video.ts", "--mode", "DVB-S2"}, params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->dvbStandard, pidvb::DvbStandard::DvbS2);
+    EXPECT_EQ(params.mode, pidvb::DvbMode::DvbS2);
 }
 
 namespace {
@@ -213,14 +214,17 @@ namespace {
     struct DvbModeTestCase {
         std::string_view name;
         std::string_view modeValue;
-        pidvb::DvbStandard expectedStandard{};
+        pidvb::DvbMode expectedMode{};
+        std::string_view expectedModeName;
     };
 
     /**
-     * @brief Render a DvbModeTestCase as its name and the --mode value for gtest listings and failure messages.
+     * @brief Render a DvbModeTestCase as its name, the --mode value and the expected name for gtest listings and
+     *        failure messages.
      */
     void PrintTo(const DvbModeTestCase& testCase, std::ostream* os) {
-        *os << testCase.name << " {modeValue=" << testCase.modeValue << "}";
+        *os << testCase.name << " {modeValue=" << testCase.modeValue
+            << ", expectedModeName=" << testCase.expectedModeName << "}";
     }
 
     /**
@@ -228,8 +232,14 @@ namespace {
      */
     std::vector<DvbModeTestCase> makeDvbModeTestCases() {
         return {
-            DvbModeTestCase{.name = "DvbS", .modeValue = "dvb-s", .expectedStandard = pidvb::DvbStandard::DvbS},
-            DvbModeTestCase{.name = "DvbS2", .modeValue = "dvb-s2", .expectedStandard = pidvb::DvbStandard::DvbS2},
+            DvbModeTestCase{.name             = "DvbS",
+                            .modeValue        = "dvb-s",
+                            .expectedMode     = pidvb::DvbMode::DvbS,
+                            .expectedModeName = "dvb-s"},
+            DvbModeTestCase{.name             = "DvbS2",
+                            .modeValue        = "dvb-s2",
+                            .expectedMode     = pidvb::DvbMode::DvbS2,
+                            .expectedModeName = "dvb-s2"},
         };
     }
 }  // namespace
@@ -249,7 +259,16 @@ TEST_P(PidvbModeTest, SelectsTheStandardOfTheValue) {
                          params)};
 
     EXPECT_EQ(result, rpitx::cli::ParseResult::Ok);
-    EXPECT_EQ(params.mode->dvbStandard, testCase.expectedStandard);
+    EXPECT_EQ(params.mode, testCase.expectedMode);
+}
+
+/**
+ * @brief A standard is named by its --mode value.
+ */
+TEST_P(PidvbModeTest, NamesTheStandardByItsValue) {
+    const auto& testCase{GetParam()};
+
+    EXPECT_EQ(rpitx::cli::rowOf(pidvb::DVB_MODES, testCase.expectedMode).name, testCase.expectedModeName);
 }
 
 INSTANTIATE_TEST_SUITE_P(TableEntries, PidvbModeTest, ::testing::ValuesIn(makeDvbModeTestCases()),

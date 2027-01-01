@@ -65,7 +65,7 @@ namespace pisstv {
     struct SstvParameters {
         uint64_t transmissionFrequency{0};
         std::optional<double> crystalError;
-        const SstvMode* mode{&SSTV_MODES.front()};  ///< Default to Martin M1, the mode of the upstream binary.
+        SstvMode mode{SstvMode::MartinM1};  ///< Default to Martin M1, the mode of the upstream binary.
         std::string imagePath;
         bool useStdin{false};
         bool loop{false};
@@ -81,7 +81,8 @@ namespace pisstv {
      * @return Ok when a picture of the picture size of mode follows, End at the end of the
      *         input, Error after a diagnostic has been printed.
      */
-    [[nodiscard]] rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader, const SstvMode& mode);
+    [[nodiscard]] rpitx::image::PnmReadStatus readPictureHeader(rpitx::image::PnmReader& reader,
+                                                                const SstvModeSpec& mode);
 
     /**
      * @brief Read the header of the next picture as readPictureHeader does; at the end of a looped input,
@@ -89,7 +90,7 @@ namespace pisstv {
      * @return As readPictureHeader; Error also when the input cannot be rewound, after a diagnostic.
      */
     [[nodiscard]] rpitx::image::PnmReadStatus readNextPictureHeader(rpitx::image::PnmReader& reader,
-                                                                    const SstvMode& mode, bool loop);
+                                                                    const SstvModeSpec& mode, bool loop);
 
     /**
      * @brief Run the SSTV transmitter.
