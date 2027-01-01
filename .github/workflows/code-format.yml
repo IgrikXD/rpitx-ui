@@ -29,7 +29,7 @@ jobs:
 
       - name: Run clang-format via cpp-linter
         id: linter
-        uses: cpp-linter/cpp-linter-action@v2
+        uses: cpp-linter/cpp-linter-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
