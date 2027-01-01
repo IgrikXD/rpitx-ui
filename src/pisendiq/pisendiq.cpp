@@ -94,7 +94,6 @@ namespace pisendiq {
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the IQ samples from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         // The --format values come from the format table.
         std::vector<std::string> formatNames;
@@ -110,6 +109,7 @@ namespace pisendiq {
                        "Format of the input, " + formatName + " by default: " + formatList +
                            " (wav - a stereo sound file in a libsndfile-supported format, I in the left and Q in the "
                            "right channel; the others - raw interleaved I / Q samples, little-endian)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(formatNames, CLI::ignore_case).description(""));
         const auto* sampleRateOption{
             app.add_option("--sample-rate",
@@ -123,6 +123,7 @@ namespace pisendiq {
             gainText,
             "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives the output "
             "at full strength, one below 1/16 of full scale switches the carrier off)")};
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

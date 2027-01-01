@@ -11,9 +11,11 @@
 
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 
 #include "cli_parse_result.h"
 #include "rfgen_processor.h"
@@ -85,9 +87,16 @@ namespace pirfgen {
     };
 
     /**
+     * @brief --mode values, in the order of RfGenMode.
+     */
+    inline constexpr std::array<std::string_view, 3> MODE_NAMES{"noise", "sweep", "multitone"};
+
+    /**
      * @brief Display name for an RfGenMode (matches the --mode CLI value).
      */
-    [[nodiscard]] const char* modeName(RfGenMode mode);
+    [[nodiscard]] constexpr std::string_view modeName(RfGenMode mode) noexcept {
+        return MODE_NAMES[static_cast<std::size_t>(mode)];
+    }
 
     /**
      * @brief Parse and validate command-line arguments via CLI11.

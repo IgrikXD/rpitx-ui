@@ -8,13 +8,13 @@
  * carrier frequency. Transmission runs until the audio ends (or forever when
  * --loop is set), or until a stop signal.
  *
- * @note Usage: pissb --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [--sideband usb|lsb] [-h | --help]
+ * @note Usage: pissb --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--sideband usb|lsb] [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - --sideband  Sideband selection: usb (default) | lsb
+ *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -34,7 +34,6 @@
 #include <cstddef>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -55,16 +54,6 @@
 #include "transmitter_lock.h"
 
 namespace pissb {
-    const char* modeName(SsbMode mode) {
-        switch (mode) {
-            case SsbMode::USB:
-                return "usb";
-            case SsbMode::LSB:
-                return "lsb";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PissbParameters& params) {
         CLI::App app{"SSB transmitter (audio file -> librpitx iqdmasync)"};
 
@@ -87,16 +76,15 @@ namespace pissb {
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
-        const std::map<std::string, SsbMode> sidebandMap{
-            {"usb", SsbMode::USB},
-            {"lsb", SsbMode::LSB},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {usb->,lsb->} OR {,}" in --help.
-        app.add_option("--sideband", params.mode, "Sideband selection: usb (default) | lsb")
-            ->transform(CLI::CheckedTransformer(sidebandMap, CLI::ignore_case).description("usb|lsb"));
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
+        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
+        std::string mode{modeName(params.mode)};
+        app.add_option("--sideband", mode, "Sideband selection: usb (default) | lsb")
+            ->type_name("ENUM")
+            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -111,6 +99,7 @@ namespace pissb {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.mode = static_cast<SsbMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 

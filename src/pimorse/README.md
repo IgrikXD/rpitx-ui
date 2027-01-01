@@ -19,13 +19,14 @@ The `pimorse-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
-| `--wpm` | 1 - 200 | Speed in words per minute. Required. |
 | `--message` | Text | Message in the characters of the code table: Latin letters (_sent whatever their case_), digits, space and `! " ' ( ) + , - . / : ; = ? @`. A message with another character is refused. Required. |
+| `--wpm` | 1 - 200 | Speed in words per minute. Required. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the message; a stop (_Ctrl+C_) ends it after the character in progress. A CQ call at 20 words per minute:
 ```sh
-sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
+sudo pimorse --freq 434000000 --message "CQ CQ DE Q0CAL K" --wpm 20
 ```
 
 ## Differences from the original [rpitx]
@@ -41,7 +42,7 @@ sudo ./morse 434e6 20 "CQ CQ DE Q0CAL K"
 ```
 The command of **rpitx-ui**:
 ```sh
-sudo pimorse --freq 434000000 --wpm 20 --message "CQ CQ DE Q0CAL K"
+sudo pimorse --freq 434000000 --message "CQ CQ DE Q0CAL K" --wpm 20
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx

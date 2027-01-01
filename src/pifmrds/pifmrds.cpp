@@ -10,18 +10,18 @@
  * signal. Transmission runs until the audio ends (or forever when --loop is
  * set), or until a stop signal.
  *
- * @note Usage: pifmrds --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop]
+ * @note Usage: pifmrds --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin)
  *               [--rds-pi <hex>] [--rds-ps <text>] [--rds-rt <text>]
- *               [--pre-emphasis 50|75] [-h | --help]
+ *               [--pre-emphasis 50|75] [--loop] [-h | --help]
  *   - --freq          Carrier frequency in Hz
  *   - --ppm           Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio         Path to the audio file (libsndfile-supported format)
  *   - --stdin         Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --loop          Loop the audio file (replay from the start on EOF)
  *   - --rds-pi        RDS Programme Identification, 1-4 hex digits with optional 0x prefix, 0x1234 by default
  *   - --rds-ps        RDS Programme Service name, 1-8 ASCII chars, "rpitx-ui" by default
  *   - --rds-rt        RDS RadioText, 1-64 ASCII chars
  *   - --pre-emphasis  FM pre-emphasis in microseconds: 50 (default) | 75
+ *   - --loop          Loop the audio file (replay from the start on EOF)
  *   - -h, --help      Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -36,11 +36,11 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -143,16 +143,6 @@ namespace pifmrds {
         return 0.0F;
     }
 
-    const char* preEmphasisName(PreEmphasisMode mode) {
-        switch (mode) {
-            case PreEmphasisMode::Eu50:
-                return "50";
-            case PreEmphasisMode::Us75:
-                return "75";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
         CLI::App app{"FM broadcast transmitter with RDS (audio file -> librpitx ngfmdmasync at 228 kHz)"};
 
@@ -175,7 +165,6 @@ namespace pifmrds {
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         std::string piText;
         std::ostringstream defaultPi;
@@ -190,14 +179,13 @@ namespace pifmrds {
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
 
-        const std::map<std::string, PreEmphasisMode> preEmphMap{
-            {"50", PreEmphasisMode::Eu50},
-            {"75", PreEmphasisMode::Us75},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {50->,75->} OR {,}" in --help.
-        app.add_option("--pre-emphasis", params.preEmph, "FM pre-emphasis in microseconds: 50 (default) | 75")
-            ->transform(CLI::CheckedTransformer(preEmphMap).description("50|75"));
+        // The description of IsMember is overridden because the option description already lists the values.
+        const std::vector<std::string> preEmphasisNames{PRE_EMPHASIS_NAMES.begin(), PRE_EMPHASIS_NAMES.end()};
+        std::string preEmphasis{preEmphasisName(params.preEmph)};
+        app.add_option("--pre-emphasis", preEmphasis, "FM pre-emphasis in microseconds: 50 (default) | 75")
+            ->type_name("ENUM")
+            ->transform(CLI::IsMember(preEmphasisNames).description(""));
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -212,6 +200,8 @@ namespace pifmrds {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.preEmph =
+            static_cast<PreEmphasisMode>(std::ranges::find(preEmphasisNames, preEmphasis) - preEmphasisNames.begin());
         if (const auto result{rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency)};
             result != rpitx::cli::ParseResult::Ok) {
             return result;

@@ -192,6 +192,7 @@ namespace piook {
                            " microseconds, separated by white space or commas - a pulse for a positive and a gap "
                            "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
                            "negative)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(typeNames, CLI::ignore_case).description(""));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of
         // CLI11 take an empty or a hexadecimal value, and the leading zero of a count for an octal prefix.

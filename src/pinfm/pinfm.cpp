@@ -11,13 +11,13 @@
  * Transmission runs until the audio ends (or forever when --loop is set),
  * or until a stop signal.
  *
- * @note Usage: pinfm --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--loop] [--mode narrow|wide] [-h | --help]
+ * @note Usage: pinfm --freq <Hz> [--ppm <ppm>] (--audio <path> | --stdin) [--mode narrow|wide] [--loop] [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)
+ *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -32,9 +32,9 @@
 #include <librpitx/librpitx.h>
 
 #include <CLI/CLI.hpp>
+#include <algorithm>
 #include <exception>
 #include <iostream>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -68,16 +68,6 @@ namespace pinfm {
         return 0.0F;
     }
 
-    const char* modeName(NfmMode mode) {
-        switch (mode) {
-            case NfmMode::Narrow:
-                return "narrow";
-            case NfmMode::Wide:
-                return "wide";
-        }
-        return "unknown";
-    }
-
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
         CLI::App app{"Narrow-band FM transmitter (audio file -> librpitx ngfmdmasync)"};
 
@@ -100,16 +90,15 @@ namespace pinfm {
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
-        const std::map<std::string, NfmMode> modeMap{
-            {"narrow", NfmMode::Narrow},
-            {"wide", NfmMode::Wide},
-        };
-        // Override CheckedTransformer's auto-description: enum class values stream as empty,
-        // which would otherwise render as "ENUM:value in {narrow->,wide->} OR {,}" in --help.
-        app.add_option("--mode", params.mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
-            ->transform(CLI::CheckedTransformer(modeMap, CLI::ignore_case).description("narrow|wide"));
+        // IsMember replaces the value with the spelling of the table; its description is
+        // overridden because the option description already lists the values.
+        const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
+        std::string mode{modeName(params.mode)};
+        app.add_option("--mode", mode, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+            ->type_name("ENUM")
+            ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;
@@ -124,6 +113,7 @@ namespace pinfm {
             return rpitx::cli::ParseResult::Error;
         }
 
+        params.mode = static_cast<NfmMode>(std::ranges::find(modeNames, mode) - modeNames.begin());
         return rpitx::cli::assignFrequencyHz(transmissionFrequencyText, params.transmissionFrequency);
     }
 

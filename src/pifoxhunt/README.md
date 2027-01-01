@@ -20,9 +20,10 @@ The `pifoxhunt-ui` command starts the UI of the mode: its menu holds "_**Transmi
 | `--freq` | Hz | Carrier frequency, e.g. `3550000` or `144.5e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--code` | `MO`, `MOE`, `MOI`, `MOS`, `MOH`, `MO5` | Transmitter code: the finish beacon, which transmits continuously, or transmitter 1 - 5, which transmits in minute 1 - 5 of every five minutes. `MO` by default. |
+| `--callsign` | Callsign | Callsign sent as `DE <callsign>`: 1 - 15 letters, digits or `/`; letters are sent in upper case. No identification by default. |
 | `--mode` | `A1A`, `A2A` | Emission mode: keyed carrier, or keyed carrier modulated by a 1000 Hz tone. `A1A` by default. |
 | `--wpm` | 8 - 15 | Keying speed in words per minute. `8` by default. |
-| `--callsign` | Callsign | Callsign sent as `DE <callsign>`: 1 - 15 letters, digits or `/`; letters are sent in upper case. No identification by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmitter runs until it is stopped (_Ctrl+C_). The finish beacon of a 3.5 MHz competition:
@@ -31,7 +32,7 @@ sudo pifoxhunt --freq 3550000
 ```
 Transmitter 1 of a 144 MHz competition with a callsign, at 10 words per minute:
 ```sh
-sudo pifoxhunt --freq 144500000 --code MOE --mode A2A --wpm 10 --callsign Q0CAL
+sudo pifoxhunt --freq 144500000 --code MOE --callsign Q0CAL --mode A2A --wpm 10
 ```
 
 ## Differences from the original [rpitx]

@@ -97,6 +97,7 @@ namespace pirtty {
                        modeName,
                        "RTTY mode, the baud rate with a 170 Hz shift (45 stands for 45.45), " + modeName +
                            " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

@@ -11,14 +11,14 @@
  * code of every minute the transmitter operates in, every minute of the system clock for
  * the finish beacon.
  *
- * @note Usage: pifoxhunt --freq <Hz> [--ppm <ppm>] [--code <code>] [--mode <mode>] [--wpm <value>]
- *               [--callsign <callsign>] [-h | --help]
+ * @note Usage: pifoxhunt --freq <Hz> [--ppm <ppm>] [--code <code>] [--callsign <callsign>]
+ *               [--mode <mode>] [--wpm <value>] [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --code      Transmitter code: MO (finish beacon, default) | MOE | MOI | MOS | MOH | MO5 (transmitters 1 - 5)
+ *   - --callsign  Callsign sent as DE <callsign> at the end of every minute of operation (1 - 15 letters, digits or /)
  *   - --mode      Emission mode: A1A (keyed carrier, default) | A2A (keyed carrier modulated by a 1000 Hz tone)
  *   - --wpm       Keying speed in words per minute (8 - 15, 8 by default)
- *   - --callsign  Callsign sent as DE <callsign> at the end of every minute of operation (1 - 15 letters, digits or /)
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -184,7 +184,16 @@ namespace pifoxhunt {
                        "1 - 5 in their minute of every " +
                            std::to_string(CYCLE.count()) + " minutes of the system clock, " + code +
                            " by default: " + codeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(codes, CLI::ignore_case).description(""));
+
+        const auto* callsignOption{app.add_option(
+            "--callsign",
+            params.callsign,
+            "Callsign sent as DE <callsign> behind the last code of every minute the transmitter operates in, every "
+            "minute for the finish beacon: 1 - " +
+                std::to_string(MAX_CALLSIGN_LENGTH) +
+                " letters, digits or /, letters are sent in upper case; no identification by default")};
 
         // The --mode values come from the mode table.
         std::vector<std::string> modeNames;
@@ -198,6 +207,7 @@ namespace pifoxhunt {
         }
         std::string modeName{params.mode->name};
         app.add_option("--mode", modeName, "Emission mode, " + modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         app.add_option("--wpm",
@@ -205,14 +215,6 @@ namespace pifoxhunt {
                        "Keying speed in words per minute, " + std::to_string(std::lround(params.wpm)) + " by default")
             ->check(rpitx::cli::validators::positiveFiniteFloat())
             ->check(CLI::Range(MIN_WPM, MAX_WPM));
-
-        const auto* callsignOption{app.add_option(
-            "--callsign",
-            params.callsign,
-            "Callsign sent as DE <callsign> behind the last code of every minute the transmitter operates in, every "
-            "minute for the finish beacon: 1 - " +
-                std::to_string(MAX_CALLSIGN_LENGTH) +
-                " letters, digits or /, letters are sent in upper case; no identification by default")};
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

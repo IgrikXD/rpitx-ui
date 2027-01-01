@@ -85,6 +85,7 @@ namespace piopera {
                        modeName,
                        "Opera mode, named after the transmission time in minutes (op05 stands for half a minute), " +
                            modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

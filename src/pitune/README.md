@@ -19,6 +19,7 @@ The `pitune-ui` command starts the UI of the mode: its menu holds "_**Transmit**
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The carrier stays on until the transmitter is stopped (_Ctrl+C_):

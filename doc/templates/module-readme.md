@@ -23,12 +23,19 @@ Add a row with a link to the new README to the table "Transmitter modules" of th
 ![\<module\>-ui](./<module>-ui.gif)
 
 ## CLI parameters
-<!-- One row for every option of the module except --help, in the order in which the module declares them; a row starts with the name of the option in backticks, as the module declares it; the value of a flag is N/A. -->
+<!--
+One row for every option of the module, in the order in which all modules declare them: --freq, --ppm, --bandwidth,
+what is transmitted (the input, the content, then --type or --format), --mode, the other settings of the signal, --loop
+or --repeat. An option that depends on another one stands right behind it, such as --symbol-time behind --type;
+--sample-rate stands behind --bandwidth or --format. A row starts with the name of the option in backticks; the value
+of a flag is N/A.
+-->
 | Parameter | Value | Description |
 |:---|:---|:---|
 | `--freq` | Hz | Carrier frequency, e.g. `434000000` or `434e6`. Required. A frequency for which the [carrier PLL](../utils/clock/README.md) has no setting that fits the transmission is refused. |
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--<parameter>` | \<Values or unit\> | \<What it sets, its limits and its default.\> |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 \<How the transmission ends, and what the command transmits.\>
@@ -37,7 +44,10 @@ sudo <module> --freq 434000000 <parameters>
 ```
 
 ## Differences from the original [rpitx]
-<!-- A module without a counterpart in the original rpitx says so in one sentence, which is the whole section. -->
+<!--
+A new module that replaces nothing of the original rpitx has only this sentence here:
+`<module>` has no counterpart in the original [rpitx].
+-->
 \<What the module replaces.\>
 
 \<What has changed, one entry per fixed defect and per added or removed function that a user of the original transmitter can observe.\>

@@ -21,8 +21,9 @@ The `pissb-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--audio` | Path | Audio file in a format libsndfile supports, mono or stereo, with a sample rate of 8 - 192 kHz. Either `--audio` or `--stdin` is required. |
 | `--stdin` | N/A | Read the audio from stdin instead of a file: a stream with a header, in the same formats with [a few exceptions](../utils/audio/README.md). |
-| `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
 | `--sideband` | `usb`, `lsb` | Sideband to transmit. `usb` by default. |
+| `--loop` | N/A | Replay the audio file from its start when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission runs until the audio ends or the transmitter is stopped (_Ctrl+C_). A sample file of **rpitx-ui** in the lower sideband, repeated:

@@ -49,7 +49,7 @@ do_transmit() {
     local UI_TRANSMISSION_TEXT="Transmitting in its minute of every 5 minutes"
   fi
 
-  ui_run_transmitter pifoxhunt --code "$code" --mode "$mode" --wpm "$wpm" "${callsign_option[@]}"
+  ui_run_transmitter pifoxhunt --code "$code" "${callsign_option[@]}" --mode "$mode" --wpm "$wpm"
 }
 
 ui_module_main "Foxhunt" "Fox hunting transmitter (ARDF)" do_transmit "$@"

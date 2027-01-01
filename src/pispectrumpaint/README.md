@@ -24,6 +24,7 @@ The `pispectrumpaint-ui` command starts the UI of the mode: its menu holds "_**T
 | `--image` | Path | Picture as a binary PGM file (_P5_) of any size up to 65 535 pixels a side. Either `--image` or `--stdin` is required. |
 | `--stdin` | N/A | Read the picture, or several pictures one after another, from stdin instead of a file. |
 | `--loop` | N/A | Repaint the picture when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the picture or on a stop (_Ctrl+C_). A sample picture of **rpitx-ui**, converted with ImageMagick and painted 100 kHz wide until the transmitter is stopped:

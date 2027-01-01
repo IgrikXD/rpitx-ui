@@ -23,10 +23,11 @@ The `pidvb-ui` command starts the UI of the mode: its menu holds "_**Transmit**_
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--ts` | Path | MPEG transport stream file of 188-byte packets. Either `--ts` or `--stdin` is required. |
 | `--stdin` | N/A | Read the transport stream from stdin instead of a file. |
-| `--loop` | N/A | Send the file again when it ends. Refused with `--stdin`. |
 | `--mode` | `dvb-s`, `dvb-s2` | Standard. `dvb-s` by default. |
 | `--fec` | Code rate | Code rate of the error correction. `dvb-s`: `1/2`, `2/3`, `3/4`, `5/6`, `7/8`. `dvb-s2`: `1/4`, `1/3`, `2/5`, `1/2`, `3/5`, `2/3`, `3/4`, `4/5`, `5/6`, `8/9`. `1/2` by default. |
 | `--symbol-rate` | 10000 - 250000 | Symbol rate in symbols per second. `125000` by default. |
+| `--loop` | N/A | Send the file again when it ends. Refused with `--stdin`. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the stream or on a stop (_Ctrl+C_). A sample video of **rpitx-ui**, converted with `ffmpeg` into a transport stream of 115 196 bit/s and sent in DVB-S at 125 000 symbols per second and code rate 1/2 until the transmitter is stopped:
@@ -53,7 +54,7 @@ sudo ./dvbrf -i video.ts -s 125000 -c 1/2 -f 434e6 -n 5
 ```
 The command of **rpitx-ui**:
 ```sh
-sudo pidvb --freq 434000000 --ts video.ts --symbol-rate 125000 --fec 1/2
+sudo pidvb --freq 434000000 --ts video.ts --fec 1/2 --symbol-rate 125000
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx

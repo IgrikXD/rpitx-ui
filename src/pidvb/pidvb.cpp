@@ -147,23 +147,25 @@ namespace pidvb {
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the transport stream from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --ts)");
 
         // IsMember replaces the value with the spelling of the table; its description is
         // overridden because the option description already lists the values.
         const std::vector<std::string> modeNames{MODE_NAMES.begin(), MODE_NAMES.end()};
         std::string mode{modeName(params.mode)};
         app.add_option("--mode", mode, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
         app.add_option("--fec",
                        params.fec,
                        "Code rate of the error correction, " + params.fec + " by default; dvb-s: " +
-                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES));
+                           codeRateList(DVBS_CODE_RATES) + "; dvb-s2: " + codeRateList(DVBS2_CODE_RATES))
+            ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,
                        "Symbol rate in symbols per second, " + std::to_string(DEFAULT_SYMBOL_RATE) + " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SYMBOL_RATE, MAX_SYMBOL_RATE));
+        app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --ts)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

@@ -155,7 +155,6 @@ namespace pisstv {
         inputGroup->add_flag(
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
-        app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 
         // The --mode values and the picture size of every mode come from the mode table.
         std::vector<std::string> modeNames;
@@ -169,7 +168,9 @@ namespace pisstv {
         // IsMember replaces the value with the spelling of the table; its description is
         // overridden because the option description already lists the values.
         app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(modeNames, CLI::ignore_case).description(""));
+        app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

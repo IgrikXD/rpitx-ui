@@ -21,10 +21,11 @@ The `pipocsag-ui` command starts the UI of the mode: its menu holds "_**Transmit
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--address` | 0 - 2097151 | Pager address (_RIC_) in decimal notation, except 2007664 - 2007671 and 2045056 - 2045063, the addresses of the idle and of the synchronization codeword. Required. |
 | `--message` | Text | Message: 7-bit ASCII with `--type alphanumeric`; digits, space, `U`, `-` and the brackets `[ ]` or `( )` with `--type numeric`; none with `--type tone-only`. Required with the first two types, refused with the third. |
-| `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
 | `--type` | `alphanumeric`, `numeric`, `tone-only` | Message type. `alphanumeric` by default. |
 | `--function` | `a`, `b`, `c`, `d` | Function A - D of the call, sent with the pager address. `d` by default with `--type alphanumeric`, `a` with the other types. |
+| `--mode` | `512`, `1200`, `2400` | Bit rate in bit/s. `512` by default. |
 | `--invert` | N/A | Swap the two tones for a pager that decodes the inverted polarity. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the last batch or on a stop (_Ctrl+C_). An alphanumeric message at 1200 bit/s:
@@ -54,7 +55,7 @@ printf "1234567:Hello world\n" | sudo ./pocsag -f 434e6 -r 1200 -b 3
 ```
 The command of **rpitx-ui**:
 ```sh
-sudo pipocsag --freq 434000000 --address 1234567 --message "Hello world" --mode 1200 --function d
+sudo pipocsag --freq 434000000 --address 1234567 --message "Hello world" --function d --mode 1200
 ```
 
 [rpitx]: https://github.com/F5OEO/rpitx

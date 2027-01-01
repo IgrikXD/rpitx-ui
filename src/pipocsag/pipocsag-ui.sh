@@ -65,8 +65,8 @@ do_transmit() {
     "POCSAG-1200" "1200 bit/s" \
     "POCSAG-2400" "2400 bit/s") || return
 
-  ui_run_transmitter pipocsag --address "$address" --type "${type,,}" --mode "${mode#POCSAG-}" \
-    "${message_option[@]}" --function "${pocsag_function,,}"
+  ui_run_transmitter pipocsag --address "$address" "${message_option[@]}" --type "${type,,}" \
+    --function "${pocsag_function,,}" --mode "${mode#POCSAG-}"
 }
 
 ui_module_main "Pocsag" "Pager message" do_transmit "$@"

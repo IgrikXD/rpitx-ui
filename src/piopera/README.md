@@ -31,6 +31,7 @@ The `piopera-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--ppm` | `[-200, 200]` ppm | Crystal error of the board, above 0 when it transmits too high. The [stored one](../../README.md#crystal-error-of-the-board) by default. |
 | `--callsign` | Callsign | One or two letters or digits, a digit and one to three letters (_e.g. `Q1A`, `Q0CAL`, `QA1ABC`_); letters are sent in upper case. A callsign the code cannot carry is refused. Required. |
 | `--mode` | `op05`, `op1`, `op2`, `op4`, `op8`, `op16`, `op32` | Opera mode, named after the transmission time in minutes. `op05` by default. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmission ends with the last symbol or on a stop (_Ctrl+C_). A callsign in the Op05 mode:

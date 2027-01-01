@@ -29,6 +29,7 @@ The `pirfgen-ui` command starts the UI of the mode: its menu holds "_**Transmit*
 | `--sample-rate` | 10000 - 500000 Hz | Number of frequency samples per second. `500000` by default. |
 | `--mode` | `noise`, `sweep`, `multitone` | Generator mode. `noise` by default. |
 | `--tone-count` | 2 - 1024 | Number of equidistant tones. Required with `--mode multitone`, refused with the other modes. |
+| `-h`, `--help` | N/A | Print the help message and exit. |
 
 ## Usage
 The transmitter runs until it is stopped (_Ctrl+C_). Noise 200 kHz wide:

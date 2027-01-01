@@ -230,6 +230,7 @@ namespace pift8 {
                        "Periods of " + std::to_string(PERIOD.count()) +
                            " s of every minute of the system clock to transmit in, " + slotName +
                            " by default: " + slotList)
+            ->type_name("ENUM")
             ->transform(CLI::IsMember(slotNames, CLI::ignore_case).description(""));
         app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");
 

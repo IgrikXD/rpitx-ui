@@ -22,7 +22,7 @@ do_transmit() {
     "Narrow" "+-2.5 kHz deviation for 12.5 kHz channels (PMR/DMR)") || return
   loop_option=$(ui_select_loop_option) || return
 
-  ui_run_transmitter pinfm --audio "$audio_file" ${loop_option:+"$loop_option"} --mode "${mode,,}"
+  ui_run_transmitter pinfm --audio "$audio_file" --mode "${mode,,}" ${loop_option:+"$loop_option"}
 }
 
 ui_module_main "NFM" "Narrowband Frequency Modulation" do_transmit "$@"
