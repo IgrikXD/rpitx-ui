@@ -1,6 +1,6 @@
 /**
  * @file test_value_table.cpp
- * @brief Unit tests for the lookups in a table of named values and for the list of its names.
+ * @brief Unit tests for the lookups in a table of named values and for the list of its values.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 01.01.2027
@@ -51,8 +51,17 @@ TEST(RowOfTest, GivesTheRowOfTheValue) {
 }
 
 /**
- * @brief The names of a table are listed in its order with a vertical bar between two of them.
+ * @brief The values of a table are listed in its order, one per line, and the default is marked.
  */
-TEST(NameListTest, SeparatesTheNamesByVerticalBars) {
-    EXPECT_EQ(rpitx::cli::nameList(LEVELS), "high | low | medium");
+TEST(ValueListTest, ListsOneValuePerLineAndMarksTheDefault) {
+    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low"), "\n  high\n  low (default)\n  medium");
+}
+
+/**
+ * @brief The note of a value stands in parentheses behind its name, and behind the mark of the default.
+ */
+TEST(ValueListTest, GivesTheNotesOfTheValues) {
+    const auto note{[](const auto& level) { return level.value == Level::Medium ? "" : "limit"; }};
+
+    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low", note), "\n  high (limit)\n  low (default, limit)\n  medium");
 }

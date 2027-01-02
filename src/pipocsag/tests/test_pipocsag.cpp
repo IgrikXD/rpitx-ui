@@ -486,7 +486,8 @@ TEST_F(PipocsagRunTest, ReturnsZeroForAHelpRequest) {
 /**
  * @brief The help lists the values of --mode, --type and --function with the ones they take by default.
  *
- * Every run of white space of the help counts as one space: CLI11 wraps long option descriptions from 2.5 on.
+ * Every run of white space of the help counts as one space: every value has a line of its own, and CLI11 wraps long
+ * lines from 2.5 on.
  */
 TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
     const int status{runCommandLine(pipocsag::run, {"pipocsag", "--help"})};
@@ -501,9 +502,9 @@ TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
         }
     }
     EXPECT_EQ(status, 0);
-    EXPECT_NE(help.find("512 by default: 512 | 1200 | 2400"), std::string::npos);
-    EXPECT_NE(help.find("alphanumeric by default: alphanumeric | numeric | tone-only"), std::string::npos);
-    EXPECT_NE(help.find("d by default with --type alphanumeric and a with the other types: a | b | c | d"),
+    EXPECT_NE(help.find(": 512 (default) 1200 2400"), std::string::npos);
+    EXPECT_NE(help.find(": alphanumeric (default) numeric tone-only"), std::string::npos);
+    EXPECT_NE(help.find(": a (default with --type numeric or tone-only) b c d (default with --type alphanumeric)"),
               std::string::npos);
 }
 

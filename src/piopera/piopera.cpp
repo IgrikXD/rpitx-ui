@@ -73,10 +73,12 @@ namespace piopera {
             ->required();
 
         std::string modeName{rpitx::cli::rowOf(OPERA_MODES, params.mode).name};
+        const auto modeNote{
+            [](const OperaModeSpec& mode) { return mode.value == OperaMode::Op05 ? "half a minute" : ""; }};
         app.add_option("--mode",
                        modeName,
-                       "Opera mode, named after the transmission time in minutes (op05 stands for half a minute), " +
-                           modeName + " by default: " + rpitx::cli::nameList(OPERA_MODES))
+                       "Opera mode, named after the transmission time in minutes:" +
+                           rpitx::cli::valueList(OPERA_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(OPERA_MODES));
 

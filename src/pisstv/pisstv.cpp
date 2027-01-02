@@ -157,14 +157,12 @@ namespace pisstv {
             "--stdin", params.useStdin, "Read the picture from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // The --mode values and the picture size of every mode come from the mode table.
-        std::string modeList;
-        for (const SstvModeSpec& mode: SSTV_MODES) {
-            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" + std::to_string(mode.width) +
-                        "x" + std::to_string(mode.height) + ")";
-        }
         std::string modeName{rpitx::cli::rowOf(SSTV_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "SSTV mode and its picture size, " + modeName + " by default: " + modeList)
+        const auto modeNote{
+            [](const SstvModeSpec& mode) { return std::to_string(mode.width) + "x" + std::to_string(mode.height); }};
+        app.add_option("--mode",
+                       modeName,
+                       "SSTV mode and its picture size:" + rpitx::cli::valueList(SSTV_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(SSTV_MODES));
         app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");

@@ -12,7 +12,7 @@
 # to stderr, a frequency parser that accepts decimal and scientific notation
 # resolving to integer Hz, the parser of the crystal error of the board,
 # reusable CLI11 validators bound to a uniform ParseResult outcome enum,
-# the lookups in a table of named values and the list of its names, and the
+# the lookups in a table of named values and the list of its values, and the
 # decimal text of the numbers that the transmitters print together with the
 # parser of a decimal number.
 # ----------------------------------------------------------

@@ -16,7 +16,7 @@
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)
+ *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (default, +-5 kHz)
  *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
@@ -79,14 +79,12 @@ namespace pinfm {
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
-        // The --mode values and the peak deviation of every mode come from the mode table.
-        std::string modeList;
-        for (const NfmModeSpec& mode: NFM_MODES) {
-            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (+-" +
-                        rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz)";
-        }
         std::string modeName{rpitx::cli::rowOf(NFM_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "NBFM deviation mode, " + modeName + " by default: " + modeList)
+        const auto modeNote{[](const NfmModeSpec& mode) {
+            return "+-" + rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz";
+        }};
+        app.add_option(
+               "--mode", modeName, "NBFM deviation mode:" + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

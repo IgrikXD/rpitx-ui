@@ -96,11 +96,12 @@ namespace pifsq {
                        "character two")
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        app.add_option("--type",
-                       typeName,
-                       "Message type, " + typeName + " by default: " + rpitx::cli::nameList(MESSAGE_TYPES) +
-                           " (directed - a sentence of the FSQCall protocol for the station of --to; undirected - an "
-                           "FSQ sentence, printed by the stations that have FSQCall switched off)")
+        const auto typeNote{[](const auto& type) {
+            return type.value == MessageType::Directed
+                       ? "a sentence of the FSQCall protocol for the station of --to"
+                       : "an FSQ sentence, printed by the stations that have FSQCall switched off";
+        }};
+        app.add_option("--type", typeName, "Message type:" + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
@@ -109,14 +110,12 @@ namespace pifsq {
                            "Callsign of the destination of a directed message, as that station writes it (" +
                                callsignRule + "): " + params.destination + " (default) for all stations")};
 
-        // The --mode values and the symbol length of every mode come from the mode table.
-        std::string modeList;
-        for (const FsqModeSpec& mode: FSQ_MODES) {
-            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (" +
-                        std::to_string(std::lround(symbolMs(mode))) + " ms symbols)";
-        }
         std::string modeName{rpitx::cli::rowOf(FSQ_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "FSQ mode, the nominal baud rate, " + modeName + " by default: " + modeList)
+        const auto modeNote{
+            [](const FsqModeSpec& mode) { return std::to_string(std::lround(symbolMs(mode))) + " ms symbols"; }};
+        app.add_option("--mode",
+                       modeName,
+                       "FSQ mode, the nominal baud rate:" + rpitx::cli::valueList(FSQ_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
 
