@@ -114,11 +114,11 @@ namespace piook {
 
     std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat, double pause) {
         const auto refuse{[] {
-            throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
-                                     " runs of the DMA chain (one per pulse or gap, several for one longer than " +
+            throw std::runtime_error{"the transmission has more than " + std::to_string(MAX_CHAIN_RUNS) +
+                                     " pulses and gaps (one longer than " +
                                      std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
-                                     " microseconds); use fewer repetitions, a shorter pause or a shorter "
-                                     "sequence"};
+                                     " microseconds counts as several); use fewer repetitions, a shorter pause or a "
+                                     "shorter sequence"};
         }};
 
         // A transmission longer than the chain and one run is refused, so the sample positions below stay in range.
@@ -162,7 +162,7 @@ namespace piook {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OokParameters& params) {
-        CLI::App app{"On-off keying (OOK) transmitter (keying sequence -> librpitx ookburst)"};
+        CLI::App app{"On-off keying (OOK) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -181,14 +181,14 @@ namespace piook {
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
-        app.add_option("--type",
-                       typeName,
-                       "Message type: symbols (default, a string of 1 and 0 - the carrier is on or off for "
-                       "--symbol-time each, white space is ignored) | timings (durations of at least " +
-                           shortest +
-                           " microseconds, separated by white space or commas - a pulse for a positive and a gap "
-                           "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
-                           "negative)")
+        const auto typeNote{[&shortest](const auto& type) {
+            return type.value == MessageType::Symbols
+                       ? "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is ignored"
+                       : "durations of at least " + shortest +
+                             " microseconds, separated by white space or commas - a pulse for a positive and a gap for "
+                             "a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative";
+        }};
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of
@@ -204,7 +204,7 @@ namespace piook {
         const auto* pauseOption{
             app.add_option("--pause",
                            pauseText,
-                           "Pause between the repetitions in microseconds: 0 (none, default) or at least " + shortest)};
+                           "Pause between the repetitions in microseconds: 0 (default, none) or at least " + shortest)};
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
             return result;

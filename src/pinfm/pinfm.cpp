@@ -1,6 +1,6 @@
 /**
  * @file pinfm.cpp
- * @brief Narrow-band FM (NBFM) transmitter implementation.
+ * @brief Narrowband FM (NFM) transmitter implementation.
  *
  * Reads audio from a file (any format libsndfile supports) or from stdin,
  * downmixes to mono, resamples to 48 kHz if needed, produces a per-sample
@@ -16,7 +16,7 @@
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)
+ *   - --mode      NFM deviation mode: narrow (+-2.5 kHz) | wide (default, +-5 kHz)
  *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
@@ -57,7 +57,7 @@
 
 namespace pinfm {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
-        CLI::App app{"Narrow-band FM transmitter (audio file -> librpitx ngfmdmasync)"};
+        CLI::App app{"Narrowband FM (NFM) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -73,14 +73,18 @@ namespace pinfm {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Audio input source")};
         inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(NFM_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+        const auto modeNote{[](const NfmModeSpec& mode) {
+            return "+-" + rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz";
+        }};
+        app.add_option(
+               "--mode", modeName, "NFM deviation mode: " + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
@@ -156,7 +160,7 @@ namespace pinfm {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pinfm: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, dma_rate=" << TARGET_SAMPLE_RATE
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, output_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
                       << ", mode=" << mode.name << " (+-" << mode.peakDeviation
                       << " Hz), loop=" << (params.loop ? "yes" : "no") << std::endl;
@@ -165,7 +169,7 @@ namespace pinfm {
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
-            // for NBFM deviation samples in place before handing the block to DMA.
+            // for NFM deviation samples in place before handing the block to DMA.
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
             // The first block is awaited before the DMA is set up, so an input without one never reaches the hardware.
             if (rpitx::audio::readFirstBlock(audio, outputBuf) == false) {

@@ -55,7 +55,7 @@
 
 namespace pissb {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PissbParameters& params) {
-        CLI::App app{"SSB transmitter (audio file -> librpitx iqdmasync)"};
+        CLI::App app{"SSB transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -71,14 +71,15 @@ namespace pissb {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Audio input source")};
         inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
         std::string sidebandName{rpitx::cli::rowOf(SSB_MODES, params.mode).name};
-        app.add_option("--sideband", sidebandName, "Sideband selection: usb (default) | lsb")
+        app.add_option(
+               "--sideband", sidebandName, "Sideband selection: " + rpitx::cli::valueList(SSB_MODES, sidebandName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(SSB_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
@@ -152,7 +153,7 @@ namespace pissb {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pissb: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, iq_rate=" << TARGET_SAMPLE_RATE
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, output_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
                       << ", sideband=" << rpitx::cli::rowOf(SSB_MODES, params.mode).name
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;

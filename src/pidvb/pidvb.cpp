@@ -113,7 +113,7 @@ namespace pidvb {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], DvbParameters& params) {
-        CLI::App app{"Digital television transmitter (MPEG transport stream -> librpitx ngfmdmasync)"};
+        CLI::App app{"Digital television (DVB-S / DVB-S2) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the signal")
@@ -129,7 +129,7 @@ namespace pidvb {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Transport stream input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Transport stream input source")};
         inputGroup->add_option("--ts", params.tsPath, "Input MPEG transport stream path (188-byte packets)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
@@ -137,14 +137,15 @@ namespace pidvb {
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(DVB_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+        const auto modeNote{[](const auto& mode) { return mode.value == DvbMode::DvbS2 ? "QPSK, short frames" : ""; }};
+        app.add_option("--mode", modeName, "Standard: " + rpitx::cli::valueList(DVB_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
-        app.add_option("--fec",
-                       params.fec,
-                       "Code rate of the error correction, " + params.fec +
-                           " by default; dvb-s: " + rpitx::cli::nameList(DVBS_CODE_RATES) +
-                           "; dvb-s2: " + rpitx::cli::nameList(DVBS2_CODE_RATES))
+        app.add_option(
+               "--fec",
+               params.fec,
+               "Code rate of the error correction; dvb-s: " + rpitx::cli::valueList(DVBS_CODE_RATES, params.fec) +
+                   "; dvb-s2: " + rpitx::cli::valueList(DVBS2_CODE_RATES, params.fec))
             ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,

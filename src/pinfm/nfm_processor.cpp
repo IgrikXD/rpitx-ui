@@ -1,6 +1,6 @@
 /**
  * @file nfm_processor.cpp
- * @brief NBFM frequency-deviation processor implementation.
+ * @brief NFM frequency-deviation processor implementation.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 24.04.2026

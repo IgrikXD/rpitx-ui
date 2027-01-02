@@ -16,7 +16,8 @@
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
- *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
+ *   - --format       Format of the input: wav (default, a stereo sound file) | u8 (raw) | s16 (raw) | f32 (raw) |
+ *                    f64 (raw)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
  *   - --gain         Gain applied to the IQ samples in dB (0 by default)
  *   - --loop         Loop the IQ file (replay from the start on EOF)
@@ -73,7 +74,7 @@ namespace pisendiq {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SendIqParameters& params) {
-        CLI::App app{"IQ transmitter (IQ samples -> librpitx iqdmasync)"};
+        CLI::App app{"IQ transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the 0 Hz of the IQ samples")
@@ -89,7 +90,7 @@ namespace pisendiq {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "IQ input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "IQ input source")};
         inputGroup->add_option("--iq", params.iqPath, "Input IQ file path")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
@@ -97,11 +98,16 @@ namespace pisendiq {
         inputGroup->require_option(1);
 
         std::string formatName{rpitx::cli::rowOf(IQ_FORMATS, params.format).name};
+        const auto formatNote{[](const IqFormatSpec& format) {
+            return format.rawSampleFormat == std::nullopt
+                       ? "a stereo sound file in a libsndfile-supported format, I in the left and Q in the "
+                         "right channel"
+                       : "raw";
+        }};
         app.add_option("--format",
                        formatName,
-                       "Format of the input, " + formatName + " by default: " + rpitx::cli::nameList(IQ_FORMATS) +
-                           " (wav - a stereo sound file in a libsndfile-supported format, I in the left and Q in the "
-                           "right channel; the others - raw interleaved I / Q samples, little-endian)")
+                       "Format of the input (raw samples are interleaved I / Q, little-endian): " +
+                           rpitx::cli::valueList(IQ_FORMATS, formatName, formatNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(IQ_FORMATS));
         const auto* sampleRateOption{
@@ -114,8 +120,9 @@ namespace pisendiq {
         const auto* gainOption{app.add_option(
             "--gain",
             gainText,
-            "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives the output "
-            "at full strength, one below 1/16 of full scale switches the carrier off)")};
+            "Gain applied to the IQ samples in dB, " + rpitx::cli::decimalText(params.gain) +
+                " by default (a sample at full scale or above it drives the output at full strength, one below 1/16 of "
+                "full scale switches the carrier off)")};
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {
@@ -230,7 +237,7 @@ namespace pisendiq {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pisendiq: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, iq_rate=" << fmt.sampleRate << " Hz, dma_rate=" << dmaRate
+                      << " ppm, iq_rate=" << fmt.sampleRate << " Hz, output_rate=" << dmaRate
                       << " Hz, format=" << source->description() << ", gain=" << rpitx::cli::decimalText(params.gain)
                       << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
 

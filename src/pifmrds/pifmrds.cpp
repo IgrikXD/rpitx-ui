@@ -1,6 +1,6 @@
 /**
  * @file pifmrds.cpp
- * @brief Wide-band FM with RDS broadcast transmitter implementation.
+ * @brief Wideband FM (WFM) with RDS broadcast transmitter implementation.
  *
  * Reads audio (mono or stereo, any rate / bit-depth supported by libsndfile)
  * from a file specified via --audio or from stdin via --stdin, builds the FM
@@ -109,7 +109,7 @@ namespace pifmrds {
          * aligned with the bash UI's character checks once both sides agree
          * the input is ASCII.
          */
-        [[nodiscard]] CLI::Validator makeRdsTextValidator(int maxBytes, std::string fieldName) {
+        [[nodiscard]] CLI::Validator makeRdsTextValidator(int maxBytes) {
             auto check{[maxBytes](const std::string& text) -> std::string {
                 if (text.empty()) {
                     return "must not be empty";
@@ -126,15 +126,13 @@ namespace pifmrds {
                 }
                 return {};
             }};
-            auto description{"RDS " + fieldName + ", 1-" + std::to_string(maxBytes) +
-                             " ASCII chars without [ ] ^ ` { } ~"};
-            auto name{std::move(fieldName) + "_ASCII"};
-            return CLI::Validator{std::move(check), std::move(description), std::move(name)};
+            auto description{"1-" + std::to_string(maxBytes) + " ASCII chars without [ ] ^ ` { } ~"};
+            return CLI::Validator{std::move(check), std::move(description)};
         }
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
-        CLI::App app{"FM broadcast transmitter with RDS (audio file -> librpitx ngfmdmasync at 228 kHz)"};
+        CLI::App app{"Wideband FM (WFM) broadcast transmitter with RDS"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -150,7 +148,7 @@ namespace pifmrds {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Audio input source")};
         inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
@@ -165,12 +163,14 @@ namespace pifmrds {
                                                 defaultPi.str() + " by default")};
 
         app.add_option("--rds-ps", params.ps, "RDS Programme Service name, \"" + params.ps + "\" by default")
-            ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH, "PS"));
+            ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH));
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
-            ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
+            ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH));
 
         std::string preEmphasisName{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph).name};
-        app.add_option("--pre-emphasis", preEmphasisName, "FM pre-emphasis in microseconds: 50 (default) | 75")
+        app.add_option("--pre-emphasis",
+                       preEmphasisName,
+                       "FM pre-emphasis in microseconds: " + rpitx::cli::valueList(PRE_EMPHASIS_MODES, preEmphasisName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(PRE_EMPHASIS_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
@@ -264,8 +264,8 @@ namespace pifmrds {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifmrds: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << audioFormat.sampleRate << " Hz, channels=" << audioFormat.channels
-                      << ", mpx_rate=" << MPX_SAMPLE_RATE << " Hz, format=" << source->description()
+                      << " ppm, audio_rate=" << audioFormat.sampleRate << " Hz, output_rate=" << MPX_SAMPLE_RATE
+                      << " Hz, channels=" << audioFormat.channels << ", format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
             std::cout << "pifmrds: PI=0x" << std::hex << params.pi << std::dec << ", PS=\"" << params.ps << "\", RT=\""
                       << params.rt << "\", pre-emph=" << preEmphasis.name << " us" << std::endl;

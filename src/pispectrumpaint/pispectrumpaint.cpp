@@ -15,7 +15,7 @@
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    Painted RF bandwidth in Hz
- *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
+ *   - --sample-rate  Sample rate in Hz, one pixel per sample, 10000 by default
  *   - --image        Path to the picture (binary PGM, P5)
  *   - --stdin        Read the picture from stdin (pipe-friendly; --loop unsupported)
  *   - --loop         Repaint the picture on EOF
@@ -114,7 +114,7 @@ namespace pispectrumpaint {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SpectrumPaintParameters& params) {
-        CLI::App app{"Spectrum painting transmitter (PGM picture -> librpitx iqdmasync)"};
+        CLI::App app{"Spectrum painting transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -131,7 +131,7 @@ namespace pispectrumpaint {
             ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sample-rate",
                        params.sampleRate,
-                       "DMA sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
+                       "Sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
                            " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
@@ -140,7 +140,7 @@ namespace pispectrumpaint {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Picture input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Picture input source")};
         inputGroup->add_option("--image", params.imagePath, "Input picture path (binary PGM, P5)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
@@ -236,7 +236,7 @@ namespace pispectrumpaint {
             std::cout << "pispectrumpaint: center=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
-                      << " Hz, rate=" << params.sampleRate << " Hz, format=" << reader->description()
+                      << " Hz, output_rate=" << params.sampleRate << " Hz, format=" << reader->description()
                       << ", line_time=" << lineTimeMs(announcedHeader.width, params.sampleRate)
                       << " ms, loop=" << (params.loop ? "yes" : "no") << std::endl;
 

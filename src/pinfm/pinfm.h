@@ -37,7 +37,7 @@ namespace pinfm {
     inline constexpr float IDLE_DEVIATION_HZ{0.0F};
 
     /**
-     * @brief Internal NBFM processing rate in Hz (also the DMA rate).
+     * @brief Internal NFM processing rate in Hz (also the DMA rate).
      */
     inline constexpr int TARGET_SAMPLE_RATE{48'000};
 
@@ -57,7 +57,7 @@ namespace pinfm {
     inline constexpr int MAX_INPUT_RATE{192'000};
 
     /**
-     * @brief NBFM deviation preset mode.
+     * @brief NFM deviation preset mode.
      */
     enum class NfmMode : uint8_t {
         Narrow,
@@ -65,7 +65,7 @@ namespace pinfm {
     };
 
     /**
-     * @brief NBFM deviation preset: the peak deviation of the carrier.
+     * @brief NFM deviation preset: the peak deviation of the carrier.
      */
     struct NfmModeSpec {
         std::string_view name;  ///< --mode value.
@@ -74,7 +74,7 @@ namespace pinfm {
     };
 
     /**
-     * @brief NBFM deviation presets: narrow for channels of 12.5 kHz and wide for channels of 25 kHz.
+     * @brief NFM deviation presets: narrow for channels of 12.5 kHz and wide for channels of 25 kHz.
      */
     inline constexpr std::array<NfmModeSpec, 2> NFM_MODES{{
         {.name = "narrow", .value = NfmMode::Narrow, .peakDeviation = 2'500.0F},
@@ -99,7 +99,7 @@ namespace pinfm {
     [[nodiscard]] rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params);
 
     /**
-     * @brief Run the NBFM transmitter command.
+     * @brief Run the NFM transmitter command.
      */
     [[nodiscard]] int run(int argc, char* argv[]);
 }  // namespace pinfm

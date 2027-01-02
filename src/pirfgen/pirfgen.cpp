@@ -12,7 +12,7 @@
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
- *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
+ *   - --sample-rate  Sample rate in Hz (10000 - 500000, 500000 by default)
  *   - --mode         RF generator mode: noise (default) | sweep | multitone
  *   - --tone-count   Number of equidistant tones (only valid with --mode multitone)
  *   - -h, --help     Print this help message and exit
@@ -49,7 +49,7 @@
 
 namespace pirfgen {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params) {
-        CLI::App app{"Wideband RF generator (noise / sweep / multitone)"};
+        CLI::App app{"Wideband RF generator"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -66,12 +66,12 @@ namespace pirfgen {
             ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
         app.add_option("--sample-rate",
                        params.sampleRate,
-                       "DMA sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
+                       "Sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         std::string modeName{rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "RF generator mode: noise (default) | sweep | multitone")
+        app.add_option("--mode", modeName, "RF generator mode: " + rpitx::cli::valueList(RF_GEN_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RF_GEN_MODES));
 
@@ -161,7 +161,7 @@ namespace pirfgen {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, mode=" << rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name
-                      << ", rate=" << params.sampleRate << " Hz";
+                      << ", output_rate=" << params.sampleRate << " Hz";
             if (params.mode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();
             }

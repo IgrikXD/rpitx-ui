@@ -180,7 +180,7 @@ namespace pift8 {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], Ft8Parameters& params) {
-        CLI::App app{"FT8 transmitter (text message -> librpitx iqdmasync)"};
+        CLI::App app{"FT8 transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",
@@ -215,17 +215,12 @@ namespace pift8 {
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_OFFSET_HZ, MAX_OFFSET_HZ));
 
-        // The --slot values and the starts of their periods come from the slot table.
-        std::string slotList;
-        for (const TimeSlotSpec& slot: TIME_SLOTS) {
-            slotList += (slotList.empty() ? "" : " | ") + std::string{slot.name} + " (" + slotSeconds(slot) + ")";
-        }
         std::string slotName{rpitx::cli::rowOf(TIME_SLOTS, params.slot).name};
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
-                           " s of every minute of the system clock to transmit in, " + slotName +
-                           " by default: " + slotList)
+                           " s of every minute of the system clock to transmit in: " +
+                           rpitx::cli::valueList(TIME_SLOTS, slotName, slotSeconds))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(TIME_SLOTS));
         app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");

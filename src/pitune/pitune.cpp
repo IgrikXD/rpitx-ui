@@ -42,7 +42,7 @@
 
 namespace pitune {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], TuneParameters& params) {
-        CLI::App app{"Unmodulated carrier transmitter (librpitx clkgpio)"};
+        CLI::App app{"Unmodulated carrier transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

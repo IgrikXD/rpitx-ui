@@ -1,6 +1,6 @@
 /**
  * @file nfm_processor.h
- * @brief Narrow-band FM (NBFM) frequency-deviation processor.
+ * @brief Narrowband FM (NFM) frequency-deviation processor.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 24.04.2026
@@ -17,7 +17,7 @@
 #include "biquad.h"
 
 /**
- * @brief Streaming NBFM modulation processor producing per-sample frequency offsets in Hz.
+ * @brief Streaming NFM modulation processor producing per-sample frequency offsets in Hz.
  *
  * Processes normalized float audio into a frequency-deviation stream suitable
  * for direct consumption by librpitx::ngfmdmasync::SetFrequencySamples(). The
@@ -26,7 +26,7 @@
  * translates into a PLL fractional-divisor delta every sample.
  *
  * DSP chain: HPF 30 Hz (DC block) -> 4th-order Butterworth LPF 3000 Hz
- * (voice-NBFM bandwidth guard) -> scalar AGC -> peak-deviation scaling with
+ * (voice-NFM bandwidth guard) -> scalar AGC -> peak-deviation scaling with
  * hard clamp.
  *
  * @code
@@ -58,7 +58,7 @@ public:
     NfmProcessor& operator=(NfmProcessor&&)      = delete;
 
     /**
-     * @brief Process a single normalized audio sample into an NBFM frequency offset.
+     * @brief Process a single normalized audio sample into an NFM frequency offset.
      *
      * The AGC stage levels whatever it receives, so the input magnitude
      * is a convention (typically PCM16 scaled to [-1, 1]) rather than a
@@ -81,7 +81,7 @@ private:
     static constexpr float HPF_CUTOFF{30.0F};
 
     /**
-     * @brief Low-pass cutoff frequency in Hz (voice-NBFM audio bandwidth guard).
+     * @brief Low-pass cutoff frequency in Hz (voice-NFM audio bandwidth guard).
      *
      * Matches the 3 kHz voice bandwidth used by ITU-R narrow-band FM voice
      * channels. Audio energy above this point would, via Carson's rule,
@@ -100,18 +100,18 @@ private:
      * Carson's rule expands the occupied RF bandwidth to ~16 kHz and that
      * residual energy starts splattering into adjacent 25 kHz channels.
      * 4th order restores the ~40 dB channel-mask margin needed on wide-mode
-     * NBFM and is realised as LPF_ORDER / 2 cascaded biquad sections.
+     * NFM and is realised as LPF_ORDER / 2 cascaded biquad sections.
      */
     static constexpr int LPF_ORDER{4};
 
     /**
-     * @brief AGC configuration tuned for NBFM voice transmission.
+     * @brief AGC configuration tuned for NFM voice transmission.
      *
      * Identical timing to piam's broadcast-style leveller: AGC control
      * envelope cutoff sits below the lowest voice fundamental (~85 Hz for
      * male speech), so gain modulation within a glottal period cannot
-     * produce intermodulation that would widen the NBFM spectrum. Over-
-     * deviation on NBFM radiates straight into adjacent channels, so
+     * produce intermodulation that would widen the NFM spectrum. Over-
+     * deviation on NFM radiates straight into adjacent channels, so
      * keeping the AGC out of the audio band is a spectral-containment
      * requirement, not just a fidelity choice. At 48 kHz the coefficients
      * translate to:

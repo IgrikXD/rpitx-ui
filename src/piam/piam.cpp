@@ -54,7 +54,7 @@
 
 namespace piam {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], AmParameters& params) {
-        CLI::App app{"AM transmitter (audio file -> librpitx iqdmasync)"};
+        CLI::App app{"AM transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -70,7 +70,7 @@ namespace piam {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Audio input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Audio input source")};
         inputGroup->add_option("--audio", params.audioPath, "Input audio file path (libsndfile-supported format)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
@@ -145,7 +145,7 @@ namespace piam {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "piam: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, dma_rate=" << TARGET_SAMPLE_RATE
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, output_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
 

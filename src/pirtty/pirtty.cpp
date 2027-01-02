@@ -13,7 +13,7 @@
  *   - --freq      Carrier frequency in Hz, the frequency a receiver is tuned to in USB mode
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --message   Message to transmit in the ITA2 alphabet (quote multi-word strings); letters are sent in upper case
- *   - --mode      RTTY mode: 45 (45.45 baud, default) | 50 (50 baud) | 75 (75 baud)
+ *   - --mode      RTTY mode, the baud rate: 45 (default, 45.45 baud) | 50 | 75
  *   - -h, --help  Print this help message and exit
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
@@ -65,7 +65,7 @@ namespace pirtty {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params) {
-        CLI::App app{"Radioteletype transmitter (text message -> librpitx ngfmdmasync)"};
+        CLI::App app{"Radioteletype (RTTY) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",
@@ -86,10 +86,14 @@ namespace pirtty {
             ->required();
 
         std::string modeName{rpitx::cli::rowOf(RTTY_MODES, params.mode).name};
+        const auto modeNote{[](const RttyModeSpec& mode) {
+            const std::string baudRate{rpitx::cli::decimalText(mode.baudRate)};
+            return baudRate == mode.name ? "" : baudRate + " baud";
+        }};
         app.add_option("--mode",
                        modeName,
-                       "RTTY mode, the baud rate with a 170 Hz shift (45 stands for 45.45), " + modeName +
-                           " by default: " + rpitx::cli::nameList(RTTY_MODES))
+                       "RTTY mode, the baud rate with a " + std::to_string(FREQUENCY_SHIFT_HZ) +
+                           " Hz shift: " + rpitx::cli::valueList(RTTY_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RTTY_MODES));
 

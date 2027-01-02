@@ -501,9 +501,9 @@ TEST_F(PipocsagRunTest, ListsTheValuesOfTheChoiceOptionsWithTheirDefaults) {
         }
     }
     EXPECT_EQ(status, 0);
-    EXPECT_NE(help.find("512 by default: 512 | 1200 | 2400"), std::string::npos);
-    EXPECT_NE(help.find("alphanumeric by default: alphanumeric | numeric | tone-only"), std::string::npos);
-    EXPECT_NE(help.find("d by default with --type alphanumeric and a with the other types: a | b | c | d"),
+    EXPECT_NE(help.find("512 (default) | 1200 | 2400"), std::string::npos);
+    EXPECT_NE(help.find("alphanumeric (default) | numeric | tone-only"), std::string::npos);
+    EXPECT_NE(help.find("a (default with --type numeric or tone-only) | b | c | d (default with --type alphanumeric)"),
               std::string::npos);
 }
 
