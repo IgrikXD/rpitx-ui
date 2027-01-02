@@ -168,14 +168,14 @@ namespace pifoxhunt {
 
         std::string code{rpitx::cli::rowOf(FOX_TRANSMITTERS, params.transmitter).name};
         const auto codeNote{[](const FoxTransmitterSpec& transmitter) {
-            return transmitter.minute == 0 ? "continuously" : "minute " + std::to_string(transmitter.minute);
+            return transmitter.minute == 0 ? "finish beacon, continuously"
+                                           : "minute " + std::to_string(transmitter.minute);
         }};
         app.add_option("--code",
                        code,
-                       "Transmitter code, sent in Morse code (the finish beacon transmits continuously, transmitters "
-                       "1 - 5 in their minute of every " +
+                       "Transmitter code, sent in Morse code, by transmitters 1 - 5 in one minute of every " +
                            std::to_string(CYCLE.count()) +
-                           " minutes of the system clock): " + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
+                           " minutes of the system clock: " + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
