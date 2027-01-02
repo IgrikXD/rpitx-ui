@@ -264,8 +264,8 @@ namespace pifmrds {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pifmrds: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << audioFormat.sampleRate << " Hz, channels=" << audioFormat.channels
-                      << ", mpx_rate=" << MPX_SAMPLE_RATE << " Hz, format=" << source->description()
+                      << " ppm, audio_rate=" << audioFormat.sampleRate << " Hz, output_rate=" << MPX_SAMPLE_RATE
+                      << " Hz, channels=" << audioFormat.channels << ", format=" << source->description()
                       << ", loop=" << (params.loop ? "yes" : "no") << std::endl;
             std::cout << "pifmrds: PI=0x" << std::hex << params.pi << std::dec << ", PS=\"" << params.ps << "\", RT=\""
                       << params.rt << "\", pre-emph=" << preEmphasis.name << " us" << std::endl;

@@ -161,7 +161,7 @@ namespace pirfgen {
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
                       << " Hz, mode=" << rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name
-                      << ", rate=" << params.sampleRate << " Hz";
+                      << ", output_rate=" << params.sampleRate << " Hz";
             if (params.mode == RfGenMode::Multitone) {
                 std::cout << ", tones=" << params.toneCount.value();
             }

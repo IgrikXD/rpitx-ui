@@ -236,7 +236,7 @@ namespace pispectrumpaint {
             std::cout << "pispectrumpaint: center=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
                       << " ppm, bandwidth=" << rpitx::cli::decimalText(params.bandwidth)
-                      << " Hz, rate=" << params.sampleRate << " Hz, format=" << reader->description()
+                      << " Hz, output_rate=" << params.sampleRate << " Hz, format=" << reader->description()
                       << ", line_time=" << lineTimeMs(announcedHeader.width, params.sampleRate)
                       << " ms, loop=" << (params.loop ? "yes" : "no") << std::endl;
 
