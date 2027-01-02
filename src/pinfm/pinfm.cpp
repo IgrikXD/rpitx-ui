@@ -1,6 +1,6 @@
 /**
  * @file pinfm.cpp
- * @brief Narrow-band FM (NBFM) transmitter implementation.
+ * @brief Narrow-band FM (NFM) transmitter implementation.
  *
  * Reads audio from a file (any format libsndfile supports) or from stdin,
  * downmixes to mono, resamples to 48 kHz if needed, produces a per-sample
@@ -16,7 +16,7 @@
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --audio     Path to the audio file (libsndfile-supported format)
  *   - --stdin     Read audio from stdin (pipe-friendly; --loop unsupported)
- *   - --mode      NBFM deviation mode: narrow (+-2.5 kHz) | wide (default, +-5 kHz)
+ *   - --mode      NFM deviation mode: narrow (+-2.5 kHz) | wide (default, +-5 kHz)
  *   - --loop      Loop the audio file (replay from the start on EOF)
  *   - -h, --help  Print this help message and exit
  *
@@ -57,7 +57,7 @@
 
 namespace pinfm {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
-        CLI::App app{"Narrow-band FM transmitter"};
+        CLI::App app{"Narrow-band FM (NFM) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -84,7 +84,7 @@ namespace pinfm {
             return "+-" + rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz";
         }};
         app.add_option(
-               "--mode", modeName, "NBFM deviation mode: " + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
+               "--mode", modeName, "NFM deviation mode: " + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

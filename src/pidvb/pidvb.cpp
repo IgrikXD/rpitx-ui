@@ -113,7 +113,7 @@ namespace pidvb {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], DvbParameters& params) {
-        CLI::App app{"Digital television transmitter"};
+        CLI::App app{"Digital television (DVB-S / DVB-S2) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the signal")
