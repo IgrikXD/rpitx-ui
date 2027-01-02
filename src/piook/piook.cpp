@@ -173,14 +173,15 @@ namespace piook {
                params.crystalError,
                "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
             ->check(rpitx::cli::validators::crystalErrorPpm());
-        app.add_option("--message",
-                       params.message,
-                       "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "
-                       "--type says (quote it, e.g. --message \"1010 1100\")")
-            ->required();
-        std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
+        app.add_option(
+               "--message",
+               params.message,
+               "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, each at least " +
+                   shortest + " microseconds long, written as --type says (quote it, e.g. --message \"1010 1100\")")
+            ->required();
+        std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
