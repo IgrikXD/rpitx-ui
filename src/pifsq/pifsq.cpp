@@ -69,7 +69,7 @@ namespace pifsq {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FsqParameters& params) {
-        CLI::App app{"Fast Simple QSO (FSQ) transmitter (text message -> librpitx ngfmdmasync)"};
+        CLI::App app{"Fast Simple QSO (FSQ) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",

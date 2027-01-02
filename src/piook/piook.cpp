@@ -162,7 +162,7 @@ namespace piook {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OokParameters& params) {
-        CLI::App app{"On-off keying (OOK) transmitter (keying sequence -> librpitx ookburst)"};
+        CLI::App app{"On-off keying (OOK) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

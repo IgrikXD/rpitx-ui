@@ -180,7 +180,7 @@ namespace pift8 {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], Ft8Parameters& params) {
-        CLI::App app{"FT8 transmitter (text message -> librpitx iqdmasync)"};
+        CLI::App app{"FT8 transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",

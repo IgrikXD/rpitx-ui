@@ -154,8 +154,7 @@ namespace pifoxhunt {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FoxhuntParameters& params) {
-        CLI::App app{
-            "Amateur radio direction finding (fox hunting) transmitter (transmitter code -> librpitx iqdmasync)"};
+        CLI::App app{"Amateur radio direction finding (fox hunting) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

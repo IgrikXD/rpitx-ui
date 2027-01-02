@@ -134,7 +134,7 @@ namespace pifmrds {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
-        CLI::App app{"FM broadcast transmitter with RDS (audio file -> librpitx ngfmdmasync at 228 kHz)"};
+        CLI::App app{"FM broadcast transmitter with RDS"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

@@ -57,7 +57,7 @@
 
 namespace pinfm {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
-        CLI::App app{"Narrow-band FM transmitter (audio file -> librpitx ngfmdmasync)"};
+        CLI::App app{"Narrow-band FM transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

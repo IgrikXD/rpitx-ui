@@ -65,7 +65,7 @@ namespace pirtty {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RttyParameters& params) {
-        CLI::App app{"Radioteletype transmitter (text message -> librpitx ngfmdmasync)"};
+        CLI::App app{"Radioteletype transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",

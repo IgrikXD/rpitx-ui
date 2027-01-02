@@ -53,7 +53,7 @@
 
 namespace piopera {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], OperaParameters& params) {
-        CLI::App app{"Opera beacon transmitter (callsign -> librpitx iqdmasync)"};
+        CLI::App app{"Opera beacon transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",

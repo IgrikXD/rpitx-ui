@@ -105,7 +105,7 @@ namespace pipocsag {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PocsagParameters& params) {
-        CLI::App app{"POCSAG pager transmitter (pager call -> librpitx ngfmdmasync)"};
+        CLI::App app{"POCSAG pager transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the centre of the two tones")

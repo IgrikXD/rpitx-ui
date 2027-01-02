@@ -114,7 +114,7 @@ namespace pispectrumpaint {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SpectrumPaintParameters& params) {
-        CLI::App app{"Spectrum painting transmitter (PGM picture -> librpitx iqdmasync)"};
+        CLI::App app{"Spectrum painting transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

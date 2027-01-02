@@ -73,7 +73,7 @@ namespace pisendiq {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SendIqParameters& params) {
-        CLI::App app{"IQ transmitter (IQ samples -> librpitx iqdmasync)"};
+        CLI::App app{"IQ transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz, the 0 Hz of the IQ samples")

@@ -55,7 +55,7 @@
 
 namespace pissb {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PissbParameters& params) {
-        CLI::App app{"SSB transmitter (audio file -> librpitx iqdmasync)"};
+        CLI::App app{"SSB transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

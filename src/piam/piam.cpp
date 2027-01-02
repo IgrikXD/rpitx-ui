@@ -54,7 +54,7 @@
 
 namespace piam {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], AmParameters& params) {
-        CLI::App app{"AM transmitter (audio file -> librpitx iqdmasync)"};
+        CLI::App app{"AM transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
