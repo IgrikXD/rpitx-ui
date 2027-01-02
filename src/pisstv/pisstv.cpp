@@ -158,8 +158,11 @@ namespace pisstv {
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(SSTV_MODES, params.mode).name};
-        app.add_option(
-               "--mode", modeName, "SSTV mode and its picture size: " + rpitx::cli::nameList(SSTV_MODES, modeName))
+        const auto modeNote{
+            [](const SstvModeSpec& mode) { return std::to_string(mode.width) + "x" + std::to_string(mode.height); }};
+        app.add_option("--mode",
+                       modeName,
+                       "SSTV mode and its picture size: " + rpitx::cli::valueList(SSTV_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(SSTV_MODES));
         app.add_flag("--loop", params.loop, "Retransmit the picture on EOF (requires --image)");

@@ -71,13 +71,8 @@ namespace piook {
      * @brief --type values.
      */
     inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 2> MESSAGE_TYPES{{
-        {.name  = "symbols",
-         .value = MessageType::Symbols,
-         .help  = "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is ignored"},
-        {.name  = "timings",
-         .value = MessageType::Timings,
-         .help  = "durations in microseconds, separated by white space or commas - a pulse for a positive and a gap "
-                  "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative"},
+        {.name = "symbols", .value = MessageType::Symbols},
+        {.name = "timings", .value = MessageType::Timings},
     }};
 
     /**

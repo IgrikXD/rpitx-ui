@@ -2,8 +2,8 @@
  * @file cli_value_table.h
  * @brief Tables of named values: the name, the value it stands for and its data in one row.
  *
- * A table is an array of rows with the members name, value and help; nameList() does not need the value. NamedValue is
- * the row of a value without further data; a value with data has a row type of its own.
+ * A table is an array of rows with the members name and value; valueList() needs the name only. NamedValue is the row
+ * of a value without further data; a value with data has a row type of its own.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 01.01.2027
@@ -15,7 +15,6 @@
 #pragma once
 
 #include <algorithm>
-#include <optional>
 #include <string>
 #include <string_view>
 
@@ -25,9 +24,8 @@ namespace rpitx::cli {
      */
     template <typename Value>
     struct NamedValue {
-        std::string_view name;                               ///< Name of the value.
-        Value value{};                                       ///< Value the name stands for.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
+        std::string_view name;  ///< Name of the value.
+        Value value{};          ///< Value the name stands for.
     };
 
     /**
@@ -47,19 +45,31 @@ namespace rpitx::cli {
     }
 
     /**
-     * @brief Names of the rows of table, separated by " | ", for the description of an option: behind a name, in
-     *        parentheses, the mark of the default and the explanation of the row.
+     * @brief Values of table for the description of an option: the names, separated by " | ", and in parentheses
+     *        behind a name the mark of the default and the note of the value.
+     *
+     * @param table Rows with the member name.
+     * @param defaultName Name of the default, empty for none.
+     * @param note Gives the note of a row, empty for none.
      */
-    template <typename Table>
-    [[nodiscard]] std::string nameList(const Table& table, std::string_view defaultName) {
+    template <typename Table, typename Note>
+    [[nodiscard]] std::string valueList(const Table& table, std::string_view defaultName, Note note) {
         std::string list;
         for (const auto& row: table) {
-            std::string details{row.name == defaultName ? "default" : ""};
-            if (row.help.has_value()) {
-                details += (details.empty() ? "" : ", ") + std::string{row.help.value()};
+            std::string text{note(row)};
+            if (row.name == defaultName) {
+                text.insert(0, text.empty() ? "default" : "default, ");
             }
-            list += (list.empty() ? "" : " | ") + std::string{row.name} + (details.empty() ? "" : " (" + details + ")");
+            list += (list.empty() ? "" : " | ") + std::string{row.name} + (text.empty() ? "" : " (" + text + ")");
         }
         return list;
+    }
+
+    /**
+     * @brief Values of table without notes for the description of an option.
+     */
+    template <typename Table>
+    [[nodiscard]] std::string valueList(const Table& table, std::string_view defaultName) {
+        return valueList(table, defaultName, [](const auto&) { return ""; });
     }
 }  // namespace rpitx::cli

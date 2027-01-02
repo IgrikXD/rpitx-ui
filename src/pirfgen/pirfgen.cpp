@@ -71,7 +71,7 @@ namespace pirfgen {
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         std::string modeName{rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "RF generator mode: " + rpitx::cli::nameList(RF_GEN_MODES, modeName))
+        app.add_option("--mode", modeName, "RF generator mode: " + rpitx::cli::valueList(RF_GEN_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RF_GEN_MODES));
 

@@ -182,7 +182,14 @@ namespace piook {
                    shortest + " microseconds long, written as --type says (quote it, e.g. --message \"1010 1100\")")
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
+        const auto typeNote{[](const auto& type) {
+            return type.value == MessageType::Symbols
+                       ? "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is ignored"
+                       : "durations in microseconds, separated by white space or commas - a pulse for a positive and a "
+                         "gap for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
+                         "negative";
+        }};
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of

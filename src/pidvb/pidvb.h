@@ -90,7 +90,7 @@ namespace pidvb {
      */
     inline constexpr std::array<rpitx::cli::NamedValue<DvbMode>, 2> DVB_MODES{{
         {.name = "dvb-s", .value = DvbMode::DvbS},
-        {.name = "dvb-s2", .value = DvbMode::DvbS2, .help = "QPSK, short frames"},
+        {.name = "dvb-s2", .value = DvbMode::DvbS2},
     }};
 
     /**

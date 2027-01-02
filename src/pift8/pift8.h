@@ -100,20 +100,20 @@ namespace pift8 {
      * @brief Periods a transmission goes in: every interval-th period of a minute, from the phase-th one on.
      */
     struct TimeSlotSpec {
-        std::string_view name;                               ///< --slot value.
-        TimeSlot value{};                                    ///< Slot the name stands for.
-        int interval{};                                      ///< Number of periods from one transmission to the next.
-        int phase{};                                         ///< First period of a minute with a transmission.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
+        std::string_view name;  ///< --slot value.
+        TimeSlot value{};       ///< Slot the name stands for.
+        int interval{};         ///< Number of periods from one transmission to the next.
+        int phase{};            ///< First period of a minute with a transmission.
     };
 
     /**
-     * @brief Time slots: the even periods of a minute, the odd ones and every period.
+     * @brief Time slots: the even periods (from 0 and 30 s of every minute), the odd ones (from 15 and 45 s) and
+     *        every period.
      */
     inline constexpr std::array<TimeSlotSpec, 3> TIME_SLOTS{{
-        {.name = "even", .value = TimeSlot::Even, .interval = 2, .phase = 0, .help = "0 and 30 s"},
-        {.name = "odd", .value = TimeSlot::Odd, .interval = 2, .phase = 1, .help = "15 and 45 s"},
-        {.name = "any", .value = TimeSlot::Any, .interval = 1, .phase = 0, .help = "0, 15, 30 and 45 s"},
+        {.name = "even", .value = TimeSlot::Even, .interval = 2, .phase = 0},
+        {.name = "odd", .value = TimeSlot::Odd, .interval = 2, .phase = 1},
+        {.name = "any", .value = TimeSlot::Any, .interval = 1, .phase = 0},
     }};
 
     /**

@@ -168,11 +168,15 @@ namespace pifoxhunt {
             ->check(rpitx::cli::validators::crystalErrorPpm());
 
         std::string code{rpitx::cli::rowOf(FOX_TRANSMITTERS, params.transmitter).name};
+        const auto codeNote{[](const FoxTransmitterSpec& transmitter) {
+            return transmitter.minute == 0 ? "finish beacon, continuously"
+                                           : "minute " + std::to_string(transmitter.minute);
+        }};
         app.add_option("--code",
                        code,
                        "Transmitter code, sent in Morse code, by transmitters 1 - 5 in one minute of every " +
                            std::to_string(CYCLE.count()) +
-                           " minutes of the system clock: " + rpitx::cli::nameList(FOX_TRANSMITTERS, code))
+                           " minutes of the system clock: " + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
@@ -185,7 +189,12 @@ namespace pifoxhunt {
                 " letters, digits or /, letters are sent in upper case; no identification by default")};
 
         std::string modeName{rpitx::cli::rowOf(EMISSION_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "Emission mode: " + rpitx::cli::nameList(EMISSION_MODES, modeName))
+        const auto modeNote{[](const EmissionModeSpec& mode) {
+            return isToneModulated(mode) ? "keyed carrier modulated by a " + std::to_string(AF_TONE_HZ) + " Hz tone"
+                                         : "keyed carrier";
+        }};
+        app.add_option(
+               "--mode", modeName, "Emission mode: " + rpitx::cli::valueList(EMISSION_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
 

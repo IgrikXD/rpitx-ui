@@ -135,20 +135,30 @@ namespace pipocsag {
             "--type tone-only")};
 
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         std::string functionName;
-        const auto* functionOption{
-            app.add_option("--function",
-                           functionName,
-                           "Function, the address A - D of the pager: " + rpitx::cli::nameList(FUNCTIONS, functionName))
-                ->type_name("ENUM")
-                ->transform(rpitx::cli::validators::nameIn(FUNCTIONS))};
+        // The default of --function depends on --type: the note of a function names the types it is the default of.
+        const auto functionNote{[](const auto& function) {
+            std::string types;
+            for (const auto& type: MESSAGE_TYPES) {
+                if (defaultFunction(type.value) == function.value) {
+                    types += (types.empty() ? "default with --type " : " or ") + std::string{type.name};
+                }
+            }
+            return types;
+        }};
+        const auto* functionOption{app.add_option("--function",
+                                                  functionName,
+                                                  "Function, the address A - D of the pager: " +
+                                                      rpitx::cli::valueList(FUNCTIONS, "", functionNote))
+                                       ->type_name("ENUM")
+                                       ->transform(rpitx::cli::validators::nameIn(FUNCTIONS))};
         std::string modeName{rpitx::cli::rowOf(POCSAG_MODES, params.mode).name};
         app.add_option("--mode",
                        modeName,
-                       "POCSAG mode, the bit rate in bit/s: " + rpitx::cli::nameList(POCSAG_MODES, modeName))
+                       "POCSAG mode, the bit rate in bit/s: " + rpitx::cli::valueList(POCSAG_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(POCSAG_MODES));
         app.add_flag("--invert",

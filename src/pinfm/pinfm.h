@@ -68,18 +68,17 @@ namespace pinfm {
      * @brief NFM deviation preset: the peak deviation of the carrier.
      */
     struct NfmModeSpec {
-        std::string_view name;                               ///< --mode value.
-        NfmMode value{};                                     ///< Preset the name stands for.
-        float peakDeviation{};                               ///< Peak deviation in Hz.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
+        std::string_view name;  ///< --mode value.
+        NfmMode value{};        ///< Preset the name stands for.
+        float peakDeviation{};  ///< Peak deviation in Hz.
     };
 
     /**
      * @brief NFM deviation presets: narrow for channels of 12.5 kHz and wide for channels of 25 kHz.
      */
     inline constexpr std::array<NfmModeSpec, 2> NFM_MODES{{
-        {.name = "narrow", .value = NfmMode::Narrow, .peakDeviation = 2'500.0F, .help = "+-2.5 kHz"},
-        {.name = "wide", .value = NfmMode::Wide, .peakDeviation = 5'000.0F, .help = "+-5 kHz"},
+        {.name = "narrow", .value = NfmMode::Narrow, .peakDeviation = 2'500.0F},
+        {.name = "wide", .value = NfmMode::Wide, .peakDeviation = 5'000.0F},
     }};
 
     /**

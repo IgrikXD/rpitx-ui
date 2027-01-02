@@ -52,10 +52,9 @@ namespace pipocsag {
      * @brief POCSAG mode: the bit rate.
      */
     struct PocsagModeSpec {
-        std::string_view name;                               ///< --mode value.
-        PocsagMode value{};                                  ///< Mode the name stands for.
-        uint32_t bitRate{};                                  ///< Bits per second.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
+        std::string_view name;  ///< --mode value.
+        PocsagMode value{};     ///< Mode the name stands for.
+        uint32_t bitRate{};     ///< Bits per second.
     };
 
     /**
@@ -96,10 +95,10 @@ namespace pipocsag {
      * @brief --function values.
      */
     inline constexpr std::array<rpitx::cli::NamedValue<Function>, 4> FUNCTIONS{{
-        {.name = "a", .value = Function::A, .help = "default with --type numeric or tone-only"},
+        {.name = "a", .value = Function::A},
         {.name = "b", .value = Function::B},
         {.name = "c", .value = Function::C},
-        {.name = "d", .value = Function::D, .help = "default with --type alphanumeric"},
+        {.name = "d", .value = Function::D},
     }};
 
     /**
