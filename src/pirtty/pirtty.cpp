@@ -90,10 +90,10 @@ namespace pirtty {
             const std::string baudRate{rpitx::cli::decimalText(mode.baudRate)};
             return baudRate == mode.name ? "" : baudRate + " baud";
         }};
-        app.add_option(
-               "--mode",
-               modeName,
-               "RTTY mode, the baud rate with a 170 Hz shift: " + rpitx::cli::valueList(RTTY_MODES, modeName, modeNote))
+        app.add_option("--mode",
+                       modeName,
+                       "RTTY mode, the baud rate with a " + std::to_string(FREQUENCY_SHIFT_HZ) +
+                           " Hz shift: " + rpitx::cli::valueList(RTTY_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RTTY_MODES));
 

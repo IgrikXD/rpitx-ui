@@ -1,6 +1,6 @@
 /**
  * @file pifoxhunt.cpp
- * @brief Amateur radio direction finding (fox hunting) transmitter implementation.
+ * @brief Amateur radio direction finding (ARDF, fox hunting) transmitter implementation.
  *
  * Transmits the code of a transmitter of the classic competition of the IARU ARDF rules
  * in Morse code: the finish beacon sends MO continuously, transmitters 1 - 5 send MOE,
@@ -155,7 +155,7 @@ namespace pifoxhunt {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FoxhuntParameters& params) {
-        CLI::App app{"Amateur radio direction finding (fox hunting) transmitter"};
+        CLI::App app{"Amateur radio direction finding (ARDF, fox hunting) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

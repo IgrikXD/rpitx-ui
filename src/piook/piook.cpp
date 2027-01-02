@@ -173,21 +173,20 @@ namespace piook {
                params.crystalError,
                "Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)")
             ->check(rpitx::cli::validators::crystalErrorPpm());
-        // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
-        const std::string shortest{std::to_string(SAMPLE_TIME_US)};
-        app.add_option(
-               "--message",
-               params.message,
-               "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, each at least " +
-                   shortest + " microseconds long, written as --type says (quote it, e.g. --message \"1010 1100\")")
+        app.add_option("--message",
+                       params.message,
+                       "Keying sequence of the carrier, the pulses and gaps of a frame of any protocol, written as "
+                       "--type says (quote it, e.g. --message \"1010 1100\")")
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        const auto typeNote{[](const auto& type) {
+        // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
+        const std::string shortest{std::to_string(SAMPLE_TIME_US)};
+        const auto typeNote{[&shortest](const auto& type) {
             return type.value == MessageType::Symbols
                        ? "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is ignored"
-                       : "durations in microseconds, separated by white space or commas - a pulse for a positive and a "
-                         "gap for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
-                         "negative";
+                       : "durations of at least " + shortest +
+                             " microseconds, separated by white space or commas - a pulse for a positive and a gap for "
+                             "a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative";
         }};
         app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")

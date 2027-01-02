@@ -120,8 +120,9 @@ namespace pisendiq {
         const auto* gainOption{app.add_option(
             "--gain",
             gainText,
-            "Gain applied to the IQ samples in dB, 0 by default (a sample at full scale or above it drives the output "
-            "at full strength, one below 1/16 of full scale switches the carrier off)")};
+            "Gain applied to the IQ samples in dB, " + rpitx::cli::decimalText(params.gain) +
+                " by default (a sample at full scale or above it drives the output at full strength, one below 1/16 of "
+                "full scale switches the carrier off)")};
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --iq)");
 
         if (const auto result{rpitx::cli::parseCliApp(app, argc, argv)}; result != rpitx::cli::ParseResult::Ok) {

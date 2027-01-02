@@ -1,6 +1,6 @@
 /**
  * @file pimorse.cpp
- * @brief Morse code CW OOK transmitter implementation.
+ * @brief Morse code (CW) transmitter implementation.
  *
  * Converts a text message to Morse code and transmits it as on-off keying (OOK)
  * at the specified RF frequency and words-per-minute rate. Transmission ends with
@@ -64,7 +64,7 @@ namespace pimorse {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], PimorseParameters& params) {
-        CLI::App app{"Morse code CW OOK transmitter"};
+        CLI::App app{"Morse code (CW) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

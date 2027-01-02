@@ -1,6 +1,6 @@
 /**
  * @file pifmrds.cpp
- * @brief Wide-band FM with RDS broadcast transmitter implementation.
+ * @brief Wideband FM (WFM) with RDS broadcast transmitter implementation.
  *
  * Reads audio (mono or stereo, any rate / bit-depth supported by libsndfile)
  * from a file specified via --audio or from stdin via --stdin, builds the FM
@@ -132,7 +132,7 @@ namespace pifmrds {
     }  // namespace
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], FmRdsParameters& params) {
-        CLI::App app{"FM broadcast transmitter with RDS"};
+        CLI::App app{"Wideband FM (WFM) broadcast transmitter with RDS"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")

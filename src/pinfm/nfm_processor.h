@@ -1,6 +1,6 @@
 /**
  * @file nfm_processor.h
- * @brief Narrow-band FM (NFM) frequency-deviation processor.
+ * @brief Narrowband FM (NFM) frequency-deviation processor.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 24.04.2026

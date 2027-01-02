@@ -1,6 +1,6 @@
 /**
  * @file pinfm.cpp
- * @brief Narrow-band FM (NFM) transmitter implementation.
+ * @brief Narrowband FM (NFM) transmitter implementation.
  *
  * Reads audio from a file (any format libsndfile supports) or from stdin,
  * downmixes to mono, resamples to 48 kHz if needed, produces a per-sample
@@ -57,7 +57,7 @@
 
 namespace pinfm {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], NfmParameters& params) {
-        CLI::App app{"Narrow-band FM (NFM) transmitter"};
+        CLI::App app{"Narrowband FM (NFM) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
