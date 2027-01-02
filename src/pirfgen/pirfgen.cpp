@@ -49,7 +49,7 @@
 
 namespace pirfgen {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params) {
-        CLI::App app{"Wideband RF generator (librpitx ngfmdmasync)"};
+        CLI::App app{"Wideband RF generator"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
