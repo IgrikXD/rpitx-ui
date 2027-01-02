@@ -140,7 +140,7 @@ namespace pispectrumpaint {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "Picture input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "Picture input source")};
         inputGroup->add_option("--image", params.imagePath, "Input picture path (binary PGM, P5)")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(

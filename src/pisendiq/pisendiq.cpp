@@ -89,7 +89,7 @@ namespace pisendiq {
         // both invariants in one place and surfaces a clean diagnostic in
         // --help, instead of a manual post-parse check that would silently
         // accept neither or both.
-        auto* inputGroup{app.add_option_group("input", "IQ input source (exactly one is required)")};
+        auto* inputGroup{app.add_option_group("input", "IQ input source")};
         inputGroup->add_option("--iq", params.iqPath, "Input IQ file path")
             ->check(rpitx::cli::validators::regularFile());
         inputGroup->add_flag(
