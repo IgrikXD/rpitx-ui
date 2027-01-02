@@ -130,7 +130,7 @@ namespace pisstv {
     }
 
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], SstvParameters& params) {
-        CLI::App app{"Slow-scan television transmitter"};
+        CLI::App app{"Slow-scan television (SSTV) transmitter"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq",
