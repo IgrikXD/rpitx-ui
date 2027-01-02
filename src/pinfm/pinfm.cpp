@@ -162,7 +162,7 @@ namespace pinfm {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pinfm: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, dma_rate=" << TARGET_SAMPLE_RATE
+                      << " ppm, audio_rate=" << fmt.sampleRate << " Hz, output_rate=" << TARGET_SAMPLE_RATE
                       << " Hz, channels=" << fmt.channels << ", format=" << source->description()
                       << ", mode=" << mode.name << " (+-" << mode.peakDeviation
                       << " Hz), loop=" << (params.loop ? "yes" : "no") << std::endl;

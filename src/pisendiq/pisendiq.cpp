@@ -230,7 +230,7 @@ namespace pisendiq {
             const double crystalError{rpitx::clock::applyCrystalError(params.crystalError)};
             std::cout << "pisendiq: carrier=" << params.transmissionFrequency
                       << " Hz, crystal_error=" << rpitx::cli::decimalText(crystalError)
-                      << " ppm, iq_rate=" << fmt.sampleRate << " Hz, dma_rate=" << dmaRate
+                      << " ppm, iq_rate=" << fmt.sampleRate << " Hz, output_rate=" << dmaRate
                       << " Hz, format=" << source->description() << ", gain=" << rpitx::cli::decimalText(params.gain)
                       << " dB, loop=" << (params.loop ? "yes" : "no") << std::endl;
 

@@ -114,11 +114,11 @@ namespace piook {
 
     std::vector<KeyingRun> keyingRuns(const std::vector<KeyingInterval>& sequence, uint32_t repeat, double pause) {
         const auto refuse{[] {
-            throw std::runtime_error{"the transmission needs more than " + std::to_string(MAX_CHAIN_RUNS) +
-                                     " runs of the DMA chain (one per pulse or gap, several for one longer than " +
+            throw std::runtime_error{"the transmission has more than " + std::to_string(MAX_CHAIN_RUNS) +
+                                     " pulses and gaps (one longer than " +
                                      std::to_string(MAX_RUN_SAMPLES * SAMPLE_TIME_US) +
-                                     " microseconds); use fewer repetitions, a shorter pause or a shorter "
-                                     "sequence"};
+                                     " microseconds counts as several); use fewer repetitions, a shorter pause or a "
+                                     "shorter sequence"};
         }};
 
         // A transmission longer than the chain and one run is refused, so the sample positions below stay in range.
