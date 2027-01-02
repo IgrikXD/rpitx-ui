@@ -97,15 +97,9 @@ namespace pifsq {
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         const auto typeNote{[](const auto& type) {
-            // No default branch: MessageType is closed-set, so -Wswitch flags any future
-            // enumerator that forgets to update this dispatch.
-            switch (type.value) {
-                case MessageType::Directed:
-                    return "a sentence of the FSQCall protocol for the station of --to";
-                case MessageType::Undirected:
-                    return "an FSQ sentence, printed by the stations that have FSQCall switched off";
-            }
-            return "";
+            return type.value == MessageType::Directed
+                       ? "a sentence of the FSQCall protocol for the station of --to"
+                       : "an FSQ sentence, printed by the stations that have FSQCall switched off";
         }};
         app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
