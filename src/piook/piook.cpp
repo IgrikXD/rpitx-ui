@@ -181,12 +181,19 @@ namespace piook {
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
-        const auto typeNote{[&shortest](const auto& type) {
-            return type.value == MessageType::Symbols
-                       ? "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is ignored"
-                       : "durations of at least " + shortest +
-                             " microseconds, separated by white space or commas - a pulse for a positive and a gap for "
-                             "a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative";
+        const auto typeNote{[&shortest](const auto& type) -> std::string {
+            // No default branch: MessageType is closed-set, so -Wswitch flags any future
+            // enumerator that forgets to update this dispatch.
+            switch (type.value) {
+                case MessageType::Symbols:
+                    return "a string of 1 and 0 - the carrier is on or off for --symbol-time each, white space is "
+                           "ignored";
+                case MessageType::Timings:
+                    return "durations of at least " + shortest +
+                           " microseconds, separated by white space or commas - a pulse for a positive and a gap for "
+                           "a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative";
+            }
+            return "";
         }};
         app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
