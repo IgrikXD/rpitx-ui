@@ -168,9 +168,7 @@ namespace pifmrds {
             ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH));
 
         std::string preEmphasisName{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph).name};
-        app.add_option("--pre-emphasis",
-                       preEmphasisName,
-                       "FM pre-emphasis in microseconds: " + rpitx::cli::valueList(PRE_EMPHASIS_MODES, preEmphasisName))
+        app.add_option("--pre-emphasis", preEmphasisName, "FM pre-emphasis in microseconds: 50 (default) | 75")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(PRE_EMPHASIS_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

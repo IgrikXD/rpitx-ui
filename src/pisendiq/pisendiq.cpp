@@ -98,16 +98,11 @@ namespace pisendiq {
         inputGroup->require_option(1);
 
         std::string formatName{rpitx::cli::rowOf(IQ_FORMATS, params.format).name};
-        const auto formatNote{[](const IqFormatSpec& format) {
-            return format.rawSampleFormat == std::nullopt
-                       ? "a stereo sound file in a libsndfile-supported format, I in the left and Q in the "
-                         "right channel"
-                       : "raw";
-        }};
         app.add_option("--format",
                        formatName,
-                       "Format of the input (raw samples are interleaved I / Q, little-endian): " +
-                           rpitx::cli::valueList(IQ_FORMATS, formatName, formatNote))
+                       "Format of the input (raw samples are interleaved I / Q, little-endian): wav (default, a stereo "
+                       "sound file in a libsndfile-supported format, I in the left and Q in the right channel) | "
+                       "u8 (raw) | s16 (raw) | f32 (raw) | f64 (raw)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(IQ_FORMATS));
         const auto* sampleRateOption{

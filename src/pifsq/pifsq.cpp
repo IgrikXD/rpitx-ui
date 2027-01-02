@@ -37,7 +37,6 @@
 
 #include <CLI/CLI.hpp>
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <exception>
 #include <iostream>
@@ -96,12 +95,10 @@ namespace pifsq {
                        "character two")
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        const auto typeNote{[](const auto& type) {
-            return type.value == MessageType::Directed
-                       ? "a sentence of the FSQCall protocol for the station of --to"
-                       : "an FSQ sentence, printed by the stations that have FSQCall switched off";
-        }};
-        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
+        app.add_option("--type",
+                       typeName,
+                       "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
+                       "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
@@ -111,11 +108,10 @@ namespace pifsq {
                                callsignRule + "): " + params.destination + " (default) for all stations")};
 
         std::string modeName{rpitx::cli::rowOf(FSQ_MODES, params.mode).name};
-        const auto modeNote{
-            [](const FsqModeSpec& mode) { return std::to_string(std::lround(symbolMs(mode))) + " ms symbols"; }};
         app.add_option("--mode",
                        modeName,
-                       "FSQ mode, the nominal baud rate: " + rpitx::cli::valueList(FSQ_MODES, modeName, modeNote))
+                       "FSQ mode, the nominal baud rate: 2 (default, 512 ms symbols) | 3 (341 ms symbols) | "
+                       "4.5 (256 ms symbols) | 6 (171 ms symbols)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
 

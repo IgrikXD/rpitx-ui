@@ -168,15 +168,12 @@ namespace pifoxhunt {
             ->check(rpitx::cli::validators::crystalErrorPpm());
 
         std::string code{rpitx::cli::rowOf(FOX_TRANSMITTERS, params.transmitter).name};
-        const auto codeNote{[](const FoxTransmitterSpec& transmitter) {
-            return transmitter.minute == 0 ? "finish beacon, continuously"
-                                           : "minute " + std::to_string(transmitter.minute);
-        }};
         app.add_option("--code",
                        code,
                        "Transmitter code, sent in Morse code, by transmitters 1 - 5 in one minute of every " +
                            std::to_string(CYCLE.count()) +
-                           " minutes of the system clock: " + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
+                           " minutes of the system clock: MO (default, finish beacon, continuously) | MOE (minute 1) | "
+                           "MOI (minute 2) | MOS (minute 3) | MOH (minute 4) | MO5 (minute 5)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
@@ -189,12 +186,10 @@ namespace pifoxhunt {
                 " letters, digits or /, letters are sent in upper case; no identification by default")};
 
         std::string modeName{rpitx::cli::rowOf(EMISSION_MODES, params.mode).name};
-        const auto modeNote{[](const EmissionModeSpec& mode) {
-            return isToneModulated(mode) ? "keyed carrier modulated by a " + std::to_string(AF_TONE_HZ) + " Hz tone"
-                                         : "keyed carrier";
-        }};
-        app.add_option(
-               "--mode", modeName, "Emission mode: " + rpitx::cli::valueList(EMISSION_MODES, modeName, modeNote))
+        app.add_option("--mode",
+                       modeName,
+                       "Emission mode: A1A (default, keyed carrier) | A2A (keyed carrier modulated by a " +
+                           std::to_string(AF_TONE_HZ) + " Hz tone)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
 

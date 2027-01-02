@@ -69,11 +69,6 @@ namespace pift8 {
         constexpr double TRANSMISSION_SECONDS{static_cast<double>(SYMBOL_COUNT * SYMBOL_SAMPLES) / SAMPLE_RATE};
 
         /**
-         * @brief Number of periods of a minute.
-         */
-        constexpr int PERIODS_PER_MINUTE{static_cast<int>(std::chrono::minutes{1} / PERIOD)};
-
-        /**
          * @brief How queueing carrier-off samples up to the start of a transmission ended.
          */
         enum class Wait : uint8_t {
@@ -149,21 +144,6 @@ namespace pift8 {
                  << std::setw(3) << timeOfDay.subseconds().count();
             return text.str();
         }
-
-        /**
-         * @brief Starts of the periods of slot within a minute, in seconds (e.g. "0 and 30 s").
-         */
-        [[nodiscard]] std::string slotSeconds(const TimeSlotSpec& slot) {
-            std::string seconds;
-            for (int period{slot.phase}; period < PERIODS_PER_MINUTE; period += slot.interval) {
-                if (seconds.empty() == false) {
-                    seconds += period + slot.interval >= PERIODS_PER_MINUTE ? " and " : ", ";
-                }
-                seconds += std::to_string(period * static_cast<int>(PERIOD.count()));
-            }
-            return seconds + " s";
-        }
-
     }  // namespace
 
     std::chrono::system_clock::time_point nextStart(const TimeSlotSpec& slot,
@@ -219,8 +199,8 @@ namespace pift8 {
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
-                           " s of every minute of the system clock to transmit in: " +
-                           rpitx::cli::valueList(TIME_SLOTS, slotName, slotSeconds))
+                           " s of every minute of the system clock to transmit in: even (default, 0 and 30 s) | "
+                           "odd (15 and 45 s) | any (0, 15, 30 and 45 s)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(TIME_SLOTS));
         app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");

@@ -80,11 +80,7 @@ namespace pinfm {
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(NFM_MODES, params.mode).name};
-        const auto modeNote{[](const NfmModeSpec& mode) {
-            return "+-" + rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz";
-        }};
-        app.add_option(
-               "--mode", modeName, "NFM deviation mode: " + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
+        app.add_option("--mode", modeName, "NFM deviation mode: narrow (+-2.5 kHz) | wide (default, +-5 kHz)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
