@@ -93,7 +93,7 @@ namespace pirtty {
         app.add_option(
                "--mode",
                modeName,
-               "RTTY mode, the baud rate with a 170 Hz shift:" + rpitx::cli::valueList(RTTY_MODES, modeName, modeNote))
+               "RTTY mode, the baud rate with a 170 Hz shift: " + rpitx::cli::valueList(RTTY_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RTTY_MODES));
 

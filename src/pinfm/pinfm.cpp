@@ -84,7 +84,7 @@ namespace pinfm {
             return "+-" + rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz";
         }};
         app.add_option(
-               "--mode", modeName, "NBFM deviation mode:" + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
+               "--mode", modeName, "NBFM deviation mode: " + rpitx::cli::valueList(NFM_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

@@ -219,7 +219,7 @@ namespace pift8 {
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
-                           " s of every minute of the system clock to transmit in:" +
+                           " s of every minute of the system clock to transmit in: " +
                            rpitx::cli::valueList(TIME_SLOTS, slotName, slotSeconds))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(TIME_SLOTS));

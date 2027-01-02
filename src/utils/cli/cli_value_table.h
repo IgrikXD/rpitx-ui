@@ -45,8 +45,8 @@ namespace rpitx::cli {
     }
 
     /**
-     * @brief Values of table for the description of an option, each on a line of its own: the name and, in
-     *        parentheses behind it, the mark of the default and the note of the value.
+     * @brief Values of table for the description of an option: the names, separated by " | ", and in parentheses
+     *        behind a name the mark of the default and the note of the value.
      *
      * @param table Rows with the member name.
      * @param defaultName Name of the default, empty for none.
@@ -60,7 +60,7 @@ namespace rpitx::cli {
             if (row.name == defaultName) {
                 text.insert(0, text.empty() ? "default" : "default, ");
             }
-            list += "\n  " + std::string{row.name} + (text.empty() ? "" : " (" + text + ")");
+            list += (list.empty() ? "" : " | ") + std::string{row.name} + (text.empty() ? "" : " (" + text + ")");
         }
         return list;
     }

@@ -138,14 +138,14 @@ namespace pidvb {
 
         std::string modeName{rpitx::cli::rowOf(DVB_MODES, params.mode).name};
         const auto modeNote{[](const auto& mode) { return mode.value == DvbMode::DvbS2 ? "QPSK, short frames" : ""; }};
-        app.add_option("--mode", modeName, "Standard:" + rpitx::cli::valueList(DVB_MODES, modeName, modeNote))
+        app.add_option("--mode", modeName, "Standard: " + rpitx::cli::valueList(DVB_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
-        app.add_option("--fec",
-                       params.fec,
-                       "Code rate of the error correction with --mode dvb-s:" +
-                           rpitx::cli::valueList(DVBS_CODE_RATES, params.fec) +
-                           "\nwith --mode dvb-s2:" + rpitx::cli::valueList(DVBS2_CODE_RATES, params.fec))
+        app.add_option(
+               "--fec",
+               params.fec,
+               "Code rate of the error correction; dvb-s: " + rpitx::cli::valueList(DVBS_CODE_RATES, params.fec) +
+                   "; dvb-s2: " + rpitx::cli::valueList(DVBS2_CODE_RATES, params.fec))
             ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,

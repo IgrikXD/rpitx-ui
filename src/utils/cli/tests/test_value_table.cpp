@@ -51,10 +51,10 @@ TEST(RowOfTest, GivesTheRowOfTheValue) {
 }
 
 /**
- * @brief The values of a table are listed in its order, one per line, and the default is marked.
+ * @brief The values of a table are listed in its order with a vertical bar between two of them, the default marked.
  */
-TEST(ValueListTest, ListsOneValuePerLineAndMarksTheDefault) {
-    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low"), "\n  high\n  low (default)\n  medium");
+TEST(ValueListTest, SeparatesTheValuesByVerticalBarsAndMarksTheDefault) {
+    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low"), "high | low (default) | medium");
 }
 
 /**
@@ -63,5 +63,5 @@ TEST(ValueListTest, ListsOneValuePerLineAndMarksTheDefault) {
 TEST(ValueListTest, GivesTheNotesOfTheValues) {
     const auto note{[](const auto& level) { return level.value == Level::Medium ? "" : "limit"; }};
 
-    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low", note), "\n  high (limit)\n  low (default, limit)\n  medium");
+    EXPECT_EQ(rpitx::cli::valueList(LEVELS, "low", note), "high (limit) | low (default, limit) | medium");
 }

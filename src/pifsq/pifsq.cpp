@@ -101,7 +101,7 @@ namespace pifsq {
                        ? "a sentence of the FSQCall protocol for the station of --to"
                        : "an FSQ sentence, printed by the stations that have FSQCall switched off";
         }};
-        app.add_option("--type", typeName, "Message type:" + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
@@ -115,7 +115,7 @@ namespace pifsq {
             [](const FsqModeSpec& mode) { return std::to_string(std::lround(symbolMs(mode))) + " ms symbols"; }};
         app.add_option("--mode",
                        modeName,
-                       "FSQ mode, the nominal baud rate:" + rpitx::cli::valueList(FSQ_MODES, modeName, modeNote))
+                       "FSQ mode, the nominal baud rate: " + rpitx::cli::valueList(FSQ_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
 

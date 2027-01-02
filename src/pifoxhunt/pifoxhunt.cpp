@@ -175,7 +175,7 @@ namespace pifoxhunt {
                        "Transmitter code, sent in Morse code (the finish beacon transmits continuously, transmitters "
                        "1 - 5 in their minute of every " +
                            std::to_string(CYCLE.count()) +
-                           " minutes of the system clock):" + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
+                           " minutes of the system clock): " + rpitx::cli::valueList(FOX_TRANSMITTERS, code, codeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
@@ -192,7 +192,8 @@ namespace pifoxhunt {
             return isToneModulated(mode) ? "keyed carrier modulated by a " + std::to_string(AF_TONE_HZ) + " Hz tone"
                                          : "keyed carrier";
         }};
-        app.add_option("--mode", modeName, "Emission mode:" + rpitx::cli::valueList(EMISSION_MODES, modeName, modeNote))
+        app.add_option(
+               "--mode", modeName, "Emission mode: " + rpitx::cli::valueList(EMISSION_MODES, modeName, modeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
 

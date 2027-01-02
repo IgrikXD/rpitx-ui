@@ -188,7 +188,7 @@ namespace piook {
                              " microseconds, separated by white space or commas - a pulse for a positive and a gap for "
                              "a negative one, or pulses and gaps in turn, starting with a pulse, when none is negative";
         }};
-        app.add_option("--type", typeName, "Message type:" + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::valueList(MESSAGE_TYPES, typeName, typeNote))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of
