@@ -483,7 +483,7 @@ TEST(PifoxhuntRenderCodeTest, HoldsEverySymbolForItsSamples) {
  */
 TEST(PifoxhuntRenderCodeTest, ModulatesAKeyDownSymbolWithTheToneFromItsStart) {
     constexpr pifoxhunt::EmissionModeSpec toneModulatedMode{
-        .name = "A2A", .value = pifoxhunt::EmissionMode::A2A, .firstHalfLevel = 5, .secondHalfLevel = 2, .help = ""};
+        .name = "A2A", .value = pifoxhunt::EmissionMode::A2A, .firstHalfLevel = 5, .secondHalfLevel = 2};
     constexpr std::size_t symbolSamples{3};
     const std::vector<std::complex<float>> expectedStart{{0.0F, 5.0F},
                                                          {0.0F, 2.0F},

@@ -2,9 +2,8 @@
  * @file cli_value_table.h
  * @brief Tables of named values: the name, the value it stands for and its data in one row.
  *
- * A table is an array of rows with the members name and value, and help if --help explains the values: a std::optional
- * where it explains only some of them. nameList() needs the name only. NamedValue is the row of a value without further
- * data; a value with data has a row type of its own.
+ * A table is an array of rows with the members name, value and help; nameList() does not need the value. NamedValue is
+ * the row of a value without further data; a value with data has a row type of its own.
  *
  * @author Ihar Yatsevich <igor.nikolaevich.96@gmail.com>
  * @date 01.01.2027
@@ -28,7 +27,7 @@ namespace rpitx::cli {
     struct NamedValue {
         std::string_view name;                               ///< Name of the value.
         Value value{};                                       ///< Value the name stands for.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation of the value in --help.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**
@@ -56,11 +55,8 @@ namespace rpitx::cli {
         std::string list;
         for (const auto& row: table) {
             std::string details{row.name == defaultName ? "default" : ""};
-            if constexpr (requires { row.help; }) {
-                const std::optional<std::string_view> help{row.help};
-                if (help.has_value()) {
-                    details += (details.empty() ? "" : ", ") + std::string{help.value()};
-                }
+            if (row.help.has_value()) {
+                details += (details.empty() ? "" : ", ") + std::string{row.help.value()};
             }
             list += (list.empty() ? "" : " | ") + std::string{row.name} + (details.empty() ? "" : " (" + details + ")");
         }

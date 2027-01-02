@@ -30,9 +30,10 @@ namespace pidvb {
      * The patterns are written as table 2 of the standard prints them: a 1 transmits the coded bit, a 0 omits it.
      */
     struct DvbsCodeRate {
-        std::string_view name;      ///< --fec value.
-        std::string_view patternX;  ///< Pattern of the coded bits X.
-        std::string_view patternY;  ///< Pattern of the coded bits Y, as long as that of X.
+        std::string_view name;                               ///< --fec value.
+        std::string_view patternX;                           ///< Pattern of the coded bits X.
+        std::string_view patternY;                           ///< Pattern of the coded bits Y, as long as that of X.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

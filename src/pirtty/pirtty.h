@@ -100,7 +100,7 @@ namespace pirtty {
         std::string_view name;                               ///< --mode value.
         RttyMode value{};                                    ///< Mode the name stands for.
         double baudRate{};                                   ///< Bits per second.
-        std::optional<std::string_view> help{std::nullopt};  ///< Explanation of the mode in --help.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

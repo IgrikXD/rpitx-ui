@@ -102,6 +102,7 @@ namespace pifmrds {
         std::string_view name;    ///< --pre-emphasis value, the time constant in microseconds.
         PreEmphasisMode value{};  ///< Preset the name stands for.
         float tau{};              ///< Time constant in seconds.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

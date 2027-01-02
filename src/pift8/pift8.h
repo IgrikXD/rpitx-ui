@@ -100,11 +100,11 @@ namespace pift8 {
      * @brief Periods a transmission goes in: every interval-th period of a minute, from the phase-th one on.
      */
     struct TimeSlotSpec {
-        std::string_view name;  ///< --slot value.
-        TimeSlot value{};       ///< Slot the name stands for.
-        int interval{};         ///< Number of periods from one transmission to the next.
-        int phase{};            ///< First period of a minute with a transmission.
-        std::string_view help;  ///< Explanation of the slot in --help.
+        std::string_view name;                               ///< --slot value.
+        TimeSlot value{};                                    ///< Slot the name stands for.
+        int interval{};                                      ///< Number of periods from one transmission to the next.
+        int phase{};                                         ///< First period of a minute with a transmission.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

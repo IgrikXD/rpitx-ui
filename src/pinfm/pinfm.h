@@ -68,10 +68,10 @@ namespace pinfm {
      * @brief NFM deviation preset: the peak deviation of the carrier.
      */
     struct NfmModeSpec {
-        std::string_view name;  ///< --mode value.
-        NfmMode value{};        ///< Preset the name stands for.
-        float peakDeviation{};  ///< Peak deviation in Hz.
-        std::string_view help;  ///< Explanation of the preset in --help.
+        std::string_view name;                               ///< --mode value.
+        NfmMode value{};                                     ///< Preset the name stands for.
+        float peakDeviation{};                               ///< Peak deviation in Hz.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

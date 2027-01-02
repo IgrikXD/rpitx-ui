@@ -17,6 +17,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -171,6 +172,7 @@ namespace pidvb {
         std::size_t longRows{};               ///< Number of rows with longRowSize parity bit addresses.
         std::size_t longRowSize{};            ///< Number of addresses of those rows.
         std::span<const uint16_t> addresses;  ///< Rows of addresses, one behind the other.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
 
         /**
          * @brief Number of bits in front of the parity bits of the LDPC code.

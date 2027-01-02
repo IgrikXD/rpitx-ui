@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <variant>
@@ -120,7 +121,7 @@ namespace pisstv {
         double scanTimeMs{};                    ///< Scan time of a picture component in milliseconds.
         double startSyncMs{};                   ///< Sync pulse in front of the first line in milliseconds, 0 for none.
         std::span<const LineSegment> sequence;  ///< Timing sequence repeated down the picture.
-        std::string_view help;                  ///< Explanation of the mode in --help.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**

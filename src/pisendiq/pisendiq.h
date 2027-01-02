@@ -91,7 +91,7 @@ namespace pisendiq {
         IqFormat value{};                                              ///< Format the name stands for.
         std::optional<rpitx::audio::RawSampleFormat> rawSampleFormat;  ///< Raw sample encoding; none for a sound file.
         float zeroOffset{};                                            ///< Added to every decoded I and Q value.
-        std::string_view help;                                         ///< Explanation of the format in --help.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation in --help, none if the name says enough.
     };
 
     /**
