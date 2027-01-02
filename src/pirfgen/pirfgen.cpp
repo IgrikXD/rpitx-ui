@@ -49,7 +49,7 @@
 
 namespace pirfgen {
     rpitx::cli::ParseResult parseArgs(int argc, char* argv[], RfGenParameters& params) {
-        CLI::App app{"Wideband RF generator (noise / sweep / multitone)"};
+        CLI::App app{"Wideband RF generator (librpitx ngfmdmasync)"};
 
         std::string transmissionFrequencyText;
         app.add_option("--freq", transmissionFrequencyText, "Carrier frequency in Hz")
@@ -71,7 +71,9 @@ namespace pirfgen {
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 
         std::string modeName{rpitx::cli::rowOf(RF_GEN_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "RF generator mode: noise (default) | sweep | multitone")
+        app.add_option("--mode",
+                       modeName,
+                       "RF generator mode, " + modeName + " by default: " + rpitx::cli::nameList(RF_GEN_MODES))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RF_GEN_MODES));
 

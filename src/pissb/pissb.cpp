@@ -78,7 +78,9 @@ namespace pissb {
         inputGroup->require_option(1);
 
         std::string sidebandName{rpitx::cli::rowOf(SSB_MODES, params.mode).name};
-        app.add_option("--sideband", sidebandName, "Sideband selection: usb (default) | lsb")
+        app.add_option("--sideband",
+                       sidebandName,
+                       "Sideband selection, " + sidebandName + " by default: " + rpitx::cli::nameList(SSB_MODES))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(SSB_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");

@@ -137,7 +137,10 @@ namespace pidvb {
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(DVB_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+        app.add_option("--mode",
+                       modeName,
+                       "Standard, " + modeName + " by default: " + rpitx::cli::nameList(DVB_MODES) +
+                           " (dvb-s2 with QPSK and short frames)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
         app.add_option("--fec",

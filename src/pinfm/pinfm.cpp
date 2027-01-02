@@ -79,8 +79,14 @@ namespace pinfm {
         inputGroup->add_flag("--stdin", params.useStdin, "Read audio from stdin (pipe-friendly; --loop unsupported)");
         inputGroup->require_option(1);
 
+        // The --mode values and the peak deviation of every mode come from the mode table.
+        std::string modeList;
+        for (const NfmModeSpec& mode: NFM_MODES) {
+            modeList += (modeList.empty() ? "" : " | ") + std::string{mode.name} + " (+-" +
+                        rpitx::cli::decimalText(mode.peakDeviation / 1'000.0F) + " kHz)";
+        }
         std::string modeName{rpitx::cli::rowOf(NFM_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "NBFM deviation mode: narrow (+-2.5 kHz) | wide (+-5 kHz, default)")
+        app.add_option("--mode", modeName, "NBFM deviation mode, " + modeName + " by default: " + modeList)
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(NFM_MODES));
         app.add_flag("--loop", params.loop, "Loop the input on EOF (requires --audio)");
