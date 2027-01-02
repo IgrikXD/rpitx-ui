@@ -12,7 +12,7 @@
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    RF bandwidth in Hz (at least 1, below --sample-rate)
- *   - --sample-rate  DMA sample rate in Hz (10000 - 500000, 500000 by default)
+ *   - --sample-rate  Sample rate in Hz (10000 - 500000, 500000 by default)
  *   - --mode         RF generator mode: noise (default) | sweep | multitone
  *   - --tone-count   Number of equidistant tones (only valid with --mode multitone)
  *   - -h, --help     Print this help message and exit
@@ -66,7 +66,7 @@ namespace pirfgen {
             ->check(CLI::Range(MIN_BANDWIDTH, static_cast<float>(MAX_SAMPLE_RATE)));
         app.add_option("--sample-rate",
                        params.sampleRate,
-                       "DMA sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
+                       "Sample rate in Hz, " + std::to_string(DEFAULT_SAMPLE_RATE) + " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
 

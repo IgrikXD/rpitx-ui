@@ -15,7 +15,7 @@
  *   - --freq         Carrier frequency in Hz
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --bandwidth    Painted RF bandwidth in Hz
- *   - --sample-rate  DMA sample rate in Hz, one pixel per sample, 10000 by default
+ *   - --sample-rate  Sample rate in Hz, one pixel per sample, 10000 by default
  *   - --image        Path to the picture (binary PGM, P5)
  *   - --stdin        Read the picture from stdin (pipe-friendly; --loop unsupported)
  *   - --loop         Repaint the picture on EOF
@@ -131,7 +131,7 @@ namespace pispectrumpaint {
             ->check(rpitx::cli::validators::positiveFiniteFloat());
         app.add_option("--sample-rate",
                        params.sampleRate,
-                       "DMA sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
+                       "Sample rate in Hz, one picture pixel per sample, " + std::to_string(DEFAULT_SAMPLE_RATE) +
                            " by default")
             ->transform(rpitx::cli::validators::decimalDigits())
             ->check(CLI::Range(MIN_SAMPLE_RATE, MAX_SAMPLE_RATE));
