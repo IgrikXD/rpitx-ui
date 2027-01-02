@@ -183,11 +183,12 @@ namespace piook {
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
         app.add_option("--type",
                        typeName,
-                       "Message type: symbols (default, a string of 1 and 0 - the carrier is on or off for "
-                       "--symbol-time each, white space is ignored) | timings (durations of at least " +
+                       "Message type, " + typeName + " by default: " + rpitx::cli::nameList(MESSAGE_TYPES) +
+                           " (symbols - a string of 1 and 0, the carrier is on or off for --symbol-time each, white "
+                           "space is ignored; timings - durations of at least " +
                            shortest +
-                           " microseconds, separated by white space or commas - a pulse for a positive and a gap "
-                           "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
+                           " microseconds, separated by white space or commas, a pulse for a positive and a gap for "
+                           "a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
                            "negative)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));

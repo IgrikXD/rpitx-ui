@@ -98,8 +98,9 @@ namespace pifsq {
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         app.add_option("--type",
                        typeName,
-                       "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
-                       "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
+                       "Message type, " + typeName + " by default: " + rpitx::cli::nameList(MESSAGE_TYPES) +
+                           " (directed - a sentence of the FSQCall protocol for the station of --to; undirected - an "
+                           "FSQ sentence, printed by the stations that have FSQCall switched off)")
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
