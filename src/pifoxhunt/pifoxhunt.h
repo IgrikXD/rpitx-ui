@@ -132,18 +132,19 @@ namespace pifoxhunt {
         std::string_view name;   ///< --code value, sent in Morse code.
         FoxTransmitter value{};  ///< Transmitter the name stands for.
         int minute{};            ///< Minute of the cycle the transmitter operates in (1 - 5), 0 for continuously.
+        std::string_view help;   ///< Explanation of the transmitter in --help.
     };
 
     /**
      * @brief Transmitters of the classic competition of the IARU ARDF rules: the finish beacon and transmitters 1 - 5.
      */
     inline constexpr std::array<FoxTransmitterSpec, 6> FOX_TRANSMITTERS{{
-        {.name = "MO", .value = FoxTransmitter::MO, .minute = 0},
-        {.name = "MOE", .value = FoxTransmitter::MOE, .minute = 1},
-        {.name = "MOI", .value = FoxTransmitter::MOI, .minute = 2},
-        {.name = "MOS", .value = FoxTransmitter::MOS, .minute = 3},
-        {.name = "MOH", .value = FoxTransmitter::MOH, .minute = 4},
-        {.name = "MO5", .value = FoxTransmitter::MO5, .minute = 5},
+        {.name = "MO", .value = FoxTransmitter::MO, .minute = 0, .help = "finish beacon, continuously"},
+        {.name = "MOE", .value = FoxTransmitter::MOE, .minute = 1, .help = "minute 1"},
+        {.name = "MOI", .value = FoxTransmitter::MOI, .minute = 2, .help = "minute 2"},
+        {.name = "MOS", .value = FoxTransmitter::MOS, .minute = 3, .help = "minute 3"},
+        {.name = "MOH", .value = FoxTransmitter::MOH, .minute = 4, .help = "minute 4"},
+        {.name = "MO5", .value = FoxTransmitter::MO5, .minute = 5, .help = "minute 5"},
     }};
 
     /**
@@ -163,6 +164,7 @@ namespace pifoxhunt {
         EmissionMode value{};   ///< Mode the name stands for.
         int firstHalfLevel{};   ///< Pad drive level in the first half period of the AF tone.
         int secondHalfLevel{};  ///< Pad drive level in the second half period, the first one's for no tone.
+        std::string_view help;  ///< Explanation of the mode in --help.
     };
 
     /**
@@ -170,8 +172,12 @@ namespace pifoxhunt {
      *        (A2A) of the 144 MHz band at drive strengths 6 and 0: a modulation depth of about 77 % at 144 MHz.
      */
     inline constexpr std::array<EmissionModeSpec, 2> EMISSION_MODES{{
-        {.name = "A1A", .value = EmissionMode::A1A, .firstHalfLevel = 8, .secondHalfLevel = 8},
-        {.name = "A2A", .value = EmissionMode::A2A, .firstHalfLevel = 7, .secondHalfLevel = 1},
+        {.name = "A1A", .value = EmissionMode::A1A, .firstHalfLevel = 8, .secondHalfLevel = 8, .help = "keyed carrier"},
+        {.name            = "A2A",
+         .value           = EmissionMode::A2A,
+         .firstHalfLevel  = 7,
+         .secondHalfLevel = 1,
+         .help            = "keyed carrier modulated by a 1000 Hz tone"},
     }};
 
     /**

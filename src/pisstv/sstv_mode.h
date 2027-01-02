@@ -120,6 +120,7 @@ namespace pisstv {
         double scanTimeMs{};                    ///< Scan time of a picture component in milliseconds.
         double startSyncMs{};                   ///< Sync pulse in front of the first line in milliseconds, 0 for none.
         std::span<const LineSegment> sequence;  ///< Timing sequence repeated down the picture.
+        std::string_view help;                  ///< Explanation of the mode in --help.
     };
 
     /**
@@ -200,23 +201,23 @@ namespace pisstv {
     // clang-format off
     inline constexpr std::array<SstvModeSpec, 9> SSTV_MODES{{
         {.name = "martin-m1",  .value = SstvMode::MartinM1,  .visCode = 44, .width = 320, .height = 256,
-         .scanTimeMs = 146.432, .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE},
+         .scanTimeMs = 146.432, .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE, .help = "320x256"},
         {.name = "martin-m2",  .value = SstvMode::MartinM2,  .visCode = 40, .width = 320, .height = 256,
-         .scanTimeMs = 73.216,  .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE},
+         .scanTimeMs = 73.216,  .startSyncMs = 0.0, .sequence = MARTIN_SEQUENCE, .help = "320x256"},
         {.name = "scottie-s1", .value = SstvMode::ScottieS1, .visCode = 60, .width = 320, .height = 256,
-         .scanTimeMs = 138.240, .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE},
+         .scanTimeMs = 138.240, .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE, .help = "320x256"},
         {.name = "scottie-s2", .value = SstvMode::ScottieS2, .visCode = 56, .width = 320, .height = 256,
-         .scanTimeMs = 88.064,  .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE},
+         .scanTimeMs = 88.064,  .startSyncMs = 9.0, .sequence = SCOTTIE_SEQUENCE, .help = "320x256"},
         {.name = "robot-36",   .value = SstvMode::Robot36,   .visCode = 8,  .width = 320, .height = 240,
-         .scanTimeMs = 88.0,    .startSyncMs = 0.0, .sequence = ROBOT_36_SEQUENCE},
+         .scanTimeMs = 88.0,    .startSyncMs = 0.0, .sequence = ROBOT_36_SEQUENCE, .help = "320x240"},
         {.name = "robot-72",   .value = SstvMode::Robot72,   .visCode = 12, .width = 320, .height = 240,
-         .scanTimeMs = 138.0,   .startSyncMs = 0.0, .sequence = ROBOT_72_SEQUENCE},
+         .scanTimeMs = 138.0,   .startSyncMs = 0.0, .sequence = ROBOT_72_SEQUENCE, .help = "320x240"},
         {.name = "pd-90",      .value = SstvMode::Pd90,      .visCode = 99, .width = 320, .height = 256,
-         .scanTimeMs = 170.240, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
+         .scanTimeMs = 170.240, .startSyncMs = 0.0, .sequence = PD_SEQUENCE, .help = "320x256"},
         {.name = "pd-120",     .value = SstvMode::Pd120,     .visCode = 95, .width = 640, .height = 496,
-         .scanTimeMs = 121.600, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
+         .scanTimeMs = 121.600, .startSyncMs = 0.0, .sequence = PD_SEQUENCE, .help = "640x496"},
         {.name = "pd-180",     .value = SstvMode::Pd180,     .visCode = 96, .width = 640, .height = 496,
-         .scanTimeMs = 183.040, .startSyncMs = 0.0, .sequence = PD_SEQUENCE},
+         .scanTimeMs = 183.040, .startSyncMs = 0.0, .sequence = PD_SEQUENCE, .help = "640x496"},
     }};
     // clang-format on
 

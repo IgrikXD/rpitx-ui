@@ -137,13 +137,14 @@ namespace pidvb {
         inputGroup->require_option(1);
 
         std::string modeName{rpitx::cli::rowOf(DVB_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "Standard: dvb-s (default) | dvb-s2 (QPSK, short frames)")
+        app.add_option("--mode", modeName, "Standard: " + rpitx::cli::nameList(DVB_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(DVB_MODES));
-        app.add_option("--fec",
-                       params.fec,
-                       "Code rate of the error correction; dvb-s: 1/2 (default) | 2/3 | 3/4 | 5/6 | 7/8; "
-                       "dvb-s2: 1/4 | 1/3 | 2/5 | 1/2 (default) | 3/5 | 2/3 | 3/4 | 4/5 | 5/6 | 8/9")
+        app.add_option(
+               "--fec",
+               params.fec,
+               "Code rate of the error correction; dvb-s: " + rpitx::cli::nameList(DVBS_CODE_RATES, params.fec) +
+                   "; dvb-s2: " + rpitx::cli::nameList(DVBS2_CODE_RATES, params.fec))
             ->type_name("ENUM");
         app.add_option("--symbol-rate",
                        params.symbolRate,

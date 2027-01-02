@@ -86,8 +86,9 @@ namespace pirtty {
             ->required();
 
         std::string modeName{rpitx::cli::rowOf(RTTY_MODES, params.mode).name};
-        app.add_option(
-               "--mode", modeName, "RTTY mode, the baud rate with a 170 Hz shift: 45 (default, 45.45 baud) | 50 | 75")
+        app.add_option("--mode",
+                       modeName,
+                       "RTTY mode, the baud rate with a 170 Hz shift: " + rpitx::cli::nameList(RTTY_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(RTTY_MODES));
 

@@ -181,14 +181,7 @@ namespace piook {
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
         // Shortest pulse, gap, symbol or pause in microseconds, as --help and the diagnostics name it.
         const std::string shortest{std::to_string(SAMPLE_TIME_US)};
-        app.add_option("--type",
-                       typeName,
-                       "Message type: symbols (default, a string of 1 and 0 - the carrier is on or off for "
-                       "--symbol-time each, white space is ignored) | timings (durations of at least " +
-                           shortest +
-                           " microseconds, separated by white space or commas - a pulse for a positive and a gap "
-                           "for a negative one, or pulses and gaps in turn, starting with a pulse, when none is "
-                           "negative)")
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         // The durations and the count are taken as text and read as decimal numbers below: the conversions of

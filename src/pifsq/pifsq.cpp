@@ -95,10 +95,7 @@ namespace pifsq {
                        "character two")
             ->required();
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        app.add_option("--type",
-                       typeName,
-                       "Message type: directed (default, a sentence of the FSQCall protocol for the station of "
-                       "--to) | undirected (an FSQ sentence, printed by the stations that have FSQCall switched off)")
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         const auto* destinationOption{
@@ -108,10 +105,8 @@ namespace pifsq {
                                callsignRule + "): " + params.destination + " (default) for all stations")};
 
         std::string modeName{rpitx::cli::rowOf(FSQ_MODES, params.mode).name};
-        app.add_option("--mode",
-                       modeName,
-                       "FSQ mode, the nominal baud rate: 2 (default, 512 ms symbols) | 3 (341 ms symbols) | "
-                       "4.5 (256 ms symbols) | 6 (171 ms symbols)")
+        app.add_option(
+               "--mode", modeName, "FSQ mode, the nominal baud rate: " + rpitx::cli::nameList(FSQ_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FSQ_MODES));
 

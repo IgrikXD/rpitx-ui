@@ -81,13 +81,14 @@ namespace piopera {
         std::string_view name;  ///< --mode value, named after the transmission time in minutes.
         OperaMode value{};      ///< Mode the name stands for.
         uint32_t symbolMs{};    ///< Duration of a symbol in ms, 256 ms times the number of the mode.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation of the mode in --help.
     };
 
     /**
      * @brief Opera modes of the amateur bands, from Op05 for 2 m - 23 cm to Op16 and Op32 for 2200 m.
      */
     inline constexpr std::array<OperaModeSpec, 7> OPERA_MODES{{
-        {.name = "op05", .value = OperaMode::Op05, .symbolMs = 128},
+        {.name = "op05", .value = OperaMode::Op05, .symbolMs = 128, .help = "half a minute"},
         {.name = "op1", .value = OperaMode::Op1, .symbolMs = 256},
         {.name = "op2", .value = OperaMode::Op2, .symbolMs = 512},
         {.name = "op4", .value = OperaMode::Op4, .symbolMs = 1'024},

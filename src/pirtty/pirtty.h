@@ -97,16 +97,17 @@ namespace pirtty {
      * @brief RTTY mode: the signalling rate of the frequency shift keying.
      */
     struct RttyModeSpec {
-        std::string_view name;  ///< --mode value.
-        RttyMode value{};       ///< Mode the name stands for.
-        double baudRate{};      ///< Bits per second.
+        std::string_view name;                               ///< --mode value.
+        RttyMode value{};                                    ///< Mode the name stands for.
+        double baudRate{};                                   ///< Bits per second.
+        std::optional<std::string_view> help{std::nullopt};  ///< Explanation of the mode in --help.
     };
 
     /**
      * @brief RTTY modes of the amateur bands, as fldigi sends RTTY-45, RTTY-50 and RTTY-75N.
      */
     inline constexpr std::array<RttyModeSpec, 3> RTTY_MODES{{
-        {.name = "45", .value = RttyMode::Rtty45, .baudRate = 45.45},
+        {.name = "45", .value = RttyMode::Rtty45, .baudRate = 45.45, .help = "45.45 baud"},
         {.name = "50", .value = RttyMode::Rtty50, .baudRate = 50.0},
         {.name = "75", .value = RttyMode::Rtty75, .baudRate = 75.0},
     }};

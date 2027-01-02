@@ -87,17 +87,17 @@ namespace pifsq {
         std::string_view name;        ///< --mode value, the nominal baud rate.
         FsqMode value{};              ///< Mode the name stands for.
         std::size_t symbolSamples{};  ///< Length of a symbol in samples.
+        std::string_view help;        ///< Explanation of the mode in --help.
     };
 
     /**
-     * @brief FSQ modes 2, 3, 4.5 and 6 with the symbol lengths the FSQCall program and fldigi send: 512, 341,
-     *        256 and 171 ms.
+     * @brief FSQ modes with the symbol lengths the FSQCall program and fldigi send.
      */
     inline constexpr std::array<FsqModeSpec, 4> FSQ_MODES{{
-        {.name = "2", .value = FsqMode::Fsq2, .symbolSamples = 6'144},
-        {.name = "3", .value = FsqMode::Fsq3, .symbolSamples = 4'096},
-        {.name = "4.5", .value = FsqMode::Fsq4_5, .symbolSamples = 3'072},
-        {.name = "6", .value = FsqMode::Fsq6, .symbolSamples = 2'048},
+        {.name = "2", .value = FsqMode::Fsq2, .symbolSamples = 6'144, .help = "512 ms symbols"},
+        {.name = "3", .value = FsqMode::Fsq3, .symbolSamples = 4'096, .help = "341 ms symbols"},
+        {.name = "4.5", .value = FsqMode::Fsq4_5, .symbolSamples = 3'072, .help = "256 ms symbols"},
+        {.name = "6", .value = FsqMode::Fsq6, .symbolSamples = 2'048, .help = "171 ms symbols"},
     }};
 
     static_assert(std::ranges::all_of(FSQ_MODES,
@@ -110,8 +110,12 @@ namespace pifsq {
      * @brief --type values.
      */
     inline constexpr std::array<rpitx::cli::NamedValue<MessageType>, 2> MESSAGE_TYPES{{
-        {.name = "directed", .value = MessageType::Directed},
-        {.name = "undirected", .value = MessageType::Undirected},
+        {.name  = "directed",
+         .value = MessageType::Directed,
+         .help  = "a sentence of the FSQCall protocol for the station of --to"},
+        {.name  = "undirected",
+         .value = MessageType::Undirected,
+         .help  = "an FSQ sentence, printed by the stations that have FSQCall switched off"},
     }};
 
     /**

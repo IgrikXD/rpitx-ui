@@ -135,19 +135,20 @@ namespace pipocsag {
             "--type tone-only")};
 
         std::string typeName{rpitx::cli::rowOf(MESSAGE_TYPES, params.type).name};
-        app.add_option("--type", typeName, "Message type: alphanumeric (default) | numeric | tone-only")
+        app.add_option("--type", typeName, "Message type: " + rpitx::cli::nameList(MESSAGE_TYPES, typeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(MESSAGE_TYPES));
         std::string functionName;
         const auto* functionOption{
             app.add_option("--function",
                            functionName,
-                           "Function, the address A - D of the pager: a (default with --type numeric or tone-only) | "
-                           "b | c | d (default with --type alphanumeric)")
+                           "Function, the address A - D of the pager: " + rpitx::cli::nameList(FUNCTIONS, functionName))
                 ->type_name("ENUM")
                 ->transform(rpitx::cli::validators::nameIn(FUNCTIONS))};
         std::string modeName{rpitx::cli::rowOf(POCSAG_MODES, params.mode).name};
-        app.add_option("--mode", modeName, "POCSAG mode, the bit rate in bit/s: 512 (default) | 1200 | 2400")
+        app.add_option("--mode",
+                       modeName,
+                       "POCSAG mode, the bit rate in bit/s: " + rpitx::cli::nameList(POCSAG_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(POCSAG_MODES));
         app.add_flag("--invert",

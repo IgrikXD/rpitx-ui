@@ -104,16 +104,16 @@ namespace pift8 {
         TimeSlot value{};       ///< Slot the name stands for.
         int interval{};         ///< Number of periods from one transmission to the next.
         int phase{};            ///< First period of a minute with a transmission.
+        std::string_view help;  ///< Explanation of the slot in --help.
     };
 
     /**
-     * @brief Time slots: the even periods (from 0 and 30 s of every minute), the odd ones (from 15 and 45 s) and
-     *        every period.
+     * @brief Time slots: the even periods of a minute, the odd ones and every period.
      */
     inline constexpr std::array<TimeSlotSpec, 3> TIME_SLOTS{{
-        {.name = "even", .value = TimeSlot::Even, .interval = 2, .phase = 0},
-        {.name = "odd", .value = TimeSlot::Odd, .interval = 2, .phase = 1},
-        {.name = "any", .value = TimeSlot::Any, .interval = 1, .phase = 0},
+        {.name = "even", .value = TimeSlot::Even, .interval = 2, .phase = 0, .help = "0 and 30 s"},
+        {.name = "odd", .value = TimeSlot::Odd, .interval = 2, .phase = 1, .help = "15 and 45 s"},
+        {.name = "any", .value = TimeSlot::Any, .interval = 1, .phase = 0, .help = "0, 15, 30 and 45 s"},
     }};
 
     /**

@@ -75,8 +75,8 @@ namespace piopera {
         std::string modeName{rpitx::cli::rowOf(OPERA_MODES, params.mode).name};
         app.add_option("--mode",
                        modeName,
-                       "Opera mode, named after the transmission time in minutes: op05 (default, half a minute) | "
-                       "op1 | op2 | op4 | op8 | op16 | op32")
+                       "Opera mode, named after the transmission time in minutes: " +
+                           rpitx::cli::nameList(OPERA_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(OPERA_MODES));
 

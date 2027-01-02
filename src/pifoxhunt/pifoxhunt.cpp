@@ -172,8 +172,7 @@ namespace pifoxhunt {
                        code,
                        "Transmitter code, sent in Morse code, by transmitters 1 - 5 in one minute of every " +
                            std::to_string(CYCLE.count()) +
-                           " minutes of the system clock: MO (default, finish beacon, continuously) | MOE (minute 1) | "
-                           "MOI (minute 2) | MOS (minute 3) | MOH (minute 4) | MO5 (minute 5)")
+                           " minutes of the system clock: " + rpitx::cli::nameList(FOX_TRANSMITTERS, code))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(FOX_TRANSMITTERS));
 
@@ -186,10 +185,7 @@ namespace pifoxhunt {
                 " letters, digits or /, letters are sent in upper case; no identification by default")};
 
         std::string modeName{rpitx::cli::rowOf(EMISSION_MODES, params.mode).name};
-        app.add_option("--mode",
-                       modeName,
-                       "Emission mode: A1A (default, keyed carrier) | A2A (keyed carrier modulated by a " +
-                           std::to_string(AF_TONE_HZ) + " Hz tone)")
+        app.add_option("--mode", modeName, "Emission mode: " + rpitx::cli::nameList(EMISSION_MODES, modeName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(EMISSION_MODES));
 

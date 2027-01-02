@@ -95,10 +95,10 @@ namespace pipocsag {
      * @brief --function values.
      */
     inline constexpr std::array<rpitx::cli::NamedValue<Function>, 4> FUNCTIONS{{
-        {.name = "a", .value = Function::A},
+        {.name = "a", .value = Function::A, .help = "default with --type numeric or tone-only"},
         {.name = "b", .value = Function::B},
         {.name = "c", .value = Function::C},
-        {.name = "d", .value = Function::D},
+        {.name = "d", .value = Function::D, .help = "default with --type alphanumeric"},
     }};
 
     /**

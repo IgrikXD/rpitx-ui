@@ -91,6 +91,7 @@ namespace pisendiq {
         IqFormat value{};                                              ///< Format the name stands for.
         std::optional<rpitx::audio::RawSampleFormat> rawSampleFormat;  ///< Raw sample encoding; none for a sound file.
         float zeroOffset{};                                            ///< Added to every decoded I and Q value.
+        std::string_view help;                                         ///< Explanation of the format in --help.
     };
 
     /**
@@ -103,23 +104,32 @@ namespace pisendiq {
      * @brief IQ formats: a sound file whose header states its format, or raw interleaved I / Q samples.
      */
     inline constexpr std::array<IqFormatSpec, 5> IQ_FORMATS{{
-        {.name = "wav", .value = IqFormat::Wav, .rawSampleFormat = std::nullopt, .zeroOffset = 0.0F},
+        {.name            = "wav",
+         .value           = IqFormat::Wav,
+         .rawSampleFormat = std::nullopt,
+         .zeroOffset      = 0.0F,
+         .help            = "a stereo sound file in a libsndfile-supported format, I in the left and Q in the right "
+                            "channel"},
         {.name            = "u8",
          .value           = IqFormat::Unsigned8,
          .rawSampleFormat = rpitx::audio::RawSampleFormat::Unsigned8,
-         .zeroOffset      = UNSIGNED_ZERO_OFFSET},
+         .zeroOffset      = UNSIGNED_ZERO_OFFSET,
+         .help            = "raw"},
         {.name            = "s16",
          .value           = IqFormat::Signed16,
          .rawSampleFormat = rpitx::audio::RawSampleFormat::Signed16,
-         .zeroOffset      = 0.0F},
+         .zeroOffset      = 0.0F,
+         .help            = "raw"},
         {.name            = "f32",
          .value           = IqFormat::Float32,
          .rawSampleFormat = rpitx::audio::RawSampleFormat::Float32,
-         .zeroOffset      = 0.0F},
+         .zeroOffset      = 0.0F,
+         .help            = "raw"},
         {.name            = "f64",
          .value           = IqFormat::Float64,
          .rawSampleFormat = rpitx::audio::RawSampleFormat::Float64,
-         .zeroOffset      = 0.0F},
+         .zeroOffset      = 0.0F,
+         .help            = "raw"},
     }};
 
     /**

@@ -199,8 +199,8 @@ namespace pift8 {
         app.add_option("--slot",
                        slotName,
                        "Periods of " + std::to_string(PERIOD.count()) +
-                           " s of every minute of the system clock to transmit in: even (default, 0 and 30 s) | "
-                           "odd (15 and 45 s) | any (0, 15, 30 and 45 s)")
+                           " s of every minute of the system clock to transmit in: " +
+                           rpitx::cli::nameList(TIME_SLOTS, slotName))
             ->type_name("ENUM")
             ->transform(rpitx::cli::validators::nameIn(TIME_SLOTS));
         app.add_flag("--loop", params.loop, "Transmit the message in every period of --slot until a stop signal");
