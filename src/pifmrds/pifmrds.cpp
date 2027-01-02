@@ -109,7 +109,7 @@ namespace pifmrds {
          * aligned with the bash UI's character checks once both sides agree
          * the input is ASCII.
          */
-        [[nodiscard]] CLI::Validator makeRdsTextValidator(int maxBytes, std::string fieldName) {
+        [[nodiscard]] CLI::Validator makeRdsTextValidator(int maxBytes) {
             auto check{[maxBytes](const std::string& text) -> std::string {
                 if (text.empty()) {
                     return "must not be empty";
@@ -127,8 +127,7 @@ namespace pifmrds {
                 return {};
             }};
             auto description{"1-" + std::to_string(maxBytes) + " ASCII chars without [ ] ^ ` { } ~"};
-            auto name{std::move(fieldName) + "_ASCII"};
-            return CLI::Validator{std::move(check), std::move(description), std::move(name)};
+            return CLI::Validator{std::move(check), std::move(description)};
         }
     }  // namespace
 
@@ -164,9 +163,9 @@ namespace pifmrds {
                                                 defaultPi.str() + " by default")};
 
         app.add_option("--rds-ps", params.ps, "RDS Programme Service name, \"" + params.ps + "\" by default")
-            ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH, "PS"));
+            ->check(makeRdsTextValidator(RdsEncoder::PS_LENGTH));
         app.add_option("--rds-rt", params.rt, "RDS RadioText, \"" + params.rt + "\" by default")
-            ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH, "RT"));
+            ->check(makeRdsTextValidator(RdsEncoder::RT_LENGTH));
 
         std::string preEmphasisName{rpitx::cli::rowOf(PRE_EMPHASIS_MODES, params.preEmph).name};
         app.add_option("--pre-emphasis",

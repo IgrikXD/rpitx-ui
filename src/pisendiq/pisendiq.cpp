@@ -16,7 +16,8 @@
  *   - --ppm          Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
  *   - --iq           Path to the IQ file
  *   - --stdin        Read the IQ samples from stdin (pipe-friendly; --loop unsupported)
- *   - --format       Format of the input: wav (default, a stereo sound file) | u8 | s16 | f32 | f64 (raw samples)
+ *   - --format       Format of the input: wav (default, a stereo sound file) | u8 (raw) | s16 (raw) | f32 (raw) |
+ *                    f64 (raw)
  *   - --sample-rate  Sample rate of raw IQ samples in Hz (a sound file states its own)
  *   - --gain         Gain applied to the IQ samples in dB (0 by default)
  *   - --loop         Loop the IQ file (replay from the start on EOF)

@@ -15,7 +15,8 @@
  *               [--mode <mode>] [--wpm <value>] [-h | --help]
  *   - --freq      Carrier frequency in Hz
  *   - --ppm       Crystal error of the board in ppm, above 0 when it transmits too high (the stored one by default)
- *   - --code      Transmitter code: MO (default, finish beacon) | MOE | MOI | MOS | MOH | MO5 (transmitters 1 - 5)
+ *   - --code      Transmitter code: MO (default, finish beacon) | MOE (minute 1) | MOI (minute 2) | MOS (minute 3) |
+ *                 MOH (minute 4) | MO5 (minute 5)
  *   - --callsign  Callsign sent as DE <callsign> at the end of every minute of operation (1 - 15 letters, digits or /)
  *   - --mode      Emission mode: A1A (default, keyed carrier) | A2A (keyed carrier modulated by a 1000 Hz tone)
  *   - --wpm       Keying speed in words per minute (8 - 15, 8 by default)
