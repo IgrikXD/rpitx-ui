@@ -169,7 +169,7 @@ namespace pinfm {
 
             // AudioPipeline owns source-rate input buffers, downmixing, loop-aware
             // EOF handling, and source -> 48 kHz rate conversion. outputBuf is reused
-            // for NBFM deviation samples in place before handing the block to DMA.
+            // for NFM deviation samples in place before handing the block to DMA.
             std::vector<float> outputBuf(audio.outputSamplesPerBlock());
             // The first block is awaited before the DMA is set up, so an input without one never reaches the hardware.
             if (rpitx::audio::readFirstBlock(audio, outputBuf) == false) {
